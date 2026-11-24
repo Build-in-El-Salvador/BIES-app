@@ -54,7 +54,7 @@ export default function ManageChannels({ categories, rooms, archivedRooms, onClo
         finally {setBusy(false);}
     }
     const title=form ? (form.id ? 'Edit ' : 'New ')+(isRoom?'channel':'category') : 'Manage channels';
-    return <ModerationSheet title={title} onClose={busy ? undefined : onClose}>
+    return <ModerationSheet avoidKeyboard title={title} onClose={busy ? undefined : onClose}>
         <div className="chat-management">
         {form ? <form onSubmit={save} className="chat-admin-form">
             {isRoom && form.id && <button className="chat-organize-link" type="button" disabled={busy} onClick={()=>{setForm(null);setError('');}}><ArrowLeft size={16}/>Organize channels</button>}

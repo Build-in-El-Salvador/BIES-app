@@ -709,11 +709,11 @@ describe('isolated community', () => {
             expect((await call(manage+'categories/'+categoryId,alice,{...group,name:'Chapters',revision:0})).status).toBe(200);
             const fields={categoryId,position:1,name:'announcements',topic:'Chapter news',staffOnly:false,readOnly:true};
             expect((await call(manage+'channels',alice,{...fields,icon:'unknown'})).status).toBe(400);
-            const created=await call(manage+'channels',alice,{...fields,icon:'camera'});
-            expect(created.data.icon).toBe('camera');
+            const created=await call(manage+'channels',alice,{...fields,icon:'book-club'});
+            expect(created.data.icon).toBe('book-club');
             expect(created.status).toBe(201);
             const room=created.data.id, path='/community/rooms/'+room, edit=manage+'channels/'+room;
-            expect((await call('/community/rooms',bob)).data.rooms).toContainEqual(expect.objectContaining({id:room,topic:'Chapter news'}));
+            expect((await call('/community/rooms',bob)).data.rooms).toContainEqual(expect.objectContaining({id:room,topic:'Chapter news',icon:'book-club'}));
             expect((await call(path+'/send',bob,message('denied'))).status).toBe(403);
             expect((await call(path+'/prepare',bob,message('denied'))).status).toBe(403);
             const root=(await call(path+'/send',alice,message('Meet at the entrance'))).data.id;
@@ -755,7 +755,7 @@ describe('isolated community', () => {
             await call(moderate,alice,{action:'pin'});
             const changed={...fields,staffOnly:true,name:'private-announcements',archived:false,revision:0};
             expect((await call(edit,alice,changed)).status).toBe(200);
-            expect((await prisma.communityChannel.findUniqueOrThrow({where:{id:room}})).icon).toBe('camera');
+            expect((await prisma.communityChannel.findUniqueOrThrow({where:{id:room}})).icon).toBe('book-club');
             expect((await download(bob)).status).toBe(404);
             expect((await download(alice)).status).toBe(200);
             expect((await call('/community/attachments/'+file.id+'/received',alice,{messageId:reply})).status).toBe(404);

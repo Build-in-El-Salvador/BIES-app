@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { hasMembership } from '../services/memberAccess';
+import channelIcons from '../shared/channelIcons.json';
 import { requireTerms } from '../middleware/contentRules';
 
 type Member = { isAdmin: boolean; role: string; nostrPubkey: string };
@@ -28,8 +29,9 @@ export async function channelDirectory(user: Member) {
 const row = { id: z.string().min(1).max(80), revision: z.number().int().min(0) };
 const order = z.number().int().min(0).max(9999);
 const category = z.object({ name: z.string().trim().min(1).max(48), position: order.optional() });
+const channelIconIds = new Set(Object.values(channelIcons).flatMap(group => Object.keys(group)));
 const channel = z.object({ name: z.string().trim().min(1).max(64).regex(/^[\p{L}\p{N}][\p{L}\p{N}_ -]*$/u),
-    icon: z.enum(['hash','chat','calendar','briefcase','sprout','hammer','lock','people','announcement','idea','coffee','camera']).nullable().optional(),
+    icon: z.string().refine(id => channelIconIds.has(id)).nullable().optional(),
     topic: z.string().trim().max(500), categoryId: row.id, position: order, staffOnly: z.boolean(), readOnly: z.boolean() });
 function action(handler: (req: Request, res: Response) => Promise<void>) {
     return (req: Request, res: Response, next: NextFunction) => handler(req,res).catch(err => {
