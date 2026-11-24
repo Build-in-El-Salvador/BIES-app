@@ -1,11 +1,14 @@
-import React, { useState, useRef, useLayoutEffect } from 'react';
+import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import AppGlyph from '../components/AppGlyph';
 import { RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBottomNav } from '../context/BottomNavContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import usePointerDrag from '../hooks/usePointerDrag';
 import useFlipLayout from '../hooks/useFlipLayout';
-import { NAV_PAGES, NAV_PAGES_BY_ID, MAX_TABS, MIN_TABS } from '../config/navPages';
+import { NAV_PAGES, NAV_PAGES_BY_ID, pageEnabled, MAX_TABS, MIN_TABS } from '../config/navPages';
 import BackButton from '../components/BackButton';
 import '../components/settings/SettingsUI.css';
 
@@ -43,7 +46,16 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
     // and the grid so they can't be added (or seen) while off. The stored tab
     // ids are untouched — re-enabling the feature restores the user's dock.
     const { flags } = useFeatureFlags();
-    const featureOn = (p) => !p.flag || flags[p.flag] !== false;
+    const { user } = useAuth();
+    const { state } = useLocation();
+    const hubPage = NAV_PAGES_BY_ID[state?.hubPage]?.id;
+    const featureOn = p => pageEnabled(p, flags, user);
+    useEffect(() => {
+        if (!hubPage) return;
+        const tile = document.querySelector('.customize-page [data-page-id="' + hubPage + '"]');
+        tile?.scrollIntoView({ block: 'nearest' });
+        tile?.focus({ preventScroll: true });
+    }, [hubPage]);
 
     const dockPages = tabs.map((id) => NAV_PAGES_BY_ID[id]).filter(Boolean).filter(featureOn);
     const gridPages = NAV_PAGES.filter((p) => !tabs.includes(p.id)).filter(featureOn);
@@ -172,13 +184,12 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
     const slotWidth = slotWidthRef.current;
 
     const ghostPage = dragging ? NAV_PAGES_BY_ID[dragging.id] : null;
-    const GhostIcon = ghostPage ? ghostPage.icon : null;
 
     return (
         // Laid out as the other Settings pages (SettingsUI): the same title and back button.
         <div className="set-page customize-page">
             <div className="set-head back-head">
-                <BackButton to={backTo} />
+                <BackButton to={hubPage ? '/hub' : backTo} />
                 <h1 className="set-title">{t('customNav.title')}</h1>
             </div>
             <p className="subtitle">{t('customNav.subtitle')}</p>
@@ -198,7 +209,6 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
             <div className="phone-frame">
                 <div className="icon-grid" ref={gridRef}>
                     {gridPages.map((p) => {
-                        const Icon = p.icon;
                         const isDragged = dragging !== null && dragging.id === p.id;
                         const style = isDragged
                             ? { opacity: 0.35 }
@@ -209,7 +219,7 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
                             <button
                                 key={p.id}
                                 type="button"
-                                className="grid-icon"
+                                className={'grid-icon' + (hubPage === p.id ? ' hub-origin' : '')}
                                 data-testid={'grid-icon-' + p.id}
                                 data-page-id={p.id}
                                 aria-label={t('customNav.addTabAria', {
@@ -222,7 +232,7 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
                                 }}
                                 style={style}
                             >
-                                <span className="grid-tile"><Icon size={26} strokeWidth={1.8} /></span>
+                                <AppGlyph page={p} />
                                 <span className="grid-label">{t(p.labelKey)}</span>
                             </button>
                         );
@@ -256,7 +266,7 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
                             <div key={page.id} className="dock-slot">
                                 <button
                                     type="button"
-                                    className="dock-icon"
+                                    className={'dock-icon' + (hubPage === page.id ? ' hub-origin' : '')}
                                     data-testid={'dock-icon-' + page.id}
                                     data-page-id={page.id}
                                     aria-label={t('customNav.removeTabAria', {
@@ -283,7 +293,7 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
 
             {ghostPage && (
                 <div ref={ghostRef} className="drag-ghost" data-testid="drag-ghost">
-                    <span className="ghost-tile">{GhostIcon && <GhostIcon size={26} strokeWidth={1.8} />}</span>
+                    <AppGlyph page={ghostPage} />
                     <span className="ghost-label">{t(ghostPage.labelKey)}</span>
                 </div>
             )}
@@ -302,39 +312,24 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
                 }
 
                 .phone-frame {
-                    position: relative;
-                    max-width: 390px;
-                    margin: 1rem auto 0;
-                    border: 8px solid var(--color-gray-800);
-                    border-radius: 40px;
-                    min-height: 640px;
-                    background: var(--color-surface);
-                    overflow: hidden;
-                    padding: 1.5rem 0.75rem calc(110px + env(safe-area-inset-bottom, 0px));
-                    box-shadow: var(--shadow-lg);
+                    display: flex;
+                    flex-direction: column;
+                    gap: 1rem;
+                    max-width: 560px;
+                    padding: 0 0 1rem;
+                    margin: 1rem auto;
                 }
-                @media (max-width: 768px) {
-                    .phone-frame {
-                        border: none;
-                        border-radius: 0;
-                        max-width: none;
-                        margin: 0.5rem 0 0;
-                        box-shadow: none;
-                        /* Size to content and place the dock in normal flow so it is
-                           always on-screen and draggable — a fixed 640px frame with an
-                           absolutely-pinned dock pushes the dock below the viewport. */
-                        min-height: 0;
-                        padding-bottom: 1rem;
-                    }
-                    /* Higher specificity than the later base dock rule, so the dock
-                       renders in-flow below the grid instead of overlapping it. */
-                    .phone-frame .dock {
-                        position: static;
-                        /* full-bleed to the frame edges (frame has 0.75rem side padding) */
-                        margin: 1.25rem -0.75rem 0;
-                    }
+                .phone-frame .dock {
+                    position: sticky;
+                    top: calc(74px + env(safe-area-inset-top, 0px));
+                    bottom: auto;
+                    z-index: 2;
+                    order: -1;
+                    border-radius: 18px;
+                    padding: 9px 3px 8px;
+                    box-shadow: 0 3px 10px #1729461c;
                 }
-
+                .grid-icon.hub-origin, .dock-icon.hub-origin { outline: 2px solid var(--color-secondary); outline-offset: 2px; border-radius: 12px; }
                 .icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem 0.5rem; }
 
                 .grid-icon,
@@ -358,19 +353,7 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
                 .dock-icon:active { cursor: grabbing; }
 
                 .grid-icon { gap: 4px; color: var(--color-gray-700); }
-                .grid-tile {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 56px;
-                    height: 56px;
-                    border-radius: var(--radius-lg);
-                    background: var(--color-gray-100);
-                    color: var(--color-primary);
-                    box-shadow: var(--shadow-sm);
-                }
-                .grid-label { font-size: 0.68rem; font-weight: 500; letter-spacing: 0.03em; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
+                .grid-label { font-size: .75rem; line-height: 1.25; font-weight: 600; overflow-wrap: anywhere; }
                 .dock {
                     position: absolute;
                     left: 0;
@@ -416,18 +399,6 @@ const CustomizeNavbar = ({ backTo = '/settings' }) => {
                     flex-direction: column;
                     align-items: center;
                     gap: 4px;
-                }
-                .ghost-tile {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 56px;
-                    height: 56px;
-                    border-radius: var(--radius-lg);
-                    background: var(--color-surface);
-                    color: var(--color-primary);
-                    border: 2px solid var(--color-secondary);
-                    box-shadow: var(--shadow-lg);
                 }
                 .ghost-label {
                     font-size: 0.7rem;

@@ -11,9 +11,10 @@ import NostrNotifications from './NostrNotifications';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { addBackHandler } from '../utils/backHandlers';
 import { BOUNTIES_ENABLED, COWORK_ENABLED, MARKETPLACE_ENABLED } from '../config/featureFlags';
-import { MENU_PAGES, MENU_BOTTOM_PAGES, menuPages } from '../config/navPages';
+import { MENU_PAGES, MENU_BOTTOM_PAGES, menuPages, pageEnabled } from '../config/navPages';
 import logoHorizontalWhite from '../assets/logo-horizontal-white.svg';
 import logoIconDark from '../assets/logo-icon-dark.svg';
+import useHubLayout from '../hooks/useHubLayout';
 import Avatar from './Avatar';
 import InitialAvatar from './InitialAvatar';
 
@@ -53,7 +54,8 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   const navLinks = guestActions ? [
     { label: t('nav.events'), path: '/events' }, { label: t('nav.wallet'), path: '/wallet' },
   ] : [
-    { label: t('nav.members'), path: '/members' },
+    ...(isAuthenticated && !chatPreview ? [{ label: t('hub.title'), path: '/hub' }] : []),
+    { label: t('nav.members'), path: '/members', squeeze: true },
     { label: t('nav.opportunities'), path: '/opportunities', flag: 'projects' },
     { label: t('mobileNav.farms'), path: '/farms', flag: 'directories' },
     { label: t('nav.trusted'), path: '/trusted', flag: 'directories' },
@@ -77,10 +79,13 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(`${path}/`);
   // The side menu's links: pages whose feature is on, and, signed out, only
   // the ones that don't need an account.
-  const menuLinks = (ids) => menuPages(ids, (page) => (!page.flag || featureOn(page.flag))
-    && (!page.auth || isAuthenticated)
-    && (page.id !== 'cowork' || COWORK_ENABLED))
-    .map((page) => ({ to: page.path, label: t(page.labelKey) }));
+  const { order, pins } = useHubLayout(user?.id);
+  const personalMenu = isAuthenticated && !chatPreview;
+  const menuLinks = ids => menuPages(ids, page => pageEnabled(page, flags, user) && (!page.auth || isAuthenticated))
+    .map(page => ({ to: page.path, label: t(page.labelKey), Icon: page.icon }));
+  const mainMenu = personalMenu
+    ? menuLinks(['hub', ...order.filter(id => pins.includes(id))])
+    : [...menuLinks(MENU_PAGES), { to: '/about', label: t('nav.about') }];
 
   // Derive mobile navbar title from route
   const getPageTitle = () => {
@@ -325,28 +330,21 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
             <div className="mobile-drawer-scroll">
               <div className="mobile-drawer-body">
                 <div style={{ padding: '0.75rem 0', display: 'flex', flexDirection: 'column' }}>
-                  {/* Top Section: every page the bottom bar can hold (MENU_PAGES),
-                      with staff access first and About last. The pages go by their short names, as
-                      in the bottom bar, so each fits on one line. */}
-                  {[
-                    ...((user?.isAdmin || user?.role === 'MOD') ? [{ to: '/admin', label: t('nav.adminPanel'), isAdmin: true }] : []),
-                    ...menuLinks(MENU_PAGES),
-                    { to: '/about', label: t('nav.about') },
-                  ].map((link) => {
+                  {mainMenu.map((link) => {
                     const active = isActive(link.to);
                     const linkStyle = {
-                      display: 'block',
+                      display: 'flex', alignItems: 'center', gap: '12px',
                       padding: '0.9rem 1.5rem',
-                      color: link.isAdmin ? 'var(--color-secondary)' : active ? 'white' : 'rgba(255,255,255,0.8)',
+                      color: active ? 'white' : 'rgba(255,255,255,0.8)',
                       fontSize: '1rem',
-                      fontWeight: link.isAdmin ? 700 : active ? 700 : 500,
+                      fontWeight: link.to === '/hub' || active ? 700 : 500,
                       textDecoration: 'none',
                       borderLeft: active ? '3px solid var(--color-secondary)' : '3px solid transparent',
                       background: active ? 'rgba(255,255,255,0.1)' : 'none',
                     };
                     return (
                       <Link key={link.to} to={link.to} style={linkStyle} onClick={() => setIsMenuOpen(false)}>
-                        {link.label}
+                        {link.Icon && <link.Icon size={19} aria-hidden="true" />} {link.label}
                       </Link>
                     );
                   })}
@@ -354,9 +352,9 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                 <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.15)', padding: '0.5rem 0', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}>
                   {/* Bottom Section: Feedback, Settings, Log Out */}
                   {chatPreview && <Link to="/settings/navbar" style={{ display: 'block', padding: '0.9rem 1.5rem', color: 'white' }} onClick={() => setIsMenuOpen(false)}>{t('customNav.title')}</Link>}
-                  {menuLinks(MENU_BOTTOM_PAGES).map(item => (
-                    <Link key={item.to} to={item.to} style={{ display: 'block', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
-                      {item.label}
+                  {menuLinks(['admin', ...MENU_BOTTOM_PAGES]).map(item => (
+                    <Link key={item.to} to={item.to} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
+                      <item.Icon size={18} aria-hidden="true" /> {item.label}
                     </Link>
                   ))}
               

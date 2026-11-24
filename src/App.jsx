@@ -75,6 +75,7 @@ const NostrKeys = lazyPage(() => import('./pages/settings/NostrKeys'));
 const NostrSettings = lazyPage(() => import('./pages/settings/NostrSettings'));
 const PrivacySettings = lazyPage(() => import('./pages/settings/PrivacySettings'));
 const AlbumPage = lazyPage(() => import('./pages/AlbumPage'));
+const BuildersHub = lazyPage(() => import('./pages/BuildersHub'));
 const CustomizeNavbar = lazyPage(() => import('./pages/CustomizeNavbar'));
 const Cowork = lazyPage(() => import('./pages/Cowork'));
 const Wallet = lazyPage(() => import('./pages/Wallet'));
@@ -480,6 +481,7 @@ const AppContent = () => {
                 <Routes>
                     {/* Public Routes */}
                     <Route path="/" element={user ? <Navigate to="/home" replace /> : <SignedOutStart />} />
+                    <Route path="/hub" element={<ProtectedRoute><BuildersHub /></ProtectedRoute>} />
                     <Route path="/home" element={
                         <ProtectedRoute><Home /></ProtectedRoute>
                     } />

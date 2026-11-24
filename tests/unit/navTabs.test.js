@@ -6,7 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleTabs, DEFAULT_BOTTOM_NAV, NAV_PAGES, NAV_PAGES_BY_ID, MENU_PAGES, MENU_BOTTOM_PAGES, menuPages, sanitizeTabs, restoreTabs, savedTabs } from '../../src/config/navPages.js';
+import { pageEnabled, hubLayout, HUB_APPS, moveApp, visibleTabs, DEFAULT_BOTTOM_NAV, NAV_PAGES, NAV_PAGES_BY_ID, MENU_PAGES, menuPages, sanitizeTabs, restoreTabs, savedTabs } from '../../src/config/navPages.js';
 
 const ids = (pages) => pages.map((p) => p.id);
 const allOn = () => true;
@@ -70,11 +70,30 @@ test('Talents is a tab members can choose, at /talents', () => {
     assert.deepEqual(sanitizeTabs(['talent', 'profile']), ['talent', 'profile']);
 });
 
-test('every page the bottom bar can hold is in the side menu too, once', () => {
-    const inMenu = [...MENU_PAGES, ...MENU_BOTTOM_PAGES];
-    for (const page of NAV_PAGES) assert.ok(inMenu.includes(page.id), `${page.id} is missing from the side menu`);
-    assert.equal(new Set(inMenu).size, inMenu.length);
-    assert.ok(MENU_PAGES.includes('members'));
+test('the Hub lists every other available page once and starts with a short sidebar', () => {
+    assert.deepEqual(new Set(HUB_APPS), new Set(NAV_PAGES.map(page => page.id).filter(id => id !== 'hub')));
+    const { pins, order, view } = hubLayout();
+    assert.equal(new Set(order).size, order.length);
+    assert.equal(view, 'grid');
+    assert.deepEqual(pins, ['members', 'events', 'profile']);
+    assert.equal(HUB_APPS.includes('hub'), false);
+});
+
+test('saved layouts retain their view, append new pages, and accept an empty sidebar', () => {
+    const { order, pins, view } = hubLayout({order:['events', 'gone', 'events'], pins:[], view:'list'});
+    assert.equal(order[0], 'events');
+    assert.equal(order.length, HUB_APPS.length);
+    assert.deepEqual(pins, []);
+    assert.equal(view, 'list');
+    assert.deepEqual(moveApp(['home','events','feed'], 'home', 'feed'), ['events','feed','home']);
+    assert.deepEqual(hubLayout({pins:['admin','feedback','home','settings','home']}).pins, ['home']);
+});
+
+test('the app catalog respects staff roles and feature availability', () => {
+    assert.equal(pageEnabled(NAV_PAGES_BY_ID.admin, {}, {}), false);
+    assert.equal(pageEnabled(NAV_PAGES_BY_ID.admin, {}, {role:'MOD'}), true);
+    assert.equal(pageEnabled(NAV_PAGES_BY_ID.admin, {}, {isAdmin:true}), true);
+    assert.equal(pageEnabled(NAV_PAGES_BY_ID.news, {news:false}, {isAdmin:true}), false);
 });
 
 test("the side menu leaves out pages whose feature is off", () => {

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { useBottomNav } from '../context/BottomNavContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
-import { NAV_PAGES_BY_ID, visibleTabs } from '../config/navPages';
+import { NAV_PAGES_BY_ID, pageEnabled, visibleTabs } from '../config/navPages';
 import { prefetchLists } from '../utils/prefetchLists';
 import useKeyboardOpen from '../hooks/useKeyboardOpen';
 
@@ -49,7 +49,7 @@ const iconWrapStyle = (active) => ({
 
 const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
   const location = useLocation();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { t } = useTranslation();
 
   // While typing, the keyboard covers where the bar is (index.css hides it).
@@ -60,7 +60,7 @@ const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
   // Runtime feature toggles exclude disabled pages even from user-customized
   // tab sets (the stored preference is untouched, so re-enabling restores them);
   // the default bar fills the gaps they leave.
-  const enabledTabs = guestOnly ? [NAV_PAGES_BY_ID.events, NAV_PAGES_BY_ID.wallet] : visibleTabs(tabIds, (tab) => !tab.flag || flags[tab.flag] !== false);
+  const enabledTabs = guestOnly ? [NAV_PAGES_BY_ID.events, NAV_PAGES_BY_ID.wallet] : visibleTabs(tabIds, (tab) => pageEnabled(tab, flags, user));
   // When logged out, auth-gated tabs collapse into a single Login entry —
   // rendering one Login link per gated tab would duplicate it.
   const firstAuthIdx = enabledTabs.findIndex((tab) => tab.auth);

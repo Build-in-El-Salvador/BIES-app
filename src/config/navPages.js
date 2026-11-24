@@ -23,8 +23,11 @@ import {
   Users,
   Briefcase,
   CircleUser,
+  LayoutGrid,
+  Info,
+  Shield,
 } from 'lucide-react';
-import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST } from './featureFlags.js';
+import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST, COWORK_ENABLED, COURSES_ENABLED } from './featureFlags.js';
 
 // `flag:` marks a page as belonging to a runtime feature toggle (see
 // FeatureFlagsContext). Consumers (MobileBottomNav, CustomizeNavbar) must
@@ -63,22 +66,51 @@ export const NAV_PAGES = [
     ? [{ id: 'bounties', path: '/bounties', icon: Target, labelKey: 'nav.bounties', auth: true, flag: 'bounties' }]
     : []),
   { id: 'leaderboard', path: '/leaderboard', icon: Trophy, labelKey: 'nav.leaderboard', auth: true, flag: 'points' },
+  { id: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.title', auth: true },
+  { id: 'about', path: '/about', icon: Info, labelKey: 'nav.about', auth: true },
+  { id: 'admin', path: '/admin', icon: Shield, labelKey: 'nav.adminPanel', auth: true, staffOnly: true },
   { id: 'settings', path: '/settings', icon: Settings, labelKey: 'nav.settings', auth: true },
   { id: 'feedback', path: '/feedback', icon: MessageCircle, labelKey: 'customNav.pages.feedback', flag: 'feedback' },
 ];
 
 export const NAV_PAGES_BY_ID = Object.fromEntries(NAV_PAGES.map((p) => [p.id, p]));
 
-// The side menu: every page a member can put in the bottom bar is in it too
-// (Mike, 2026-10-20), in this order, then Feedback and Settings in its bottom
-// section. A page whose feature is off, or that this copy of the app leaves
-// out, isn't shown.
+// Legacy public navigation used by signed-out and pilot previews.
 export const MENU_PAGES = [
   'profile', 'home', 'feed', 'members', 'trusted', 'farms', 'talent', 'opportunities', 'marketplace',
   'events', 'media', 'courses', 'news', 'community', 'messages', 'notifications', 'cowork', 'wallet', 'bounties',
   'leaderboard', 'dashboard',
 ];
 export const MENU_BOTTOM_PAGES = ['feedback', 'settings'];
+
+export function pageEnabled(page, flags, user) {
+  if (page.staffOnly && !(user?.isAdmin || user?.role === 'MOD')) return false;
+  if (page.id === 'cowork' && !COWORK_ENABLED || page.id === 'courses' && !COURSES_ENABLED) return false;
+  return !page.flag || flags[page.flag] !== false;
+}
+
+const firstApps = ['community', 'messages', 'members', 'events', 'trusted', 'farms', 'talent', 'opportunities'];
+export const HUB_APPS = [...new Set([...firstApps, ...NAV_PAGES.map(page => page.id)])]
+  .filter(id => id !== 'hub' && NAV_PAGES_BY_ID[id]);
+export const DEFAULT_PINS = ['members', 'events', 'profile'];
+export const canPin = id => HUB_APPS.includes(id) && ![...MENU_BOTTOM_PAGES, 'admin'].includes(id);
+
+export function hubLayout(saved) {
+  const order = Array.isArray(saved?.order) ? saved.order : [];
+  const pins = Array.isArray(saved?.pins) ? saved.pins : DEFAULT_PINS;
+  return {
+    order: [...new Set([...order.filter(id => HUB_APPS.includes(id)), ...HUB_APPS])],
+    pins: [...new Set(pins.filter(canPin))],
+    view: saved?.view === 'list' ? 'list' : 'grid',
+  };
+}
+
+export function moveApp(ids, id, target) {
+  if (id === target || !ids.includes(id) || !ids.includes(target)) return ids;
+  const next = ids.filter(item => item !== id);
+  next.splice(ids.indexOf(target), 0, id);
+  return next;
+}
 
 /** The side menu's pages from a list of ids: those in this copy of the app whose feature is on (`isOn(page)`). */
 export function menuPages(ids, isOn) {

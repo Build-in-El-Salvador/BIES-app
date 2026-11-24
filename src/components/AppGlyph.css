@@ -1,0 +1,19 @@
+.app-glyph {
+    --glow: #3673bb; --ink: #164074;
+    display: inline-grid; place-items: center; width: var(--glyph-size, 54px); height: var(--glyph-size, 54px);
+    flex: none; position: relative; isolation: isolate; color: white; border-radius: 29%;
+    background: linear-gradient(145deg, var(--glow), var(--ink));
+    box-shadow: inset 0 1px 1px #ffffff4d, inset 0 -1px 1px #0002, 0 3px 6px #182d4918;
+    transition: transform 180ms cubic-bezier(.2,.8,.2,1), box-shadow 180ms;
+}
+.app-glyph svg { width: 49%; height: 49%; }
+.glyph-marine { --glow: #29a4a9; --ink: #087479; }
+.glyph-sky { --glow: #528feb; --ink: #1d57bc; }
+.glyph-violet { --glow: #9476d2; --ink: #6948a8; }
+.glyph-orange { --glow: #f48b45; --ink: #c64d21; }
+.glyph-leaf { --glow: #65a56b; --ink: #357044; }
+.glyph-berry { --glow: #ca7898; --ink: #984368; }
+.glyph-gold { --glow: #d6a345; --ink: #a26b17; }
+.glyph-teal { --glow: #4a9b8a; --ink: #256b5e; }
+.glyph-slate { --glow: #798797; --ink: #485567; }
+@media (prefers-reduced-motion: reduce) { .app-glyph { transition: none; } }
