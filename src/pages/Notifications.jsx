@@ -1,3 +1,4 @@
+import { useDirectPreviews } from '../hooks/useDirectPreviews';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,7 @@ import { pathAvailable } from '../utils/appPaths';
 
 const Notifications = () => {
     const { t } = useTranslation();
-    const { refreshNotifications } = useAuth();
+    const { user, refreshNotifications } = useAuth();
     const { flags } = useFeatureFlags();
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -60,6 +61,7 @@ const Notifications = () => {
         } catch { /* ignore */ }
     };
 
+    const previews = useDirectPreviews(user, notifications, true);
     const unreadCount = notifications.filter(n => !n.isRead).length;
 
     const formatTime = (dateStr) => {
@@ -146,7 +148,7 @@ const Notifications = () => {
                         const body = (
                             <>
                                 <p className="notif-title">{notif.title}</p>
-                                {notif.body && <p className="notif-text">{notif.body}</p>}
+                                {notif.body && <p className="notif-text">{previews[notif.id] || notif.body}</p>}
                                 <span className="notif-time">{formatTime(notif.createdAt)}</span>
                             </>
                         );

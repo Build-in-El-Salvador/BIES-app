@@ -1,4 +1,5 @@
 {
+  "membershipReconnecting": "Tu sesión sigue abierta. Reconectando con BIES…",
   "membershipConnection": "Tu sesión sigue abierta. Puedes usar Eventos y Billetera mientras recuperamos el acceso a las funciones para miembros.",
   "buildyJobs": {
     "jobs": "Tareas",

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, Folder, GripVertical, Hash, Lock } from 'lucide-react';
+import { ChevronRight, Folder, GripVertical } from 'lucide-react';
+import ChannelIcon from './ChannelIcon';
 import usePointerDrag from '../../hooks/usePointerDrag';
 
 export default function ChannelOrganizer({ categories, rooms, onEdit, onMove, busy }) {
@@ -100,7 +101,7 @@ export default function ChannelOrganizer({ categories, rooms, onEdit, onMove, bu
         {rooms.filter(r=>r.categoryId===category.id).map(room=><div key={room.id} data-sort-room={room.id}
             className={'chat-sort-row'+(!sortingCategories && dragging?.id===room.id?' moving':'')+(!sortingCategories && drop?.beforeId===room.id?' insert-before':'')}>
             <button className="chat-manage-entry" type="button" disabled={busy} onClick={()=>onEdit('channels',room)}>
-                {room.staffOnly?<Lock size={17}/>:<Hash size={17}/>}<span>{room.name}</span>
+                <ChannelIcon room={room} size={17}/><span>{room.name}</span>
             </button>
             {handle(room,'channels')}
         </div>)}

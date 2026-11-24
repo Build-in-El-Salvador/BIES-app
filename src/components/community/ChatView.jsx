@@ -1,6 +1,7 @@
+import ChannelIcon, { channelIconKey } from './ChannelIcon';
 import { useCommunityAlerts } from './useCommunityAlerts';
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Briefcase, BellOff, CalendarDays, ChevronDown, ChevronRight, Hammer, Hash, Lock, MoreHorizontal, Pin, MessageCircle, MessagesSquare, Copy, Mail, Users, Send, Sprout, X } from 'lucide-react';
+import { ArrowLeft, BellOff, ChevronDown, ChevronRight, Lock, MoreHorizontal, Pin, MessageCircle, Copy, Mail, Users, Send, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Avatar from './ChatAvatar';
 import { AttachmentMessage, PrivateComposer } from './PrivateMedia';
@@ -25,12 +26,6 @@ const channelGroups = [
 ];
 const byTime = (a, b) => a.time - b.time || a.id.localeCompare(b.id);
 const timeOf = (time) => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-function ChannelIcon({ room }) {
-    const Icon = { introductions: MessagesSquare, events: CalendarDays, business: Briefcase,
-        farms: Sprout, 'building-projects': Hammer, staff: Lock }[room.id] || (room.staffOnly ? Lock : Hash);
-    return <Icon size={19} aria-hidden="true" />;
-}
 
 function ChannelButton({ onSettings, onClick, children, ...props }) {
     const hold = useChatHold(onSettings);
@@ -263,7 +258,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
             const base=selectedRoom.name.slice(0,52).trimEnd()+'-copy';
             let name=base, n=2;
             while (usedNames.has(name.toLowerCase())) name=base+'-'+n++;
-            form={kind:'channels',name,topic:selectedRoom.topic,categoryId:selectedRoom.categoryId,
+            form={kind:'channels',name,icon:channelIconKey(selectedRoom),topic:selectedRoom.topic,categoryId:selectedRoom.categoryId,
                 position:0,staffOnly:selectedRoom.staffOnly,readOnly:selectedRoom.readOnly,archived:false};
         }
         setMenu(null); setManage({form});

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Archive, ArrowLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChannelIconPicker } from './ChannelIcon';
 import ChannelOrganizer from './ChannelOrganizer';
 import ModerationSheet from '../moderation/ModerationSheet';
 import { communityApi } from '../../services/api';
@@ -44,7 +45,7 @@ export default function ManageChannels({ categories, rooms, archivedRooms, onClo
             if (isRoom) {
                 const append=!id || categoryId!==original?.categoryId;
                 const placement=append ? Math.min(9999,rooms.reduce((max,r)=>r.categoryId===categoryId?Math.max(max,r.position):max,-1)+1) : position;
-                Object.assign(body,{categoryId,position:placement,topic,staffOnly,readOnly,...(id ? {archived} : {})});
+                Object.assign(body,{icon:form.icon ?? null,categoryId,position:placement,topic,staffOnly,readOnly,...(id ? {archived} : {})});
             }
             await communityApi.write('manage/'+kind+(id ? '/'+id : ''),body);
             await onSaved();
@@ -59,6 +60,7 @@ export default function ManageChannels({ categories, rooms, archivedRooms, onClo
             {isRoom && form.id && <button className="chat-organize-link" type="button" disabled={busy} onClick={()=>{setForm(null);setError('');}}><ArrowLeft size={16}/>Organize channels</button>}
             <label>Name<input autoComplete="off" required maxLength={isRoom?64:48} value={form.name} onChange={e=>field('name',e.target.value)} /></label>
             {isRoom && <>
+                <ChannelIconPicker room={form} onChange={icon=>field('icon',icon)}/>
                 <label>Topic<textarea rows={2} maxLength={500} value={form.topic} onChange={e=>field('topic',e.target.value)} placeholder="What belongs in this channel?" /></label>
                 <label>Category<select value={form.categoryId} onChange={e=>field('categoryId',e.target.value)}>{categories.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
                 <label>Who can see this channel?<select disabled={form.id==='staff'} value={form.staffOnly?'staff':'members'} onChange={e=>field('staffOnly',e.target.value==='staff')}><option value="members">All members</option><option value="staff">Admins and moderators</option></select></label>

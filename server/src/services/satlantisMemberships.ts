@@ -159,6 +159,13 @@ export function organizerForKey(key:string, now:number) {
             return roster.organizers.get(id);
     }
 }
+// A failed organizer refresh gives no evidence that a member left the community.
+export function membershipSourceUnavailable(key: string, now: number) {
+    if (roster && roster.freshUntil > now) return false;
+    const personal = self.get(key);
+    if (personal && personal.expires > now && personal.checked + maxAge > now) return false;
+    return Boolean(roster || process.env.SATLANTIS_ROSTER_KEY_FILE || process.env.SATLANTIS_MEMBERS_TOKEN || organizer);
+}
 export function satlantisAccess(key:string, now:number) {
     return !!organizerForKey(key,now) || accessDeadline(membershipForKey(key,now),now) > now;
 }

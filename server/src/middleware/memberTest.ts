@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { authenticate } from './auth';
-import { hasMembership } from '../services/memberAccess';
+import { verifiedCommunityAccess } from '../services/memberAccess';
 
 export function memberTestGate(req:Request,res:Response,next:NextFunction):void {
     // Public startup and personal account operations have their own authentication.
@@ -17,7 +17,12 @@ export function memberTestGate(req:Request,res:Response,next:NextFunction):void 
         res.status(410).json({error:'Use the BIES Messages tab to send a direct message.'}); return;
     }
     authenticate(req,res,() => {
-        if (!req.user || !hasMembership(req.user)) {
+        const access = req.user ? verifiedCommunityAccess(req.user) : false;
+        if (access === null) {
+            res.set('Retry-After', '10').status(503).json({reason:'membership_unavailable',error:'Membership verification is temporarily unavailable'});
+            return;
+        }
+        if (!access) {
             res.status(403).json({reason:'membership_required',error:'BIES membership required'}); return;
         }
         next();

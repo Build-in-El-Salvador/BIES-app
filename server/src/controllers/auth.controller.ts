@@ -6,7 +6,7 @@ import { config } from '../config';
 import { welcomeMember } from '../services/buildyWelcome';
 import { isAdminPubkey } from '../middleware/auth';
 import { encryptPrivateKey } from '../services/crypto.service';
-import { hasMembership, memberTestServer } from '../services/memberAccess';
+import { hasMembership, memberTestServer, verifiedCommunityAccess } from '../services/memberAccess';
 import { publishRelayList } from '../services/nostr.service';
 import { HEX_PUBKEY_RE, addToRelayWhitelist } from '../services/relayWhitelist.service';
 import { recordOnboardingRedemption } from '../services/voucher.service';
@@ -67,7 +67,7 @@ function sanitizeProfile(profile: any): any {
 export function publicUser(user: any) {
     return {
         id: user.id,
-        ...(memberTestServer() ? { communityAccess: hasMembership(user) } : {}),
+        ...(memberTestServer() ? { communityAccess: verifiedCommunityAccess(user) } : {}),
         email: user.email,
         nostrPubkey: user.nostrPubkey,
         role: user.role,
@@ -597,7 +597,12 @@ export async function getMe(req: Request, res: Response): Promise<void> {
         // holds: those sign through the server.
         // First eligible app visit, including when a signed-in guest gains membership.
         void welcomeMember(user).catch(() => console.warn('[Community] Buildy welcome will retry on the next visit'));
-        res.json(publicUser(user));
+        const account = publicUser(user);
+        if (account.communityAccess === null) {
+            res.set('Retry-After', '10').status(503).json({ reason: 'membership_unavailable', error: 'Membership verification is temporarily unavailable' });
+            return;
+        }
+        res.json(account);
     } catch (error) {
         console.error('Get me error:', error);
         res.status(500).json({ error: 'Failed to get user info' });

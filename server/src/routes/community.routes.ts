@@ -16,6 +16,7 @@ import { validate } from '../middleware/validate';
 import rateLimit from 'express-rate-limit';
 
 import { base, hex, wrapSchema, route } from './chatValidation';
+import { directSenderName, directNotificationPreviews } from '../services/directNotification';
 import { directInbox } from '../services/directInbox';
 import groupRouter, { groupDirectory } from './privateGroups';
 
@@ -185,6 +186,7 @@ router.post('/direct',postingLimit,requireTerms,validate(dmPost),route(async(req
         } finally {key.fill(0);}
     }
     if(!received || !sent || !validWrap(received,recipient) || !validWrap(sent,me.nostrPubkey)){res.status(400).json({error:'Invalid message envelope'});return;}
+    const senderName = await directSenderName(me.id);
     const saved = await prisma.$transaction(async tx => {
         const friend = await directRecipient(tx, me.id, recipient);
         if (!friend) return null;
@@ -194,8 +196,8 @@ router.post('/direct',postingLimit,requireTerms,validate(dmPost),route(async(req
         await tx.communityMessage.create({data:{id,attachmentId,channel:'direct',author:me.nostrPubkey,recipient,envelope:JSON.stringify(received),senderCopy:JSON.stringify(sent)}});
         if (friend.id === me.id) return {};
         const notification = await tx.notification.create({data:{
-            id:directNoticeId(id), userId:friend.id, type:'NEW_MESSAGE', title:'New direct message',
-            body:'A friend sent you a message.',
+            id:directNoticeId(id), userId:friend.id, type:'NEW_MESSAGE', title:senderName,
+            body:attachmentId ? 'Sent an attachment.' : 'Sent you a message.',
             data:JSON.stringify({senderId:me.id, link:'/messages?contact='+encodeURIComponent(me.id)}),
         }});
         return {notification};
@@ -205,6 +207,10 @@ router.post('/direct',postingLimit,requireTerms,validate(dmPost),route(async(req
     res.json({id});
 }));
 function directNoticeId(id: string) { return 'dm-' + id; }
+
+router.post('/direct/previews', validate(z.object({ids:z.array(hex).min(1).max(50)})), route(async(req,res)=>{
+    res.json({messages:await directNotificationPreviews(req.user!,req.body.ids)});
+}));
 
 router.post('/direct/read', validate(z.object({ids:z.array(hex).min(1).max(250)})), route(async(req,res)=>{
     const userId = req.user!.id;

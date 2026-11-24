@@ -100,6 +100,7 @@ async function sendAuthorized(path, init) {
 }
 
 async function request(method, path, body = null, options = {}) {
+    const generation = sessionGeneration();
     const res = await sendAuthorized(path, {
         method,
         headers: { 'Content-Type': 'application/json', ...options.headers },
@@ -113,7 +114,7 @@ async function request(method, path, body = null, options = {}) {
         if (res.status === 403 && data.reason === 'terms_required' && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('bies:terms-required', { detail: { termsVersion: data.termsVersion } }));
         }
-        if (res.status === 403 && data.reason === 'membership_required' && typeof window !== 'undefined') {
+        if (generation === sessionGeneration() && res.status === 403 && data.reason === 'membership_required' && typeof window !== 'undefined') {
             window.dispatchEvent(new Event('bies:membership-required'));
         }
         const error = new Error(data.error || `Request failed (${res.status})`);
@@ -140,6 +141,7 @@ const del = (path) => request('DELETE', path);
 // ─── Form-data upload helper (for files) ─────────────────────────────────────
 
 async function uploadFile(path, formData) {
+    const generation = sessionGeneration();
     const res = await sendAuthorized(path, {
         method: 'POST',
         headers: {},
@@ -148,7 +150,7 @@ async function uploadFile(path, formData) {
 
     const data = await res.json().catch(() => ({ error: 'Upload failed' }));
     if (!res.ok) {
-        if (res.status === 403 && data.reason === 'membership_required' && typeof window !== 'undefined') {
+        if (generation === sessionGeneration() && res.status === 403 && data.reason === 'membership_required' && typeof window !== 'undefined') {
             window.dispatchEvent(new Event('bies:membership-required'));
         }
         const error = new Error(data.error || 'Upload failed');

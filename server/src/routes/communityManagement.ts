@@ -29,6 +29,7 @@ const row = { id: z.string().min(1).max(80), revision: z.number().int().min(0) }
 const order = z.number().int().min(0).max(9999);
 const category = z.object({ name: z.string().trim().min(1).max(48), position: order.optional() });
 const channel = z.object({ name: z.string().trim().min(1).max(64).regex(/^[\p{L}\p{N}][\p{L}\p{N}_ -]*$/u),
+    icon: z.enum(['hash','chat','calendar','briefcase','sprout','hammer','lock','people','announcement','idea','coffee','camera']).nullable().optional(),
     topic: z.string().trim().max(500), categoryId: row.id, position: order, staffOnly: z.boolean(), readOnly: z.boolean() });
 function action(handler: (req: Request, res: Response) => Promise<void>) {
     return (req: Request, res: Response, next: NextFunction) => handler(req,res).catch(err => {

@@ -2,6 +2,7 @@
  * Notification controller — list, read, and manage user notifications.
  */
 
+import { directNoticeTitles } from '../services/directNotification';
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { z } from 'zod';
@@ -60,7 +61,12 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
             data: JSON.parse(n.data || '{}'),
         }));
 
-        res.json({
+        const legacy = parsed.filter(n => n.type === 'NEW_MESSAGE' && n.id.startsWith('dm-') && n.title === 'New direct message' && typeof n.data?.senderId === 'string');
+        if (legacy.length) {
+            const titles = await directNoticeTitles(userId, legacy.map(n=>n.data.senderId));
+            for (const n of legacy) n.title = titles.get(n.data.senderId) || 'BIES member';
+        }
+        res.set('Cache-Control', 'private, no-store').json({
             data: parsed,
             unreadCount,
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },

@@ -1,4 +1,5 @@
 {
+  "membershipReconnecting": "You’re signed in. Reconnecting to BIES…",
   "membershipConnection": "You’re signed in. You can use Events and Wallet while we reconnect to member features.",
   "buildyJobs": {
     "jobs": "Jobs",

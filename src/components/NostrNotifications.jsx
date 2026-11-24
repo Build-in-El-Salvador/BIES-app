@@ -1,3 +1,4 @@
+import { useDirectPreviews } from '../hooks/useDirectPreviews';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Heart, Repeat, MessageCircle, Info } from 'lucide-react';
@@ -125,6 +126,7 @@ const NostrNotifications = ({ mobile = false }) => {
     const fetchedProfiles = useRef(new Set());
 
     const { user, notifications: appNotifications, unreadCount: serverUnreadCount, refreshNotifications } = useAuth();
+    const previews = useDirectPreviews(user, appNotifications, isOpen);
     const { flags } = useFeatureFlags();
     useEffect(() => { refreshNotifications?.(); }, []);
     // Nothing from members blocked either way, or muted on this device:
@@ -391,7 +393,7 @@ const NostrNotifications = ({ mobile = false }) => {
                                         </div>
                                         <div className="nostr-notif-item-body">
                                             <p><strong>{notif.app.title}</strong></p>
-                                            {notif.app.body && <p className="nostr-notif-item-preview">{notif.app.body}</p>}
+                                            {notif.app.body && <p className="nostr-notif-item-preview">{previews[notif.app.id] || notif.app.body}</p>}
                                             <span className="nostr-notif-item-time">{timeAgo(notif.createdAt)}</span>
                                         </div>
                                         {isUnread(notif) && <div className="nostr-notif-dot" />}

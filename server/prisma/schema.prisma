@@ -567,6 +567,7 @@ model CommunityCategory {
 }
 
 model CommunityChannel {
+  icon       String?
   id         String @id @default(cuid())
   categoryId String
   category   CommunityCategory @relation(fields: [categoryId], references: [id])

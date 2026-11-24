@@ -324,27 +324,28 @@ const AppContent = () => {
         if (!MEMBER_TEST) return;
         if (!user) { setAccess(null); return; }
         const id = user.id;
-        let active = true, revision = 0, expiryTimer;
+        let active = true, revision = 0;
         const apply = live => {
             const member = hasCommunityAccess(live);
-            clearTimeout(expiryTimer);
             setAccess({ id, member });
             applyAccess(id, member, live);
-            if (member) expiryTimer = setTimeout(() => setAccess({id, pending:true}), 5 * 60_000);
         };
         const poll = createPoll(async () => {
             if (document.hidden) return null;
             const call = revision;
             try {
                 const live = await authApi.me();
-                if (active && call === revision) apply(live?.id === id ? live : null);
+                if (active && call === revision) {
+                    if (live?.id !== id || typeof live.communityAccess !== 'boolean') throw new Error('Membership check incomplete');
+                    apply(live);
+                }
             } catch (error) {
                 if (!active || call !== revision) return null;
-                if (error.status === 401 || error.status === 403) apply(null);
-                else {
-                    setAccess(previous => previous?.id === id ? previous : {id, pending:true});
-                    throw error;
-                }
+                // Only an explicit membership decision changes navigation. Session expiry
+                // is handled independently by the authenticated request client.
+                setAccess(previous => previous?.id === id ? previous : {id, pending:true});
+                if (error.status === 401 || error.status === 403) return 5000;
+                throw error;
             }
             return 30_000;
         });
@@ -359,7 +360,6 @@ const AppContent = () => {
         window.addEventListener('bies:membership-required',denied);
         return () => {
             active=false;
-            clearTimeout(expiryTimer);
             poll.close();
             membershipCheck.current=null;
             window.removeEventListener('focus',check);
@@ -437,6 +437,16 @@ const AppContent = () => {
         </>;
     }
     if (loading || (MEMBER_TEST && user && access?.id !== user.id)) return <BootSplash />;
+
+    if (MEMBER_TEST && user && access?.pending && user.communityAccess !== false) return <>
+        <AppLinkListener /><BackButtonListener /><SystemBarsSync />
+        {user.communityAccess === true && <Navbar />}
+        <main className="membership-retry" role="status">
+            <p>{i18n.t('membershipReconnecting')}</p>
+            <button type="button" onClick={() => membershipCheck.current?.()}>{i18n.t('buildyAdmin.retry')}</button>
+        </main>
+        {user.communityAccess === true && <MobileBottomNav />}
+    </>;
 
     if (MEMBER_TEST && !member) return <>
         <AppLinkListener /><BackButtonListener /><SystemBarsSync />

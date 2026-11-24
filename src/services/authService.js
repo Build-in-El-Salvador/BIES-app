@@ -113,7 +113,7 @@ export const authService = {
                     // it comes, is kept for next time, if it's still this member.
                     if (error?.timedOut) {
                         me.then((late) => {
-                            if (late?.id && late.id === authService.getCachedUser()?.id) authService.setCachedUser(late);
+                            if (generation === sessionGeneration() && late?.id === authService.getCachedUser()?.id && late?.id) authService.setCachedUser(late);
                         }, () => {});
                     }
                     throw error;

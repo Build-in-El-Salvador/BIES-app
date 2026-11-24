@@ -15,7 +15,7 @@ async function giftWrap(rumor, to) {
             content:v2.encrypt(JSON.stringify(seal),v2.utils.getConversationKey(key,to))},key);
     } finally { key.fill(0); }
 }
-async function readDirect(row, pubkey) {
+export async function readDirect(row, pubkey) {
     const wrap = row.envelope;
     if (wrap.kind !== 1059 || !verifyEvent(wrap) || wrap.tags[0]?.[1] !== pubkey) throw Error('Invalid envelope');
     const seal = JSON.parse(await nostrSigner.nip44.decrypt(wrap.pubkey,wrap.content));

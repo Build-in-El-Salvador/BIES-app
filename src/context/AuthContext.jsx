@@ -253,6 +253,7 @@ export const AuthProvider = ({ children }) => {
             fetchInitialNotifications();
             registerNativePushIfAllowed();
         };
+        initPushSubscription();
         fetchInitialNotifications();
         window.addEventListener('bies:notifications-changed', fetchInitialNotifications);
         document.addEventListener('visibilitychange', resume);
@@ -261,7 +262,7 @@ export const AuthProvider = ({ children }) => {
             window.removeEventListener('bies:notifications-changed', fetchInitialNotifications);
             document.removeEventListener('visibilitychange', resume);
         };
-    }, [memberId, loading, fetchInitialNotifications]);
+    }, [memberId, loading, fetchInitialNotifications, initPushSubscription]);
 
     const initWebSocket = useCallback((user) => {
         if (!hasCommunityAccess(user)) return null;
@@ -302,12 +303,8 @@ export const AuthProvider = ({ children }) => {
         ws.connect();
         setWsClient(ws);
 
-        // Subscribe silently if permission is granted, or show the enable
-        // banner once per session if permission is still default.
-        initPushSubscription();
-
         return ws;
-    }, [initPushSubscription, fetchInitialNotifications]);
+    }, [fetchInitialNotifications]);
 
     // ─── Auth actions ──────────────────────────────────────────────────────
 
@@ -465,6 +462,10 @@ export const AuthProvider = ({ children }) => {
     const applyAccess = useCallback((id, communityAccess, live) => {
         const isAdmin = live?.isAdmin === true;
         const role = live?.role ?? 'MEMBER';
+        const cached = authService.getCachedUser();
+        if (cached?.id === id && (cached.communityAccess !== communityAccess || cached.isAdmin !== isAdmin || cached.role !== role)) {
+            authService.setCachedUser({ ...cached, communityAccess, isAdmin, role });
+        }
         setUser(current => {
             if (current?.id !== id || (current.communityAccess === communityAccess && current.isAdmin === isAdmin && current.role === role)) return current;
             return { ...current, communityAccess, isAdmin, role };

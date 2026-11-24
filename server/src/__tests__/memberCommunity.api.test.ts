@@ -542,7 +542,11 @@ describe('isolated community', () => {
         expect((await call(direct,alice,body)).data.id).toBe(r.data.id);
         const notices = await prisma.notification.findMany({where:{type:'NEW_MESSAGE'}});
         expect(notices).toHaveLength(1);
-        expect(notices[0]).toMatchObject({userId:bob.id,isRead:false});
+        expect(notices[0]).toMatchObject({userId:bob.id,isRead:false,title:alice.name});
+        const preview = {ids:[r.data.id]};
+        expect((await call('/community/direct/previews',bob,preview)).data.messages).toEqual([{id:r.data.id,content:body.content}]);
+        expect((await call('/community/direct/previews',alice,preview)).data.messages).toEqual([]);
+        expect((await call('/community/direct/previews',carol,preview)).data.messages).toEqual([]);
         expect(JSON.stringify(notices)).not.toContain(body.content);
         const link = '/messages?contact='+alice.id;
         expect(push.mock.calls).toEqual([[bob.id,expect.objectContaining({badge:1,url:link})]]);
@@ -704,7 +708,9 @@ describe('isolated community', () => {
             expect(directory.rooms.filter((r:{categoryId:string})=>r.categoryId==='topics').map((r:{id:string})=>r.id)).toEqual(['farms','business','building-projects']);
             expect((await call(manage+'categories/'+categoryId,alice,{...group,name:'Chapters',revision:0})).status).toBe(200);
             const fields={categoryId,position:1,name:'announcements',topic:'Chapter news',staffOnly:false,readOnly:true};
-            const created=await call(manage+'channels',alice,fields);
+            expect((await call(manage+'channels',alice,{...fields,icon:'unknown'})).status).toBe(400);
+            const created=await call(manage+'channels',alice,{...fields,icon:'camera'});
+            expect(created.data.icon).toBe('camera');
             expect(created.status).toBe(201);
             const room=created.data.id, path='/community/rooms/'+room, edit=manage+'channels/'+room;
             expect((await call('/community/rooms',bob)).data.rooms).toContainEqual(expect.objectContaining({id:room,topic:'Chapter news'}));
@@ -749,6 +755,7 @@ describe('isolated community', () => {
             await call(moderate,alice,{action:'pin'});
             const changed={...fields,staffOnly:true,name:'private-announcements',archived:false,revision:0};
             expect((await call(edit,alice,changed)).status).toBe(200);
+            expect((await prisma.communityChannel.findUniqueOrThrow({where:{id:room}})).icon).toBe('camera');
             expect((await download(bob)).status).toBe(404);
             expect((await download(alice)).status).toBe(200);
             expect((await call('/community/attachments/'+file.id+'/received',alice,{messageId:reply})).status).toBe(404);
@@ -803,6 +810,16 @@ describe('isolated community', () => {
             expect((await call(move,alice,{revision,beforeId:before[1]})).status).toBe(409);
             expect(await prisma.communityChannel.findMany({where:{categoryId:'general'},orderBy:{id:'asc'}})).toEqual(children);
         } finally {grant(alice,bob,carol);}
+    });
+    it('keeps a roster outage distinct from an authoritative membership denial', async () => {
+        vi.stubEnv('SATLANTIS_ROSTER_KEY_FILE', '/fixture/unavailable');
+        try {
+            const response = await call('/community/rooms',guest);
+            expect(response.status).toBe(503);
+            expect(response.data.reason).toBe('membership_unavailable');
+            expect((await call('/community/rooms',alice)).status).toBe(200);
+        } finally { vi.unstubAllEnvs(); }
+        expect((await call('/community/rooms',guest)).status).toBe(403);
     });
     it('checks current grants on an existing session and expires paid grants',async()=>{
         grant(alice,carol);
