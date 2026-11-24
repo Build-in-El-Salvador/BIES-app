@@ -82,7 +82,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   const { order, pins } = useHubLayout(user?.id);
   const personalMenu = isAuthenticated && !chatPreview;
   const menuLinks = ids => menuPages(ids, page => pageEnabled(page, flags, user) && (!page.auth || isAuthenticated))
-    .map(page => ({ to: page.path, label: t(page.labelKey), Icon: page.icon }));
+    .map(page => ({ to: page.path, label: t(page.id === 'hub' ? 'hub.shortTitle' : page.labelKey), Icon: page.icon }));
   const mainMenu = personalMenu
     ? menuLinks(['hub', ...order.filter(id => pins.includes(id))])
     : [...menuLinks(MENU_PAGES), { to: '/about', label: t('nav.about') }];

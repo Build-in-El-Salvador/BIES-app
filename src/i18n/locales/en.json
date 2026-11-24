@@ -1,8 +1,7 @@
 {
   "hub": {
     "title": "Builder’s Hub",
-    "hint": "Hold an app for shortcuts.",
-    "apps": "All apps",
+    "shortTitle": "Hub",
     "view": "App view",
     "grid": "Icon view",
     "list": "List view",
@@ -14,9 +13,6 @@
     "unpin": "Remove from sidebar",
     "pinned": "{{page}} added to sidebar",
     "unpinned": "{{page}} removed from sidebar",
-    "earlier": "Move earlier",
-    "later": "Move later",
-    "moveHint": "Drag an app, or select it and use the arrows.",
     "moved": "{{page}} moved to position {{position}}",
     "descriptions": {
       "community": "Join the conversation in community channels.",

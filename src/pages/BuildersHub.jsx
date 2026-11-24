@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Grip, GripVertical, LayoutGrid, List, PanelBottom, Pin, PinOff } from 'lucide-react';
+import { Check, Grip, LayoutGrid, List, PanelBottom, Pin, PinOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { canPin, moveApp, NAV_PAGES_BY_ID, pageEnabled } from '../config/navPages';
@@ -11,31 +11,31 @@ import useHubLayout from '../hooks/useHubLayout';
 import usePointerDrag from '../hooks/usePointerDrag';
 import useFlipLayout from '../hooks/useFlipLayout';
 import { useChatHold } from '../components/community/useChatHold';
+import EcosystemHero from '../components/EcosystemHero';
+import { EcosystemCardContents, cardTitleKey } from '../components/EcosystemCard';
 import AppGlyph from '../components/AppGlyph';
 import ModerationSheet from '../components/moderation/ModerationSheet';
 import './BuildersHub.css';
 
 function TileContents({ page, pinned, list, editing, descriptionId }) {
     const { t } = useTranslation();
+    if (list) return <EcosystemCardContents page={page} editing={editing} descriptionId={descriptionId} />;
     const name = t(page.labelKey);
     return <>
         <span className="hub-icon"><AppGlyph page={page} />
             {pinned && <span className="hub-pin" aria-hidden="true"><Pin size={9} fill="currentColor" /></span>}
         </span>
-        <span className="hub-copy"><span className={'hub-name' + (name.length > 12 ? ' long-name' : '')}>{name}</span>
-            {list && <span id={descriptionId} className="hub-description">{t('hub.descriptions.' + page.id, {defaultValue: ''})}</span>}
-        </span>
-        {list && (editing ? <GripVertical size={18} aria-hidden="true" /> : <ChevronRight size={17} aria-hidden="true" />)}
+        <span className={'hub-name' + (name.length > 12 ? ' long-name' : '')}>{name}</span>
     </>;
 }
 
-function HubTile({ page, list, pinned, editing, selected, hidden, onSelect, onHold, startDrag, offset, consumeDrag, step }) {
+function HubTile({ page, list, pinned, editing, hidden, onSelect, onHold, startDrag, offset, consumeDrag, step }) {
     const { t } = useTranslation();
     const hold = useChatHold(editing ? null : onHold);
     return <div className="hub-slot" data-slot={page.id}>
-        <button type="button" className={'hub-tile' + (selected ? ' is-selected' : '')}
-            aria-label={t(page.labelKey)} aria-describedby={list ? 'hub-desc-' + page.id : undefined}
-            aria-pressed={editing ? selected : undefined} aria-haspopup={editing ? undefined : 'dialog'}
+        <button type="button" className={'hub-tile ' + (list ? 'home-card' : 'hub-grid-tile')}
+            aria-label={t(list ? cardTitleKey(page) : page.labelKey)} aria-describedby={list ? 'hub-desc-' + page.id : undefined}
+            aria-haspopup={editing ? undefined : 'dialog'}
             data-page-id={page.id} style={{ opacity: hidden ? 0 : undefined, translate: offset }}
             {...hold} {...(editing ? {
                 onPointerDown: e => startDrag(e, page.id, 'hub'),
@@ -46,7 +46,7 @@ function HubTile({ page, list, pinned, editing, selected, hidden, onSelect, onHo
                     }
                 },
             } : {})}
-            onClick={() => { if (!consumeDrag()) onSelect(); }}>
+            onClick={() => { if (!consumeDrag() && !editing) onSelect(); }}>
             <TileContents page={page} descriptionId={'hub-desc-' + page.id} list={list} pinned={pinned} editing={editing} />
         </button>
     </div>;
@@ -61,7 +61,6 @@ export default function BuildersHub() {
     const ids = order.filter(id => pageEnabled(NAV_PAGES_BY_ID[id], flags, user));
     const list = view === 'list';
     const [editing, setEditing] = useState(false);
-    const [selected, setSelected] = useState(null);
     const [menu, setMenu] = useState(null);
     const [hover, setHover] = useState(null);
     const [notice, setNotice] = useState('');
@@ -70,8 +69,7 @@ export default function BuildersHub() {
     const finger = useRef(null);
     const { capture, play } = useFlipLayout([surface]);
     const { dragging, ghostRef, startDrag, consumeDrag } = usePointerDrag({
-        onDragStart(id) {
-            setSelected(id);
+        onDragStart() {
             slots.current = new Map(Array.from(surface.current.children, node => [
                 node.dataset.slot, { x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight },
             ]));
@@ -135,25 +133,20 @@ export default function BuildersHub() {
         const target = ids[ids.indexOf(id) + direction];
         if (!target) return;
         capture();
-        setSelected(id);
         move(id, target);
         setNotice(t('hub.moved', {page: t(NAV_PAGES_BY_ID[id].labelKey), position: ids.indexOf(target) + 1}));
     }
-    function arrange(id) {
+    function arrange() {
         setEditing(true);
-        setSelected(id || ids[0]);
         setMenu(null);
     }
     const showPage = NAV_PAGES_BY_ID[menu];
     const ghost = dragging && NAV_PAGES_BY_ID[dragging.id];
-    return <div className="builders-hub">
-        <header className="hub-hero">
-            <h1>{t('hub.title')}</h1>
-            <p>{t('hub.hint')}</p>
-        </header>
-        <section className="hub-library" aria-labelledby="hub-apps">
+    return <div className="home-page builders-hub">
+        <EcosystemHero />
+        <section className="home-content hub-library" aria-labelledby="hub-apps">
             <div className="hub-toolbar">
-                <h2 id="hub-apps">{t('hub.apps')}</h2>
+                <h2 id="hub-apps">{t('hub.title')}</h2>
                 <div className="hub-views" role="group" aria-label={t('hub.view')}>
                     {[['grid', LayoutGrid], ['list', List]].map(([mode, Icon]) =>
                         <button key={mode} type="button" aria-label={t('hub.' + mode)} aria-pressed={view === mode}
@@ -163,20 +156,15 @@ export default function BuildersHub() {
                     {editing ? <Check size={15} /> : <Grip size={15} />}{t(editing ? 'hub.done' : 'hub.arrange')}
                 </button>
             </div>
-            {editing && <div className="hub-stepper">
-                <span>{t('hub.moveHint')}</span>
-                <button type="button" aria-label={t('hub.earlier')} disabled={ids.indexOf(selected) <= 0} onClick={() => step(selected, -1)}><ArrowLeft size={17} /></button>
-                <button type="button" aria-label={t('hub.later')} disabled={!selected || ids.indexOf(selected) >= ids.length - 1} onClick={() => step(selected, 1)}><ArrowRight size={17} /></button>
-            </div>}
-            <div ref={surface} className={'hub-surface ' + (list ? 'hub-list' : 'hub-grid') + (editing ? ' is-editing' : '') + (dragging ? ' is-dragging' : '')}>
+            <div ref={surface} className={'hub-surface ' + (list ? 'hub-list home-cards' : 'hub-grid') + (editing ? ' is-editing' : '') + (dragging ? ' is-dragging' : '')}>
                 {ids.map(id => <HubTile key={id} page={NAV_PAGES_BY_ID[id]} list={list} editing={editing}
-                    pinned={pins.includes(id)} selected={editing && selected === id} hidden={dragging?.id === id}
+                    pinned={pins.includes(id)} hidden={dragging?.id === id}
                     offset={offsetFor(id)} startDrag={startDrag} consumeDrag={consumeDrag} step={step}
-                    onHold={() => setMenu(id)} onSelect={() => editing ? setSelected(id) : navigate(NAV_PAGES_BY_ID[id].path)} />)}
+                    onHold={() => setMenu(id)} onSelect={() => navigate(NAV_PAGES_BY_ID[id].path)} />)}
             </div>
         </section>
         <div className="hub-sr" aria-live="polite">{notice}</div>
-        {ghost && createPortal(<div ref={ghostRef} aria-hidden="true" className={'hub-ghost hub-tile ' + (list ? 'hub-card-ghost' : '')}
+        {ghost && createPortal(<div ref={ghostRef} aria-hidden="true" className={'hub-ghost hub-tile ' + (list ? 'home-card' : 'hub-grid-tile')}
             style={{width: slots.current.get(ghost.id)?.w}}>
             <TileContents page={ghost} pinned={pins.includes(ghost.id)} list={list} editing />
         </div>, document.body)}
@@ -189,7 +177,7 @@ export default function BuildersHub() {
             }}>{pins.includes(menu) ? <PinOff /> : <Pin />}{t(pins.includes(menu) ? 'hub.unpin' : 'hub.pin')}</button>}
             {CUSTOM_BOTTOM_NAV_ENABLED && <button type="button" onClick={() => navigate('/settings/navbar', {state:{hubPage:menu}})}>
                 <PanelBottom />{t('hub.bottom')}</button>}
-            <button type="button" onClick={() => arrange(menu)}><Grip />{t('hub.rearrange')}</button>
+            <button type="button" onClick={arrange}><Grip />{t('hub.rearrange')}</button>
         </ModerationSheet>}
     </div>;
 }

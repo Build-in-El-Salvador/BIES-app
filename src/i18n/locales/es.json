@@ -1,8 +1,7 @@
 {
   "hub": {
     "title": "Centro del constructor",
-    "hint": "Mantén pulsada una app para ver sus opciones.",
-    "apps": "Todas las apps",
+    "shortTitle": "Hub",
     "view": "Vista de apps",
     "grid": "Vista de iconos",
     "list": "Vista de lista",
@@ -14,9 +13,6 @@
     "unpin": "Quitar del menú lateral",
     "pinned": "{{page}} se añadió al menú lateral",
     "unpinned": "{{page}} se quitó del menú lateral",
-    "earlier": "Mover antes",
-    "later": "Mover después",
-    "moveHint": "Arrastra una app o selecciónala y usa las flechas.",
     "moved": "{{page}} se movió a la posición {{position}}",
     "descriptions": {
       "community": "Conversa en los canales de la comunidad.",
