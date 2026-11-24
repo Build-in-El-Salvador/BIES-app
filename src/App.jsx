@@ -51,7 +51,6 @@ const ProposeForm = lazyPage(() => import('./pages/ProposeForm'));
 const EventDetail = lazyPage(() => import('./pages/EventDetail'));
 const EventForm = lazyPage(() => import('./pages/EventForm'));
 const MyEvents = lazyPage(() => import('./pages/MyEvents'));
-const Team = lazyPage(() => import('./pages/Team'));
 const PublicProfile = lazyPage(() => import('./pages/PublicProfile'));
 const FollowList = lazyPage(() => import('./pages/FollowList'));
 const Profile = lazyPage(() => import('./pages/Profile'));
@@ -566,7 +565,7 @@ const AppContent = () => {
                     <Route path="/media" element={<FeatureRoute flag="media"><ProtectedRoute><Media /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/news" element={<FeatureRoute flag="news"><ProtectedRoute><News /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/news/:slug" element={<FeatureRoute flag="news"><ProtectedRoute><ArticleDetail /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/about" element={<ProtectedRoute><Team /></ProtectedRoute>} />
+                    <Route path="/about" element={<Navigate to="/hub" replace />} />
                     <Route path="/feedback" element={<FeatureRoute flag="feedback"><ProtectedRoute><Feedback /></ProtectedRoute></FeatureRoute>} />
                     {COWORK_ENABLED && (
                         <Route path="/cowork" element={<FeatureRoute flag="cowork"><ProtectedRoute><Cowork /></ProtectedRoute></FeatureRoute>} />

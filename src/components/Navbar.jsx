@@ -71,7 +71,6 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
     ...(BOUNTIES_ENABLED ? [{ label: t('nav.bounties'), path: '/bounties', flag: 'bounties', more: true }] : []),
     { label: t('nav.leaderboard'), path: '/leaderboard', icon: Trophy, flag: 'points', more: true },
     { label: t('nav.news'), path: '/news', flag: 'news', more: true },
-    { label: t('nav.about'), path: '/about', more: true },
   ].filter((link) => !link.flag || featureOn(link.flag));
   const moreLinks = navLinks.filter((link) => link.more);
   const squeezeLinks = navLinks.filter((link) => link.squeeze);
@@ -85,7 +84,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
     .map(page => ({ to: page.path, label: t(page.id === 'hub' ? 'hub.shortTitle' : page.labelKey), Icon: page.icon }));
   const mainMenu = personalMenu
     ? menuLinks(['hub', ...order.filter(id => pins.includes(id))])
-    : [...menuLinks(MENU_PAGES), { to: '/about', label: t('nav.about') }];
+    : menuLinks(MENU_PAGES);
 
   // Derive mobile navbar title from route
   const getPageTitle = () => {
@@ -102,7 +101,6 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
     if (path.startsWith('/news')) return t('pageTitles.news');
     if (path.startsWith('/members') || path.startsWith('/investors') || path.startsWith('/builders')) return t('pageTitles.members');
     if (path.startsWith('/media')) return t('pageTitles.media');
-    if (path.startsWith('/about')) return t('pageTitles.about');
     if (path.startsWith('/cowork')) return t('pageTitles.cowork');
     if (path.startsWith('/wallet')) return t('pageTitles.wallet', 'Wallet');
     if (path.startsWith('/profile')) return t('pageTitles.profile');

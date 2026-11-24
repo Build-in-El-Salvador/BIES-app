@@ -24,7 +24,6 @@ import {
   Briefcase,
   CircleUser,
   LayoutGrid,
-  Info,
   Shield,
 } from 'lucide-react';
 import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST, COWORK_ENABLED, COURSES_ENABLED } from './featureFlags.js';
@@ -67,7 +66,6 @@ export const NAV_PAGES = [
     : []),
   { id: 'leaderboard', path: '/leaderboard', icon: Trophy, labelKey: 'nav.leaderboard', auth: true, flag: 'points' },
   { id: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.title', auth: true },
-  { id: 'about', path: '/about', icon: Info, labelKey: 'nav.about', auth: true },
   { id: 'admin', path: '/admin', icon: Shield, labelKey: 'nav.adminPanel', auth: true, staffOnly: true },
   { id: 'settings', path: '/settings', icon: Settings, labelKey: 'nav.settings', auth: true },
   { id: 'feedback', path: '/feedback', icon: MessageCircle, labelKey: 'customNav.pages.feedback', flag: 'feedback' },

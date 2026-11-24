@@ -36,7 +36,6 @@
       "wallet": "Abre tu billetera y tus entradas para eventos.",
       "bounties": "Encuentra tareas que ofrecen recompensas.",
       "leaderboard": "Consulta las contribuciones y posiciones de los miembros.",
-      "about": "Conoce al equipo de BIES.",
       "admin": "Gestiona miembros, contenido y ajustes de la comunidad.",
       "settings": "Administra tu cuenta y tus preferencias.",
       "feedback": "Comparte una idea o informa de un problema."
@@ -273,7 +272,6 @@
     "events": "Eventos",
     "media": "Medios",
     "news": "Noticias",
-    "about": "Nosotros",
     "leaderboard": "Clasificacion",
     "home": "Inicio",
     "dashboard": "Panel",
@@ -304,7 +302,6 @@
     "news": "Noticias",
     "members": "Miembros",
     "media": "Medios",
-    "about": "Nosotros",
     "dashboard": "Panel",
     "messages": "Mensajes",
     "settings": "Configuración",
@@ -1201,11 +1198,6 @@
     "noArticles": "Aun no hay articulos.",
     "noVideos": "Aun no hay videos.",
     "noResources": "Aun no hay recursos."
-  },
-  "team": {
-    "title": "Acerca de Build in El Salvador",
-    "missionLead": "El Salvador esta en medio de un renacimiento moderno, y Build in El Salvador existe para contar esa historia.",
-    "missionBody": "Destacamos a los emprendedores, inversionistas y visionarios que estan convirtiendo a esta pequena nacion centroamericana en un centro de innovacion, libertad y oportunidad. A traves de entrevistas, articulos y eventos, conectamos los puntos entre Bitcoin, los negocios y las personas audaces que estan redefiniendo lo posible aqui."
   },
   "profile": {
     "editProfile": "Editar Perfil",
