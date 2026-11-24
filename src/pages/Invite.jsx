@@ -99,7 +99,7 @@ const Invite = () => {
 
     const signup = location.state?.privateAccount ? '/login/private' : '/signup';
     if (loading) return null;
-    if (user) return <Navigate to="/home" replace />;
+    if (user) return <Navigate to="/hub" replace />;
     // Sign-up is open and there's no invite to use: the usual way in.
     if (inviteOnly === false && !fromLink && !kept) return <Navigate to={signup} state={location.state} replace />;
 

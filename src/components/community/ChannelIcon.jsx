@@ -41,8 +41,8 @@ const quickPicks = Object.keys(catalog['Quick picks']);
 const details = Object.assign({}, ...Object.values(catalog));
 
 export function channelIconKey(room) {
-    if (Object.hasOwn(icons, room.icon)) return room.icon;
-    if (Object.hasOwn(defaults, room.id)) return defaults[room.id];
+    if (Object.prototype.hasOwnProperty.call(icons, room.icon)) return room.icon;
+    if (Object.prototype.hasOwnProperty.call(defaults, room.id)) return defaults[room.id];
     return room.staffOnly ? 'lock' : 'hash';
 }
 

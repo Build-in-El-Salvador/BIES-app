@@ -6,7 +6,7 @@
 // The server takes any id of this shape (feedback.controller.ts), so a page
 // added here needs nothing there.
 export const FEEDBACK_PAGES = [
-    { id: 'home', paths: ['/home'] },
+    { id: 'hub', paths: ['/hub', '/home'] },
     { id: 'feed', paths: ['/feed'] },
     { id: 'members', paths: ['/members', '/discover', '/builder', '/builders', '/investor', '/investors'] },
     { id: 'profile', paths: ['/profile', '/albums'] },

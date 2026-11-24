@@ -1,3 +1,4 @@
+import { afterSignInPath } from '../utils/appPaths';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -65,9 +66,7 @@ const Login = ({ nostr = false }) => {
 
     // Back to the page that asked for sign-in (a shared post), or Home.
     const from = location.state?.from;
-    const afterSignIn = from?.pathname && !from.pathname.startsWith('/login')
-        ? `${from.pathname}${from.search || ''}`
-        : '/home';
+    const afterSignIn = afterSignInPath(from);
     const openNostr = () => navigate('/login/nostr', { state: { fromEmail: true, from } });
     // Back through history when the email screen is behind this one, so the
     // device's own back button agrees; arriving by a link replaces instead.

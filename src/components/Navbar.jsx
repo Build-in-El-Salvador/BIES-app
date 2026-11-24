@@ -81,7 +81,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   const { order, pins } = useHubLayout(user?.id);
   const personalMenu = isAuthenticated && !chatPreview;
   const menuLinks = ids => menuPages(ids, page => pageEnabled(page, flags, user) && (!page.auth || isAuthenticated))
-    .map(page => ({ to: page.path, label: t(page.id === 'hub' ? 'hub.shortTitle' : page.labelKey), Icon: page.icon }));
+    .map(page => ({ to: page.path, label: t(page.labelKey), Icon: page.icon }));
   const mainMenu = personalMenu
     ? menuLinks(['hub', ...order.filter(id => pins.includes(id))])
     : menuLinks(MENU_PAGES);
@@ -121,7 +121,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
 
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <Link to={guestActions ? "/events" : isAuthenticated ? "/home" : "/"} className="logo">
+          <Link to={guestActions ? "/events" : isAuthenticated ? "/hub" : "/"} className="logo">
             <img src={logoHorizontalWhite} alt="Build in El Salvador" className="logo-desktop" style={{ height: '40px' }} />
             <img src={logoIconDark} alt="BIES" className="logo-mobile-pwa" style={{ height: '36px', display: 'none' }} />
           </Link>

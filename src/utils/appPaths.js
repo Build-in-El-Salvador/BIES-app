@@ -42,6 +42,20 @@ export const NOTIFICATIONS_PATH = '/notifications';
 /** An in-app path ("/feed?post=…"), not another site's address or "//host". */
 export const isAppPath = (path) => typeof path === 'string' && /^\/(?![/\\])/.test(path);
 
+// Login and account creation may resume a shared page, including an event
+// registration. Every other successful sign-in goes through the member gate.
+export function afterSignInPath(from) {
+    const path = from?.pathname;
+    if (!isAppPath(path) || path.startsWith('/login')) return '/hub';
+    const destination = (path === '/home' ? '/hub' : path) + (from.search || '') + (from.hash || '');
+    try {
+        const origin = 'https://bies.invalid';
+        const url = new URL(destination, origin);
+        if (url.origin !== origin || !isAppPath(url.pathname) || url.pathname.startsWith('/login')) return '/hub';
+        return url.pathname + url.search + url.hash;
+    } catch { return '/hub'; }
+}
+
 /**
  * Whether the page at this path is in this copy of the app.
  * @param {string} path - "/bounties/abc", with any query or hash

@@ -407,7 +407,7 @@ export const AuthProvider = ({ children }) => {
     const completeExternalLogin = (user) => {
         setUser(user);
         initWebSocket(user);
-        return '/home';
+        return '/hub';
     };
 
     /**

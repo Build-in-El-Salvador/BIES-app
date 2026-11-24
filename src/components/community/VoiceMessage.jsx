@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, Pause, Play } from 'lucide-react';
 import { describeVoice } from '../../services/privateAttachment';
 import Avatar from './ChatAvatar';
-import { useChatHold } from './useChatHold';
+import { useLongPressMenu } from '../../hooks/useLongPressMenu';
 
 const speeds = [1, 1.5, 2];
 const emptyWaveform = '4'.repeat(32);
@@ -15,7 +15,7 @@ function formatDuration(seconds) {
 
 export default function VoiceMessage({ meta, name, avatar, file, url, loading, load, onMenu, onError }) {
     const audioRef = useRef(null);
-    const hold = useChatHold(onMenu);
+    const hold = useLongPressMenu(onMenu);
     const [playing, setPlaying] = useState(false);
     const [speed, setSpeed] = useState(1);
     const [elapsed, setElapsed] = useState(0);

@@ -16,7 +16,7 @@ import ManageChannels from './ManageChannels';
 import { PinnedMessages, ModerateMessage } from './ChannelMessages';
 import { hideLaunchScreen } from '../../utils/launchScreen';
 import { previewImage } from '../../services/privateAttachment';
-import { useChatHold } from './useChatHold';
+import { useLongPressMenu } from '../../hooks/useLongPressMenu';
 import '../../pilots/chat/chat.css';
 
 const channelGroups = [
@@ -28,7 +28,7 @@ const byTime = (a, b) => a.time - b.time || a.id.localeCompare(b.id);
 const timeOf = (time) => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 function ChannelButton({ onSettings, onClick, children, ...props }) {
-    const hold = useChatHold(onSettings);
+    const hold = useLongPressMenu(onSettings);
     return <button {...props} {...hold} type="button" onClick={onClick}
         aria-keyshortcuts={onSettings ? 'Shift+F10' : undefined}>{children}</button>;
 }

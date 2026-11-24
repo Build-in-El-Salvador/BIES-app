@@ -3,7 +3,7 @@ import { createTestUser } from './helpers/testUser.js';
 
 const API = 'http://localhost:3001/api';
 const STORAGE_KEY = 'bies_bottom_nav';
-const DEFAULT_TABS = ['home', 'feed', 'members', 'farms', 'trusted'];
+const DEFAULT_TABS = ['hub', 'trusted', 'farms', 'opportunities', 'feed'];
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -63,7 +63,7 @@ async function openCustomizer(page, request) {
 }
 
 async function storedTabs(page) {
-    return page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
+    return page.evaluate((key) => JSON.parse(localStorage.getItem(key)).filter(id => id !== 'v2'), STORAGE_KEY);
 }
 
 test.describe('Customizable bottom navbar', () => {
@@ -76,14 +76,14 @@ test.describe('Customizable bottom navbar', () => {
         await pointerDrag(page, '[data-testid="grid-icon-news"]', '[data-testid="nav-dock"]');
 
         await expect(page.getByTestId('dock-icon-news')).toBeVisible();
-        // Rightmost default tab (Businesses) was evicted back to the grid.
-        await expect(page.getByTestId('grid-icon-trusted')).toBeVisible();
-        await expect(page.getByTestId('dock-icon-trusted')).toHaveCount(0);
+        // Rightmost default tab (Feed) was evicted back to the grid.
+        await expect(page.getByTestId('grid-icon-feed')).toBeVisible();
+        await expect(page.getByTestId('dock-icon-feed')).toHaveCount(0);
 
         const stored = await storedTabs(page);
         expect(stored).toHaveLength(5);
         expect(stored).toContain('news');
-        expect(stored).not.toContain('trusted');
+        expect(stored).not.toContain('feed');
     });
 
     test('drag a dock icon out to the grid removes it', async ({ page, request }) => {
@@ -124,7 +124,7 @@ test.describe('Customizable bottom navbar', () => {
 
         await page.goto('/feed');
         await expect(page.getByTestId('bottom-nav-news')).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('bottom-nav-trusted')).toHaveCount(0);
+        await expect(page.getByTestId('bottom-nav-feed')).toHaveCount(0);
     });
 
     test('customization persists across reload', async ({ page, request }) => {

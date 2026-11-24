@@ -33,13 +33,13 @@ import { lazyPage } from './utils/lazyPage';
 import { rememberPage } from './utils/lastPage';
 import { Loader2 } from 'lucide-react';
 
-// Pages. Home and signing in come with the app; every other page is
+// Pages. Hub and signing in come with the app; every other page is
 // fetched the first time it's opened (utils/lazyPage.js), so the app starts
 // with about a third of the code. The bottom-bar pages are fetched in the
-// background once Home is up (PRELOAD below).
+// background once Hub is up (PRELOAD below).
 import Landing from './pages/Landing';
 const Feed = lazyPage(() => import('./pages/Feed'));
-import Home from './pages/Home';
+import BuildersHub from './pages/BuildersHub';
 const Discover = lazyPage(() => import('./pages/Discover'));
 const Members = lazyPage(() => import('./pages/Members'));
 const Builders = lazyPage(() => import('./pages/Builders'));
@@ -74,7 +74,6 @@ const NostrKeys = lazyPage(() => import('./pages/settings/NostrKeys'));
 const NostrSettings = lazyPage(() => import('./pages/settings/NostrSettings'));
 const PrivacySettings = lazyPage(() => import('./pages/settings/PrivacySettings'));
 const AlbumPage = lazyPage(() => import('./pages/AlbumPage'));
-const BuildersHub = lazyPage(() => import('./pages/BuildersHub'));
 const CustomizeNavbar = lazyPage(() => import('./pages/CustomizeNavbar'));
 const Cowork = lazyPage(() => import('./pages/Cowork'));
 const Wallet = lazyPage(() => import('./pages/Wallet'));
@@ -197,7 +196,7 @@ const MemberOrPreview = ({ section, children }) => {
 const PublicRoute = ({ children }) => {
     const { user, loading } = useAuth();
     if (loading) return null;
-    if (user) return <Navigate to="/home" replace />;
+    if (user) return <Navigate to="/hub" replace />;
     return children;
 };
 
@@ -208,7 +207,7 @@ const AdminRoute = ({ children }) => {
 
     if (loading) return <div className="p-10 text-center">Loading...</div>;
     if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
-    if (!isStaff) return <Navigate to="/home" replace />;
+    if (!isStaff) return <Navigate to="/hub" replace />;
 
     return children;
 };
@@ -370,18 +369,14 @@ const AppContent = () => {
         };
     }, [user?.id, applyAccess]);
     const member = !MEMBER_TEST || (user && access?.id === user.id && access.member);
-    const prefsLoaded = useRef(null); // id of the user whose server prefs were applied this session
 
     // Restore user preferences from backend on login. Keyed to the user id so
     // switching accounts without a full reload restores the right user's prefs.
     useEffect(() => {
-        if (!user || !member) {
-            prefsLoaded.current = null;
-            return;
-        }
-        if (prefsLoaded.current === user.id) return;
-        prefsLoaded.current = user.id;
+        if (!user?.id || !member) return;
+        let active = true;
         preferencesApi.get().then(prefs => {
+            if (!active) return;
             if (prefs.theme) setTheme(prefs.theme);
             if (prefs.language) i18n.changeLanguage(prefs.language);
             if (prefs.projectsView) { localStorage.setItem('bies_projects_view', prefs.projectsView); setDefaultView(prefs.projectsView); }
@@ -390,6 +385,7 @@ const AppContent = () => {
             if (prefs.mediaView) localStorage.setItem('bies_media_view', prefs.mediaView);
             if (Array.isArray(prefs.bottomNavTabs)) applyServerTabs(prefs.bottomNavTabs);
         }).catch(() => {});
+        return () => { active = false; };
     }, [user?.id, member]);
 
     // Back returns to the same place on the page, a list included; any other
@@ -401,7 +397,7 @@ const AppContent = () => {
     useEffect(() => { rememberPage(location.pathname); }, [location.pathname]);
 
     // The phone app's launch screen (the BIES logo) goes once it's known who's
-    // signed in and their first page has drawn: Home, or signing in, with
+    // signed in and their first page has drawn: Hub, or signing in, with
     // nothing in between. "/" only sends them on, so it waits for that page.
     useEffect(() => {
         if (loading || (location.pathname === '/' && !access?.pending)) return undefined;
@@ -479,11 +475,9 @@ const AppContent = () => {
                     (location.pathname === '/wallet' ? <AttendeeWallet key={user.id}/> : ['/community','/messages'].includes(location.pathname) ? <MemberChat/> : <Routes>{calendarRoutes(true)}</Routes>) :
                 <Routes>
                     {/* Public Routes */}
-                    <Route path="/" element={user ? <Navigate to="/home" replace /> : <SignedOutStart />} />
+                    <Route path="/" element={user ? <Navigate to="/hub" replace /> : <SignedOutStart />} />
                     <Route path="/hub" element={<ProtectedRoute><BuildersHub /></ProtectedRoute>} />
-                    <Route path="/home" element={
-                        <ProtectedRoute><Home /></ProtectedRoute>
-                    } />
+                    <Route path="/home" element={<Navigate to="/hub" replace />} />
                     <Route path="/feed" element={
                         <ProtectedRoute><Feed /></ProtectedRoute>
                     } />
@@ -647,7 +641,7 @@ const AppContent = () => {
                     <Route path="/project/:id" element={<ProjectMoved />} />
 
                     {/* Old link: the name-and-photo step now opens over the app (ProfileGate). */}
-                    <Route path="/profile-setup" element={<Navigate to="/home" replace />} />
+                    <Route path="/profile-setup" element={<Navigate to="/hub" replace />} />
                     <Route path="/profile" element={
                         <ProtectedRoute>
                             <Profile />

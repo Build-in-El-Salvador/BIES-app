@@ -50,7 +50,7 @@ const AlbumPage = () => {
             <div className="alb-missing">
                 <GalleryVerticalEnd size={36} />
                 <p>{t('albums.unavailable')}</p>
-                <Link to="/home" className="mod-link">{t('albums.goHome')}</Link>
+                <Link to="/hub" className="mod-link">{t('albums.goHome')}</Link>
             </div>
         );
     }

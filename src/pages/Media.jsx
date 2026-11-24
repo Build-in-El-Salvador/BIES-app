@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Loader2, LayoutGrid, List, Grid3X3, Columns, Check, BookCheck, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLongPressMenu } from '../hooks/useLongPressMenu';
 import { mediaApi, newsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -47,7 +48,6 @@ const Media = () => {
     const [syncError, setSyncError] = useState('');
     const hasChanges = pendingSelections.size > 0;
     const viewRef = useRef(null);
-    const longPressTimer = useRef(null);
     const contextMenuRef = useRef(null);
     // Per-item queue of in-flight toggle syncs — coalesces rapid toggles so
     // out-of-order responses can't flip an item back to a stale value.
@@ -234,34 +234,16 @@ const Media = () => {
         setContextMenu(null);
     }, [readIds, applyLocal, syncToggle]);
 
-    // Long-press handlers for touch + mouse
-    const openContextMenu = useCallback((e, id, type) => {
-        const rect = e.currentTarget.getBoundingClientRect();
-        const x = e.clientX || rect.left + rect.width / 2;
+    const hold = useLongPressMenu(selectMode ? null : ({target, x, y}) => {
+        const rect = target.getBoundingClientRect();
         setContextMenu({
-            id, type,
-            x: Math.max(10, Math.min(x, window.innerWidth - 200)),
-            y: Math.min((e.clientY || rect.top) + 4, window.innerHeight - 60),
+            id: target.dataset.mediaId,
+            type: target.dataset.mediaType,
+            x: Math.max(10, Math.min(x ?? rect.left + rect.width / 2, window.innerWidth - 200)),
+            y: Math.min((y ?? rect.top) + 4, window.innerHeight - 60),
         });
-    }, []);
+    });
 
-    const handlePointerDown = useCallback((e, id, type) => {
-        const target = e.currentTarget;
-        longPressTimer.current = setTimeout(() => {
-            openContextMenu({ currentTarget: target, clientX: e.clientX, clientY: e.clientY, preventDefault: () => {} }, id, type);
-        }, 500);
-    }, [openContextMenu]);
-
-    const handlePointerUp = useCallback(() => {
-        clearTimeout(longPressTimer.current);
-    }, []);
-
-    // Clean up long-press timer on unmount
-    useEffect(() => {
-        return () => clearTimeout(longPressTimer.current);
-    }, []);
-
-    // Close dropdowns on outside click
     useEffect(() => {
         const handler = (e) => {
             if (viewMenuOpen && viewRef.current && !viewRef.current.contains(e.target)) {
@@ -329,20 +311,15 @@ const Media = () => {
     }, [selectMode, savingSelections, watchedIds, readIds, applyLocal, toggleSelectItem]);
 
     // Props to spread on any media item in select mode vs normal mode
-    const itemProps = useCallback((id, type) => {
+    const itemProps = (id, type) => {
         if (selectMode) {
             return {
                 onClick: (e) => handleItemClick(e, id, type),
                 style: { cursor: 'pointer' },
             };
         }
-        return {
-            onPointerDown: (e) => handlePointerDown(e, id, type),
-            onPointerUp: handlePointerUp,
-            onPointerLeave: handlePointerUp,
-            onContextMenu: (e) => { e.preventDefault(); openContextMenu(e, id, type); },
-        };
-    }, [selectMode, handleItemClick, handlePointerDown, handlePointerUp, openContextMenu]);
+        return { ...hold, 'data-media-id': id, 'data-media-type': type };
+    };
 
     // Matches .watched-check position & size: bottom:4, right:4, 20x20
     const SelectBox = ({ checked }) => {

@@ -1,7 +1,6 @@
 // Single source of truth for navigable pages — shared by the customizable
 // mobile bottom navbar (MobileBottomNav / CustomizeNavbar) and the Cowork feature.
 import {
-  Home,
   MessageSquare,
   Lightbulb,
   Calendar,
@@ -34,7 +33,7 @@ import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST,
 // The stored preference keeps the id, so re-enabling the feature restores
 // the user's tab untouched.
 export const NAV_PAGES = [
-  { id: 'home', path: '/home', icon: Home, labelKey: 'mobileNav.homePage', auth: true },
+  { id: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.shortTitle', auth: true },
   { id: 'feed', path: '/feed', icon: MessageSquare, labelKey: 'mobileNav.home' },
   // Opportunities: investments, businesses for sale, jobs, partnerships, programs.
   { id: 'opportunities', path: '/opportunities', icon: Lightbulb, labelKey: 'mobileNav.opportunities', auth: true, flag: 'projects' },
@@ -65,7 +64,6 @@ export const NAV_PAGES = [
     ? [{ id: 'bounties', path: '/bounties', icon: Target, labelKey: 'nav.bounties', auth: true, flag: 'bounties' }]
     : []),
   { id: 'leaderboard', path: '/leaderboard', icon: Trophy, labelKey: 'nav.leaderboard', auth: true, flag: 'points' },
-  { id: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.title', auth: true },
   { id: 'admin', path: '/admin', icon: Shield, labelKey: 'nav.adminPanel', auth: true, staffOnly: true },
   { id: 'settings', path: '/settings', icon: Settings, labelKey: 'nav.settings', auth: true },
   { id: 'feedback', path: '/feedback', icon: MessageCircle, labelKey: 'customNav.pages.feedback', flag: 'feedback' },
@@ -75,7 +73,7 @@ export const NAV_PAGES_BY_ID = Object.fromEntries(NAV_PAGES.map((p) => [p.id, p]
 
 // Legacy public navigation used by signed-out and pilot previews.
 export const MENU_PAGES = [
-  'profile', 'home', 'feed', 'members', 'trusted', 'farms', 'talent', 'opportunities', 'marketplace',
+  'profile', 'hub', 'feed', 'members', 'trusted', 'farms', 'talent', 'opportunities', 'marketplace',
   'events', 'media', 'courses', 'news', 'community', 'messages', 'notifications', 'cowork', 'wallet', 'bounties',
   'leaderboard', 'dashboard',
 ];
@@ -118,8 +116,8 @@ export function menuPages(ids, isOn) {
 // A new member's bar (Mike, 2026-10-19); members change theirs in Settings.
 // Profile is in the side menu, not the default bar; members can add it.
 export const DEFAULT_BOTTOM_NAV = CHAT_PILOT_ENABLED || MEMBER_TEST
-  ? ['home', 'community', 'messages', 'events']
-  : ['home', 'trusted', 'farms', 'opportunities', 'feed'];
+  ? ['hub', 'community', 'messages', 'events']
+  : ['hub', 'trusted', 'farms', 'opportunities', 'feed'];
 
 // What fills a slot a switched-off page leaves (Opportunities, before its
 // switch is on): the default bar's pages, then these.
@@ -132,7 +130,7 @@ const PREVIOUS_DEFAULT = ['feed', 'members', 'farms', 'trusted', 'profile'];
 export const SAVED_MARK = 'v2';
 
 // Tabs that became another page: Discover (projects and members) is Opportunities.
-const RENAMED = { discover: 'opportunities' };
+const RENAMED = { home: 'hub', discover: 'opportunities' };
 
 export const MAX_TABS = 5;
 export const MIN_TABS = 1;
@@ -148,8 +146,9 @@ export function sanitizeTabs(ids) {
   const seen = new Set();
   const result = [];
   for (const saved of ids) {
-    const id = RENAMED[saved] || saved;
-    if (NAV_PAGES_BY_ID[id] && !seen.has(id)) {
+    if (typeof saved !== 'string') continue;
+    const id = Object.prototype.hasOwnProperty.call(RENAMED, saved) ? RENAMED[saved] : saved;
+    if (Object.prototype.hasOwnProperty.call(NAV_PAGES_BY_ID, id) && !seen.has(id)) {
       seen.add(id);
       result.push(id);
     }

@@ -140,7 +140,7 @@ const Signup = () => {
                     }
                 }
 
-                navigate('/home');
+                navigate('/hub');
             } else {
                 setError(result.error || t('signup.own.errorRegister'));
             }
@@ -182,7 +182,7 @@ const Signup = () => {
                         )}
                         <h2 className="text-2xl font-bold mb-2">{t('emailSignIn.joinHeading')}</h2>
                         <p className="text-gray-500 mb-6">{t('emailSignIn.joinSubtext')}</p>
-                        <EmailSignIn onSuccess={() => navigate('/home')} />
+                        <EmailSignIn onSuccess={() => navigate('/hub')} />
                         <div className="signup-divider"><span>{t('common.or')}</span></div>
                         <button type="button" className="btn-outline w-full py-3 rounded-full mb-4" onClick={() => navigate('/login/private')}>{t('privateAccount.continue')}</button>
                         <p className="text-gray-500 text-sm mb-4">{t('emailSignIn.ownKeyIntro')}</p>

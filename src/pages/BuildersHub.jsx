@@ -10,7 +10,7 @@ import { CUSTOM_BOTTOM_NAV_ENABLED } from '../config/featureFlags';
 import useHubLayout from '../hooks/useHubLayout';
 import usePointerDrag from '../hooks/usePointerDrag';
 import useFlipLayout from '../hooks/useFlipLayout';
-import { useChatHold } from '../components/community/useChatHold';
+import { useLongPressMenu } from '../hooks/useLongPressMenu';
 import EcosystemHero from '../components/EcosystemHero';
 import { EcosystemCardContents, cardTitleKey } from '../components/EcosystemCard';
 import AppGlyph from '../components/AppGlyph';
@@ -31,7 +31,7 @@ function TileContents({ page, pinned, list, editing, descriptionId }) {
 
 function HubTile({ page, list, pinned, editing, hidden, onSelect, onHold, startDrag, offset, consumeDrag, step }) {
     const { t } = useTranslation();
-    const hold = useChatHold(editing ? null : onHold);
+    const hold = useLongPressMenu(editing ? null : onHold);
     return <div className="hub-slot" data-slot={page.id}>
         <button type="button" className={'hub-tile ' + (list ? 'home-card' : 'hub-grid-tile')}
             aria-label={t(list ? cardTitleKey(page) : page.labelKey)} aria-describedby={list ? 'hub-desc-' + page.id : undefined}

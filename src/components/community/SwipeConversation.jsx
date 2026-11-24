@@ -1,32 +1,25 @@
 import { MoreHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useLongPressMenu } from '../../hooks/useLongPressMenu';
 
 const width = 136;
 
 export default function SwipeConversation({name, side, onReveal, onMenu, onOpen, actions, active, children}) {
     const press = useRef(null);
-    const hold = useRef(null);
+    const hold = useLongPressMenu(() => { cancel(); onMenu(); });
     const suppressClick = useRef(false);
     const [offset, setOffset] = useState(null);
     const resting = side * width;
     const x = offset ?? resting;
     function cancel() {
-        clearTimeout(hold.current);
         press.current = null;
         setOffset(null);
-    }
-    useEffect(() => () => clearTimeout(hold.current), []);
-    function menu() {
-        cancel();
-        suppressClick.current = true;
-        onMenu();
     }
     function down(event) {
         if (!event.isPrimary || event.button !== 0) return;
         cancel();
         suppressClick.current = false;
         press.current = {x:event.clientX, y:event.clientY, origin:resting, drag:false};
-        hold.current = setTimeout(menu, 500);
     }
     function move(event) {
         const p = press.current;
@@ -34,7 +27,6 @@ export default function SwipeConversation({name, side, onReveal, onMenu, onOpen,
         const dx = event.clientX - p.x, dy = event.clientY - p.y;
         if (!p.drag) {
             if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
-            clearTimeout(hold.current);
             if (Math.abs(dy) >= Math.abs(dx)) { suppressClick.current=true; cancel(); return; }
             p.drag = true;
             suppressClick.current = true;
@@ -59,11 +51,13 @@ export default function SwipeConversation({name, side, onReveal, onMenu, onOpen,
         <button type="button" className="dm-contact" aria-current={active || undefined}
             aria-keyshortcuts="Shift+F10 ArrowLeft ArrowRight" aria-label={name}
             style={{transform:`translateX(${x}px)`, transition:offset === null ? undefined : 'none'}}
-            onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel}
-            onPointerLeave={()=>{if (!press.current?.drag) cancel();}} onBlur={cancel}
-            onContextMenu={e=>{e.preventDefault();menu();}}
+            {...hold}
+            onPointerDown={e=>{down(e);hold.onPointerDown(e);}}
+            onPointerMove={e=>{hold.onPointerMove(e);move(e);}}
+            onPointerUp={e=>{hold.onPointerUp(e);up(e);}} onPointerCancel={e=>{hold.onPointerCancel(e);cancel();}}
+            onPointerLeave={e=>{hold.onPointerLeave(e);if (!press.current?.drag) cancel();}} onBlur={e=>{hold.onBlur(e);cancel();}}
             onKeyDown={e=>{
-                if (e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')) {e.preventDefault();menu();}
+                hold.onKeyDown(e);
                 if (e.key==='ArrowRight' || e.key==='ArrowLeft') {e.preventDefault();onReveal(e.key==='ArrowRight'?1:-1);}
                 if (e.key==='Escape') onReveal(0);
             }}

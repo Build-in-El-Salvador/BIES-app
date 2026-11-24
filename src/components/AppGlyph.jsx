@@ -79,11 +79,6 @@ const artwork = {
         <circle cx="33" cy="16" r="6" fill={ORANGE} /><path d="M25 36v-3a8.5 8.5 0 0 1 17 0v3z" fill={ORANGE} />
         <circle cx="18" cy="14" r="7" /><path d="M4 39v-3a14 14 0 0 1 28 0v3z" />
     </>,
-    home: <>
-        <path d="M8 22 24 9l16 13v17a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2z" />
-        <path d="m5 22 19-16 19 16" fill="none" stroke={ORANGE} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M20 41V29h8v12" fill="var(--color-surface)" />
-    </>,
     feed: <>
         <rect x="6" y="7" width="35" height="26" rx="8" /><path d="m11 29-1 12 13-10" />
         <path d="M14 16h18m-18 7h12" stroke="var(--color-surface)" strokeWidth="3" strokeLinecap="round" />

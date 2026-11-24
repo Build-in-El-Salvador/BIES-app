@@ -1,3 +1,4 @@
+import { afterSignInPath } from '../utils/appPaths';
 import { useRef, useState } from 'react';
 import { generateSecretKey, nip19 } from 'nostr-tools';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
@@ -7,7 +8,6 @@ import BackButton from '../components/BackButton';
 import { useInviteOnly } from '../hooks/useInviteOnly';
 import { inviteStorage, rememberedInvite } from '../utils/inviteCode';
 import { savedKeyAvailable, getSavedKey, saveKey } from '../services/savedKey';
-import { MEMBER_TEST } from '../config/featureFlags';
 import './settings/AccountFlows.css';
 
 export default function PrivateAccount() {
@@ -25,8 +25,7 @@ export default function PrivateAccount() {
     const [busy, setBusy] = useState(false);
     const pending = useRef(false);
     const from = state?.from;
-    const destination = from?.pathname?.startsWith('/') && !from.pathname.startsWith('/login')
-        ? from.pathname + (from.search || '') : MEMBER_TEST ? '/events' : '/home';
+    const destination = afterSignInPath(from);
     if (user) return <Navigate to={destination} replace />;
 
     const invite = () => navigate('/invite', { state: { privateAccount: true, from } });
