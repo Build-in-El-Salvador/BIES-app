@@ -17,6 +17,7 @@ const config: CapacitorConfig = {
     appId: 'com.bies.app',
     appName: 'BIES',
     webDir: 'dist',
+    ...(process.env.VITE_MEMBER_TEST === '1' ? { server: { hostname: 'member-test.localhost' } } : {}),
     ios: {
         // The app already uses viewport-fit=cover + env(safe-area-inset-*) CSS
         // throughout, so the WebView should extend edge-to-edge and let CSS
@@ -31,6 +32,9 @@ const config: CapacitorConfig = {
         // while the app starts: until it knows who's signed in and has drawn
         // its first page, Home or signing in (App.jsx hides it). index.html
         // hides it too on a boot error, at the Reload prompt, and after 15 s.
+        ...(process.env.VITE_MEMBER_TEST === '1' ? {
+            PushNotifications: { presentationOptions: ['banner', 'list', 'sound', 'badge'] },
+        } : {}),
         SplashScreen: {
             launchAutoHide: false,
         },

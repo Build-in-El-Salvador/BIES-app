@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CalendarPlus } from 'lucide-react';
 import { eventsApi } from '../../services/api';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
+import { MEMBER_TEST } from '../../config/featureFlags';
 import EventRow from '../events/EventRow';
 
 /**
@@ -15,7 +16,7 @@ export default function ListingEvents({ listing, titleStyle }) {
     const { t, i18n } = useTranslation();
     const { flags } = useFeatureFlags();
     const [events, setEvents] = useState([]);
-    const on = !!flags?.events;
+    const on = !MEMBER_TEST && !!flags?.events;
 
     useEffect(() => {
         if (!on) return undefined;

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Bell, Heart, MessageCircle, UserPlus, Eye, Mail, Zap, CalendarDays, Rocket } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { useFeature } from '../../context/FeatureFlagsContext';
 import { settingsApi, notificationsApi } from '../../services/api';
 import { nativePushPermission, enableNativePush, openNativeAppSettings, registerNativePushIfAllowed, PERMISSION_EVENT } from '../../services/pushService';
 import { requestNotificationPermission, subscribeToPush, getPushSubscriptionState } from '../../utils/notificationManager';
 import { isNativePlatform, getPlatform } from '../../utils/platform';
-import { ANDROID_PUSH_ENABLED } from '../../config/featureFlags';
+import { ANDROID_PUSH_ENABLED, MEMBER_TEST } from '../../config/featureFlags';
 import { SettingsPage, SettingsGroup, SettingsRow, Switch } from '../../components/settings/SettingsUI';
 
 /**
@@ -44,6 +45,7 @@ async function enableWebPush() {
  */
 const NotificationSettings = () => {
     const { t } = useTranslation();
+    const { user } = useAuth();
     const native = isNativePlatform();
     const flags = {
         messages: useFeature('messages'),
@@ -112,7 +114,7 @@ const NotificationSettings = () => {
         { key: 'notifyComments', Icon: MessageCircle, label: t('notificationSettings.comments'), desc: t('notificationSettings.commentsDesc') },
         { key: 'notifyFollows', Icon: UserPlus, label: t('notificationSettings.follows') },
         { key: 'notifyProfileViews', Icon: Eye, label: t('notificationSettings.profileViews'), desc: t('notificationSettings.profileViewsDesc') },
-        flags.messages && { key: 'notifyMessages', Icon: Mail, label: t('notificationSettings.messages') },
+        (MEMBER_TEST || flags.messages) && { key: 'notifyMessages', Icon: Mail, label: t('notificationSettings.messages'), desc: MEMBER_TEST ? t('notificationSettings.messagesDesc') : undefined },
         flags.zaps && { key: 'notifyZaps', Icon: Zap, label: t('notificationSettings.zaps') },
         flags.events && { key: 'notifyEvents', Icon: CalendarDays, label: t('notificationSettings.events'), desc: t('notificationSettings.eventsDesc') },
         // Opportunities: pitch deck requests and answers, on projects. Not in
@@ -170,6 +172,7 @@ const NotificationSettings = () => {
             </SettingsGroup>}
             {error && <p className="set-error" role="alert">{error}</p>}
 
+            {MEMBER_TEST && user?.communityAccess && <SettingsGroup><SettingsRow icon={MessageCircle} label={t('communityAlerts.title')} to="/settings/community-notifications" /></SettingsGroup>}
             {settings && (
                 <SettingsGroup title={t('notificationSettings.notifyMe')} footer={t('notificationSettings.footer')}>
                     {kinds.map(({ key, also, Icon, label, desc }) => (

@@ -21,7 +21,7 @@ const sameOrder = (a, b) => a.length === b.length && a.every((v, i) => v === b[i
  * movement (reorder, insert, evict, grid reflow, ghost → slot landing) is
  * animated by one generalized FLIP pass (useFlipLayout).
  */
-const CustomizeNavbar = () => {
+const CustomizeNavbar = ({ backTo = '/settings' }) => {
     const { t } = useTranslation();
     const { tabs, updateTabs, resetTabs, isCustomized, saveError } = useBottomNav();
 
@@ -178,7 +178,7 @@ const CustomizeNavbar = () => {
         // Laid out as the other Settings pages (SettingsUI): the same title and back button.
         <div className="set-page customize-page">
             <div className="set-head back-head">
-                <BackButton to="/settings" />
+                <BackButton to={backTo} />
                 <h1 className="set-title">{t('customNav.title')}</h1>
             </div>
             <p className="subtitle">{t('customNav.subtitle')}</p>

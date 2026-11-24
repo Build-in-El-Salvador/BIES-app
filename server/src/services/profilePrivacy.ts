@@ -19,6 +19,7 @@ export const PRIVACY_CHOICES = {
     links: ['MEMBERS', 'ONLY_ME'],
     details: ['MEMBERS', 'ONLY_ME'],
     network: ['MEMBERS', 'ONLY_ME'],
+    emailLookup: ['MEMBERS', 'ONLY_ME'],
 } as const;
 
 export type PrivacyKey = keyof typeof PRIVACY_CHOICES;
@@ -30,6 +31,7 @@ export const PRIVACY_DEFAULTS: Privacy = {
     links: 'MEMBERS',
     details: 'MEMBERS',
     network: 'MEMBERS',
+    emailLookup: 'MEMBERS',
 };
 
 /** The stored JSON as settings: unknown or invalid values take the default. */

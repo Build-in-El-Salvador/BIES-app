@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import { readFileSync } from 'fs'
 import { createHash } from 'crypto'
+import { fileURLToPath } from 'node:url'
 
 const { version } = JSON.parse(readFileSync('./version.json', 'utf8'))
 
@@ -10,6 +11,7 @@ const { version } = JSON.parse(readFileSync('./version.json', 'utf8'))
 // traffic to the backend (3001) and Nostr relay (7777) so the browser only
 // ever talks to Vite's origin.
 const proxy = {
+    '/bies-public-calendar': { target: 'https://buildinelsalvador.com', changeOrigin: true, rewrite: () => '/api/events', configure(proxyServer) { proxyServer.on('proxyReq', req => { req.removeHeader('cookie'); req.removeHeader('authorization'); }); } },
     '/api': {
         target: process.env.VITE_API_TARGET || 'http://localhost:3001',
         changeOrigin: true,
@@ -88,16 +90,18 @@ function contentSecurityPolicy() {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
     base: '/',
     define: {
+        ...(mode === 'chat-pilot' ? { __ARMADA_BUILD_CONFIG__: '{}' } : {}),
         __APP_VERSION__: JSON.stringify(version),
         __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     },
     resolve: {
         // Ensure Vite resolves shared dependencies (@scure/base etc.)
         // to a single copy when used by both nostr-tools and @sovit.xyz/keytr.
-        dedupe: ['@scure/base'],
+        dedupe: mode === 'chat-pilot' ? ['@scure/base', '@capacitor/core', 'vite-plugin-node-polyfills'] : ['@scure/base'],
+        ...(mode === 'chat-pilot' ? { alias: { '@': fileURLToPath(new URL('../armada-upstream/src/', import.meta.url)).replace(/\/$/, '') } } : {}),
     },
     plugins: [
         contentSecurityPolicy(),
@@ -112,7 +116,7 @@ export default defineConfig({
     ],
     build: {
         // Transpile down to older Safari so the app boots on pre-iOS-16 iPhones.
-        target: ['es2019', 'safari13'],
+        target: mode === 'chat-pilot' ? 'es2022' : ['es2019', 'safari13'],
     },
     server: {
         host: true,
@@ -124,4 +128,4 @@ export default defineConfig({
         host: true,
         proxy,
     },
-})
+}))

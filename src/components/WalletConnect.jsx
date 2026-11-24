@@ -14,6 +14,7 @@ import {
     Wallet, Unplug, Zap, RefreshCw, CheckCircle, AlertCircle,
     ClipboardPaste, ExternalLink, Loader2, ShieldCheck,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useWallet } from '../hooks/useWallet';
 import { COINOS_ENABLED } from '../config/featureFlags';
 
@@ -45,7 +46,10 @@ const WALLET_GUIDES = [
     },
 ];
 
-const WalletConnect = () => {
+const WalletConnect = ({ nwcOnly = false }) => {
+    const { i18n } = useTranslation();
+    const es = i18n.language?.startsWith('es');
+    const GuidePanel = nwcOnly ? 'details' : 'div';
     const {
         connected, walletType, balance, loading, error,
         connect, connectCoinos, disconnect, refreshBalance,
@@ -154,14 +158,14 @@ const WalletConnect = () => {
                 </div>
             ) : (
                 <div className="wallet-setup">
-                    <div className="wallet-mode-tabs">
+                    {!nwcOnly && <div className="wallet-mode-tabs">
                         <button
                             className={`wallet-tab ${mode === 'nwc' ? 'active' : ''}`}
                             onClick={() => { setMode('nwc'); setLocalError(null); }}
                         >
                             <Wallet size={14} /> NWC
                         </button>
-                        {COINOS_ENABLED && (
+                        {!nwcOnly && COINOS_ENABLED && (
                             <button
                                 className={`wallet-tab ${mode === 'coinos' ? 'active' : ''}`}
                                 onClick={() => { setMode('coinos'); setLocalError(null); }}
@@ -169,14 +173,15 @@ const WalletConnect = () => {
                                 <Zap size={14} /> Coinos
                             </button>
                         )}
-                    </div>
+                    </div>}
 
                     {mode === 'nwc' ? (
                         <>
-                            <p className="wallet-instructions">
+                            <GuidePanel className={nwcOnly ? 'wallet-guide-panel' : undefined}>
+                            {nwcOnly ? <summary>{es ? 'Dónde encontrar mi enlace' : 'Where to find my connection link'}</summary> : <p className="wallet-instructions">
                                 Connect your Lightning wallet using Nostr Wallet Connect (NWC).
                                 Pick your wallet below to see where to find your connection string.
-                            </p>
+                            </p>}
 
                             <div className="wallet-picker">
                                 {WALLET_GUIDES.map(guide => (
@@ -205,10 +210,13 @@ const WalletConnect = () => {
                                 </div>
                             )}
 
-                            <div className="wallet-input-row">
+                            </GuidePanel>
+                            <div className={nwcOnly ? 'wallet-input-row wallet-link-entry' : 'wallet-input-row'}>
                                 <input
                                     type="password"
                                     className="wallet-input"
+                                    aria-label={es ? 'Enlace de conexión' : 'Wallet connection link'}
+                                    autoCapitalize="none" autoCorrect="off" spellCheck={false}
                                     placeholder="nostr+walletconnect://..."
                                     value={uri}
                                     onChange={(e) => setUri(e.target.value)}
@@ -222,14 +230,14 @@ const WalletConnect = () => {
                                     title="Paste from clipboard"
                                 >
                                     <ClipboardPaste size={16} />
-                                    Paste
+                                    {es ? 'Pegar' : 'Paste'}
                                 </button>
                                 <button
                                     className="btn btn-primary btn-sm"
                                     onClick={handleConnectNwc}
-                                    disabled={loading}
+                                    disabled={loading || (nwcOnly && !uri.trim())}
                                 >
-                                    {loading ? 'Connecting...' : 'Connect'}
+                                    {loading ? (es ? 'Conectando…' : 'Connecting…') : (es ? 'Conectar' : 'Connect')}
                                 </button>
                             </div>
 
@@ -242,8 +250,7 @@ const WalletConnect = () => {
 
                             <p className="wallet-budget-note">
                                 <ShieldCheck size={14} />
-                                Tip: create a budget-limited NWC connection in your wallet, so this
-                                app can only spend the amount you allow.
+                                {es ? 'Puedes establecer un límite de gasto para esta conexión en tu billetera.' : 'You can set a spending limit for this connection in your wallet.'}
                             </p>
                         </>
                     ) : (
@@ -466,6 +473,13 @@ const WalletConnect = () => {
                     gap: 0.3rem;
                     white-space: nowrap;
                 }
+
+                .wallet-guide-panel { margin: 0 0 16px; }
+                .wallet-guide-panel summary { cursor: pointer; color: var(--color-primary); font-size: .9rem; font-weight: 650; padding: 8px 0; }
+                .wallet-guide-panel .wallet-picker { margin-top: 6px; }
+                .wallet-input-row.wallet-link-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
+                .wallet-link-entry input { width: 100%; min-height: 46px; font-size: 16px; }
+                .wallet-link-entry button:last-child { grid-column: 1 / -1; min-height: 44px; border-radius: var(--radius-full); }
 
                 .wallet-progress {
                     display: flex;

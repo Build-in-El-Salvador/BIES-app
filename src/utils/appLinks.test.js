@@ -24,3 +24,12 @@ test('missing or broken input is ignored', () => {
     assert.equal(appPathFromUrl('not a url', ORIGIN), null);
     assert.equal(appPathFromUrl(`${ORIGIN}/farms/abc`, ''), null);
 });
+
+test('private community links open only the selected channel in the member build', () => {
+    const url='bies-community://channel/building-projects';
+    assert.equal(appPathFromUrl(url,ORIGIN,true),'/community?channel=building-projects');
+    assert.equal(appPathFromUrl(url,ORIGIN),null);
+    for (const wrong of ['bies-community://channel/','bies-community://other/admin','bies-community://channel/a/b','bies-community://channel/a?x=1']) {
+        assert.equal(appPathFromUrl(wrong,ORIGIN,true),null);
+    }
+});

@@ -1,14 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { authService } from '../services/authService';
-import { BiesWebSocket, notificationsApi } from '../services/api';
+import { BiesWebSocket, communityApi, notificationsApi } from '../services/api';
 import { notifyIncomingMessage, subscribeToPush, unsubscribeFromPush } from '../utils/notificationManager';
 import { isNativePlatform } from '../utils/platform';
-import { initNativePush, nativePushToken, forgetNativePushToken } from '../services/pushService';
+import { initNativePush, nativePushToken, forgetNativePushToken, setNativeBadge, registerNativePushIfAllowed } from '../services/pushService';
 import { nostrSigner } from '../services/nostrSigner';
 import { toSignerError, signerErrorKey, MAX_SIGNER_MESSAGE } from '../services/signerError';
 import i18n from '../i18n';
 import { keytrService } from '../services/keytrService';
-import { PASSKEY_ENABLED } from '../config/featureFlags';
+import { PASSKEY_ENABLED, MEMBER_TEST, hasCommunityAccess } from '../config/featureFlags';
 import PasskeyMigratePrompt from '../components/PasskeyMigratePrompt';
 import PushPermissionPrompt from '../components/PushPermissionPrompt';
 import TermsGate from '../components/moderation/TermsGate';
@@ -46,7 +46,18 @@ export const AuthProvider = ({ children }) => {
     // Deleting the account needs neither the terms nor a name: that page
     // holds the two sheets back while it's open (DeleteAccount.jsx).
     const [gatesHeld, holdGates] = useState(false);
-    const profilePending = !termsPending && needsProfile(user);
+    const profilePending = !MEMBER_TEST && hasCommunityAccess(user) && !termsPending && needsProfile(user);
+    const [preview, setPreview] = useState(null);
+    const previewKey = MEMBER_TEST && hasCommunityAccess(user) && !termsPending && needsProfile(user) ? user.nostrPubkey : null;
+    useEffect(() => {
+        if (!previewKey) return undefined;
+        let cancelled = false;
+        communityApi.read('profile').then(({ profile }) => {
+            if (!cancelled) setPreview({ key: previewKey, profile });
+        }).catch(() => {});
+        return () => { cancelled = true; };
+    }, [previewKey]);
+    const previewProfile = preview && preview.key === previewKey ? preview.profile : null;
     useEffect(() => {
         // A request refused for want of the current terms (api.js).
         const onTermsRequired = (e) => setUser((prev) => (prev
@@ -145,6 +156,8 @@ export const AuthProvider = ({ children }) => {
                 if (!isNativePlatform()) unsubscribeFromPush().catch(() => { });
             }
             setUser(null);
+            setNotifications([]);
+            setUnreadCount(0);
             setShowPushPrompt(false);
             setWsClient((prev) => { prev?.disconnect(); return null; });
         };
@@ -182,6 +195,7 @@ export const AuthProvider = ({ children }) => {
         // (Capacitor PushNotifications) path instead and skip the entire
         // web-push / PushPermissionPrompt flow below.
         if (isNativePlatform()) { initNativePush(); return; }
+        if (MEMBER_TEST) return;
 
         if (!('Notification' in window) || !('PushManager' in window)) return;
 
@@ -210,14 +224,56 @@ export const AuthProvider = ({ children }) => {
 
     // ─── WebSocket setup ───────────────────────────────────────────────────
 
+    const notificationRequest = useRef(0);
+    const fetchInitialNotifications = useCallback(async () => {
+        const owner = userRef.current?.id;
+        const request = ++notificationRequest.current;
+        try {
+            const result = await notificationsApi.list({ limit: 50 });
+            if (request !== notificationRequest.current || userRef.current?.id !== owner) return;
+            const list = result?.data || result;
+            if (Array.isArray(list)) {
+                const count = result.unreadCount ?? list.filter(n => !n.isRead).length;
+                setNotifications(list);
+                setUnreadCount(count);
+                setNativeBadge(count);
+            }
+        } catch { /* Keep the last confirmed count while offline. */ }
+    }, []);
+
+    const memberId = hasCommunityAccess(user) ? user.id : null;
+    useEffect(() => {
+        if (loading) return;
+        if (!memberId) {
+            setNativeBadge(0);
+            return;
+        }
+        const resume = () => {
+            if (document.visibilityState !== 'visible') return;
+            fetchInitialNotifications();
+            registerNativePushIfAllowed();
+        };
+        fetchInitialNotifications();
+        window.addEventListener('bies:notifications-changed', fetchInitialNotifications);
+        document.addEventListener('visibilitychange', resume);
+        return () => {
+            notificationRequest.current++;
+            window.removeEventListener('bies:notifications-changed', fetchInitialNotifications);
+            document.removeEventListener('visibilitychange', resume);
+        };
+    }, [memberId, loading, fetchInitialNotifications]);
+
     const initWebSocket = useCallback((user) => {
+        if (!hasCommunityAccess(user)) return null;
         let connectedBefore = false;
         const ws = new BiesWebSocket(
             // onMessage
             (msg) => {
+                if (msg.type === 'audio_call') window.dispatchEvent(new Event('bies:call-changed'));
                 if (msg.type === 'notification') {
                     setNotifications((prev) => [msg.notification, ...prev]);
-                    setUnreadCount((c) => c + 1);
+                    fetchInitialNotifications();
+                    if (msg.notification.type === 'NEW_MESSAGE') window.dispatchEvent(new Event('bies:direct-message'));
                 }
                 // Play sound + browser notification for incoming DMs (app-wide)
                 if (msg.type === 'new_message' && msg.message) {
@@ -251,7 +307,7 @@ export const AuthProvider = ({ children }) => {
         initPushSubscription();
 
         return ws;
-    }, [initPushSubscription]);
+    }, [initPushSubscription, fetchInitialNotifications]);
 
     // ─── Auth actions ──────────────────────────────────────────────────────
 
@@ -310,9 +366,9 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
-    const loginWithNsec = async (nsec) => {
+    const loginWithNsec = async (nsec, options) => {
         try {
-            const user = await authService.loginWithNsec(nsec);
+            const user = await authService.loginWithNsec(nsec, options);
             setUser(user);
             initWebSocket(user);
             return { success: true, user };
@@ -406,31 +462,26 @@ export const AuthProvider = ({ children }) => {
         return result;
     };
 
+    const applyAccess = useCallback((id, communityAccess, live) => {
+        const isAdmin = live?.isAdmin === true;
+        const role = live?.role ?? 'MEMBER';
+        setUser(current => {
+            if (current?.id !== id || (current.communityAccess === communityAccess && current.isAdmin === isAdmin && current.role === role)) return current;
+            return { ...current, communityAccess, isAdmin, role };
+        });
+    }, []);
+
     const refreshUser = async () => {
         const updated = await authService.restoreSession();
         if (updated) setUser(updated);
         return updated;
     };
 
-    const fetchInitialNotifications = async () => {
-        try {
-            // As many as the server gives (50): the bell shows only some kinds
-            // (NostrNotifications.jsx inBell), so 20 newer ones of other kinds
-            // would push a hand-over request or a new report out of it.
-            const result = await notificationsApi.list({ limit: 50 });
-            const list = result?.data || result || [];
-            if (Array.isArray(list)) {
-                setNotifications(list);
-                setUnreadCount(list.filter(n => !n.isRead).length);
-            }
-        } catch { /* ignore on failure */ }
-    };
-
     const clearNotificationCount = () => setUnreadCount(0);
 
     return (
         <AuthContext.Provider value={{
-            user,
+            user, previewProfile,
             loading,
             wsClient,
             notifications,
@@ -449,7 +500,7 @@ export const AuthProvider = ({ children }) => {
             signUpWithInvite,
             logout,
             updateRole,
-            refreshUser,
+            refreshUser, applyAccess,
             whenTermsAccepted,
             holdGates,
             isAuthenticated: !!user,

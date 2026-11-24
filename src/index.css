@@ -890,3 +890,28 @@ html.keyboard-open body::after { display: none !important; }
 [data-theme="dark"] .rsvp-btn:not(.going) {
   box-shadow: 0 0 0 1px rgba(100, 149, 237, 0.35) !important;
 }
+
+/* Horizontal back gestures stop at the current app section. */
+html { overscroll-behavior-x: none; }
+
+.swipe-route-preview { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; background: var(--color-gray-50); }
+.swipe-chat-stack { position: relative; isolation: isolate; overflow: hidden; }
+.swipe-chat-stack > .swipe-parent-pane { position: absolute; inset: 0; z-index: 1; display: flex !important; }
+.swipe-front, .swipe-beneath { translate: var(--swipe-x, 0px) 0; will-change: translate; }
+.swipe-front { z-index: 2; box-shadow: -3px 0 16px rgb(0 0 0 / .13); }
+.swipe-chat-stack > .swipe-front { position: relative; }
+.app-content.swipe-front-page { position: relative; z-index: 2; background: var(--color-gray-50); }
+.swipe-settling { transition: translate var(--swipe-ms) cubic-bezier(.2,.74,.2,1); pointer-events: none; }
+
+.membership-retry {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--color-gray-200);
+  border-radius: .75rem;
+  background: var(--color-surface, white);
+}
+.membership-retry p { flex: 1; margin: 0; }
+.membership-retry button { min-height: 44px; color: var(--color-primary); }

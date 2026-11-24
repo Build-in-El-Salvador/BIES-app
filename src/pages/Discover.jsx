@@ -140,7 +140,7 @@ const Discover = () => {
   // from the first frame.
   const pageSize = membersPageSize(memberViewType);
   const network = membersWithNetwork(memberViewType);
-  const listKey = membersKey(pageSize, searchQuery, sort, network);
+  const listKey = searchQuery.includes('@') ? null : membersKey(pageSize, searchQuery, sort, network);
   const firstSeen = () => cachedList(listKey);
   const [builders, setBuilders] = useState(() => firstSeen()?.builders || []);
   // Loading until the first answer: a spinner, never a moment of "No members found".
@@ -178,7 +178,7 @@ const Discover = () => {
       const hasMore = morePages(answers[answers.length - 1], upTo);
       setBuilders((prev) => {
         const next = pageToLoad === 1 ? list : joinPages([prev, list]);
-        rememberList(listKey, { builders: next, page: upTo, hasMore, at: Date.now() });
+        if (listKey) rememberList(listKey, { builders: next, page: upTo, hasMore, at: Date.now() });
         return next;
       });
       setBuildersPage(upTo);
@@ -198,6 +198,8 @@ const Discover = () => {
   // in search waits (300 ms after the last key); opening the page doesn't.
   const lastSearch = useRef(searchQuery);
   useEffect(() => {
+    // A pending search must not replace a newer query, even when the newer list is cached.
+    ++buildersRequest.current;
     const typing = searchQuery !== lastSearch.current;
     lastSearch.current = searchQuery;
     const seen = cachedList(listKey);
@@ -247,6 +249,8 @@ const Discover = () => {
             <input
               type="text"
               placeholder={t('discover.searchMembers')}
+              aria-label={t('discover.searchMembers')}
+              autoCapitalize="none" autoCorrect="off" spellCheck={false}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="search-input"

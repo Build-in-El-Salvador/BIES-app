@@ -1,3 +1,5 @@
+.account-deletion-screen { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.private-account-form { display: grid; gap: 0.75rem; }
 /* Delete account and Take your key: one column of steps, light and plain. */
 .acct-page { max-width: 36rem; margin: 0 auto; padding: var(--page-top, 1.5rem) 1rem 3rem; }
 /* The back button and title, as on the other Settings pages (SettingsUI). */

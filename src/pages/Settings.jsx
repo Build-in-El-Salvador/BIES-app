@@ -2,10 +2,11 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    Bell, Moon, Globe, Smartphone, Users, Play, CalendarDays, Mail, AtSign, Key, Lock, Trash2, LogOut,
+    Bell, MessageCircle, Moon, Globe, Smartphone, Users, Play, CalendarDays, Mail, AtSign, Key, Lock, Trash2, LogOut,
     Wallet, FileText, Shield, LifeBuoy, User, ChevronRight, MonitorSmartphone,
 } from 'lucide-react';
 import WalletConnect from '../components/WalletConnect';
+import MembershipCheck, { isRosterOwner } from '../components/MembershipCheck';
 import { SettingsPage, SettingsGroup, SettingsRow, SettingsSelect } from '../components/settings/SettingsUI';
 import { useTheme } from '../context/ThemeContext';
 import { useViewPreference } from '../context/ViewContext';
@@ -13,7 +14,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUserMode } from '../context/UserModeContext';
 import { useFeature } from '../context/FeatureFlagsContext';
 import { authApi, preferencesApi } from '../services/api';
-import { CUSTOM_BOTTOM_NAV_ENABLED } from '../config/featureFlags';
+import { CUSTOM_BOTTOM_NAV_ENABLED, MEMBER_TEST } from '../config/featureFlags';
 import { legalPage, SUPPORT_EMAIL } from '../config/legal';
 import { getAssetUrl } from '../utils/assets';
 import { isPlaceholderName } from '../utils/profileComplete';
@@ -32,7 +33,7 @@ import NostrIcon from '../components/NostrIcon';
 const Settings = () => {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
-    const { user, logout } = useAuth();
+    const { user, logout, isStaff } = useAuth();
     const { clearMode } = useUserMode();
     const { theme, setTheme } = useTheme();
     const { defaultView, setDefaultView } = useViewPreference();
@@ -131,15 +132,19 @@ const Settings = () => {
                 </Link>
             </SettingsGroup>
 
+            {MEMBER_TEST && isRosterOwner(user) && <SettingsGroup><MembershipCheck user={user} es={i18n.language.startsWith('es')} organizer /></SettingsGroup>}
             <SettingsGroup title={t('account.sectionTitle')}>
+                {MEMBER_TEST && <SettingsRow icon={Shield} label={i18n.language.startsWith('es') ? 'Membresía de BIES' : 'BIES membership'} to="/settings/membership" />}
+                {isStaff && <SettingsRow icon={Shield} label={t('nav.adminPanel')} to="/admin" />}
                 <SettingsRow icon={AtSign} label={t('settings.email')} value={user?.email || t('settings.noEmail')} />
+                <SettingsRow icon={Trash2} label={t('account.deleteLabel')} to="/settings/delete-account" danger testId="settings-delete-account" />
                 {user?.nostrPubkey && <SettingsRow icon={NostrIcon} label={t('nostrSettings.title')} desc={t(isNativePlatform() ? 'nostrSettings.rowDescApp' : 'nostrSettings.rowDesc')} to="/settings/nostr" testId="settings-nostr" />}
                 <SettingsRow icon={Lock} label={t('settings.privacy')} to="/settings/privacy" testId="settings-privacy" />
-                <SettingsRow icon={Trash2} label={t('account.deleteLabel')} to="/settings/delete-account" danger testId="settings-delete-account" />
             </SettingsGroup>
 
             <SettingsGroup title={t('settings.app')}>
                 <SettingsRow icon={Bell} label={t('settings.notifications')} to="/settings/notifications" testId="settings-notifications" />
+                {MEMBER_TEST && user?.communityAccess && <SettingsRow icon={MessageCircle} label={t('communityAlerts.title')} to="/settings/community-notifications" />}
                 <SettingsRow icon={Moon} label={t('settings.appearance')}>
                     <SettingsSelect
                         label={t('settings.appearance')}
@@ -175,7 +180,9 @@ const Settings = () => {
                 ))}
             </SettingsGroup>
 
-            {zapsOn && (
+            {MEMBER_TEST ? <SettingsGroup title={t('settings.lightningWallet')}>
+                <SettingsRow icon={Wallet} label={i18n.language.startsWith('es') ? 'Ajustes de billetera' : 'Wallet settings'} to="/settings/wallet" />
+            </SettingsGroup> : zapsOn && (
                 <SettingsGroup title={t('settings.lightningWallet')}>
                     <SettingsRow icon={Wallet} label={t('settings.openWalletLabel', 'BIES Wallet')} to="/wallet" testId="settings-open-wallet" />
                     <div className="set-pad"><WalletConnect /></div>

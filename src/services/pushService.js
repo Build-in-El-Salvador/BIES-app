@@ -85,7 +85,9 @@ export async function initNativePush() {
                 const value = token?.value;
                 if (!value) return;
                 rememberToken(value);
-                notificationsApi.deviceTokenRegister(value, getPlatform()).catch(() => {});
+                notificationsApi.deviceTokenRegister(value, getPlatform()).catch(error => {
+                    console.warn('[Push] Could not register this device with BIES:', error?.status);
+                });
             });
 
             push.addListener('registrationError', (err) => {
@@ -95,7 +97,12 @@ export async function initNativePush() {
             // Tapping a delivered notification opens its page (getNotificationUrl
             // on the server) in the app, through its router: no reload, and the
             // signed-in app stays as it was. Anything else isn't followed.
+            push.addListener('pushNotificationReceived', notification => {
+                window.dispatchEvent(new Event('bies:notifications-changed'));
+                if (notification?.data?.type === 'NEW_MESSAGE') window.dispatchEvent(new Event('bies:direct-message'));
+            });
             push.addListener('pushNotificationActionPerformed', (action) => {
+                if (action?.actionId === 'dismiss') return;
                 const path = tappedLinkPath(action?.notification?.data?.url);
                 if (!path) return;
                 tappedPath = path;
@@ -187,4 +194,10 @@ export async function enableNativePush() {
  */
 export function openNativeAppSettings() {
     window.location.href = 'app-settings:';
+}
+
+/** Reconcile the iPhone icon with the server's unread count, including zero. */
+export function setNativeBadge(count) {
+    if (getPlatform() !== 'ios' || !Number.isSafeInteger(count) || count < 0) return;
+    window.Capacitor?.Plugins?.AppBadge?.setCount({ count }).catch(() => {});
 }

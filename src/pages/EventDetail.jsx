@@ -58,7 +58,7 @@ const plain = (html) => (html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' 
 /** Save it to a calendar: an .ics file on the web, Google Calendar in the phone app. */
 function addToCalendar(event) {
     const end = event.endDate || new Date(new Date(event.startDate).getTime() + 2 * 3600_000).toISOString();
-    const url = publicUrl(`/events/${event.id}`);
+    const url = event.source === 'satlantis' ? event.ticketUrl : publicUrl(`/events/${event.id}`);
     if (isNativePlatform()) {
         const q = new URLSearchParams({
             action: 'TEMPLATE', text: event.title, dates: `${icsDate(event.startDate)}/${icsDate(end)}`,
@@ -93,6 +93,7 @@ const EventDetail = () => {
     const lightbox = useLightbox();
     const preview = location.state?.preview?.id === id ? location.state.preview : null;
     const [event, setEvent] = useState(preview);
+    const [loadError, setLoadError] = useState(false);
     const [missing, setMissing] = useState(false);
     const [going, setGoing] = useState(null); // after a tap; null: as loaded
     const [busy, setBusy] = useState(false);
@@ -114,11 +115,13 @@ const EventDetail = () => {
 
     const load = useCallback(async () => {
         try {
+            setLoadError(false);
             const full = await eventsApi.get(id);
             setEvent(full);
             setMissing(false);
         } catch (err) {
             if (err?.status === 404 || err?.status === 403) setMissing(true);
+            else setLoadError(true);
         }
     }, [id]);
     useEffect(() => { load(); }, [load]);
@@ -148,6 +151,11 @@ const EventDetail = () => {
             </div>
         );
     }
+    if (!event && loadError) return <div className="container" role="status">
+        <BackButton fallback="/events" label={t('events.detail.back')} />
+        <p>{t('events.page.loadError')}</p>
+        <button className="btn btn-primary" onClick={load}>{t('events.page.retry')}</button>
+    </div>;
     if (!event) {
         return <div className="container" style={{ padding: '4rem 1rem', textAlign: 'center' }}><Loader2 size={28} style={{ animation: 'spin 1s linear infinite' }} /></div>;
     }
@@ -217,7 +225,7 @@ const EventDetail = () => {
         }
     };
     const share = async () => {
-        const url = publicUrl(`/events/${event.id}`);
+        const url = event.source === 'satlantis' ? event.ticketUrl : publicUrl(`/events/${event.id}`);
         try {
             if (navigator.share) { await navigator.share({ title: event.title, url }); return; }
             await navigator.clipboard.writeText(url);

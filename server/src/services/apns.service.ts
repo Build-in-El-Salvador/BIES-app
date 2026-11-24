@@ -113,7 +113,7 @@ interface ApnsResult {
  * Send a single notification to one device token. Never rejects — resolves
  * with { ok, stale } so the caller can prune dead tokens.
  */
-function sendOne(deviceToken: string, jsonBody: string, providerToken: string): Promise<ApnsResult> {
+function sendOne(deviceToken: string, jsonBody: string, providerToken: string, voip = false): Promise<ApnsResult> {
     return new Promise((resolve) => {
         let s: http2.ClientHttp2Session;
         try {
@@ -128,8 +128,9 @@ function sendOne(deviceToken: string, jsonBody: string, providerToken: string): 
             ':method': 'POST',
             ':path': `/3/device/${deviceToken}`,
             authorization: `bearer ${providerToken}`,
-            'apns-topic': config.apns.bundleId,
-            'apns-push-type': 'alert',
+            'apns-topic': config.apns.bundleId + (voip ? '.voip' : ''),
+            'apns-push-type': voip ? 'voip' : 'alert',
+            ...(voip ? { 'apns-expiration': '0' } : {}),
             'apns-priority': '10',
             'content-type': 'application/json',
             'content-length': Buffer.byteLength(jsonBody),
@@ -174,12 +175,12 @@ function sendOne(deviceToken: string, jsonBody: string, providerToken: string): 
  * Automatically prunes stale tokens (HTTP 410 / Unregistered).
  * Returns the number of successful pushes.
  */
-export async function sendApnsToUser(userId: string, payload: {
+export async function sendApnsToUser(userId: string, payload: { badge: number } & ({
     title: string;
     body: string;
     url?: string;
     data?: Record<string, unknown>;
-}): Promise<number> {
+} | { title?: never; body?: never; url?: never; data?: never })): Promise<number> {
     if (!isApnsEnabled()) return 0;
 
     // Respect user's push notification preference (mirrors webpush.service).
@@ -198,7 +199,7 @@ export async function sendApnsToUser(userId: string, payload: {
 
     const { title, body, url, data } = payload;
     const jsonBody = JSON.stringify({
-        aps: { alert: { title, body }, sound: 'default' },
+        aps: { badge: payload.badge, ...(title ? { alert: { title, body }, sound: 'default' } : {}) },
         ...(url ? { url } : {}),
         ...(data || {}),
     });
@@ -228,4 +229,16 @@ export async function sendApnsToUser(userId: string, payload: {
     }
 
     return sent;
+}
+
+export async function notifyIncomingCall(userId:string, callId:string) {
+    if (!isApnsEnabled()) return;
+    const now=new Date();
+    const prefs=await prisma.userSettings.findUnique({where:{userId},select:{pushNotifications:true,notifyMessages:true}});
+    if (prefs && (!prefs.pushNotifications || !prefs.notifyMessages)) return;
+    const registrations=await prisma.voipRegistration.findMany({where:{session:{userId,revokedAt:null,expiresAt:{gt:now},maxExpiresAt:{gt:now}}}});
+    await Promise.allSettled(registrations.map(async registration=>{
+        const result=await sendOne(registration.token,JSON.stringify({aps:{},callId}),buildProviderToken(),true);
+        if (result.stale) await prisma.voipRegistration.deleteMany({where:registration});
+    }));
 }

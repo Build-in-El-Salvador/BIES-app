@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle, AlertTriangle, CheckCircle, HelpCircle, Loader2 } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import { useAuth } from '../../context/AuthContext';
+import { MEMBER_TEST, hasCommunityAccess } from '../../config/featureFlags';
 import { accountApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
 import { endSession, getAccessToken } from '../../services/session';
@@ -53,6 +54,7 @@ const DeleteAccount = () => {
         return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
+    const returnPage = MEMBER_TEST && !hasCommunityAccess(user) ? '/events' : '/settings';
     const hosted = !!user?.hostedKey;
 
     const fail = (err) => {
@@ -125,6 +127,8 @@ const DeleteAccount = () => {
             setStep('done');
             // Signed out here too: forget the session and this device's secrets.
             endSession({ force: true });
+            import('../../services/deviceAttachments').then(({eraseAccountAttachments}) =>
+                eraseAccountAttachments(user?.nostrPubkey)).catch(() => console.warn('Could not erase local attachment storage.'));
         } catch (err) {
             if (!getAccessToken()) {
                 // The session is gone, but no answer came: the account may or
@@ -170,7 +174,7 @@ const DeleteAccount = () => {
     return (
         <div className="acct-page">
             <div className="back-head acct-head">
-                {!deleting && <BackButton to="/settings" label={t('account.backToSettings')} />}
+                {!deleting && <BackButton to={returnPage} label={t('common.back')} />}
                 <h1 className="acct-title">{t('account.delete.title')}</h1>
             </div>
 
@@ -204,7 +208,7 @@ const DeleteAccount = () => {
                         {busy && <Loader2 size={18} className="acct-spin" />}
                         {busy && hosted ? t('account.code.sending') : t('account.delete.continue')}
                     </button>
-                    <Link to="/settings" className="acct-link">{t('account.delete.cancel')}</Link>
+                    <Link to={returnPage} className="acct-link">{t('account.delete.cancel')}</Link>
                 </div>
             )}
 
@@ -238,7 +242,7 @@ const DeleteAccount = () => {
                             ? t('account.delete.deleting')
                             : method === 'email' ? t('account.delete.confirmButton') : t('account.delete.signButton')}
                     </button>
-                    {!deleting && <Link to="/settings" className="acct-link">{t('account.delete.cancel')}</Link>}
+                    {!deleting && <Link to={returnPage} className="acct-link">{t('account.delete.cancel')}</Link>}
                 </div>
             )}
         </div>

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { nip19 } from 'nostr-tools';
 import { QRCodeSVG } from 'qrcode.react';
-import { AtSign, BadgeCheck, CheckCircle, Copy, Globe, Key, Loader2, QrCode, User, X } from 'lucide-react';
+import { AtSign, BadgeCheck, CheckCircle, Copy, Globe, Key, Loader2, QrCode, ScanLine, User, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { profilesApi, settingsApi, signerApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
 import { nostrService } from '../../services/nostrService';
 import { followUpPublicProfile, publishPublicProfile } from '../../services/publicNostrProfile';
+import RemoteLoginSheet from '../../components/RemoteLoginSheet';
 import { isNativePlatform } from '../../utils/platform';
 import { SettingsPage, SettingsGroup, SettingsRow, Switch } from '../../components/settings/SettingsUI';
 
@@ -51,6 +52,8 @@ const NostrSettings = () => {
     const [state, setState] = useState(null);
     const [loadError, setLoadError] = useState('');
     const [copied, setCopied] = useState(false);
+    const [scanning, setScanning] = useState(false);
+    const closeScan = useCallback(() => setScanning(false), []);
     const [showQr, setShowQr] = useState(false);
 
     const load = useCallback(() => {
@@ -101,8 +104,12 @@ const NostrSettings = () => {
                         {copied && <p className="ns-ok" role="status">{t('nostrSettings.copied')}</p>}
                         {showQr && <div className="ns-qr"><QRCodeSVG value={`nostr:${npub}`} size={184} /></div>}
                     </div>
+                    <SettingsRow icon={ScanLine} label={t('remoteLogin.scan')} desc={t('remoteLogin.row')}
+                        onClick={() => setScanning(true)} testId="nostr-scan-login"/>
                     <SettingsRow icon={Key} label={t('nostrSettings.yourKey')} desc={keyWhere} to="/settings/nostr/key" testId="nostr-your-key" />
                 </SettingsGroup>
+
+                {scanning && <RemoteLoginSheet key={user.nostrPubkey} user={user} onClose={closeScan}/>}
 
                 {loadError && (
                     <SettingsGroup>

@@ -69,7 +69,7 @@ import http from 'http';
 import path from 'path';
 import express from 'express';
 import WebSocket from 'ws';
-import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event } from 'nostr-tools/pure';
+import { finalizeEvent, generateSecretKey, getEventHash, getPublicKey, verifyEvent, type Event } from 'nostr-tools/pure';
 import prisma from '../lib/prisma';
 import authRoutes from '../routes/auth.routes';
 import accountRoutes from '../routes/account.routes';
@@ -96,6 +96,7 @@ let base: string;
 
 beforeAll(async () => {
     fs.mkdirSync(env.dir, { recursive: true });
+    fs.closeSync(fs.openSync(path.join(env.dir, 'test.db'), 'a'));
     execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
 
     const app = express();
@@ -732,6 +733,36 @@ describe('the App Review account', () => {
         await aMinuteLater();
         expect((await call('POST', '/api/auth/email/start', { body: { email } })).status).toBe(200);
         expect((await call('POST', '/api/auth/email/verify', { body: { email, code: '424242' } })).status).toBe(200);
+    });
+});
+
+describe('remote Nostr sign-in', () => {
+    it.each(['http', 'satlantis'])('approves a single %s login with a purpose-specific email code', async (format) => {
+        const email = 'remote-' + format + '@example.test';
+        const { token, user } = await signInByEmail(email);
+        const event = format === 'http'
+            ? { kind: 27235, created_at: now(), content: 'example-challenge', tags: [['u', 'https://client.example/api/auth/nostr-login'], ['method', 'POST']] }
+            : { kind: 27236, created_at: now(), content: '{"name":"Alice"}', tags: [['auth','satlantis']] };
+        const sign = (value: unknown, code: string) => call('POST', '/api/account/remote-login/sign', { token, body: { event: value, code } });
+
+        expect((await sign(event, lastCode(email))).status).toBe(400);
+        expect((await call('POST', '/api/account/remote-login/start', { token, body: { lang: 'en', eventId:getEventHash({...event,pubkey:user.nostrPubkey}) } })).status).toBe(200);
+        const code = lastCode(email);
+        for (const invalid of [
+            { ...event, kind: 1 }, { ...event, created_at: now() - 600 },
+            { ...event, pubkey: getPublicKey(generateSecretKey()) },
+            { ...event, kind: 27235, tags: [['u','https://client.example/delete-account'], ['method','POST']] },
+        ]) expect((await sign(invalid, code)).status).toBe(400);
+
+        const substitute = {...event, created_at:event.created_at-1};
+        expect((await sign(substitute, code)).status).toBe(400);
+        const otherSession = await secondDevice(user.id);
+        expect((await call('POST','/api/account/remote-login/sign',{token:otherSession,body:{event,code}})).status).toBe(400);
+        const result = await sign(event, code);
+        expect(result.status).toBe(200);
+        expect(result.body.event).toMatchObject({ ...event, pubkey: user.nostrPubkey });
+        expect(verifyEvent(result.body.event)).toBe(true);
+        expect((await sign(event, code)).status).toBe(400);
     });
 });
 

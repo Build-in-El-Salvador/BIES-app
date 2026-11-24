@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
+import { MEMBER_TEST } from '../config/featureFlags';
 import heroImage from '../assets/el-salvador-banner.png';
 import logo from '../assets/logo-icon.svg';
 // The brand kit's "Bies Icon dark background": snow letters, orange ring, no disc.
@@ -81,7 +82,7 @@ const Home = () => {
     const { flags } = useFeatureFlags();
 
     const cards = [
-        { key: 'community', to: '/members', Icon: CommunityIcon, tint: 'rgba(255, 91, 0, 0.10)' },
+        { key: 'community', to: MEMBER_TEST ? '/community' : '/members', Icon: CommunityIcon, tint: 'rgba(255, 91, 0, 0.10)' },
         { key: 'events', to: '/events', Icon: EventsIcon, tint: 'rgba(124, 58, 237, 0.10)', flag: 'events' },
         { key: 'farms', to: '/farms', Icon: FarmIcon, tint: 'rgba(22, 163, 74, 0.10)', flag: 'directories' },
         { key: 'businesses', to: '/trusted', Icon: BusinessIcon, tint: 'rgba(0, 71, 171, 0.09)', flag: 'directories' },

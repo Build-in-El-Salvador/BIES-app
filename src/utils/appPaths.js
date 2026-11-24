@@ -8,6 +8,8 @@
  * Pure module (no browser globals at import) so it runs under `node --test`.
  */
 
+import { MEMBER_TEST } from '../config/featureFlags.js';
+
 // The section, and the feature it needs. A page under several (the
 // dashboard's messages) needs them all.
 const SECTIONS = [
@@ -45,9 +47,10 @@ export const isAppPath = (path) => typeof path === 'string' && /^\/(?![/\\])/.te
  * @param {string} path - "/bounties/abc", with any query or hash
  * @param {Record<string, boolean>} flags - the app's flags (useFeatureFlags().flags; missing ⇒ on)
  */
-export function pathAvailable(path, flags = {}) {
+export function pathAvailable(path, flags = {}, memberTest = MEMBER_TEST) {
     if (!isAppPath(path)) return false;
     const pathname = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+    if (memberTest && pathname === '/messages') return true;
     return SECTIONS.every(([prefix, slug]) =>
         !(pathname === prefix || pathname.startsWith(`${prefix}/`)) || flags[slug] !== false);
 }

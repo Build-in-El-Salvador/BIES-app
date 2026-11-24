@@ -44,6 +44,7 @@ let base: string;
 
 beforeAll(async () => {
     fs.mkdirSync(env.dir, { recursive: true });
+    fs.closeSync(fs.openSync(path.join(env.dir, 'test.db'), 'wx'));
     execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
     const app = express();
     app.use(express.json());

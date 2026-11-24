@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Loader2 } from 'lucide-react';
@@ -14,6 +15,7 @@ import ModerationSheet from './ModerationSheet';
  * (server/src/middleware/contentRules.ts).
  */
 const TermsGate = ({ user, onAccepted, onSignOut }) => {
+    const navigate = useNavigate();
     const { t, i18n } = useTranslation();
     const [version, setVersion] = useState(user.termsVersion);
     const [busy, setBusy] = useState(false);
@@ -71,7 +73,7 @@ const TermsGate = ({ user, onAccepted, onSignOut }) => {
                 <button type="button" className="mod-link" onClick={onSignOut} disabled={busy}>
                     {t('moderation.terms.signOut')}
                 </button>
-                <button type="button" className="mod-link" onClick={() => window.location.assign('/settings/delete-account')} disabled={busy}>
+                <button type="button" className="mod-link" onClick={() => navigate('/settings/delete-account')} disabled={busy}>
                     {t('moderation.terms.deleteInstead')}
                 </button>
             </div>

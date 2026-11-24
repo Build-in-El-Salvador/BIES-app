@@ -15,7 +15,26 @@ datasource db {
 // User & Auth
 // ─────────────────────────────────────────────────────────────────────────────
 
+model SatlantisMembershipLink {
+  userId String @id @map("user_id")
+  accountId Int @unique @map("account_id")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("satlantis_membership_links")
+}
+
 model User {
+  communityAlertPreferences CommunityAlertPreference[]
+  buildyWelcome BuildyWelcome?
+
+  satlantisRenewalNotices SatlantisRenewalNotice[]
+  satlantisMembershipLink SatlantisMembershipLink?
+  satlantisPaymentAttempts SatlantisPaymentAttempt[]
+  walletContact WalletContact?
+  attachments ChatAttachment[]
+  outgoingCalls AudioCall[] @relation("outgoingCalls")
+  incomingCalls AudioCall[] @relation("incomingCalls")
+  chatGroupMemberships PrivateChatMember[]
   id               String   @id @default(cuid())
   email            String?  @unique
   passwordHash     String?  @map("password_hash")
@@ -95,6 +114,7 @@ model User {
 // refresh token is never stored: it is recomputed from the server's key, the
 // salt and the counter, which goes up by one on every refresh.
 model Session {
+  voipRegistrations VoipRegistration[]
   id            String    @id @default(cuid())
   userId        String    @map("user_id")
   salt          String
@@ -141,7 +161,7 @@ model HostedSignature {
 model EmailCode {
   id         String    @id @default(cuid())
   emailHash  String    @map("email_hash")
-  purpose    String    @default("login") // login | delete_account | export_key
+  purpose    String    @default("login") // login | delete_account | export_key | remote_login
   codeHash   String    @map("code_hash")
   attempts   Int       @default(0)
   expiresAt  DateTime  @map("expires_at")
@@ -477,6 +497,170 @@ model DeviceToken {
 // ─────────────────────────────────────────────────────────────────────────────
 // Events
 // ─────────────────────────────────────────────────────────────────────────────
+
+// Isolated member-build chat. Each direct message stores one sealed copy per participant.
+model CommunityAlertPreference {
+  userId String @map("user_id")
+  scope String
+  alerts String @default("")
+  muted Boolean @default(false)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, scope])
+  @@map("community_alert_preferences")
+}
+
+model BuildyJob {
+  id             String   @id
+  name           String
+  kind           String
+  scope          String
+  staffOnly      Boolean  @default(false) @map("staff_only")
+  body           String
+  cron           String?
+  phrase         String?
+  enabled        Boolean  @default(true)
+  revision       Int      @default(1)
+  nextRunAt      DateTime? @map("next_run_at")
+  lastRunAt      DateTime? @map("last_run_at")
+  pausedReason   String?  @map("paused_reason")
+  replies        BuildyReply[]
+  @@index([enabled, nextRunAt])
+  @@index([kind, scope, enabled])
+  @@map("buildy_jobs")
+}
+
+model BuildyReply {
+  sourceId  String @id @map("source_id")
+  jobId     String @map("job_id")
+  job       BuildyJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+  @@index([jobId])
+  @@index([createdAt])
+  @@map("buildy_replies")
+}
+
+model BuildyPolicy {
+  scope        String @id
+  destination  String?
+  welcomeEn    String @default("") @map("welcome_en")
+  welcomeEs    String @default("") @map("welcome_es")
+  instructions String @default("")
+  revision     Int @default(1)
+  @@map("buildy_policies")
+}
+
+model BuildyWelcome {
+  userId String @id @map("user_id")
+  messageId String? @unique @map("message_id")
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("buildy_welcomes")
+}
+
+model CommunityCategory {
+  id       String @id @default(cuid())
+  name     String @unique
+  position Int    @default(0)
+  revision Int    @default(0)
+  channels CommunityChannel[]
+
+  @@map("community_categories")
+}
+
+model CommunityChannel {
+  id         String @id @default(cuid())
+  categoryId String
+  category   CommunityCategory @relation(fields: [categoryId], references: [id])
+  name       String @unique
+  topic      String @default("")
+  position   Int @default(0)
+  staffOnly  Boolean @default(false)
+  readOnly   Boolean @default(false)
+  archived   Boolean @default(false)
+  revision   Int @default(0)
+
+  @@map("community_channels")
+}
+
+model PrivateChatGroup {
+  id        String @id
+  name      String
+  founder   String
+  members   PrivateChatMember[]
+  @@map("private_chat_groups")
+}
+
+model PrivateChatMember {
+  groupId String @map("group_id")
+  userId  String @map("user_id")
+  state   String // invited, joined, or left
+  group   PrivateChatGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user    User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([groupId, userId])
+  @@index([userId, state])
+  @@map("private_chat_members")
+}
+
+
+model ChatAttachment {
+  expiresAt DateTime?
+  spoolKey String? @unique
+  @@index([expiresAt])
+  id String @id
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  bytes Bytes
+  size Int
+  createdAt DateTime @default(now())
+  messages CommunityMessage[]
+  @@index([ownerId])
+  @@map("chat_attachments")
+}
+
+model AudioCall {
+  id String @id
+  callerId String
+  calleeId String
+  caller User @relation("outgoingCalls", fields: [callerId], references: [id], onDelete: Cascade)
+  callee User @relation("incomingCalls", fields: [calleeId], references: [id], onDelete: Cascade)
+  offer String
+  answer String?
+  callerSeenAt DateTime?
+  calleeSeenAt DateTime?
+  expiresAt DateTime
+  @@index([callerId, expiresAt])
+  @@index([calleeId, expiresAt])
+  @@map("audio_calls")
+}
+
+model VoipRegistration {
+  token String @id
+  sessionId String
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  @@index([sessionId])
+  @@map("voip_registrations")
+}
+
+model CommunityMessage {
+  attachmentSavedAt DateTime?
+  attachmentId String?
+  attachment ChatAttachment? @relation(fields: [attachmentId], references: [id], onDelete: SetNull)
+  @@index([attachmentId])
+  id         String   @id
+  channel    String
+  author     String
+  recipient  String?
+  parent     String?
+  envelope   String
+  senderCopy String?
+  pinnedAt   DateTime?
+  removedAt  DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([channel, createdAt])
+  @@index([recipient, createdAt])
+  @@index([author, createdAt])
+  @@map("community_messages")
+}
 
 model Event {
   id          String   @id @default(cuid())
@@ -1655,4 +1839,42 @@ model ReleasedNip05 {
 
   @@index([pubkey])
   @@map("released_nip05")
+}
+
+// One submission per account and BOLT11 payment hash, including after an ambiguous provider response.
+model SatlantisPaymentAttempt {
+  userId      String @map("user_id")
+  paymentHash String @map("payment_hash")
+  completed   Boolean @default(false)
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, paymentHash])
+  @@map("satlantis_payment_attempts")
+}
+
+
+model WalletContact {
+  userId  String @id @map("user_id")
+  address String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("wallet_contacts")
+}
+
+model SatlantisRenewalTerm {
+  accountId      Int    @id @map("account_id")
+  subscriptionId Int    @map("subscription_id")
+  tierId         Int    @map("tier_id")
+  expiresAt      String @map("expires_at")
+  @@map("satlantis_renewal_terms")
+}
+
+model SatlantisRenewalNotice {
+  userId    String @map("user_id")
+  expiresAt String @map("expires_at")
+  phase     String
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, expiresAt, phase])
+  @@map("satlantis_renewal_notices")
 }

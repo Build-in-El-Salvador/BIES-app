@@ -1,0 +1,41 @@
+.dm-filters { display:flex; flex:none; gap:7px; overflow-x:auto; scrollbar-width:none; padding:1px 16px 12px; overscroll-behavior-x:contain; }
+.dm-filters::-webkit-scrollbar { display:none; }
+.dm-filters button { flex:none; min-height:36px; padding:5px 14px; border-radius:999px; background:var(--color-surface); border:1px solid var(--color-gray-200); color:var(--color-gray-700); font:600 .86rem var(--font-sans); cursor:pointer; }
+.dm-filters button[aria-pressed=true] { background:var(--color-primary); border-color:var(--color-primary); color:white; }
+.dm-swipe { position:relative; overflow:hidden; isolation:isolate; background:var(--color-surface); }
+.dm-swipe:first-child { border-radius:15px 15px 0 0; }
+.dm-swipe:last-child { border-radius:0 0 15px 15px; }
+.dm-swipe:only-child { border-radius:15px; }
+.pilot-inbox-list .dm-swipe > button.dm-contact { position:relative; z-index:1; width:100%; border-radius:0; box-shadow:none; margin:0; background:var(--color-surface); touch-action:pan-y; -webkit-touch-callout:none; user-select:none; transition:transform .16s ease-out; }
+.pilot-inbox-list .dm-swipe + .dm-swipe > button.dm-contact { border-top:0; }
+.dm-tray { position:absolute; inset-block:0; display:flex; width:136px; }
+.dm-tray.left { left:0; } .dm-tray.right { right:0; }
+.pilot-inbox-list .dm-tray button.dm-tool { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; flex:1; min-width:0; min-height:0; border:0; box-shadow:none; border-radius:0; margin:0; padding:4px 0; background:var(--color-primary); color:white; font:600 .78rem var(--font-sans); }
+.pilot-inbox-list .dm-tray .dm-tool.pin { background:#825400; }
+.pilot-inbox-list .dm-tray .dm-tool.more { background:#4b596c; }
+.pilot-inbox-list .dm-tray .dm-tool.archive { background:#236956; }
+.dm-indicators,.dm-indicators > span { display:flex; align-items:flex-end; justify-content:flex-end; gap:5px; color:var(--color-primary); }
+.dm-indicators { flex-direction:column; } .dm-indicators > span {align-items:center;}
+.pilot-inbox-list .dm-indicators time { margin:0; }
+button.pilot-bubble { border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; user-select:none; -webkit-touch-callout:none; touch-action:pan-y; }
+.dm-text { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
+.dm-sender { display:block; font-weight:650; font-size:.8rem; }
+.dm-group-icon { display:grid; place-items:center; width:46px; height:46px; border-radius:50%; background:var(--color-blue-tint); color:var(--color-primary); flex:none; }
+.dm-new-group { display:flex; align-items:center; gap:8px; margin:0 16px 10px; min-height:40px; border:0; color:var(--color-primary); background:transparent; font:600 .95rem var(--font-sans); cursor:pointer; }
+@media(prefers-reduced-motion:reduce) { .pilot-inbox-list .dm-swipe > button.dm-contact {transition:none;} }
+.dm-group-form { display:grid; gap:14px; }
+.dm-group-form > label,.dm-group-form legend { font-weight:650; }
+.dm-group-form > label input { width:100%; margin-top:5px; min-height:44px; border:1px solid var(--color-gray-300); border-radius:10px; padding:8px 12px; background:var(--color-surface); color:inherit; font:inherit; }
+.dm-group-form fieldset { padding:0; border:0; }
+.dm-group-form fieldset label,.dm-roster li { display:flex; align-items:center; gap:10px; padding:10px 0; min-height:44px; border-bottom:1px solid var(--color-gray-200); }
+.dm-group-form fieldset input { width:19px;height:19px;accent-color:var(--color-primary); }
+.dm-roster { list-style:none; margin:0; padding:0; }
+.dm-roster small { margin-left:auto; color:var(--color-gray-600); }
+.dm-group-info { margin-left:auto; }
+
+.pilot-inbox-list .dm-swipe > .dm-access-menu:not(:focus-visible) { position:absolute; width:1px; height:1px; min-height:0; clip-path:inset(50%); overflow:hidden; padding:0; border:0; }
+.pilot-inbox-list .dm-swipe > .dm-access-menu:focus-visible { position:absolute; right:4px; top:8px; z-index:2; width:44px; min-height:44px; padding:8px; justify-content:center; background:var(--color-surface); }
+
+.member-chat .dm-swipe { border:1px solid var(--color-gray-200); }
+.member-chat .dm-swipe + .dm-swipe { border-top:0; }
+.member-chat .pilot-inbox-list .dm-swipe > .dm-contact { border:0; border-radius:0; box-shadow:none; }

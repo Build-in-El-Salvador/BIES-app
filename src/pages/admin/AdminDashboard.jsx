@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, Folder, Calendar, Users, Trophy, FileText, Newspaper, MessageSquare, ShieldCheck, Store, GraduationCap, Ticket, Target, SlidersHorizontal, LogOut, Flag, UserPlus } from 'lucide-react';
+import { Bot, LayoutDashboard, Folder, Calendar, Users, Trophy, FileText, Newspaper, MessageSquare, ShieldCheck, Store, GraduationCap, Ticket, Target, SlidersHorizontal, LogOut, Flag, UserPlus } from 'lucide-react';
 import { isNativePlatform } from '../../utils/platform';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+
+import { MEMBER_TEST } from '../../config/featureFlags';
 
 const AdminDashboard = () => {
   const { t } = useTranslation();
@@ -26,6 +28,7 @@ const AdminDashboard = () => {
 
   const allTabs = [
     { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+    ...(MEMBER_TEST ? [{ to: '/admin/buildy', label: 'Buildy', icon: Bot }] : []),
     // Invite-only sign-up: made in the phone app only (Mike, 2026-11-03).
     ...(isNativePlatform() ? [{ to: '/admin/invites', label: t('admin.invites.nav'), icon: UserPlus }] : []),
     { to: '/admin/reports', label: 'Reports', icon: Flag },

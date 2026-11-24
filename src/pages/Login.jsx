@@ -5,7 +5,7 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { AlertCircle, Loader2, Key, KeyRound, Globe, FileText, FileKey, Smartphone, QrCode } from 'lucide-react';
 import { nip19, getPublicKey } from 'nostr-tools';
 import { privateKeyFromSeedWords, validateWords } from 'nostr-tools/nip06';
-import { PASSKEY_ENABLED, NIP46_ENABLED, AMBER_NIP55_ENABLED } from '../config/featureFlags';
+import { MEMBER_TEST, PASSKEY_ENABLED, NIP46_ENABLED, AMBER_NIP55_ENABLED } from '../config/featureFlags';
 import { isLikelyExtensionInterference } from '../services/keytrService';
 import { isNativePlatform } from '../utils/platform';
 import { authService } from '../services/authService';
@@ -72,6 +72,7 @@ const Login = ({ nostr = false }) => {
     // Back through history when the email screen is behind this one, so the
     // device's own back button agrees; arriving by a link replaces instead.
     const backToEmail = () => {
+        if (MEMBER_TEST) { navigate('/login', { replace: true }); return; }
         if (location.state?.fromEmail) navigate(-1);
         else navigate('/login', { replace: true });
     };
@@ -377,19 +378,20 @@ const Login = ({ nostr = false }) => {
         <div className="login-container">
             <div className="login-card">
                 {nostr && !offer && (
-                    <BackButton onClick={backToEmail} label={t('login.backToEmail')} className="login-back" />
+                    <BackButton onClick={backToEmail} label={t('common.back')} className="login-back" />
                 )}
 
-                <div className="logo mb-6">
-                    <img src={logoIcon} alt="BIES" style={{ height: '64px', width: 'auto' }} />
+                <div className={nostr ? "logo mb-6" : "welcome-logo"}>
+                    <img src={logoIcon} alt="BIES" style={{ height: nostr ? '64px' : '48px', width: 'auto' }} />
                 </div>
 
                 <h2 className="login-heading" style={{ fontSize: '1.5rem', textAlign: 'center' }}>
                     {offer ? t('savedKey.offerTitle') : nostr ? t('emailSignIn.useNostr') : t('login.welcomeBack')}
                 </h2>
-                <p className="login-subtext" style={{ marginBottom: nostr ? '1.5rem' : '2rem', textAlign: 'center' }}>
-                    {offer ? t('savedKey.offerBody') : nostr ? t('emailSignIn.nostrIntro') : t('login.accessEcosystem')}
-                </p>
+                {MEMBER_TEST && !nostr && !offer && <p className="membership-signin-note">{t('login.satlantisIdentity')}</p>}
+                {(nostr || offer) && <p className="login-subtext" style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
+                    {offer ? t('savedKey.offerBody') : t('emailSignIn.nostrIntro')}
+                </p>}
 
                 {offer && (<>
                 {offerNote && (
@@ -425,6 +427,11 @@ const Login = ({ nostr = false }) => {
                 />
 
                 <div className="divider"><span>{t('common.or')}</span></div>
+                <div className="quick-login-buttons">
+                <button type="button" onClick={() => navigate('/login/private', { state: { from } })}
+                    className="w-full btn-nostr flex items-center justify-center gap-3 py-3 rounded-full">
+                    <KeyRound size={20} /><span>{t('privateAccount.continue')}</span>
+                </button>
 
                 <button
                     type="button"
@@ -434,6 +441,7 @@ const Login = ({ nostr = false }) => {
                     <KeyRound size={20} color="#8b5cf6" />
                     <span>{t('emailSignIn.useNostr')}</span>
                 </button>
+                </div>
                 </>)}
 
                 {nostr && !offer && (<>
@@ -791,6 +799,13 @@ const Login = ({ nostr = false }) => {
                     background: var(--color-gray-50);
                     padding: clamp(1rem, 3vh, 2rem) clamp(0.5rem, 2vh, 1rem);
                 }
+                @media (max-width: 768px) {
+                    .login-container {
+                        box-sizing: border-box;
+                        min-height: calc(100dvh - 145px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+                        padding-block: 0.75rem;
+                    }
+                }
                 .login-card {
                     background: var(--color-surface);
                     color: var(--color-text, inherit);
@@ -804,6 +819,10 @@ const Login = ({ nostr = false }) => {
                     flex-direction: column;
                     align-items: center;
                 }
+                .welcome-logo { margin: 0 0 0.5rem; }
+                .welcome-logo + .login-heading { margin: 0 0 0.65rem; }
+                .membership-signin-note { margin: 0 0 0.85rem; text-align: center; color: var(--color-gray-500); font-size: 0.875rem; line-height: 1.4; }
+                .quick-login-buttons .btn-nostr { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
                 .login-heading {
                     font-size: clamp(1.25rem, 3vh, 1.5rem);
                     font-weight: 700;

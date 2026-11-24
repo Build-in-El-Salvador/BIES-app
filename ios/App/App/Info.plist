@@ -4,7 +4,9 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
-	<key>CFBundleDisplayName</key>
+	<key>CFBundleURLTypes</key>
+    <array><dict><key>CFBundleURLName</key><string>com.bies.app.community</string><key>CFBundleURLSchemes</key><array><string>bies-community</string></array></dict></array>
+    <key>CFBundleDisplayName</key>
         <string>BIES</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
@@ -44,13 +46,15 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>BIES needs access to your photo library so you can upload profile pictures, banners, and event or project images.</string>
+	<string>Choose photos for private messages, your profile, events, and projects.</string>
+	<key>UIBackgroundModes</key>
+	<array><string>voip</string><string>audio</string></array>
 	<key>NSCameraUsageDescription</key>
-	<string>BIES needs camera access so you can take photos for your profile, events, and projects.</string>
+	<string>Use the camera for photos in messages, profiles, and events, or to scan Lightning and Nostr sign-in QR codes.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>BIES uses Face ID to confirm it is you before showing your secret key.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>BIES uses the microphone only when you record a video to post.</string>
+	<string>Use your microphone for voice messages, audio calls, and videos you record.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>BIES saves images to your photo library when you ask it to.</string>
 	<key>UIApplicationSceneManifest</key>

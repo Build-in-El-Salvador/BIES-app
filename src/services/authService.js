@@ -18,13 +18,14 @@ import { privateKeyFromSeedWords, validateWords } from 'nostr-tools/nip06';
 import { decodeNsec } from '../utils/secretKey.js';
 import { nostrSigner } from './nostrSigner.js';
 import { toSignerError, isDeadSessionError, SIGNER_ERROR } from './signerError.js';
+import { secureRead } from './secureStore.js';
 import { isNativePlatform } from '../utils/platform.js';
 import { nwcClient } from './nwcService.js';
 import { clearLists } from '../utils/listCache.js';
 import { clearDetails } from '../utils/detailCache.js';
 import { clearFeeds } from '../utils/feedCache.js';
 import { clearVisits } from '../utils/visitMemory.js';
-import { API_BASE, clearSession, getAccessToken, logoutSession, retryPendingLogout, saveSession } from './session.js';
+import { API_BASE, clearSession, getAccessToken, logoutSession, retryPendingLogout, saveSession, sessionGeneration } from './session.js';
 
 const USER_KEY = 'bies_user';
 
@@ -100,6 +101,7 @@ export const authService = {
             return null;
         }
 
+        const generation = sessionGeneration();
         // A key pasted in the phone app comes back from the Keychain.
         nostrSigner.restore();
 
@@ -116,6 +118,7 @@ export const authService = {
                     }
                     throw error;
                 }));
+            if (generation !== sessionGeneration()) return authService.getCachedUser();
             authService.setCachedUser(user);
             // Email accounts sign through the server; the key stays there.
             const method = nostrSigner.storedMethod;
@@ -127,6 +130,13 @@ export const authService = {
             // through BIES, which no longer holds the key (the member took it
             // and the answer never arrived), or with a pasted key the phone
             // no longer has (the Keychain couldn't be read).
+            if (method === 'nsec' && !nostrSigner.hasKey && isNativePlatform()) {
+                // A locked or slow Keychain is a temporary failure. secureRead
+                // throws in that case and the session stays available for retry.
+                await secureRead('nsec');
+                if (generation !== sessionGeneration()) return authService.getCachedUser();
+                nostrSigner.restore();
+            }
             const cantSign = (method === 'hosted' && !user.hostedKey)
                 || (method === 'nsec' && !nostrSigner.hasKey && isNativePlatform());
             if (cantSign) {
@@ -188,7 +198,7 @@ export const authService = {
      * challenge-response flow as extension login.
      * The secret key is never stored — only held in memory during signing.
      */
-    loginWithNsec: async (nsecString) => {
+    loginWithNsec: async (nsecString, { privateAccount = false } = {}) => {
         const sk = decodeNsec(nsecString);
         const pubkey = getPublicKey(sk);
 
@@ -208,6 +218,8 @@ export const authService = {
         authService.setSession(session);
         authService.setCachedUser(user);
         nostrSigner.setNsec(nsecString);
+        if (privateAccount) localStorage.setItem('bies_private_account', pubkey);
+        else localStorage.removeItem('bies_private_account');
         return user;
     },
 
@@ -491,6 +503,7 @@ export const authService = {
         // whoever uses this browser next.
         try {
             localStorage.removeItem('bies_member_names');
+            localStorage.removeItem('bies_private_account');
         } catch { /* unavailable */ }
         // Members' Nostr profiles the feed kept, and the relay connection
         // signed in as this member (the next account opens its own).

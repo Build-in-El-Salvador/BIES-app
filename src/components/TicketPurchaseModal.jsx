@@ -337,7 +337,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                         <Ticket size={18} style={{ color: '#f7931a' }} />
                         Buy Ticket
                     </h3>
-                    <button className="tp-close" aria-label="Close" disabled={walletPaying} onClick={onClose}>
+                    <button data-swipe-back="" className="tp-close" aria-label="Close" disabled={walletPaying} onClick={onClose}>
                         <X size={20} />
                     </button>
                 </div>

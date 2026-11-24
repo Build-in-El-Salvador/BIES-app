@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { useBottomNav } from '../context/BottomNavContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
-import { visibleTabs } from '../config/navPages';
+import { NAV_PAGES_BY_ID, visibleTabs } from '../config/navPages';
 import { prefetchLists } from '../utils/prefetchLists';
 import useKeyboardOpen from '../hooks/useKeyboardOpen';
 
@@ -47,7 +47,7 @@ const iconWrapStyle = (active) => ({
   background: active ? '#FF5B00' : 'none',
 });
 
-const MobileBottomNav = () => {
+const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
   const location = useLocation();
   const { isAuthenticated } = useAuth();
   const { t } = useTranslation();
@@ -60,11 +60,12 @@ const MobileBottomNav = () => {
   // Runtime feature toggles exclude disabled pages even from user-customized
   // tab sets (the stored preference is untouched, so re-enabling restores them);
   // the default bar fills the gaps they leave.
-  const enabledTabs = visibleTabs(tabIds, (tab) => !tab.flag || flags[tab.flag] !== false);
+  const enabledTabs = guestOnly ? [NAV_PAGES_BY_ID.events, NAV_PAGES_BY_ID.wallet] : visibleTabs(tabIds, (tab) => !tab.flag || flags[tab.flag] !== false);
   // When logged out, auth-gated tabs collapse into a single Login entry —
   // rendering one Login link per gated tab would duplicate it.
   const firstAuthIdx = enabledTabs.findIndex((tab) => tab.auth);
-  const tabs = isAuthenticated ? enabledTabs : enabledTabs.filter((tab, i) => !tab.auth || i === firstAuthIdx);
+  const showMemberTabs = guestOnly || preview || isAuthenticated;
+  const tabs = showMemberTabs ? enabledTabs : enabledTabs.filter((tab, i) => !tab.auth || i === firstAuthIdx);
 
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
 
@@ -76,7 +77,7 @@ const MobileBottomNav = () => {
   tabsRef.current = enabledTabs;
   const prefetched = useRef(false);
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || guestOnly) {
       prefetched.current = false;
       return undefined;
     }
@@ -86,7 +87,7 @@ const MobileBottomNav = () => {
       prefetchLists([...new Set([...tabsRef.current.map((tab) => tab.id), 'members'])]);
     }, PREFETCH_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, guestOnly]);
 
   return (
     <>
@@ -103,7 +104,7 @@ const MobileBottomNav = () => {
         WebkitTransform: 'translateZ(0)', /* force GPU compositing on iOS — belt-and-suspenders fix for position:fixed in scroll contexts */
       }} className="mobile-bottom-nav">
         {tabs.map((tab) => {
-          if (tab.auth && !isAuthenticated) {
+          if (tab.auth && !showMemberTabs) {
             return (
               <Link key={'login-' + tab.id} to="/login" style={itemStyle(false)} data-testid={'bottom-nav-' + tab.id}>
                 <div style={iconWrapStyle(false)}><User size={22} strokeWidth={1.8} /></div>

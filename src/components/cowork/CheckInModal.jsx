@@ -323,7 +323,7 @@ const CheckInModal = ({ open, onClose, onSuccess, onSubmit }) => {
                     </h3>
                     <button
                         className="ci-close"
-                        aria-label={t('common.close')}
+                        data-swipe-back="" aria-label={t('common.close')}
                         disabled={submitting}
                         onClick={onClose}
                     >

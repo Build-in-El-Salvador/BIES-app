@@ -50,6 +50,7 @@ router.get('/:id/followers', authenticate, getFollowers);
 router.get('/:id/following', authenticate, getFollowing);
 
 // Public routes
+router.post('/search', authenticate, listProfiles);
 router.get('/', optionalAuth, listProfiles);
 router.get('/:id', optionalAuth, getProfile);
 

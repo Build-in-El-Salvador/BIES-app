@@ -15,7 +15,7 @@ BIES ships to iOS as a [Capacitor](https://capacitorjs.com/) app: the existing R
 
 ## Prerequisites
 
-- **macOS** with **Xcode 15+** (16 recommended) and its Command Line Tools
+- **macOS** with **Xcode 27** or later and its Command Line Tools for builds targeting the April 2027 upload requirement. Check the selected iOS SDK with `xcrun --sdk iphoneos --show-sdk-version`. [Apple submission requirements](https://developer.apple.com/app-store/submitting/)
 - **CocoaPods** (`sudo gem install cocoapods` or `brew install cocoapods`)
 - An enrolled **Apple Developer Program** account with access to [App Store Connect](https://appstoreconnect.apple.com)
 - **Node 20+** and the repo's dependencies installed (`npm install`)

@@ -18,6 +18,7 @@ import {
 } from '../services/moderation.service';
 import { recomputeListingScore } from '../services/directoryReputation.service';
 import { addToRelayWhitelist, requestEventRemoval } from '../services/relayWhitelist.service';
+import { hasMembership } from '../services/memberAccess';
 import { publicUser } from './auth.controller';
 import { discardUploads, linksIn } from '../services/uploads.service';
 
@@ -161,7 +162,7 @@ export async function acceptTerms(req: Request, res: Response): Promise<void> {
             include: { profile: true },
         });
         // The members' relay, from now on (sign-in waits for the terms).
-        addToRelayWhitelist(user.nostrPubkey, { proven: true });
+        if (hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
         res.json({ user: publicUser(user) });
     } catch (error) {
         console.error('[Terms] Accept failed:', error);

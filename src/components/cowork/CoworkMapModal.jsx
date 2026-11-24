@@ -75,7 +75,7 @@ const CoworkMapModal = ({
                 <button
                     className="cmm-close"
                     data-testid="cowork-map-modal-close"
-                    aria-label={t('common.close')}
+                    data-swipe-back="" aria-label={t('common.close')}
                     onClick={onClose}
                 >
                     <X size={22} />

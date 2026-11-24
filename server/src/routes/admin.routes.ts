@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import buildyAdmin from './buildyAdmin';
 import { authenticate, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { adminFeedbackRouter } from './feedback.routes';
@@ -77,6 +78,8 @@ const router = Router();
 // (Mike, 2026-10-13).
 router.use(authenticate, requireRole('MOD'));
 const adminOnly = requireRole('ADMIN'); // admins pass any role gate; there is no ADMIN role
+
+router.use('/buildy', adminOnly, buildyAdmin);
 
 // Users
 router.get('/users', adminOnly, listUsers);

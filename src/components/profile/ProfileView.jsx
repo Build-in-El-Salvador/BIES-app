@@ -24,6 +24,7 @@ import TalentSummary from '../talent/TalentSummary';
 import { MAX_TALENTS } from '../talent/talentOptions';
 import DirectoryListingCard from '../directory/DirectoryListingCard';
 import { runsListing, worksAt } from '../directory/listingRoles';
+import { saveSwipePreview } from '../../utils/swipeMotion';
 import useVisitState from '../../hooks/useVisitState';
 import { cachedList, rememberList } from '../../utils/listCache';
 import { joinPages, listOf } from '../../utils/listRequests';
@@ -292,9 +293,14 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                             key={key}
                             type="button"
                             role="tab"
+                            data-swipe-back={key === 'all' && openTab !== 'all' ? '' : undefined}
+                            data-swipe-preview-key={key === 'all' ? 'profile.' + window.history.state?.key : undefined}
                             aria-selected={openTab === key}
                             className={`pv-tab${openTab === key ? ' active' : ''}`}
-                            onClick={() => setTab(key)}
+                            onClick={event => {
+                                if (openTab === 'all' && key !== 'all') saveSwipePreview(event.currentTarget.closest('.app-content'), 'profile.' + window.history.state?.key, window.location.pathname);
+                                setTab(key);
+                            }}
                         >
                             {t(`profileView.tabs.${key}`)}
                         </button>

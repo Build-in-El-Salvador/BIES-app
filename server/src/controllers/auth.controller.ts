@@ -3,8 +3,10 @@ import { Request, Response } from 'express';
 // use dynamic import() so the compiled CJS output doesn't call require().
 import prisma from '../lib/prisma';
 import { config } from '../config';
+import { welcomeMember } from '../services/buildyWelcome';
 import { isAdminPubkey } from '../middleware/auth';
 import { encryptPrivateKey } from '../services/crypto.service';
+import { hasMembership, memberTestServer } from '../services/memberAccess';
 import { publishRelayList } from '../services/nostr.service';
 import { HEX_PUBKEY_RE, addToRelayWhitelist } from '../services/relayWhitelist.service';
 import { recordOnboardingRedemption } from '../services/voucher.service';
@@ -65,6 +67,7 @@ function sanitizeProfile(profile: any): any {
 export function publicUser(user: any) {
     return {
         id: user.id,
+        ...(memberTestServer() ? { communityAccess: hasMembership(user) } : {}),
         email: user.email,
         nostrPubkey: user.nostrPubkey,
         role: user.role,
@@ -190,7 +193,7 @@ async function createHostedUser(email: string, invite: { code?: unknown; require
                 encryptedPrivkey,
                 role: 'MEMBER',
                 // The app asks for a name after the first sign-in.
-                profile: { create: { name: '' } },
+                profile: { create: { name: '', isPublic: hasMembership({ email, nostrPubkey }) } },
             },
             include: { profile: true },
         }), invite);
@@ -356,16 +359,16 @@ async function completeEmailSignIn(req: Request, res: Response, user: any, isNew
 
     // Relay access, re-granted on every sign-in as Nostr login does, once
     // the member has accepted the terms of use (acceptTerms grants it then).
-    if (user.termsAcceptedAt) addToRelayWhitelist(user.nostrPubkey, { proven: true });
+    if (user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
 
     if (isNewUser) {
         // Attribute the signup to an onboarding voucher (fire-and-forget — never blocks signup)
-        recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
+        if (hasMembership(user)) recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
             console.error('[Voucher] Onboarding attribution failed:', err)
         );
 
         // Publish NIP-65 relay list for the new custodial user
-        publishRelayList(user.id).catch((err) =>
+        if (hasMembership(user)) publishRelayList(user.id).catch((err) =>
             console.error('[Nostr] Relay list publish failed:', err)
         );
     }
@@ -510,6 +513,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
                         profile: {
                             create: {
                                 name: `nostr:${pubkey.substring(0, 8)}`,
+                                isPublic: hasMembership({ nostrPubkey: pubkey }),
                             },
                         },
                     },
@@ -523,12 +527,12 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
             }
 
             // Attribute the signup to an onboarding voucher (fire-and-forget — never blocks login)
-            recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
+            if (hasMembership(user)) recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
                 console.error('[Voucher] Onboarding attribution failed:', err)
             );
 
             // Publish NIP-65 relay list for the new user
-            publishRelayList(user.id).catch((err) =>
+            if (hasMembership(user)) publishRelayList(user.id).catch((err) =>
                 console.error('[Nostr] Relay list publish failed:', err)
             );
 
@@ -563,7 +567,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
         // Signing in proves the key, so a member rejoining after deleting
         // their account gets access back. Not before they've accepted the
         // terms of use: acceptTerms grants it then.
-        if (user.termsAcceptedAt) addToRelayWhitelist(pubkey, { proven: true });
+        if (user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(pubkey, { proven: true });
 
         res.locals.auditUserId = user.id;
         res.json({ user: publicUser(user), ...session });
@@ -591,6 +595,8 @@ export async function getMe(req: Request, res: Response): Promise<void> {
 
         // Never includes the private key, even for accounts whose key BIES
         // holds: those sign through the server.
+        // First eligible app visit, including when a signed-in guest gains membership.
+        void welcomeMember(user).catch(() => console.warn('[Community] Buildy welcome will retry on the next visit'));
         res.json(publicUser(user));
     } catch (error) {
         console.error('Get me error:', error);

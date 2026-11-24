@@ -18,6 +18,7 @@ import { nip05IsHeld, recordReleasedNip05 } from '../services/releasedNip05';
 import { allowedParts, publicLimitsOf, publicNostrOf, publicUrl, sourceFields } from '../services/publicNostrProfile';
 import { followPublicProfile, hideFromPublicProfile, isFollowing } from './publicNostr.controller';
 import { config } from '../config';
+import { normalizePubkey } from '../services/voucher.service';
 import { applyEditFields, editFieldsOf, HIDEABLE_SECTIONS, instagramHandle, MAX_CUSTOM_LINKS, MAX_NAME, MAX_ROLES } from '../services/profileFields';
 import { objectionableField, objectionableResponse } from '../services/contentFilter';
 
@@ -205,15 +206,26 @@ const MEMBER_ORDERS_IN_CODE: Record<string, (a: MemberSortKeys, b: MemberSortKey
  * a search or location only finds what the viewer can see.
  */
 export async function listProfiles(req: Request, res: Response): Promise<void> {
+    const input = req.method === 'POST' ? req.body?.search : req.query.search;
+    const term = typeof input === 'string' ? input.trim() : '';
+    const email = term.length <= 254 && z.string().email().safeParse(term).success ? term.toLowerCase() : '';
+    const search = email || term.slice(0,100);
+    const candidate = search.replace(/^nostr:/i, '');
+    const pubkey = /^npub1/i.test(candidate) ? await normalizePubkey(candidate) : null;
     const respond = async (result: any) => {
         const hidden = new Set(await hiddenFromIds(req.user?.id, { staff: isStaffUser(req.user) }));
-        const { search, location } = req.query;
+        const { location } = req.query;
         // ?fields=card: only what a member card shows, after the privacy
         // rules (profileForViewer) have been applied to the full profile.
         const asCard = req.query.fields === 'card';
         const shown = result.data
             .filter((p: any) => !hidden.has(p.userId))
-            .filter((p: any) => typeof search !== 'string' || !search || matchesVisibly(p, search, viewerOf(req, p.userId)))
+            .filter((p: any) => {
+                const viewer = viewerOf(req, p.userId);
+                if (email) return viewer === 'self' || (viewer === 'member' && privacyOf(p.privacy).emailLookup === 'MEMBERS');
+                if (pubkey) return p.user?.nostrPubkey === pubkey;
+                return !search || matchesVisibly(p, search, viewer);
+            })
             .filter((p: any) => typeof location !== 'string' || !location
                 || String(profileForViewer(p, viewerOf(req, p.userId)).location || '').toLowerCase().includes(location.toLowerCase()))
             .map((p: any) => profileForViewer(p, viewerOf(req, p.userId)));
@@ -252,7 +264,6 @@ export async function listProfiles(req: Request, res: Response): Promise<void> {
         const skip = (pageNumber - 1) * take;
         const text = (value: unknown) => (typeof value === 'string' ? value.slice(0, 100) : '');
         const location = text(req.query.location);
-        const search = text(req.query.search);
         // What members do (builders, hosts, educators) anyone can filter by;
         // account roles (ADMIN, MOD, INVESTOR, MEMBER) only staff.
         const asked = text(req.query.role).toUpperCase();
@@ -265,9 +276,10 @@ export async function listProfiles(req: Request, res: Response): Promise<void> {
         const sort = ['newest', 'name', 'followers'].includes(text(req.query.sort)) ? text(req.query.sort) : '';
         const inCode = MEMBER_ORDERS_IN_CODE[sort];
 
-        const cKey = cacheKey.profiles({ role, location, search, page: String(pageNumber), limit: String(take), ...(sort ? { sort } : {}) });
+        // Account email lookups use a fresh database match. Keep addresses out of shared cache keys.
+        const cKey = term.includes('@') ? null : cacheKey.profiles({ role, location, search, page: String(pageNumber), limit: String(take), ...(sort ? { sort } : {}) });
 
-        const cached = await cache.getJson<any>(cKey);
+        const cached = cKey ? await cache.getJson<any>(cKey) : null;
         if (cached) { res.setHeader('X-Cache', 'HIT'); await respond(cached); return; }
 
         // Members who haven't finished their profile (no BIES name yet) stay
@@ -288,7 +300,14 @@ export async function listProfiles(req: Request, res: Response): Promise<void> {
         if (location) {
             where.location = { contains: location };
         }
-        if (search) {
+        if (email) {
+            // Older accounts can have mixed-case email. Keep addresses out of profile data.
+            const matches = req.user ? await prisma.$queryRaw<{ id: string }[]>`
+                SELECT id FROM users WHERE email = ${email} COLLATE NOCASE` : [];
+            where.userId = { in: matches.map(user => user.id) };
+        } else if (pubkey) {
+            where.user.nostrPubkey = pubkey;
+        } else if (search) {
             where.OR = [
                 { name: { contains: search } },
                 { bio: { contains: search } },
@@ -353,7 +372,7 @@ export async function listProfiles(req: Request, res: Response): Promise<void> {
             ...(searched ? { searched: true } : {}),
         };
 
-        await cache.setJson(cKey, result, TTL.PROFILE_LIST);
+        if (cKey) await cache.setJson(cKey, result, TTL.PROFILE_LIST);
         await respond(result);
     } catch (error) {
         console.error('List profiles error:', error);

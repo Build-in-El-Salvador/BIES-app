@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { eventNight, shortEventDay } from './helpers/eventNight';
 
 const env = vi.hoisted(() => {
     const dir = `${process.env.TMPDIR || '/tmp'}/bies-event-hosts-test-${process.pid}-${Date.now()}`;
@@ -49,6 +50,7 @@ let base: string;
 
 beforeAll(async () => {
     fs.mkdirSync(env.dir, { recursive: true });
+    fs.closeSync(fs.openSync(path.join(env.dir, 'test.db'), 'a'));
     execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
     const app = express();
     app.use(express.json());
@@ -105,8 +107,7 @@ async function business(poster: Member, own = true, name = '') {
     return res.body.id as string;
 }
 
-// Sat 14 Nov 2026, 7:00 PM in El Salvador (UTC-6).
-const NIGHT = '2026-11-15T01:00:00.000Z';
+const NIGHT = eventNight();
 const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString();
 
 function event(host: Member, body: Record<string, unknown> = {}) {
@@ -663,7 +664,7 @@ describe('a shared event, signed out', () => {
 
         const card = await call('GET', `/api/preview/events/${created.body.id}/og`);
         // The day in its name (iMessage shows only that), the time and place under it.
-        expect(card.text).toContain('content="BIES Networking Night · Sat 14 Nov"');
+        expect(card.text).toContain(`content="BIES Networking Night · ${shortEventDay(NIGHT)}"`);
         expect(card.text).toContain('7:00 PM · Rooftop venue');
         expect(card.text).toContain('content="noindex"');
     });

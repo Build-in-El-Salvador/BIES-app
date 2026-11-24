@@ -40,7 +40,7 @@ const nextTick = () => new Promise((resolve) => setTimeout(resolve, 0));
  * member's own key; the account's other sessions end
  * (server/src/services/account.service.ts).
  */
-const TakeYourKey = () => {
+const TakeYourKey = ({ back = "/settings" }) => {
     const { t, i18n } = useTranslation();
     const { user, refreshUser } = useAuth();
     const navigate = useNavigate();
@@ -345,7 +345,7 @@ const TakeYourKey = () => {
 
     const head = (
         <div className="back-head acct-head">
-            {step !== 'finishing' && <BackButton to="/settings" label={t('account.backToSettings')} />}
+            {step !== 'finishing' && <BackButton to={back} label={t('account.backToSettings')} />}
             <h1 className="acct-title">{t('account.key.title')}</h1>
         </div>
     );
@@ -365,8 +365,8 @@ const TakeYourKey = () => {
 
             {step === 'intro' && (
                 <div className="acct-card" ref={stepRef} tabIndex={-1}>
-                    <p className="acct-muted">{t('account.key.intro')}</p>
-                    <h2>{t('account.key.whatChanges')}</h2>
+                    <p className="acct-muted">{t('account.key.backupIntro')}</p>
+                    <h2>{t('account.key.transferHeading')}</h2>
                     <ul className="acct-list">
                         <li>{t('account.key.same')}</li>
                         <li>{t('account.key.signIn')}</li>
@@ -486,8 +486,11 @@ const TakeYourKey = () => {
                     </div>
 
                     <div className="acct-card">
-                        <button type="button" className="acct-button" onClick={() => { setError(''); setStep('verify'); }}>
-                            {t('account.key.savedButton')}
+                        <button type="button" className="acct-button" onClick={() => navigate(back, {replace:true})}>
+                            {t('account.key.keepEmail')}
+                        </button>
+                        <button type="button" className="acct-button secondary" onClick={() => { setError(''); setStep('verify'); }}>
+                            {t('account.key.switchToKey')}
                         </button>
                     </div>
                 </>

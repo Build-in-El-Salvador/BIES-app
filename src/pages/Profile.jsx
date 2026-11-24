@@ -7,16 +7,19 @@ import { useAuth } from '../context/AuthContext';
 import { useFeature } from '../context/FeatureFlagsContext';
 import { profilesApi, pointsApi } from '../services/api';
 import { nostrService } from '../services/nostrService';
+import { MEMBER_TEST } from '../config/featureFlags';
+import { isPlaceholderName, withPreviewProfile } from '../utils/profileComplete';
 import ProfileView from '../components/profile/ProfileView';
 
 /** Your own profile (/profile): the shared Facebook-style layout, with Edit. */
 const Profile = () => {
     const { t } = useTranslation();
-    const { user } = useAuth();
-    const [profile, setProfile] = useState(null);
+    const { user, previewProfile } = useAuth();
+    const [savedProfile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [nostrProfile, setNostrProfile] = useState(null);
     const [points, setPoints] = useState(null);
+    const profile = withPreviewProfile(savedProfile || (MEMBER_TEST ? user?.profile : null), previewProfile);
     const pointsEnabled = useFeature('points');
     const eventsEnabled = useFeature('events');
 
@@ -67,7 +70,7 @@ const Profile = () => {
     return (
         <div className="profile-page">
             <ProfileView
-                profile={{ ...profile, user: profile.user || { id: user?.id, nostrPubkey: user?.nostrPubkey } }}
+                profile={{ ...profile, name: isPlaceholderName(profile.name) ? '' : profile.name, user: profile.user || { id: user?.id, nostrPubkey: user?.nostrPubkey } }}
                 nostrProfile={nostrProfile}
                 isOwn
                 actions={

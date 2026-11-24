@@ -25,7 +25,9 @@ import { blockedEitherWay } from './moderation.service';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+import { hasMembership } from './memberAccess';
 interface AuthenticatedWebSocket extends WebSocket {
+    identity?: {email:string|null;nostrPubkey:string};
     /** Closes the socket (4001) when its access token expires; the app refreshes and reconnects. */
     expiryTimer?: NodeJS.Timeout;
     userId?: string;
@@ -139,6 +141,8 @@ export function attachWebSocketServer(httpServer: Server): void {
             }
             // Closed meanwhile, by the client or because the session ended.
             if (ws.readyState !== WebSocket.OPEN) return;
+            if (!hasMembership(session.user)) { ws.close(1008, 'Membership required'); return; }
+            ws.identity = session.user;
             register(ws, session.user.id, checked.claims.sid);
         }).catch((err) => {
             pending.delete(ws);
@@ -198,7 +202,7 @@ export function attachWebSocketServer(httpServer: Server): void {
     const heartbeat = setInterval(() => {
         wss!.clients.forEach((ws) => {
             const socket = ws as AuthenticatedWebSocket;
-            if (!socket.isAlive) {
+            if (!socket.isAlive || (socket.identity && !hasMembership(socket.identity))) {
                 socket.terminate();
                 return;
             }

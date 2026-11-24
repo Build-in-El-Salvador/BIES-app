@@ -31,7 +31,10 @@ export class EmailNotConfiguredError extends Error {
 /**
  * Send one email. Resolves once Resend has accepted it; throws otherwise.
  */
-export async function sendEmail(message: OutgoingEmail): Promise<void> {
+export async function sendEmail(message: OutgoingEmail, purpose?: 'account-code'): Promise<void> {
+    if (process.env.BIES_MEMBER_TEST === '1' && config.nodeEnv === 'production' && purpose !== 'account-code') {
+        throw new Error('Only account verification codes may be emailed by the test app');
+    }
     if (!config.email.resendApiKey) {
         if (config.nodeEnv === 'production') throw new EmailNotConfiguredError();
         console.log(`[Email] (dev, not sent) To: ${message.to}\nSubject: ${message.subject}\n\n${message.text}`);

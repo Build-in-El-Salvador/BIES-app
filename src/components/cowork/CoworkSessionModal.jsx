@@ -230,7 +230,7 @@ const CoworkSessionModal = ({ sessionId, open, onClose, onChanged }) => {
                     </h3>
                     <button
                         className="csm-close"
-                        aria-label={t('common.close', 'Close')}
+                        data-swipe-back="" aria-label={t('common.close', 'Close')}
                         disabled={acting}
                         onClick={onClose}
                     >

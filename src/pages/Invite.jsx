@@ -97,10 +97,11 @@ const Invite = () => {
         if (fromLink && !user) check(fromLink);
     }, [loading, user, checked]);
 
+    const signup = location.state?.privateAccount ? '/login/private' : '/signup';
     if (loading) return null;
     if (user) return <Navigate to="/home" replace />;
     // Sign-up is open and there's no invite to use: the usual way in.
-    if (inviteOnly === false && !fromLink && !kept) return <Navigate to="/signup" replace />;
+    if (inviteOnly === false && !fromLink && !kept) return <Navigate to={signup} state={location.state} replace />;
 
     const onChange = (e) => {
         setCode(formatAsTyped(e.target.value));
@@ -123,7 +124,7 @@ const Invite = () => {
     const onContinue = async (e) => {
         e.preventDefault();
         const ready = state === 'valid' && formatInviteCode(code) === rememberedInvite(inviteStorage())?.code;
-        if (ready || await check(code)) navigate('/signup');
+        if (ready || await check(code)) navigate(signup, { state: location.state });
     };
 
     const copyCode = async () => {

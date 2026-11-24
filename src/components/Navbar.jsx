@@ -1,3 +1,4 @@
+import { withPreviewProfile } from '../utils/profileComplete';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -16,10 +17,11 @@ import logoIconDark from '../assets/logo-icon-dark.svg';
 import Avatar from './Avatar';
 import InitialAvatar from './InitialAvatar';
 
-const Navbar = () => {
+const Navbar = ({ chatPreview = false, guestActions }) => {
   const { t } = useTranslation();
   const { mode, selectMode, clearMode } = useUserMode();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, previewProfile } = useAuth();
+  const memberProfile = withPreviewProfile(user?.profile, previewProfile);
   const { flags } = useFeatureFlags();
   const featureOn = (slug) => flags[slug] !== false;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -48,7 +50,9 @@ const Navbar = () => {
   // disappear from the nav entirely.
   // `more:` links sit under "More" on desktop, so the bar fits; `squeeze:`
   // links join them there on narrow desktops (under 1024px).
-  const navLinks = [
+  const navLinks = guestActions ? [
+    { label: t('nav.events'), path: '/events' }, { label: t('nav.wallet'), path: '/wallet' },
+  ] : [
     { label: t('nav.members'), path: '/members' },
     { label: t('nav.opportunities'), path: '/opportunities', flag: 'projects' },
     { label: t('mobileNav.farms'), path: '/farms', flag: 'directories' },
@@ -56,6 +60,11 @@ const Navbar = () => {
     { label: t('nav.talent'), path: '/talents', flag: 'talent' },
     ...(MARKETPLACE_ENABLED ? [{ label: t('marketplace.entryLabel'), path: '/market', flag: 'marketplace' }] : []),
     { label: t('nav.events'), path: '/events', flag: 'events', squeeze: true },
+    ...(chatPreview ? [
+      { label: t('nav.community'), path: '/community' },
+      { label: t('nav.messages'), path: '/messages' },
+      { label: t('customNav.title'), path: '/settings/navbar', more: true },
+    ] : []),
     { label: t('nav.media'), path: '/media', flag: 'media', squeeze: true },
     ...(BOUNTIES_ENABLED ? [{ label: t('nav.bounties'), path: '/bounties', flag: 'bounties', more: true }] : []),
     { label: t('nav.leaderboard'), path: '/leaderboard', icon: Trophy, flag: 'points', more: true },
@@ -71,7 +80,7 @@ const Navbar = () => {
   const menuLinks = (ids) => menuPages(ids, (page) => (!page.flag || featureOn(page.flag))
     && (!page.auth || isAuthenticated)
     && (page.id !== 'cowork' || COWORK_ENABLED))
-    .map((page) => ({ to: page.path, label: t(page.menuLabelKey || page.labelKey) }));
+    .map((page) => ({ to: page.path, label: t(page.labelKey) }));
 
   // Derive mobile navbar title from route
   const getPageTitle = () => {
@@ -94,6 +103,7 @@ const Navbar = () => {
     if (path.startsWith('/profile')) return t('pageTitles.profile');
     if (path.startsWith('/dashboard')) return t('pageTitles.dashboard');
     if (path.startsWith('/notifications')) return t('pageTitles.notifications');
+    if (path.startsWith('/community')) return t('nav.community');
     if (path.startsWith('/messages')) return t('pageTitles.messages');
     if (path.startsWith('/settings')) return t('pageTitles.settings');
     if (path.startsWith('/albums')) return t('albums.title');
@@ -108,7 +118,7 @@ const Navbar = () => {
 
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <Link to={isAuthenticated ? "/home" : "/"} className="logo">
+          <Link to={guestActions ? "/events" : isAuthenticated ? "/home" : "/"} className="logo">
             <img src={logoHorizontalWhite} alt="Build in El Salvador" className="logo-desktop" style={{ height: '40px' }} />
             <img src={logoIconDark} alt="BIES" className="logo-mobile-pwa" style={{ height: '36px', display: 'none' }} />
           </Link>
@@ -175,7 +185,7 @@ const Navbar = () => {
         </div>
 
         {/* Right Actions */}
-        <div className="actions flex items-center gap-md">
+        {guestActions || <div className="actions flex items-center gap-md">
           <div className="search-container relative flex items-center">
             {isSearchOpen ? (
               <form onSubmit={handleSearchSubmit} className="search-form flex items-center">
@@ -215,10 +225,10 @@ const Navbar = () => {
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
               >
                 <div className="avatar">
-                  <Avatar src={user?.profile?.avatar} size={32} fallback={<InitialAvatar name={user?.profile?.name} />} />
+                  <Avatar src={memberProfile?.avatar} size={32} fallback={<InitialAvatar name={memberProfile?.name} />} />
                 </div>
                 <div className="flex flex-col items-start hidden-mobile" style={{ lineHeight: 1.2, color: 'white' }}>
-                  <span className="text-sm font-semibold">{user?.profile?.name || user?.name || 'Guest'}</span>
+                  <span className="text-sm font-semibold">{memberProfile?.name || user?.name || 'Guest'}</span>
                 </div>
                 <ChevronDown size={14} style={{ transform: isUserMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
               </button>
@@ -254,7 +264,7 @@ const Navbar = () => {
                       )}
                       <Link to="/settings" className="dropdown-item" onClick={() => setIsUserMenuOpen(false)}>{t('nav.settings')}</Link>
                       {featureOn('feedback') && (
-                        <Link to="/feedback" className="dropdown-item" onClick={() => setIsUserMenuOpen(false)}>{t('feedback.title')}</Link>
+                        <Link to="/feedback" className="dropdown-item" onClick={() => setIsUserMenuOpen(false)}>{t('customNav.pages.feedback')}</Link>
                       )}
                     </div>
 
@@ -273,7 +283,7 @@ const Navbar = () => {
                 </>
               )}
             </div>
-          ) : (
+          ) : !chatPreview && (
             <Link to="/login" className="login-btn flex items-center gap-sm" style={{ color: 'white', fontWeight: 600, fontSize: '0.9rem', padding: '6px 16px', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 'var(--radius-full)' }}>
               <LogIn size={16} />
               <span>{t('common.login')}</span>
@@ -290,11 +300,11 @@ const Navbar = () => {
               aria-expanded={isMenuOpen}
             >
               <div className="avatar" style={{ width: 32, height: 32 }}>
-                <Avatar src={user?.profile?.avatar} size={32} fallback={<InitialAvatar name={user?.profile?.name} />} />
+                <Avatar src={memberProfile?.avatar} size={32} fallback={<InitialAvatar name={memberProfile?.name} />} />
               </div>
             </button>
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Mode Indicator Strip - Removed since it conflicts with the bottom orange border in this layout */}
@@ -316,11 +326,11 @@ const Navbar = () => {
               <div className="mobile-drawer-body">
                 <div style={{ padding: '0.75rem 0', display: 'flex', flexDirection: 'column' }}>
                   {/* Top Section: every page the bottom bar can hold (MENU_PAGES),
-                      then Admin and About. The pages go by their short names, as
+                      with staff access first and About last. The pages go by their short names, as
                       in the bottom bar, so each fits on one line. */}
                   {[
-                    ...menuLinks(MENU_PAGES),
                     ...((user?.isAdmin || user?.role === 'MOD') ? [{ to: '/admin', label: t('nav.adminPanel'), isAdmin: true }] : []),
+                    ...menuLinks(MENU_PAGES),
                     { to: '/about', label: t('nav.about') },
                   ].map((link) => {
                     const active = isActive(link.to);
@@ -343,6 +353,7 @@ const Navbar = () => {
                 </div>
                 <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.15)', padding: '0.5rem 0', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}>
                   {/* Bottom Section: Feedback, Settings, Log Out */}
+                  {chatPreview && <Link to="/settings/navbar" style={{ display: 'block', padding: '0.9rem 1.5rem', color: 'white' }} onClick={() => setIsMenuOpen(false)}>{t('customNav.title')}</Link>}
                   {menuLinks(MENU_BOTTOM_PAGES).map(item => (
                     <Link key={item.to} to={item.to} style={{ display: 'block', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
                       {item.label}
@@ -395,8 +406,8 @@ const Navbar = () => {
           }
         }
 
-        /* Catch-all for very narrow mobile screens even if not standalone */
-        @media (max-width: 768px) {
+        /* Use the compact header for phones and portrait tablets. */
+        @media (max-width: 1023px) {
           .navbar {
             box-shadow: 0 2px 0 0 var(--color-gray-50);
           }
@@ -758,7 +769,7 @@ const Navbar = () => {
           padding: 0.5rem 0;
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 1023px) {
           .desktop-links { display: none; }
           .hidden-mobile { display: none; }
           .mobile-toggle { display: block; }

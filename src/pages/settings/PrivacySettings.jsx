@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlignLeft, Ban, Briefcase, Eye, Link2, MapPin, Newspaper, Users, UserSearch } from 'lucide-react';
+import { AlignLeft, Ban, Briefcase, Eye, Link2, Mail, MapPin, Newspaper, Users, UserSearch } from 'lucide-react';
 import { profilesApi, settingsApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
 import { nostrService } from '../../services/nostrService';
@@ -16,6 +16,7 @@ const AUDIENCE_ROWS = [
     { key: 'links', Icon: Link2, choices: ['MEMBERS', 'ONLY_ME'] },
     { key: 'details', Icon: Briefcase, choices: ['MEMBERS', 'ONLY_ME'] },
     { key: 'network', Icon: Users, choices: ['MEMBERS', 'ONLY_ME'] },
+    { key: 'emailLookup', Icon: Mail, choices: ['MEMBERS', 'ONLY_ME'] },
 ];
 
 /**

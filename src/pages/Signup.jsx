@@ -184,6 +184,7 @@ const Signup = () => {
                         <p className="text-gray-500 mb-6">{t('emailSignIn.joinSubtext')}</p>
                         <EmailSignIn onSuccess={() => navigate('/home')} />
                         <div className="signup-divider"><span>{t('common.or')}</span></div>
+                        <button type="button" className="btn-outline w-full py-3 rounded-full mb-4" onClick={() => navigate('/login/private')}>{t('privateAccount.continue')}</button>
                         <p className="text-gray-500 text-sm mb-4">{t('emailSignIn.ownKeyIntro')}</p>
                         <button onClick={generateKeys} className="btn-outline w-full py-3 rounded-full">
                             {t('signup.generateKeys')}

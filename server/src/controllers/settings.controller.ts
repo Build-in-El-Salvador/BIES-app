@@ -32,6 +32,7 @@ export const updatePrivacySchema = z.object({
     links: z.enum(PRIVACY_CHOICES.links).optional(),
     details: z.enum(PRIVACY_CHOICES.details).optional(),
     network: z.enum(PRIVACY_CHOICES.network).optional(),
+    emailLookup: z.enum(PRIVACY_CHOICES.emailLookup).optional(),
 });
 
 export const updateRelaysSchema = z.object({

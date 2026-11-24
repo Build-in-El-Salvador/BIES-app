@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useState, useRef, useCallback } from 'react';
 import { sanitizeTabs, restoreTabs, savedTabs, DEFAULT_BOTTOM_NAV } from '../config/navPages';
+import { CHAT_PILOT_ENABLED } from '../config/featureFlags';
 import { preferencesApi } from '../services/api';
 
-const STORAGE_KEY = 'bies_bottom_nav';
+const STORAGE_KEY = CHAT_PILOT_ENABLED ? 'bies_chat_pilot_bottom_nav' : 'bies_bottom_nav';
 
 const BottomNavContext = createContext({
     tabs: DEFAULT_BOTTOM_NAV,
@@ -37,6 +38,7 @@ export const BottomNavProvider = ({ children }) => {
         setTabs(clean);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(savedTabs(clean)));
         setSaveError(false);
+        if (CHAT_PILOT_ENABLED) return;
         preferencesApi.save({ bottomNavTabs: savedTabs(clean) }).catch((err) => {
             // Keep the local change, but surface that it did not reach the server.
             console.warn('[BottomNav] Failed to save navbar layout to the server:', err && err.message ? err.message : err);
@@ -46,6 +48,7 @@ export const BottomNavProvider = ({ children }) => {
 
     // Server-initiated restore (login): localStorage only — no echo back to the server.
     const applyServerTabs = useCallback((ids) => {
+        if (CHAT_PILOT_ENABLED) return;
         const clean = restoreTabs(ids);
         setTabs(clean);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(savedTabs(clean)));

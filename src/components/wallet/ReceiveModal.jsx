@@ -5,7 +5,6 @@ import {
     X, Zap, Copy, Check, CheckCircle, AlertCircle, Loader2,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useWallet } from '../../hooks/useWallet';
 
 /**
  * ReceiveModal — generate a bolt11 invoice (amount + optional memo) with QR +
@@ -19,9 +18,9 @@ import { useWallet } from '../../hooks/useWallet';
  * transactions, poll every 5s for a transaction matching the invoice hash.
  * Busy/error state is strictly local — never the shared wallet store.
  */
-const ReceiveModal = ({ open, onClose, onPaid }) => {
+const ReceiveModal = ({ open, onClose, onPaid, wallet }) => {
     const { t } = useTranslation();
-    const { makeInvoice, listTransactions, receiveCapabilities, refreshBalance, walletType } = useWallet();
+    const { makeInvoice, listTransactions, receiveCapabilities, refreshBalance, walletType } = wallet;
 
     const caps = receiveCapabilities
         || { canMakeInvoice: false, canListTransactions: false, lightningAddress: null };
@@ -107,7 +106,7 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
                 // must never hijack a fresh session.
                 if (sessionRef.current !== session) return;
                 const paid = (transactions || []).some(
-                    (tx) => tx.type === 'incoming' && tx.hash && tx.hash === hash,
+                    (tx) => tx.type === 'incoming' && (!tx.status || tx.status === 'completed') && tx.hash && tx.hash === hash,
                 );
                 if (paid) {
                     setStep('paid');
@@ -199,7 +198,7 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
                     <h3 className="rm-title">{t('wallet.receive.title', 'Receive sats')}</h3>
                     <button
                         className="rm-close"
-                        aria-label={t('common.close', 'Close')}
+                        data-swipe-back="" aria-label={t('common.close', 'Close')}
                         onClick={onClose}
                     >
                         <X size={20} />

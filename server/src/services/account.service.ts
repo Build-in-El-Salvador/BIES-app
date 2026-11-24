@@ -235,6 +235,7 @@ export async function deleteAccount(
         select: { id: true, metadata: true },
     });
     const erased = await prisma.$transaction([
+        prisma.communityMessage.deleteMany({ where: { OR: [{ author: pubkey }, { recipient: pubkey }] } }),
         prisma.auditLog.updateMany({ where: { userId }, data: { ipAddress: null, userAgent: null } }),
         ...aboutThem.map(({ id, metadata }) =>
             prisma.auditLog.update({ where: { id }, data: { metadata: withoutPerson(metadata) } })),

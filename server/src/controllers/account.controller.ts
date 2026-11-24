@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { z } from 'zod';
+import { getEventHash } from 'nostr-tools/pure';
 import prisma from '../lib/prisma';
 import {
     CODE_TTL_SECONDS,
@@ -19,9 +20,19 @@ import {
     type ChallengeCheck,
 } from '../services/account.service';
 import { clearRefreshCookie, clientKind } from '../services/session.service';
+import { remoteLoginTarget } from '../shared/remoteLogin';
+import { signAsHostedUser } from '../services/hostedSigner.service';
 import { publicUser } from './auth.controller';
 
 // ─── Request bodies ───────────────────────────────────────────────────────────
+
+export const remoteLoginSchema = z.object({
+    code: z.string().trim().regex(/^\d{6}$/),
+    event: z.object({
+        kind: z.number().int(), created_at: z.number().int(), pubkey: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+        tags: z.array(z.array(z.string().max(2048)).length(2)).max(3), content: z.string().max(4096),
+    }),
+});
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
@@ -40,6 +51,7 @@ const signedEvent = z.object({
 });
 
 export const langSchema = z.object({ lang });
+export const remoteLoginStartSchema = z.object({ lang, eventId:z.string().regex(HEX64) });
 
 export const deleteConfirmSchema = z.object({
     code: code.optional(),
@@ -74,8 +86,8 @@ const REVIEW_ACCOUNT = {
 const isReviewAccount = (email: string | null) => !!email && isReviewAddress(normalizeEmail(email));
 
 /** Email a confirmation code, answering the way email sign-in does. */
-async function sendCode(req: Request, res: Response, email: string, purpose: EmailCodePurpose): Promise<boolean> {
-    const result = await issueEmailCode(email, purpose, { ip: req.ip ?? null, lang: req.body.lang });
+async function sendCode(req: Request, res: Response, email: string, purpose: EmailCodePurpose, binding?: string): Promise<boolean> {
+    const result = await issueEmailCode(email, purpose, { ip: req.ip ?? null, lang: req.body.lang, binding });
     if (result.ok) return true;
     if (result.reason === 'send_failed') {
         res.status(503).json({ error: "We couldn't send the email. Please try again in a minute.", reason: 'send_failed' });
@@ -93,8 +105,8 @@ async function sendCode(req: Request, res: Response, email: string, purpose: Ema
 }
 
 /** Check a code; on failure, answer as email sign-in does and return false. */
-async function checkCode(res: Response, email: string, purpose: EmailCodePurpose, value: string): Promise<boolean> {
-    const result = await verifyEmailCode(email, purpose, value);
+async function checkCode(res: Response, email: string, purpose: EmailCodePurpose, value: string, binding?: string): Promise<boolean> {
+    const result = await verifyEmailCode(email, purpose, value, binding);
     if (result.ok) return true;
     if (result.reason === 'invalid') {
         res.status(400).json({
@@ -263,5 +275,33 @@ export async function releaseKeyHandler(req: Request, res: Response): Promise<vo
     } catch (error) {
         console.error('Key release error:', error);
         res.status(500).json({ error: 'Could not finish. Please try again.' });
+    }
+}
+
+// Remote logins use their own one-use email proof. An ordinary app session
+// retains the existing restrictions on /signer/sign.
+export async function remoteLogin(req: Request, res: Response): Promise<void> {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+        const user = await account(req.user!.id);
+        if (!user?.encryptedPrivkey || !user.email || isReviewAccount(user.email)) {
+            res.status(409).json({ error: 'This account cannot approve a sign-in by email.' });
+            return;
+        }
+        if (!req.body.event) {
+            if (await sendCode(req,res,user.email,'remote_login',req.sessionId+':'+req.body.eventId)) res.json({ email: user.email });
+            return;
+        }
+        const { code: value, event } = req.body as z.infer<typeof remoteLoginSchema>;
+        if (!remoteLoginTarget(event,user.nostrPubkey)) {
+            res.status(400).json({ error: 'The sign-in request is invalid or expired.' });
+            return;
+        }
+        if (!(await checkCode(res,user.email,'remote_login',value,req.sessionId+':'+getEventHash({...event,pubkey:user.nostrPubkey})))) return;
+        const signed = await signAsHostedUser(user.id,event,'app');
+        if (!signed) { res.status(403).json({ error: 'Signing is unavailable for this account.' }); return; }
+        res.json({event:signed});
+    } catch {
+        res.status(500).json({ error: 'Could not approve the remote sign-in.' });
     }
 }

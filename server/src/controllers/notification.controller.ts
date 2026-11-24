@@ -7,7 +7,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { cache, cacheKey } from '../services/redis.service';
-import { notFromHiddenMembers, notifyFeedInteraction } from '../services/notification.service';
+import { notFromHiddenMembers, notificationsRead, notifyFeedInteraction } from '../services/notification.service';
 import { findObjectionable } from '../services/contentFilter';
 import { config } from '../config';
 import { isPushServiceEndpoint } from '../services/webpush.service';
@@ -119,7 +119,7 @@ export async function markRead(req: Request, res: Response): Promise<void> {
             data: { isRead: true, readAt: new Date() },
         });
 
-        await cache.del(cacheKey.notificationCount(userId));
+        await notificationsRead(userId);
 
         res.json({ message: 'Notification marked as read' });
     } catch (error) {
@@ -141,7 +141,7 @@ export async function markAllRead(req: Request, res: Response): Promise<void> {
             data: { isRead: true, readAt: new Date() },
         });
 
-        await cache.del(cacheKey.notificationCount(userId));
+        await notificationsRead(userId);
 
         res.json({ message: 'All notifications marked as read' });
     } catch (error) {
@@ -167,7 +167,7 @@ export async function deleteNotification(req: Request, res: Response): Promise<v
         }
 
         await prisma.notification.delete({ where: { id: req.params.id } });
-        await cache.del(cacheKey.notificationCount(userId));
+        await notificationsRead(userId);
 
         res.json({ message: 'Notification deleted' });
     } catch (error) {

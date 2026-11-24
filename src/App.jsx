@@ -1,14 +1,18 @@
+import SwipeContent from './components/SwipeContent';
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { UserModeProvider, useUserMode } from './context/UserModeContext';
+import { SatlantisWalletProvider } from './context/SatlantisWalletContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ViewProvider, useViewPreference } from './context/ViewContext';
 import { LightboxProvider } from './context/LightboxContext';
 import { BottomNavProvider, useBottomNav } from './context/BottomNavContext';
 import { FeatureFlagsProvider, useFeature } from './context/FeatureFlagsContext';
-import { BOUNTIES_ENABLED, COWORK_ENABLED, CUSTOM_BOTTOM_NAV_ENABLED, COURSES_ENABLED, MARKETPLACE_ENABLED } from './config/featureFlags';
-import { preferencesApi } from './services/api';
+import { createPoll } from './utils/recoveringPoll';
+import AudioCall from './components/community/AudioCall';
+import { BOUNTIES_ENABLED, COWORK_ENABLED, CUSTOM_BOTTOM_NAV_ENABLED, COURSES_ENABLED, MARKETPLACE_ENABLED, MEMBER_TEST, hasCommunityAccess } from './config/featureFlags';
+import { preferencesApi, authApi } from './services/api';
 import useScrollMemory from './hooks/useScrollMemory';
 import i18n from './i18n';
 import Navbar from './components/Navbar';
@@ -19,6 +23,7 @@ import GamificationToast from './components/GamificationToast';
 import SignerToast from './components/SignerToast';
 import AppLinkListener from './components/AppLinkListener';
 import BackButtonListener from './components/BackButtonListener';
+import useSectionSwipeBack from './hooks/useSectionSwipeBack';
 import SystemBarsSync from './components/SystemBarsSync';
 import BootSplash from './components/BootSplash';
 import { hideLaunchScreen } from './utils/launchScreen';
@@ -52,10 +57,19 @@ const FollowList = lazyPage(() => import('./pages/FollowList'));
 const Profile = lazyPage(() => import('./pages/Profile'));
 const ProfileEdit = lazyPage(() => import('./pages/ProfileEdit'));
 const Messages = lazyPage(() => import('./pages/Messages'));
+const GuestChrome = lazyPage(() => import('./components/GuestChrome'));
+const CalendarAction = lazyPage(() => import('./pages/CalendarAction'));
+const WalletSettings = lazyPage(() => import('./pages/settings/WalletSettings'));
+const MembershipSettings = lazyPage(() => import('./pages/settings/MembershipSettings'));
+const AttendeeWallet = lazyPage(() => import('./pages/AttendeeWallet'));
+const MemberChat = lazyPage(() => import('./pages/MemberChat'));
+const ChatPilot = import.meta.env.MODE === 'chat-pilot' ? lazyPage(() => import('./pilots/chat/ChatPilot')) : null;
 const Settings = lazyPage(() => import('./pages/Settings'));
+const PrivateAccount = lazyPage(() => import('./pages/PrivateAccount'));
 const DeleteAccount = lazyPage(() => import('./pages/settings/DeleteAccount'));
 const TakeYourKey = lazyPage(() => import('./pages/settings/TakeYourKey'));
 const BlockedMembers = lazyPage(() => import('./pages/settings/BlockedMembers'));
+const CommunityAlertSettings = lazyPage(() => import('./pages/settings/CommunityAlertSettings'));
 const NotificationSettings = lazyPage(() => import('./pages/settings/NotificationSettings'));
 const NostrKeys = lazyPage(() => import('./pages/settings/NostrKeys'));
 const NostrSettings = lazyPage(() => import('./pages/settings/NostrSettings'));
@@ -108,6 +122,7 @@ const LessonPlayer = lazyPage(() => import('./pages/courses/LessonPlayer'));
 
 // Admin pages
 const AdminDashboard = lazyPage(() => import('./pages/admin/AdminDashboard'));
+const AdminBuildy = lazyPage(() => import('./pages/admin/AdminBuildy'));
 const AdminOverview = lazyPage(() => import('./pages/admin/AdminOverview'));
 const AdminProjects = lazyPage(() => import('./pages/admin/AdminProjects'));
 const AdminEvents = lazyPage(() => import('./pages/admin/AdminEvents'));
@@ -236,6 +251,27 @@ const SignedOutStart = () => {
 const AdminInvitesInApp = () => (isNativePlatform() ? <AdminInvites /> : <Navigate to="/admin" replace />);
 
 /** An event's page, started afresh for each event (a link from one event to another). */
+function walletSettingsRoutes(signedIn) {
+    const guard = page => signedIn ? page : <Navigate to="/login" replace />;
+    return <>
+        <Route path="/settings/membership" element={guard(<MembershipSettings />)} />
+        <Route path="/settings/wallet" element={guard(<WalletSettings />)} />
+        <Route path="/settings/wallet/recovery" element={guard(<NostrKeys back="/settings/wallet" />)} />
+        <Route path="/settings/wallet/backup" element={guard(<TakeYourKey back="/settings/wallet" />)} />
+        <Route path="/settings/wallet/connected" element={guard(<Wallet nwcOnly />)} />
+    </>;
+}
+
+function calendarRoutes(member, fallback) {
+    return <>
+        <Route path="/events" element={<Events />} />
+        {['create', 'propose'].map(action => <Route key={action} path={'/events/' + action} element={<CalendarAction member={member} />} />)}
+        <Route path="/events/my" element={<Navigate to="/events" replace />} />
+        <Route path="/events/:id" element={<EventDetailById />} />
+        <Route path="*" element={fallback ?? <Navigate to="/events" replace />} />
+    </>;
+}
+
 const EventDetailById = () => {
     const { id } = useParams();
     return <EventDetail key={id} />;
@@ -276,18 +312,70 @@ const LegacyNewProject = () => {
 };
 
 const AppContent = () => {
-    const { user, loading } = useAuth();
+    const { user, loading, applyAccess } = useAuth();
     const location = useLocation();
     const { setTheme } = useTheme();
     const { setDefaultView } = useViewPreference();
     const { applyServerTabs } = useBottomNav();
     const pointsEnabled = useFeature('points');
+    const [access, setAccess] = useState(null);
+    const membershipCheck = useRef(null);
+    useEffect(() => {
+        if (!MEMBER_TEST) return;
+        if (!user) { setAccess(null); return; }
+        const id = user.id;
+        let active = true, revision = 0, expiryTimer;
+        const apply = live => {
+            const member = hasCommunityAccess(live);
+            clearTimeout(expiryTimer);
+            setAccess({ id, member });
+            applyAccess(id, member, live);
+            if (member) expiryTimer = setTimeout(() => setAccess({id, pending:true}), 5 * 60_000);
+        };
+        const poll = createPoll(async () => {
+            if (document.hidden) return null;
+            const call = revision;
+            try {
+                const live = await authApi.me();
+                if (active && call === revision) apply(live?.id === id ? live : null);
+            } catch (error) {
+                if (!active || call !== revision) return null;
+                if (error.status === 401 || error.status === 403) apply(null);
+                else {
+                    setAccess(previous => previous?.id === id ? previous : {id, pending:true});
+                    throw error;
+                }
+            }
+            return 30_000;
+        });
+        const denied = () => { ++revision; apply(null); };
+        const check = () => { if (!document.hidden) poll.wake(); };
+        membershipCheck.current = check;
+        check();
+        window.addEventListener('focus',check);
+        window.addEventListener('online',check);
+        document.addEventListener('visibilitychange',check);
+        window.addEventListener('bies:membership-checked',check);
+        window.addEventListener('bies:membership-required',denied);
+        return () => {
+            active=false;
+            clearTimeout(expiryTimer);
+            poll.close();
+            membershipCheck.current=null;
+            window.removeEventListener('focus',check);
+            window.removeEventListener('online',check);
+            document.removeEventListener('visibilitychange',check);
+            window.removeEventListener('bies:membership-checked',check);
+            window.removeEventListener('bies:membership-required',denied);
+        };
+    }, [user?.id, applyAccess]);
+    const member = !MEMBER_TEST || (user && access?.id === user.id && access.member);
     const prefsLoaded = useRef(null); // id of the user whose server prefs were applied this session
 
     // Restore user preferences from backend on login. Keyed to the user id so
     // switching accounts without a full reload restores the right user's prefs.
     useEffect(() => {
-        if (!user) {
+        if (!user || !member) {
             prefsLoaded.current = null;
             return;
         }
@@ -302,11 +390,12 @@ const AppContent = () => {
             if (prefs.mediaView) localStorage.setItem('bies_media_view', prefs.mediaView);
             if (Array.isArray(prefs.bottomNavTabs)) applyServerTabs(prefs.bottomNavTabs);
         }).catch(() => {});
-    }, [user?.id]);
+    }, [user?.id, member]);
 
     // Back returns to the same place on the page, a list included; any other
     // move starts at the top.
     useScrollMemory();
+    useSectionSwipeBack();
 
     // Report / Feedback starts on the page the member was on (utils/lastPage.js).
     useEffect(() => { rememberPage(location.pathname); }, [location.pathname]);
@@ -315,24 +404,56 @@ const AppContent = () => {
     // signed in and their first page has drawn: Home, or signing in, with
     // nothing in between. "/" only sends them on, so it waits for that page.
     useEffect(() => {
-        if (loading || location.pathname === '/') return undefined;
+        if (loading || (location.pathname === '/' && !access?.pending)) return undefined;
         const frame = requestAnimationFrame(hideLaunchScreen);
         return () => cancelAnimationFrame(frame);
-    }, [loading, location.pathname]);
+    }, [loading, location.pathname, access?.pending]);
 
     // Once someone is signed in and their first page is up, fetch the pages
     // they're likely to open next, so those open without waiting.
     const preloaded = useRef(false);
     useEffect(() => {
-        if (loading || !user || preloaded.current) return;
+        if (loading || !user || !member || preloaded.current) return;
         preloaded.current = true;
         preloadPages();
-    }, [loading, user]);
+    }, [loading, user, member]);
 
     // Until it's known who's signed in, no page: the logo (in a browser too,
     // where there's no launch screen). It stays over "/" while that sends
     // them on to Home or to sign in.
-    if (loading) return <BootSplash />;
+    if (ChatPilot && location.pathname === '/') return <Navigate to="/community" replace />;
+    if (ChatPilot && ['/community', '/messages', '/settings/navbar'].includes(location.pathname)) {
+        const customize = location.pathname === '/settings/navbar';
+        return <>
+            <BackButtonListener />
+            <SystemBarsSync />
+            <Navbar chatPreview />
+            <SwipeContent key={user?.id || 'guest'}>
+                <Suspense fallback={<PageLoading />}>
+                    {customize ? <CustomizeNavbar backTo="/community" /> : <ChatPilot />}
+                </Suspense>
+            </SwipeContent>
+            {!customize && <MobileBottomNav preview />}
+        </>;
+    }
+    if (loading || (MEMBER_TEST && user && access?.id !== user.id)) return <BootSplash />;
+
+    if (MEMBER_TEST && !member) return <>
+        <AppLinkListener /><BackButtonListener /><SystemBarsSync />
+        <Suspense fallback={<PageLoading />}><GuestChrome>
+        {user && access?.pending && <aside className="membership-retry" role="status">
+            <p>{i18n.t('membershipConnection')}</p>
+            <button type="button" onClick={() => membershipCheck.current?.()}>{i18n.t('buildyAdmin.retry')}</button>
+        </aside>}
+        <Routes>
+            {calendarRoutes(false, access?.pending ? <Events /> : undefined)}
+            {walletSettingsRoutes(!!user)}
+            <Route path="/wallet" element={<AttendeeWallet key={user?.id || 'visitor'} />} />
+            <Route path="/invite" element={<Invite />} /><Route path="/login" element={<Login />} /><Route path="/login/nostr" element={<Login nostr />} />
+            <Route path="/login/private" element={<PrivateAccount />} />
+            <Route path="/signup" element={<Signup />} /><Route path="/amber-callback" element={<AmberCallback />} />
+        </Routes></GuestChrome></Suspense><SignerToast />
+    </>;
 
     return (
         <>
@@ -340,9 +461,12 @@ const AppContent = () => {
             <AppLinkListener />
             <BackButtonListener />
             <SystemBarsSync />
+            {MEMBER_TEST && user && <AudioCall key={'calls-'+user.id}/>}
             {user && <Navbar />}
-            <div className="app-content">
+            <SwipeContent key={user?.id || 'guest'}>
                 <Suspense fallback={<PageLoading />}>
+                {MEMBER_TEST && (/^\/events(?:\/|$)/.test(location.pathname) || ['/dashboard/events','/admin/events','/wallet','/community','/messages'].includes(location.pathname)) ?
+                    (location.pathname === '/wallet' ? <AttendeeWallet key={user.id}/> : ['/community','/messages'].includes(location.pathname) ? <MemberChat/> : <Routes>{calendarRoutes(true)}</Routes>) :
                 <Routes>
                     {/* Public Routes */}
                     <Route path="/" element={user ? <Navigate to="/home" replace /> : <SignedOutStart />} />
@@ -354,6 +478,7 @@ const AppContent = () => {
                     } />
                     <Route path="/login" element={<Login />} />
                     <Route path="/login/nostr" element={<Login nostr />} />
+                    <Route path="/login/private" element={<PrivateAccount />} />
                     <Route path="/signup" element={<Signup />} />
                     {/* Invite-only sign-up: enter a code, or land from an invite link (the code after #) */}
                     <Route path="/invite" element={<Invite />} />
@@ -490,6 +615,7 @@ const AppContent = () => {
                         </AdminRoute>
                     }>
                         <Route index element={<AdminOverview />} />
+                        {MEMBER_TEST && <Route path="buildy" element={<AdminBuildy />} />}
                         <Route path="projects" element={<AdminProjects />} />
                         <Route path="events" element={<AdminEvents />} />
                         <Route path="directory" element={<AdminDirectory />} />
@@ -528,13 +654,12 @@ const AppContent = () => {
                             </ProtectedRoute>
                         </FeatureRoute>
                     } />
+                    {MEMBER_TEST && walletSettingsRoutes(!!user)}
                     <Route path="/settings" element={
                         <ProtectedRoute>
                             <Settings />
                         </ProtectedRoute>
                     } />
-                    {/* Guards itself: the session ends mid-way, and the page stays to say so. */}
-                    <Route path="/settings/delete-account" element={<DeleteAccount />} />
                     <Route path="/settings/your-key" element={
                         <ProtectedRoute>
                             <TakeYourKey />
@@ -545,6 +670,7 @@ const AppContent = () => {
                             <BlockedMembers />
                         </ProtectedRoute>
                     } />
+                    {MEMBER_TEST && <Route path="/settings/community-notifications" element={<ProtectedRoute><CommunityAlertSettings /></ProtectedRoute>} />}
                     <Route path="/settings/notifications" element={
                         <ProtectedRoute>
                             <NotificationSettings />
@@ -583,9 +709,9 @@ const AppContent = () => {
                     <Route path="*" element={
                         <ProtectedRoute><NotFound /></ProtectedRoute>
                     } />
-                </Routes>
+                </Routes>}
                 </Suspense>
-            </div>
+            </SwipeContent>
             {user && location.pathname !== '/settings/navbar' && <MobileBottomNav />}
             {/* Gamification toasts are part of the `points` feature */}
             {user && pointsEnabled && <GamificationToast />}
@@ -596,8 +722,33 @@ const AppContent = () => {
     );
 };
 
+// The wallet and navigation reset when the signed-in identity changes.
+// The deletion page must live beyond that reset to display the server's result.
+function AccountDeletionScreen() {
+    const { loading } = useAuth();
+    useSectionSwipeBack();
+    useScrollMemory();
+    useEffect(() => {
+        if (loading) return undefined;
+        const frame = requestAnimationFrame(hideLaunchScreen);
+        return () => cancelAnimationFrame(frame);
+    }, [loading]);
+    return <>
+        <BackButtonListener /><SystemBarsSync />
+        <main className="account-deletion-screen"><Suspense fallback={<PageLoading />}><DeleteAccount /></Suspense></main>
+    </>;
+}
+
+function AppScreens() {
+    return <Routes>
+        <Route path="/settings/delete-account" element={<AccountDeletionScreen />} />
+        <Route path="*" element={MEMBER_TEST ? <SatlantisWalletProvider><AppContent /></SatlantisWalletProvider> : <AppContent />} />
+    </Routes>;
+}
+
 function App() {
     return (
+        <Router basename="/">
         <AuthProvider>
             <ThemeProvider>
                 <ViewProvider>
@@ -605,9 +756,7 @@ function App() {
                         <UserModeProvider>
                             <LightboxProvider>
                                 <FeatureFlagsProvider>
-                                    <Router basename="/">
-                                        <AppContent />
-                                    </Router>
+                                    <AppScreens />
                                 </FeatureFlagsProvider>
                             </LightboxProvider>
                         </UserModeProvider>
@@ -615,6 +764,7 @@ function App() {
                 </ViewProvider>
             </ThemeProvider>
         </AuthProvider>
+        </Router>
     );
 }
 

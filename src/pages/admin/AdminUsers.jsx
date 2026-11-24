@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, Ban, ExternalLink, Loader2, Search, Trash2, RefreshCw, X, RotateCcw, AlertTriangle, UserX } from 'lucide-react';
+import { MEMBER_TEST } from '../../config/featureFlags';
+import MembershipDetails from '../../components/MembershipDetails';
 import { adminApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { getAssetUrl } from '../../utils/assets';
@@ -573,6 +575,7 @@ const AdminUsers = () => {
                                         <th>Projects</th>
                                         <th>BIES address</th>
                                         <th>Status</th>
+                                        {MEMBER_TEST && <th>Satlantis membership</th>}
                                         <th>Joined</th>
                                         <th>Actions</th>
                                     </tr>
@@ -638,6 +641,7 @@ const AdminUsers = () => {
                                                     {u.isBanned ? 'Banned' : 'Active'}
                                                 </span>
                                             </td>
+                                            {MEMBER_TEST && <td data-label="Satlantis"><MembershipDetails membership={u.satlantis} /></td>}
                                             <td data-label="Joined" className="mobile-hide">{new Date(u.createdAt).toLocaleDateString()}</td>
                                             <td>
                                                 <div className="action-group">

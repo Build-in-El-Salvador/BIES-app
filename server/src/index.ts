@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import { publicSatlantisCalendar } from './services/publicSatlantisCalendar';
 import helmet from 'helmet';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
@@ -31,6 +32,13 @@ const appVersion: string = fs.existsSync(versionFile)
     : process.env.APP_VERSION || '0.0.0';
 
 // ─── Route imports ────────────────────────────────────────────────────────────
+import { startMemberTestRelay } from './services/relayWhitelist.service';
+import { memberTestServer } from './services/memberAccess';
+import { membershipRoutes, startMembershipVerification } from './routes/membership.routes';
+import { memberTestGate } from './middleware/memberTest';
+import communityRoutes from './routes/community.routes';
+import { startBuildyJobs } from './services/buildyJobs';
+import { startChatDeliverySweep } from './services/chatDelivery';
 import authRoutes from './routes/auth.routes';
 import profileRoutes from './routes/profile.routes';
 import projectRoutes from './routes/project.routes';
@@ -53,6 +61,7 @@ import newsRoutes from './routes/news.routes';
 import mediaRoutes from './routes/media.routes';
 import matchRoutes from './routes/match.routes';
 import nip05Routes from './routes/nip05.routes';
+import satlantisWalletRoutes from './routes/satlantisWallet.routes';
 import walletRoutes from './routes/wallet.routes';
 import feedbackRoutes, { adminFeedbackRouter } from './routes/feedback.routes';
 import pointsRoutes from './routes/points.routes';
@@ -191,7 +200,26 @@ const searchLimiter = rateLimit({
 });
 
 
-app.use('/api/', generalLimiter);
+// Existing mobile clients poll for incoming calls even while another page is open.
+const callStatusLimiter = rateLimit({
+    windowMs: 60_000, max: 60, keyGenerator: rateLimitKey,
+    standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Call status checks are temporarily limited.' },
+});
+const callDeviceLimiter = rateLimit({
+    windowMs: 60_000, max: 8, keyGenerator: rateLimitKey,
+    standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Call device registration is temporarily limited.' },
+});
+app.use('/api/', (req, res, next) => {
+    if (memberTestServer()) {
+        const path = req.path.replace(/\/$/, '').toLowerCase();
+        const limiter = req.method === 'GET' && path === '/community/calls/current' ? callStatusLimiter
+            : req.method === 'POST' && path === '/community/calls/device' ? callDeviceLimiter : undefined;
+        if (limiter && rateLimitKey(req).startsWith('user:')) return limiter(req, res, next);
+    }
+    return generalLimiter(req, res, next);
+});
 app.use('/api/upload', uploadLimiter);
 app.use('/api/search', searchLimiter);
 
@@ -230,6 +258,13 @@ app.use(auditLog);
 // gated per-endpoint inside its router because the Media page and the admin
 // panel depend on `/api/news/settings`. The watchlist belongs to projects,
 // matches to investors, and articles (`/api/content`) to news.
+if (memberTestServer()) {
+    app.use('/api/membership', membershipRoutes);
+    app.use('/api/satlantis-wallet', satlantisWalletRoutes);
+    app.get('/api/satlantis-calendar', publicSatlantisCalendar);
+    app.use('/api', memberTestGate);
+    app.use('/api/community', communityRoutes);
+}
 app.use('/api/flags', flagsRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/signer', signerRoutes);
@@ -307,15 +342,16 @@ server.listen(config.port, () => {
 ╚══════════════════════════════════════════════════════════════════╝
   `);
 
+    // Both the store app and the isolated member service register iPhones.
+    initApns();
+    if (memberTestServer()) { startBuildyJobs(); startChatDeliverySweep(); startMembershipVerification(); startMemberTestRelay(); return; }
+
     // Start background Twitter feed refresh
     startTwitterRefreshLoop();
 
     // Initialize Web Push notifications
     initWebPush();
     cleanupStaleSubscriptions().catch(() => {});
-
-    // Initialize native push (APNs) — no-ops when unconfigured
-    initApns();
 
     // Delete sessions that ended over 30 days ago and reports closed over 12
     // months ago, and blank audit entries' IP addresses after 90 days

@@ -1,0 +1,46 @@
+.visitor-account { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid rgba(255,255,255,.5); background: transparent; border-radius: var(--radius-full); color: white; font: 600 .85rem var(--font-sans); text-decoration: none; }
+.visitor-page { padding: 24px 16px; max-width: 720px; margin-inline: auto; }
+.member-chat-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; margin: 0; padding: 0 4px 0 16px; font-size: .85rem; background: var(--color-blue-tint); }
+.attendee-wallet { width: 100%; max-width: 720px; margin: 0 auto; padding: var(--page-top, 2rem) 16px 32px; color: var(--color-gray-900); }
+.wallet-heading, .pass-heading { display: flex; align-items: center; gap: 10px; }
+.wallet-heading { margin: 0 0 18px; font-size: 1.65rem; }
+.wallet-heading svg { color: var(--color-secondary); }
+.wallet-sections { display: flex; gap: 4px; padding: 4px; background: var(--color-gray-100); border: 1px solid var(--color-gray-200); border-radius: var(--radius-full); margin-bottom: 24px; }
+.wallet-sections button { flex: 1; display: flex; gap: 7px; align-items: center; justify-content: center; min-height: 42px; border: 0; border-radius: var(--radius-full); color: var(--color-gray-600); background: transparent; font: 650 .93rem var(--font-sans); }
+.wallet-sections button[aria-pressed=true] { background: var(--color-primary); color: white; box-shadow: var(--shadow-sm); }
+.wallet-sections .wallet-bitcoin { color: var(--color-orange-text); }
+.wallet-sections .wallet-bitcoin[aria-pressed=true] { background: var(--color-secondary); color: #0A192F; }
+.attendee-wallet .wallet-page { padding: 0; }
+.pass-heading { justify-content: space-between; margin-bottom: 12px; }
+.pass-heading h2, .pass-empty h2, .pass-empty h3 { margin: 0; font: 700 1.3rem var(--font-display); }
+.pass-empty, .pass-row { background: var(--color-surface); border: 1px solid var(--color-gray-200); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.pass-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 30px 24px; }
+.pass-empty p { max-width: 32ch; margin: 0; font-size: .92rem; line-height: 1.5; color: var(--color-gray-600); }
+.pass-empty .btn { margin-top: 6px; border-radius: var(--radius-full); gap: 6px; }
+.pass-icon { width: 52px; height: 52px; flex: none; display: grid; place-items: center; background: var(--color-orange-tint); color: var(--color-orange-text); border-radius: 50%; }
+.pass-add, .pass-remove, .pass-open { display: flex; align-items: center; gap: 8px; background: transparent; border: 0; font: inherit; }
+.pass-add, .pass-remove { color: var(--color-primary); min-height: 44px; font-size: .9rem; font-weight: 650; }
+.pass-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pass-row { display: flex; align-items: center; padding: 8px; }
+.pass-open { flex: 1; min-width: 0; padding: 6px; text-align: left; gap: 12px; color: inherit; }
+.pass-open > span:nth-child(2) { flex: 1; min-width: 0; }
+.pass-open > svg { color: var(--color-gray-400); flex: none; }
+.pass-open small { display: block; color: var(--color-primary); font-size: .83rem; margin-top: 3px; }
+.pass-remove { justify-content: center; width: 44px; border-left: 1px solid var(--color-gray-200); color: var(--color-gray-500); }
+.visitor-pass-form, .visitor-pass-form label { display: grid; gap: 6px; }
+.visitor-pass-form { gap: 16px; }
+.visitor-pass-form label { font-size: .85rem; font-weight: 650; }
+.visitor-pass-form input { border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-gray-900); padding: 12px; font: 400 16px var(--font-sans); }
+@media (max-width: 768px) {
+    .wallet-heading { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+    .attendee-wallet { padding-top: 16px; }
+}
+
+.pass-row { overflow: hidden; padding: 0 6px 0 0; }
+.pass-open { padding: 0; gap: 14px; min-height: 92px; }
+.pass-open > span:nth-child(2) { padding-block: 12px; }
+.pass-open strong { font: 700 1.2rem/1.2 var(--font-display); }
+.pass-open > svg { margin-right: 8px; }
+.pass-stub { width: 62px; align-self: stretch; flex: none; display: grid; place-items: center; background: var(--color-blue-tint); border-right: 2px dashed var(--color-gray-300); color: var(--color-primary); }
+
+.member-chat-notice button { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border: 0; background: transparent; color: inherit; cursor: pointer; }

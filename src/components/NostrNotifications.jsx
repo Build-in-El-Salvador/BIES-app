@@ -15,17 +15,17 @@ import InitialAvatar from './InitialAvatar';
 // a listing approved or taken down, a request to hand a listing over, a new
 // follower, a profile view, an invite to a meetup (Settings → Notifications:
 // "everything also shows under the bell").
-const APP_TYPES = new Set(['SYSTEM', 'FOLLOW', 'PROFILE_VIEW']);
+const APP_TYPES = new Set(['COMMUNITY_MESSAGE', 'SYSTEM', 'FOLLOW', 'PROFILE_VIEW']);
 const appData = (n) => {
     if (n.data && typeof n.data === 'object') return n.data;
     try { return JSON.parse(n.data || '{}'); } catch { return {}; }
 };
 const isInvite = (n) => n.type === 'EVENT_RSVP' && appData(n).status === 'INVITED';
-const inBell = (n) => APP_TYPES.has(n.type) || isInvite(n);
+const inBell = (n) => APP_TYPES.has(n.type) || isInvite(n) || (n.type === 'NEW_MESSAGE' && !!appData(n).link);
 // The member a follow, a profile view or an invite is from.
 const appActor = (n) => {
-    const { followerId, viewerId, inviterId } = appData(n);
-    const id = followerId || viewerId || inviterId;
+    const { followerId, viewerId, inviterId, senderId } = appData(n);
+    const id = followerId || viewerId || inviterId || senderId;
     return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
 };
 // Only links inside the app; an invite opens its event, a follow or a view
@@ -124,7 +124,7 @@ const NostrNotifications = ({ mobile = false }) => {
     const navigate = useNavigate();
     const fetchedProfiles = useRef(new Set());
 
-    const { user, notifications: appNotifications, refreshNotifications } = useAuth();
+    const { user, notifications: appNotifications, unreadCount: serverUnreadCount, refreshNotifications } = useAuth();
     const { flags } = useFeatureFlags();
     useEffect(() => { refreshNotifications?.(); }, []);
     // Nothing from members blocked either way, or muted on this device:
@@ -144,10 +144,10 @@ const NostrNotifications = ({ mobile = false }) => {
         const allIds = new Set(notifications.map(n => n.id));
         setReadIds(allIds);
         localStorage.setItem('bies_notif_read', JSON.stringify([...allIds]));
-        if (appItems.some(isUnread)) {
+        if (serverUnreadCount > 0) {
             notificationsApi.markAllRead().then(() => refreshNotifications?.()).catch(() => {});
         }
-    }, [notifications, appItems]);
+    }, [notifications, serverUnreadCount, refreshNotifications]);
 
     const markRead = useCallback((id) => {
         setReadIds(prev => {

@@ -107,7 +107,7 @@ const EventTicketsModal = ({ event, onClose }) => {
             <div className="tkm-card" role="dialog" aria-modal="true">
                 <div className="tkm-header">
                     <h3 className="tkm-title"><Ticket size={16} style={{ color: '#f7931a' }} /> Tickets — {event.title}</h3>
-                    <button className="tkm-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+                    <button data-swipe-back="" className="tkm-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
                 </div>
                 {summary && (
                     <div className="tkm-summary">
@@ -169,7 +169,7 @@ const TicketQrModal = ({ ticket, onClose }) => ReactDOM.createPortal(
         <div className="tkm-card tkm-qr-card" role="dialog" aria-modal="true">
             <div className="tkm-header">
                 <h3 className="tkm-title"><Ticket size={16} style={{ color: '#f7931a' }} /> My Ticket</h3>
-                <button className="tkm-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
+                <button data-swipe-back="" className="tkm-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
             </div>
             <div className="tkm-body tkm-qr-body">
                 {ticket.event?.title && <p className="tkm-qr-event">{ticket.event.title}</p>}

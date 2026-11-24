@@ -92,6 +92,7 @@ export function endAfterMidnight(startIso, endIso) {
 }
 
 const PROVIDERS = [
+    [/^(www\.)?satlantis\.io$/, 'Satlantis'],
     [/(^|\.)lu\.ma$|(^|\.)luma\.com$/, 'Luma'],
     [/(^|\.)pretix\.(eu|com)$|^pretix\./, 'pretix'],
     [/(^|\.)eventbrite\.[a-z.]+$/, 'Eventbrite'],
@@ -108,6 +109,7 @@ export function ticketProvider(url) {
 
 /** An event's host as the app shows it: its business, or the member who created it. */
 export function hostOf(event) {
+    if (event.source === 'satlantis') return { kind: 'listing', name: event.host.profile.name, isOfficial: event.isOfficial };
     if (event.hostListing) {
         const l = event.hostListing;
         return { kind: 'listing', name: l.name, image: l.logo || l.photo || '', path: `${l.type === 'FARM' ? '/farms' : '/trusted'}/${l.id}`, isOfficial: !!l.isOfficial };

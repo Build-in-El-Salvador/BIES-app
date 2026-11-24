@@ -1,0 +1,167 @@
+import { Router, type Request } from 'express';
+import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { getEventHash, type Event } from 'nostr-tools/pure';
+import prisma from '../lib/prisma';
+import { hasMembership, mutualFriend } from '../services/memberAccess';
+import { hash, hostedDM, hostedKey, validWrap } from '../services/communityChat';
+import { deliverNotification, notificationsRead } from '../services/notification.service';
+import { validate } from '../middleware/validate';
+import { base, hex, route, wrapSchema } from './chatValidation';
+
+import { fileFields, fileUrl, hostedFileTags, requireOwnedAttachment } from './chatAttachments';
+
+const router = Router();
+const maxMembers = 12; // One encrypted envelope per member, within the API's 1 MB request limit.
+type Me = NonNullable<Request['user']>;
+type DB = Prisma.TransactionClient;
+const selectUser = {id:true, nostrPubkey:true, email:true, isBanned:true, deletedAt:true} as const;
+const withMembers = {members:{where:{state:{not:'left'}},include:{user:{select:selectUser}}}} as const;
+type Group = Prisma.PrivateChatGroupGetPayload<{include:typeof withMembers}>;
+
+function eligible(user: Group['members'][number]['user']) {
+    return !user.isBanned && !user.deletedAt && hasMembership(user);
+}
+function blocked(db:DB, ids:string[]) {
+    return db.block.count({where:{blockerId:{in:ids},blockedId:{in:ids}}});
+}
+function joined(group:Group) {
+    return group.members.filter(m=>m.state==='joined' && eligible(m.user));
+}
+function sameKeys(a:string[], b:string[]) {
+    return a.length===b.length && [...a].sort().every((key,i)=>key===b[i]);
+}
+function viewGroup(db:DB, id:string, userId:string) {
+    return db.privateChatGroup.findFirst({where:{id,members:{some:{userId,state:{not:'left'}}}},include:withMembers});
+}
+export async function groupDirectory(me:Me, people:{id:string;following?:boolean;followsYou?:boolean}[]) {
+    const rooms = await prisma.privateChatGroup.findMany({
+        where:{members:{some:{userId:me.id,state:{not:'left'}}}}, include:withMembers,
+    });
+    const roster = new Map(people.map(p=>[p.id,p]));
+    return rooms.flatMap(g=>{
+        const state = g.members.find(m=>m.userId===me.id)!.state;
+        const visible = g.members.filter(m=>roster.has(m.user.nostrPubkey));
+        const founder = roster.get(g.founder);
+        if (state==='invited' && (!founder?.following || !founder?.followsYou || visible.length!==g.members.length)) return [];
+        const audience = joined(g);
+        const keys = audience.filter(m=>roster.has(m.user.nostrPubkey)).map(m=>m.user.nostrPubkey).sort();
+        return [{id:g.id,name:g.name,group:true,state,founder:founder ? g.founder : undefined,participants:visible.map(m=>({id:m.user.nostrPubkey,state:m.state})),
+            recipients:keys,canSend:state==='joined' && keys.length===audience.length && keys.length>=2}];
+    });
+}
+function groupNotice(id:string, userId:string, senderId:string, group:string, invite=false) {
+    return {id:'dm-'+id,userId,type:'NEW_MESSAGE',title:invite?'Private group invitation':'New group message',
+        body:invite?'A friend invited you to a private group.':'You have a new private group message.',
+        data:JSON.stringify({senderId, link:'/messages?group='+group})};
+}
+const inviteId = (group:string, pubkey:string)=>hash(group+':invite:'+pubkey);
+async function deliver(notices:Awaited<ReturnType<typeof prisma.notification.create>>[]) {
+    await Promise.all(notices.map(n=>deliverNotification(n).catch(e=>console.error('[Community] Group notification delivery failed:',e))));
+}
+const create = z.object({nonce:z.string().uuid(), name:z.string().trim().min(1).max(64),
+    friends:z.array(hex).min(1).max(maxMembers-1)});
+router.post('/', validate(create), route(async(req,res)=>{
+    const me=req.user!, {nonce,name,friends}=req.body as z.infer<typeof create>;
+    const id='g-'+hash(me.nostrPubkey+':group:'+nonce);
+    if (new Set(friends).size!==friends.length || friends.includes(me.nostrPubkey)) {res.sendStatus(400);return;}
+    const notices=await prisma.$transaction(async tx=>{
+        if (await tx.privateChatGroup.findUnique({where:{id}})) return [];
+        const invited=await tx.user.findMany({where:{nostrPubkey:{in:friends},...mutualFriend(me.id)},select:selectUser});
+        if (invited.length!==friends.length || !invited.every(eligible) || await blocked(tx,[me.id,...invited.map(u=>u.id)])) return null;
+        await tx.privateChatGroup.create({data:{id,founder:me.nostrPubkey,name,members:{create:[
+            {userId:me.id,state:'joined'},...invited.map(u=>({userId:u.id,state:'invited'})),
+        ]}}});
+        return Promise.all(invited.map(u=>tx.notification.create({data:groupNotice(inviteId(id,u.nostrPubkey),u.id,me.id,id,true)})));
+    });
+    if (!notices) {res.status(403).json({error:'Some selected members cannot be invited to this group.'});return;}
+    await deliver(notices);
+    res.json({id});
+}));
+
+router.post('/:id/membership', validate(z.object({action:z.enum(['join','leave'])})), route(async(req,res)=>{
+    const me=req.user!, id=req.params.id;
+    const result=await prisma.$transaction(async tx=>{
+        const group=await viewGroup(tx,id,me.id);
+        if (!group) return {status:404,updated:[]};
+        const mine=group.members.find(m=>m.userId===me.id)!;
+        const joining=req.body.action==='join';
+        if (joining && mine.state==='joined') return {status:200,updated:[]};
+        if (joining) {
+            const inviter=await tx.user.findFirst({where:{nostrPubkey:group.founder,...mutualFriend(me.id)},select:selectUser});
+            const ids=group.members.map(m=>m.userId);
+            if (!inviter || !eligible(inviter) || !group.members.some(m=>m.userId===inviter.id && m.state==='joined')
+                || await blocked(tx,ids)) return {status:403,updated:[]};
+        }
+        await tx.privateChatMember.update({where:{groupId_userId:{groupId:id,userId:me.id}},data:{state:joining?'joined':'left'}});
+        const updated=[me.id];
+        if (!joining && group.founder===me.nostrPubkey) {
+            await tx.privateChatMember.updateMany({where:{groupId:id,state:'invited'},data:{state:'left'}});
+            updated.push(...group.members.filter(m=>m.state==='invited').map(m=>m.userId));
+            const pending=group.members.filter(m=>m.state==='invited').map(m=>'dm-'+inviteId(id,m.user.nostrPubkey));
+            await tx.notification.updateMany({where:{id:{in:pending},isRead:false},data:{isRead:true,readAt:new Date()}});
+        }
+        const where=joining ? {id:'dm-'+inviteId(id,me.nostrPubkey)} : {data:{contains:JSON.stringify('/messages?group='+id)}};
+        await tx.notification.updateMany({where:{userId:me.id,type:'NEW_MESSAGE',isRead:false,...where},data:{isRead:true,readAt:new Date()}});
+        return {status:200,updated};
+    });
+    if (result.status!==200) {res.status(result.status).json({error:'This invitation is no longer available.'});return;}
+    await Promise.all(result.updated.map(notificationsRead));
+    res.json({saved:true});
+}));
+
+const groupPost=z.object({...base,...fileFields,recipients:z.array(hex).min(2).max(maxMembers),
+    content:z.string().trim().min(1).max(2500).optional(),copies:z.array(wrapSchema).min(2).max(maxMembers).optional()});
+router.post('/:id/send', validate(groupPost), route(async(req,res)=>{
+    const me=req.user!, groupId=req.params.id;
+    const {nonce,ms,recipients,content,copies,attachmentId,fileTags}=req.body as z.infer<typeof groupPost>;
+    const keys=[...recipients].sort();
+    const copyId=(pk:string)=>hash(groupId+':'+me.nostrPubkey+':'+nonce+':'+pk);
+    async function audience(db:DB) {
+        const group=await viewGroup(db,groupId,me.id);
+        if (!group || !group.members.some(m=>m.userId===me.id && m.state==='joined')) return null;
+        const members=joined(group);
+        const others=members.filter(m=>m.userId!==me.id).map(m=>m.userId);
+        const between = await db.block.count({where:{OR:[{blockerId:me.id,blockedId:{in:others}},{blockedId:me.id,blockerId:{in:others}}]}});
+        return between ? null : members;
+    }
+    const stale=()=>res.status(409).json({error:'The group membership changed. Review the members and send again.'});
+    const initial=await audience(prisma);
+    if (!initial) {res.sendStatus(403);return;}
+    if (await prisma.communityMessage.count({where:{id:copyId(me.nostrPubkey)}})) {res.json({id:copyId(me.nostrPubkey)});return;}
+    if (!sameKeys(initial.map(m=>m.user.nostrPubkey),keys)) {stale();return;}
+    let envelopes:Event[]|undefined=copies;
+    if (content!==undefined || fileTags!==undefined) {
+        const sk=await hostedKey(me.id);
+        if (!sk) {res.sendStatus(403);return;}
+        try {
+            const inner={kind:attachmentId?15:14,pubkey:me.nostrPubkey,created_at:Math.floor(ms/1000),content:attachmentId?fileUrl(attachmentId):content!,
+                tags:[...keys.map(k=>['p',k]),['group',groupId],['client',nonce],...(attachmentId?hostedFileTags(attachmentId,fileTags):[])]};
+            const rumor={...inner,id:getEventHash(inner)};
+            envelopes=[];
+            for (const k of keys) envelopes.push(await hostedDM(sk,me.id,rumor,k));
+        } finally {sk.fill(0);}
+    }
+    if (!envelopes || envelopes.length!==keys.length || !envelopes.every((e,i)=>validWrap(e,keys[i]))) {
+        res.status(400).json({error:'Each group member needs their own encrypted copy.'});return;
+    }
+    const byKey=new Map(keys.map((k,i)=>[k,JSON.stringify(envelopes![i])]));
+    const saved=await prisma.$transaction(async tx=>{
+        const current=await audience(tx);
+        if (!current) return null;
+        if (await tx.communityMessage.count({where:{id:copyId(me.nostrPubkey)}})) return [];
+        if (!sameKeys(current.map(m=>m.user.nostrPubkey),keys)) return null;
+        await requireOwnedAttachment(tx,me.id,attachmentId);
+        const notices=[];
+        for (const {user} of current) {
+            const id=copyId(user.nostrPubkey);
+            await tx.communityMessage.create({data:{id,attachmentId,channel:groupId,author:me.nostrPubkey,recipient:user.nostrPubkey,envelope:byKey.get(user.nostrPubkey)!}});
+            if (user.id!==me.id) notices.push(await tx.notification.create({data:groupNotice(id,user.id,me.id,groupId)}));
+        }
+        return notices;
+    });
+    if (!saved) {stale();return;}
+    await deliver(saved);
+    res.json({id:copyId(me.nostrPubkey)});
+}));
+export default router;

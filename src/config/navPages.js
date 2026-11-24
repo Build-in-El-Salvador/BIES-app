@@ -24,7 +24,7 @@ import {
   Briefcase,
   CircleUser,
 } from 'lucide-react';
-import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED } from './featureFlags.js';
+import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST } from './featureFlags.js';
 
 // `flag:` marks a page as belonging to a runtime feature toggle (see
 // FeatureFlagsContext). Consumers (MobileBottomNav, CustomizeNavbar) must
@@ -54,17 +54,17 @@ export const NAV_PAGES = [
   { id: 'courses', path: '/courses', icon: GraduationCap, labelKey: 'courses.catalogTitle', auth: true, flag: 'courses' },
   { id: 'dashboard', path: '/dashboard', icon: User, labelKey: 'mobileNav.dashboard', auth: true, flag: 'dashboard' },
   { id: 'news', path: '/news', icon: Newspaper, labelKey: 'mobileNav.news', flag: 'news' },
-  { id: 'messages', path: '/messages', icon: Mail, labelKey: 'nav.messages', auth: true, flag: 'messages' },
+  ...(CHAT_PILOT_ENABLED || MEMBER_TEST ? [{ id: 'community', path: '/community', icon: Users, labelKey: 'nav.community' }] : []),
+  { id: 'messages', path: '/messages', icon: Mail, labelKey: 'nav.messages', ...(CHAT_PILOT_ENABLED || MEMBER_TEST ? {} : { auth: true, flag: 'messages' }) },
   { id: 'notifications', path: '/notifications', icon: Bell, labelKey: 'customNav.pages.notifications', auth: true },
   { id: 'cowork', path: '/cowork', icon: Coffee, labelKey: 'mobileNav.cowork', auth: true, flag: 'cowork' },
-  { id: 'wallet', path: '/wallet', icon: Wallet, labelKey: 'nav.wallet', auth: true, flag: 'zaps' },
+  { id: 'wallet', path: '/wallet', icon: Wallet, labelKey: 'nav.wallet', auth: true, ...(MEMBER_TEST ? {} : { flag: 'zaps' }) },
   ...(BOUNTIES_ENABLED
     ? [{ id: 'bounties', path: '/bounties', icon: Target, labelKey: 'nav.bounties', auth: true, flag: 'bounties' }]
     : []),
   { id: 'leaderboard', path: '/leaderboard', icon: Trophy, labelKey: 'nav.leaderboard', auth: true, flag: 'points' },
   { id: 'settings', path: '/settings', icon: Settings, labelKey: 'nav.settings', auth: true },
-  // "Feedback" as a tab; the side menu gives its full name (menuLabelKey).
-  { id: 'feedback', path: '/feedback', icon: MessageCircle, labelKey: 'customNav.pages.feedback', menuLabelKey: 'feedback.title', flag: 'feedback' },
+  { id: 'feedback', path: '/feedback', icon: MessageCircle, labelKey: 'customNav.pages.feedback', flag: 'feedback' },
 ];
 
 export const NAV_PAGES_BY_ID = Object.fromEntries(NAV_PAGES.map((p) => [p.id, p]));
@@ -75,7 +75,7 @@ export const NAV_PAGES_BY_ID = Object.fromEntries(NAV_PAGES.map((p) => [p.id, p]
 // out, isn't shown.
 export const MENU_PAGES = [
   'profile', 'home', 'feed', 'members', 'trusted', 'farms', 'talent', 'opportunities', 'marketplace',
-  'events', 'media', 'courses', 'news', 'messages', 'notifications', 'cowork', 'wallet', 'bounties',
+  'events', 'media', 'courses', 'news', 'community', 'messages', 'notifications', 'cowork', 'wallet', 'bounties',
   'leaderboard', 'dashboard',
 ];
 export const MENU_BOTTOM_PAGES = ['feedback', 'settings'];
@@ -87,7 +87,9 @@ export function menuPages(ids, isOn) {
 
 // A new member's bar (Mike, 2026-10-19); members change theirs in Settings.
 // Profile is in the side menu, not the default bar; members can add it.
-export const DEFAULT_BOTTOM_NAV = ['home', 'trusted', 'farms', 'opportunities', 'feed'];
+export const DEFAULT_BOTTOM_NAV = CHAT_PILOT_ENABLED || MEMBER_TEST
+  ? ['home', 'community', 'messages', 'events']
+  : ['home', 'trusted', 'farms', 'opportunities', 'feed'];
 
 // What fills a slot a switched-off page leaves (Opportunities, before its
 // switch is on): the default bar's pages, then these.

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
+import { MEMBER_TEST } from '../config/featureFlags';
 import { useTranslation } from 'react-i18next';
 import { MoreHorizontal, Loader2, Copy, Check, UserPlus, UserCheck, Users, Zap, MessageSquare, Calendar, Trophy, Flag, Ban, Pencil } from 'lucide-react';
 import { getAssetUrl } from '../utils/assets';
@@ -36,6 +37,12 @@ const PublicProfile = ({ type }) => {
     const [loading, setLoading] = useState(() => !shownAtOnce());
     const [error, setError] = useState('');
     const [showMenu, setShowMenu] = useState(false);
+    const [copyResult, setCopyResult] = useState('');
+    useEffect(() => {
+        if (copyResult !== 'copied') return;
+        const timer = setTimeout(() => setCopyResult(''), 2000);
+        return () => clearTimeout(timer);
+    }, [copyResult]);
     const [isFollowing, setIsFollowing] = useState(() => !!shownAtOnce()?.followedByMe);
     const [followLoading, setFollowLoading] = useState(false);
     const [nostrProfile, setNostrProfile] = useState(null);
@@ -147,12 +154,12 @@ const PublicProfile = ({ type }) => {
     useEffect(() => {
         setNostrProfile(null);
         if (!profile || profile.blocked) return undefined;
-        const key = profile.user?.nostrPubkey
-            ? nip19.npubEncode(profile.user.nostrPubkey)
-            : profile.nostrNpub;
-        if (!key) return undefined;
         let cancelled = false;
         try {
+            const key = profile.user?.nostrPubkey
+                ? nip19.npubEncode(profile.user.nostrPubkey.toLowerCase())
+                : profile.nostrNpub;
+            if (!key) return undefined;
             const decoded = nip19.decode(key);
             if (decoded.type === 'npub') {
                 nostrService.getProfile(decoded.data)
@@ -237,9 +244,8 @@ const PublicProfile = ({ type }) => {
         );
     }
 
-    const npub = profile.user?.nostrPubkey
-        ? nip19.npubEncode(profile.user.nostrPubkey)
-        : profile.nostrNpub;
+    const npub = /^[a-f0-9]{64}$/i.test(profile.user?.nostrPubkey || '')
+        ? nip19.npubEncode(profile.user.nostrPubkey.toLowerCase()) : null;
 
     // Points UI renders only for scored users (and only while the `points`
     // feature is enabled); badge strip is deduped by badgeId
@@ -287,8 +293,8 @@ const PublicProfile = ({ type }) => {
                 {isFollowing ? <UserCheck size={18} /> : <UserPlus size={18} />}
                 {isFollowing ? t('publicProfile.following', 'Following') : t('publicProfile.follow', 'Follow')}
             </button>
-            {messagesEnabled && (
-                <Link to="/messages" className="pv-btn primary">
+            {(messagesEnabled || MEMBER_TEST) && (
+                <Link to="/messages" state={{ pubkey: profile.user?.nostrPubkey }} className="pv-btn primary">
                     <MessageSquare size={18} /> {t('profileView.message')}
                 </Link>
             )}
@@ -304,7 +310,7 @@ const PublicProfile = ({ type }) => {
                     ref={menuButtonRef}
                     type="button"
                     className="pv-btn icon"
-                    onClick={() => setShowMenu(!showMenu)}
+                    onClick={() => { setCopyResult(''); setShowMenu(!showMenu); }}
                     aria-label={t('moderation.menu.more')}
                     aria-expanded={showMenu}
                 >
@@ -314,6 +320,17 @@ const PublicProfile = ({ type }) => {
                     <>
                         <div className="pp-menu-backdrop" onClick={() => setShowMenu(false)} />
                         <div className="pp-menu" role="menu">
+                            {npub && <button type="button" role="menuitem" onClick={async () => {
+                                const copied = await copyText(npub);
+                                setCopyResult(copied ? 'copied' : 'failed');
+                            }}>
+                                {copyResult === 'copied' ? <Check size={16} /> : <Copy size={16} />}
+                                <span aria-live="polite">{t(copyResult === 'copied' ? 'publicProfile.npubCopied' : 'publicProfile.copyNpub')}</span>
+                            </button>}
+                            {copyResult === 'failed' && npub && <label className="pp-copy-fallback">
+                                {t('publicProfile.selectNpub')}
+                                <input readOnly value={npub} onFocus={e => e.target.select()} />
+                            </label>}
                             <button
                                 type="button"
                                 role="menuitem"
@@ -605,6 +622,8 @@ const PublicProfile = ({ type }) => {
                     min-height: 44px; padding: 0 1rem; border: none; background: none; text-align: left;
                     font-size: 0.9rem; font-weight: 500; color: var(--color-gray-700); cursor: pointer;
                 }
+                .profile-page :global(.pp-copy-fallback) { display: grid; gap: 4px; padding: 6px 12px; font-size: .85rem; }
+                .profile-page :global(.pp-copy-fallback input) { min-width: 0; width: 100%; }
                 .profile-page :global(.pp-menu button.danger) { color: var(--color-danger, #dc2626); }
             `}</style>
         </div>

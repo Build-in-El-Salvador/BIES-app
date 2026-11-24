@@ -11,11 +11,30 @@
  */
 
 import fs from 'fs';
+import prisma from '../lib/prisma';
+import { hasMembership, memberTestServer } from './memberAccess';
 import path from 'path';
 
 export const HEX_PUBKEY_RE = /^[0-9a-f]{64}$/;
 
 export const WHITELIST_PATH = process.env.RELAY_WHITELIST_PATH || '/app/relay-whitelist/whitelist.txt';
+
+export function startMemberTestRelay(): void {
+    const refresh = async () => {
+        const eligible = await prisma.user.findMany({ where:{ isBanned:false, deletedAt:null, termsAcceptedAt:{ not:null } },
+            select:{email:true,nostrPubkey:true} });
+        const contents = eligible.filter(u => hasMembership(u) && HEX_PUBKEY_RE.test(u.nostrPubkey)).map(u=>u.nostrPubkey).join('\n');
+        fs.mkdirSync(path.dirname(WHITELIST_PATH),{recursive:true});
+        const temp = WHITELIST_PATH + '.staging-' + process.pid;
+        fs.writeFileSync(temp, contents);
+        fs.renameSync(temp, WHITELIST_PATH);
+    };
+    const run = () => refresh().catch(() => {
+        try { fs.writeFileSync(WHITELIST_PATH,''); } catch { /* fail closed on first start */ }
+    });
+    void run();
+    setInterval(run,5000).unref();
+}
 
 export const PURGE_DIR = path.join(path.dirname(WHITELIST_PATH), 'purge');
 
@@ -61,6 +80,7 @@ export function markVanished(pubkey: string): void {
  * owner is rejoining. Returns whether the pubkey is on the whitelist.
  */
 export function addToRelayWhitelist(pubkey: string, { proven = false }: { proven?: boolean } = {}): boolean {
+    if (memberTestServer()) return false; // Staging admissions come exclusively from the verified roster.
     try {
         // Validate pubkey format to prevent injection into whitelist file
         if (!HEX_PUBKEY_RE.test(pubkey)) {

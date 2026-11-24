@@ -14,12 +14,16 @@
 import {
     API_BASE as BASE_URL,
     endSession,
+    getAccessToken,
     freshAccessToken,
     isSessionOver,
     refreshSession,
     sessionGeneration,
     waitForLogout,
 } from './session.js';
+import { retryAfterMs } from '../utils/recoveringPoll.js';
+import { MEMBER_TEST } from '../config/featureFlags.js';
+import { listCalendarEvents, getCalendarEvent } from './satlantisCatalog.js';
 import { isNativePlatform } from '../utils/platform.js';
 import { forgetInvite, inviteStorage, rememberedInvite } from '../utils/inviteCode.js';
 
@@ -54,7 +58,7 @@ async function sendAuthorized(path, init) {
         };
         if (isNativePlatform()) {
             const { canSendNatively, nativeFetch } = await loadNativeHttp();
-            if (canSendNatively(options.body)) return nativeFetch(`${BASE_URL}${path}`, options);
+            if (!init.binaryResponse && canSendNatively(options.body)) return nativeFetch(`${BASE_URL}${path}`, options);
         }
         return fetch(`${BASE_URL}${path}`, options);
     };
@@ -66,16 +70,20 @@ async function sendAuthorized(path, init) {
     }
 
     const startedIn = sessionGeneration();
-    let res = await send(await freshAccessToken());
+    const sentToken = await freshAccessToken();
+    if (startedIn !== sessionGeneration()) return unreachable();
+    let res = await send(sentToken);
     if (res.status === 401) {
         let { reason } = await res.clone().json().catch(() => ({}));
+        if (startedIn !== sessionGeneration()) return res;
         if (reason === 'token_expired') {
             let token;
             try {
-                token = await refreshSession();
+                token = getAccessToken() !== sentToken ? await freshAccessToken() : await refreshSession();
             } catch {
                 return unreachable();
             }
+            if (startedIn !== sessionGeneration() && token) return unreachable();
             if (!token) return res; // the session is over; refreshSession signed out
             res = await send(token);
             if (res.status !== 401) return res;
@@ -105,8 +113,12 @@ async function request(method, path, body = null, options = {}) {
         if (res.status === 403 && data.reason === 'terms_required' && typeof window !== 'undefined') {
             window.dispatchEvent(new CustomEvent('bies:terms-required', { detail: { termsVersion: data.termsVersion } }));
         }
+        if (res.status === 403 && data.reason === 'membership_required' && typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('bies:membership-required'));
+        }
         const error = new Error(data.error || `Request failed (${res.status})`);
         error.status = res.status;
+        error.retryAfterMs = retryAfterMs(res.headers.get('Retry-After'));
         error.data = data;
         throw error;
     }
@@ -136,8 +148,12 @@ async function uploadFile(path, formData) {
 
     const data = await res.json().catch(() => ({ error: 'Upload failed' }));
     if (!res.ok) {
+        if (res.status === 403 && data.reason === 'membership_required' && typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('bies:membership-required'));
+        }
         const error = new Error(data.error || 'Upload failed');
         error.status = res.status;
+        error.retryAfterMs = retryAfterMs(res.headers.get('Retry-After'));
         error.data = data; // reason: 'too_long', a video over its length
         throw error;
     }
@@ -172,6 +188,15 @@ const signedIn = (data) => {
     clearVoucherCode(data);
     forgetInvite(inviteStorage());
     return data;
+};
+
+export const membershipApi = {
+    me: () => get('/membership/me'),
+    organizerStatus: () => get('/membership/organizer/status'),
+    disconnect: () => post('/membership/organizer/disconnect'),
+    startEmail: (organizer = false) => post(organizer ? '/membership/organizer/email' : '/membership/email'),
+    verifyEmail: (challenge, code, organizer = false) => post(organizer ? '/membership/organizer/email/verify' : '/membership/email/verify', { challenge, code }),
+    verifyKey: (proof, organizer = false) => post(organizer ? '/membership/organizer/nostr' : '/membership/nostr', { proof }),
 };
 
 export const authApi = {
@@ -237,6 +262,8 @@ export const moderationApi = {
 };
 
 export const signerApi = {
+    startRemoteLogin: (eventId, lang) => post('/account/remote-login/start', {eventId,lang}),
+    signRemoteLogin: (event, code) => post('/account/remote-login/sign', {event,code}).then(data => data.event),
     sign: (event) => post('/signer/sign', { event }).then((data) => data.event),
     // hide: kinds to leave out, e.g. [22242, 24242]
     log: (limit, hide = [], before = null) => get('/signer/log', { limit, ...(hide.length ? { hide: hide.join(',') } : {}), ...(before ? { before } : {}) }),
@@ -245,7 +272,12 @@ export const signerApi = {
 // ─── Profiles ────────────────────────────────────────────────────────────────
 
 export const profilesApi = {
-    list: (params = {}) => get('/profiles', params),
+    list: (params = {}) => {
+        if (!params.search?.includes('@')) return get('/profiles', params);
+        // Keep typed email addresses out of request URLs and access logs.
+        const { search, ...filters } = params;
+        return post('/profiles/search?' + new URLSearchParams(filters), { search });
+    },
     // params: { role, location, search, page, limit }
 
     get: (id) => get(`/profiles/${id}`),
@@ -380,6 +412,23 @@ export const uploadApi = {
 
 // ─── Messages ────────────────────────────────────────────────────────────────
 
+export const communityApi = {
+    read: (path, params) => get('/community/' + path, params),
+    write: (path, body) => post('/community/' + path, body),
+    async uploadAttachment(bytes) {
+        const res=await sendAuthorized('/community/attachments',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:bytes});
+        const result=await res.json().catch(()=>({}));
+        if (!res.ok) throw Error(result.error || 'Could not upload the attachment.');
+        return result;
+    },
+    async downloadAttachment(id) {
+        if (!/^[a-f0-9]{64}$/.test(id)) throw Error('Invalid attachment');
+        const res=await sendAuthorized('/community/attachments/'+id,{method:'GET',cache:'no-store',binaryResponse:true});
+        if (!res.ok) throw Object.assign(Error(res.status === 410 ? 'The temporary copy has been removed. Ask the sender to share the file again.' : 'This attachment is unavailable.'), {status:res.status});
+        return res.arrayBuffer();
+    },
+};
+
 export const messagesApi = {
     conversations: () => get('/messages/conversations'),
 
@@ -510,14 +559,31 @@ export const notificationsApi = {
 
 // ─── Events ───────────────────────────────────────────────────────────────────
 
+async function memberEvents(params) {
+    if (!getAccessToken()) return listCalendarEvents(params);
+    const sources = await Promise.allSettled([get('/events', params), listCalendarEvents(params)]);
+    const available = sources.filter(result => result.status === 'fulfilled').map(result => result.value);
+    if (!available.length) throw sources[0].reason;
+    const byId = new Map();
+    const tickets = new Set();
+    for (const source of available) for (const event of source.data || []) {
+        if (byId.has(event.id) || (event.ticketUrl && tickets.has(event.ticketUrl + '|' + event.startDate))) continue;
+        byId.set(event.id, event);
+        if (event.ticketUrl) tickets.add(event.ticketUrl + '|' + event.startDate);
+    }
+    const order = params.past ? -1 : 1;
+    const sorted = [...byId.values()].sort((a,b) => order * (Date.parse(a.startDate) - Date.parse(b.startDate)));
+    return { data: sorted.slice(0, Number(params.limit) || 50), total: sorted.length, stale: available.some(source => source.stale) };
+}
+
 export const eventsApi = {
-    list: (params = {}) => get('/events', params),
+    list: (params = {}) => MEMBER_TEST ? memberEvents(params) : get('/events', params),
     // params: { category, upcoming, search, isOfficial, isEndorsed, hostId, page, limit }
 
     listMine: (params = {}) => get('/events/my', params),
     listAttending: (params = {}) => get('/events/attending', params),
 
-    get: (id) => get(`/events/${id}`),
+    get: (id) => MEMBER_TEST && !(getAccessToken() && /^c[a-z0-9]{24}$/.test(id)) ? getCalendarEvent(id) : get(`/events/${encodeURIComponent(id)}`),
 
     create: (data) => post('/events', data),
 
@@ -650,6 +716,11 @@ export const inviteApi = {
 };
 
 export const adminApi = {
+    buildyJobs: () => get('/admin/buildy/jobs'),
+    saveBuildyJob: (id, revision, job) => post('/admin/buildy/jobs/save',{id,revision,job}),
+    deleteBuildyJob: (id, revision) => post('/admin/buildy/jobs/'+encodeURIComponent(id)+'/delete',{revision}),
+    buildy: () => get('/admin/buildy'),
+    saveBuildy: (policy) => post('/admin/buildy', policy),
     // Admin Panel → Invites (admins only)
     listInvites: () => get('/admin/invites'),
     createInvite: (note) => post('/admin/invites', note ? { note } : {}),
@@ -874,6 +945,16 @@ export const healthApi = {
 
 // ─── Wallet (Coinos, server-mediated) ────────────────────────────────────────
 
+export const satlantisWalletApi = {
+    open: (owner, proof) => post(`/satlantis-wallet/${owner}/session`, proof ? { proof } : {}),
+    history: owner => get(`/satlantis-wallet/${owner}/history`),
+    contacts: (owner, id) => get(`/satlantis-wallet/${owner}/contacts`, id ? { id } : undefined),
+    contactSharing: owner => get(`/satlantis-wallet/${owner}/contacts/sharing`),
+    setContactSharing: (owner, enabled) => post(`/satlantis-wallet/${owner}/contacts/sharing`, { enabled }),
+    receive: (owner, amount, memo) => post(`/satlantis-wallet/${owner}/receive`, { amount, memo }),
+    pay: (owner, invoice) => post(`/satlantis-wallet/${owner}/pay`, { invoice }),
+};
+
 export const walletApi = {
     createCoinos: (username) => post('/wallet/coinos/create', { username }),
     connectCoinos: (username, password) => post('/wallet/coinos/connect', { username, password }),
@@ -900,21 +981,27 @@ export class BiesWebSocket {
     }
 
     async connect() {
+        if (!this.shouldReconnect) return;
+        const generation = sessionGeneration();
         const token = await freshAccessToken();
-        if (!token || !this.shouldReconnect) return;
+        if (!token || !this.shouldReconnect || generation !== sessionGeneration()) return;
 
         // The token travels as a subprotocol, not in the URL, which proxies log.
         const wsUrl = BASE_URL.replace(/^http/, 'ws').replace('/api', '') + '/ws';
 
         try {
-            this.ws = new WebSocket(wsUrl, ['bies.v1', token]);
+            const socket = new WebSocket(wsUrl, ['bies.v1', token]);
+            this.ws = socket;
+            const active = () => this.shouldReconnect && this.ws === socket && generation === sessionGeneration();
 
-            this.ws.onopen = () => {
+            socket.onopen = () => {
+                if (!active()) return;
                 console.log('[WS] Connected');
                 if (this.onConnect) this.onConnect();
             };
 
-            this.ws.onmessage = (event) => {
+            socket.onmessage = (event) => {
+                if (!active()) return;
                 try {
                     const data = JSON.parse(event.data);
                     // The server sends this once the session check passed.
@@ -925,7 +1012,8 @@ export class BiesWebSocket {
                 } catch { /* ignore */ }
             };
 
-            this.ws.onclose = (event) => {
+            socket.onclose = (event) => {
+                if (!active()) return;
                 if (this.onDisconnect) this.onDisconnect();
                 // 4003: the session has ended (logout elsewhere, ban, deletion).
                 if (event.code === 4003) {
@@ -934,9 +1022,9 @@ export class BiesWebSocket {
                     return;
                 }
                 if (!this.shouldReconnect) return;
-                const reconnect = () => setTimeout(() => this.connect(), this.reconnectDelay);
+                const reconnect = () => setTimeout(() => { if (active()) this.connect(); }, this.reconnectDelay);
                 // 4001: the token was refused; get a new one before retrying.
-                if (event.code === 4001) {
+                if (event.code === 4001 && token === getAccessToken()) {
                     refreshSession().then((fresh) => { if (fresh) reconnect(); }).catch(reconnect);
                 } else {
                     reconnect();
@@ -944,8 +1032,8 @@ export class BiesWebSocket {
                 this.reconnectDelay = Math.min(this.reconnectDelay * 2, this.maxReconnectDelay);
             };
 
-            this.ws.onerror = () => {
-                this.ws.close();
+            socket.onerror = () => {
+                socket.close();
             };
         } catch { /* noop */ }
     }

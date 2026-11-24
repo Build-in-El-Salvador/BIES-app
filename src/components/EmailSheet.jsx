@@ -82,7 +82,7 @@ export default function EmailSheet({ email, subject, onClose }) {
                         <span>{t('emailSheet.open')}</span>
                     </a>
                 </div>
-                <button type="button" className="es-group es-cancel" onClick={onClose}>{t('emailSheet.cancel')}</button>
+                <button type="button" data-swipe-back="" className="es-group es-cancel" onClick={onClose}>{t('emailSheet.cancel')}</button>
             </div>
             <style jsx>{`
                 .es-overlay {

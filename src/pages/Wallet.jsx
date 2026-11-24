@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    Wallet as WalletIcon, Zap, RefreshCw, Unplug, Copy, Check, Loader2,
+    Wallet as WalletIcon, Zap, RefreshCw, QrCode, Settings, Unplug, Copy, Check, Loader2,
     ArrowDownLeft, ArrowUpRight, AlertCircle,
 } from 'lucide-react';
 import { useWallet } from '../hooks/useWallet';
@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { COINOS_ENABLED } from '../config/featureFlags';
 import WalletConnect from '../components/WalletConnect';
 import ReceiveModal from '../components/wallet/ReceiveModal';
+import ScanPayment from '../components/wallet/ScanPayment';
 import SendModal from '../components/wallet/SendModal';
 
 const txTimeFmt = new Intl.DateTimeFormat(undefined, {
@@ -36,14 +37,19 @@ function formatTxTime(iso) {
  * Connected: balance card (+ lightning address chip), Receive/Send modals and
  * a recent-transactions list that hides itself when the backend can't list.
  */
-const Wallet = () => {
-    const { t } = useTranslation();
+const Wallet = props => {
+    const wallet = useWallet();
+    return <WalletView {...props} wallet={wallet} />;
+};
+
+export function WalletView({ nwcOnly = false, wallet }) {
+    const { t, i18n } = useTranslation();
     const { user } = useAuth();
     const {
-        connected, walletType, balance,
+        connected, walletType, balance, balanceUsd,
         createCoinos, disconnect, refreshBalance,
         listTransactions, receiveCapabilities,
-    } = useWallet();
+    } = wallet;
 
     const caps = receiveCapabilities
         || { canMakeInvoice: false, canListTransactions: false, lightningAddress: null };
@@ -99,6 +105,17 @@ const Wallet = () => {
     // ── Modals ──────────────────────────────────────────────────────────────
     const [showReceive, setShowReceive] = useState(false);
     const [showSend, setShowSend] = useState(false);
+    const [scanning, setScanning] = useState(false);
+    const [scanned, setScanned] = useState('');
+    const closeScan = useCallback(() => setScanning(false), []);
+    const startSend = useCallback((destination = '') => {
+        setScanning(false);
+        setScanned(destination);
+        setShowSend(true);
+    }, []);
+    useEffect(() => {
+        if (nwcOnly && connected) refreshBalance();
+    }, [nwcOnly, connected, refreshBalance]);
 
     // ── Transactions (hidden gracefully only when genuinely unsupported) ────
     const [txStatus, setTxStatus] = useState('idle'); // idle | loading | ready | hidden | error
@@ -162,14 +179,19 @@ const Wallet = () => {
     const restoring = !connected && !settled;
     const showReceiveBtn = caps.canMakeInvoice || !!caps.lightningAddress;
     const showTxSection = txStatus === 'loading' || txStatus === 'ready' || txStatus === 'error';
+    const usdValue = balance === 0 ? 0 : balanceUsd;
+    const es = i18n.language.startsWith('es');
+    const usdLabel = Number.isFinite(usdValue)
+        ? new Intl.NumberFormat(es ? 'es-SV' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(usdValue) + ' USD'
+        : (es ? 'Valor en USD no disponible' : 'USD value unavailable');
 
     return (
-        <div className="wallet-page" data-testid="wallet-page">
+        <div className={nwcOnly ? "wallet-page wallet-embedded" : "wallet-page"} data-testid="wallet-page">
             {/* Header */}
-            <div className="w-header">
+            {!nwcOnly && <div className="w-header">
                 <WalletIcon size={26} className="w-title-icon" />
                 <h1>{t('wallet.title', 'Wallet')}</h1>
-            </div>
+            </div>}
 
             {restoring ? (
                 <div className="w-loading" data-testid="wallet-loading">
@@ -178,7 +200,7 @@ const Wallet = () => {
             ) : !connected ? (
                 <>
                     {/* STATE B.1 — instant custodial wallet */}
-                    {COINOS_ENABLED && (
+                    {!nwcOnly && COINOS_ENABLED && (
                         <div className="w-card" data-testid="wallet-create-card">
                             <h2 className="w-card-title">{t('wallet.create.title', 'Create your BIES wallet')}</h2>
                             <p className="w-card-sub">
@@ -221,11 +243,12 @@ const Wallet = () => {
 
                     {/* STATE B.2 — bring your own wallet (full WalletConnect reuse) */}
                     <div className="w-card" data-testid="wallet-connect-card">
+                        {nwcOnly && <span className="wallet-connect-icon"><WalletIcon size={23} /></span>}
                         <h2 className="w-card-title">{t('wallet.connectOwn.title', 'Connect your own wallet')}</h2>
                         <p className="w-card-sub">
-                            {t('wallet.connectOwn.subtitle', 'Link a Lightning wallet you already use — via Nostr Wallet Connect, or an existing Coinos account.')}
+                            {nwcOnly ? (i18n.language?.startsWith('es') ? 'Pega un enlace de Nostr Wallet Connect de tu billetera Lightning.' : 'Paste a Nostr Wallet Connect link from your Lightning wallet.') : t('wallet.connectOwn.subtitle', 'Link a Lightning wallet you already use — via Nostr Wallet Connect, or an existing Coinos account.')}
                         </p>
-                        <WalletConnect />
+                        <WalletConnect nwcOnly={nwcOnly} />
                     </div>
                 </>
             ) : (
@@ -253,22 +276,24 @@ const Wallet = () => {
                                         : '—'}
                                 </p>
                                 <p className="w-balance-sub">
-                                    {walletType === 'coinos'
+                                    {walletType === 'satlantis' ? usdLabel : walletType === 'coinos'
                                         ? `${t('wallet.biesWallet', 'BIES wallet')}${coinosUsername ? ` · @${coinosUsername}` : ''}`
                                         : t('wallet.nwcConnected', 'Connected via NWC')}
                                 </p>
                             </div>
-                            <button
+                            {nwcOnly ? <Link to="/settings/wallet" state={{ fromWallet: true }} className="wallet-settings-link" aria-label={i18n.language.startsWith('es') ? 'Ajustes de billetera' : 'Wallet settings'}>
+                                <Settings size={19} aria-hidden="true" />
+                            </Link> : <button
                                 className="w-icon-btn"
                                 data-testid="wallet-refresh-btn"
                                 title={t('wallet.refresh', 'Refresh')}
                                 onClick={handleRefresh}
                             >
                                 <RefreshCw size={16} />
-                            </button>
+                            </button>}
                         </div>
 
-                        {caps.lightningAddress && (
+                        {!nwcOnly && caps.lightningAddress && (
                             <button
                                 className="w-address-chip"
                                 data-testid="wallet-lightning-address"
@@ -287,17 +312,17 @@ const Wallet = () => {
                             </button>
                         )}
 
-                        <button
+                        {disconnect && <button
                             className="w-disconnect"
                             data-testid="wallet-disconnect-btn"
                             onClick={handleDisconnect}
                         >
                             <Unplug size={13} /> {t('wallet.disconnect', 'Disconnect')}
-                        </button>
+                        </button>}
                     </div>
 
                     {/* Action row */}
-                    <div className="w-actions">
+                    <div className={nwcOnly ? "w-actions compact" : "w-actions"}>
                         {showReceiveBtn && (
                             <button
                                 className="w-action-btn w-action-receive"
@@ -311,11 +336,14 @@ const Wallet = () => {
                         <button
                             className="w-action-btn w-action-send"
                             data-testid="wallet-send-btn"
-                            onClick={() => setShowSend(true)}
+                            onClick={() => startSend()}
                         >
                             <ArrowUpRight size={20} />
                             {t('wallet.send.button', 'Send')}
                         </button>
+                        {nwcOnly && <button type="button" className="w-action-btn w-action-scan" data-testid="wallet-scan-btn" onClick={() => setScanning(true)}>
+                            <QrCode size={18} aria-hidden="true" />{i18n.language.startsWith('es') ? 'Escanear' : 'Scan'}
+                        </button>}
                     </div>
 
                     {/* Transactions — hidden entirely only when unsupported */}
@@ -365,6 +393,10 @@ const Wallet = () => {
                                                     {tx.type === 'incoming' ? '+' : '-'}
                                                     {Number(tx.amountSats || 0).toLocaleString()} {t('wallet.sats', 'sats')}
                                                 </span>
+                                                {['pending', 'failed', 'cancelled'].includes(tx.status) && <span className="w-tx-memo">
+                                                    {i18n.language.startsWith('es') ? { pending: 'Pendiente', failed: 'Fallido', cancelled: 'Cancelado' }[tx.status]
+                                                        : { pending: 'Pending', failed: 'Failed', cancelled: 'Cancelled' }[tx.status]}
+                                                </span>}
                                                 {tx.memo && <span className="w-tx-memo">{tx.memo}</span>}
                                             </div>
                                             <span className="w-tx-time">{formatTxTime(tx.createdAt)}</span>
@@ -377,12 +409,14 @@ const Wallet = () => {
                 </>
             )}
 
-            <ReceiveModal
+            <ReceiveModal wallet={wallet}
                 open={showReceive}
                 onClose={() => setShowReceive(false)}
                 onPaid={handlePaid}
             />
-            <SendModal
+            {scanning && <ScanPayment onClose={closeScan} onRead={startSend} onEnter={() => startSend()} />}
+            <SendModal wallet={wallet} initialInput={scanned}
+                contactsOwner={walletType === 'satlantis' && user?.communityAccess ? user.nostrPubkey : undefined}
                 open={showSend}
                 onClose={() => setShowSend(false)}
                 onPaid={handlePaid}
@@ -398,6 +432,9 @@ const Wallet = () => {
                     flex-direction: column;
                     gap: 1.25rem;
                 }
+
+                .wallet-page.wallet-embedded { padding: 0; }
+                .wallet-connect-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-orange-tint); color: var(--color-orange-text); }
 
                 .w-header {
                     display: flex;
@@ -609,6 +646,11 @@ const Wallet = () => {
                     color: var(--color-primary);
                 }
 
+                .w-balance-top :global(.wallet-settings-link) {
+                    display: grid; place-items: center; width: 44px; height: 44px; flex: none;
+                    border-radius: 50%; color: var(--color-primary); background: var(--color-blue-tint);
+                }
+
                 .w-address-chip {
                     display: flex;
                     align-items: center;
@@ -689,6 +731,9 @@ const Wallet = () => {
                     transition: filter 0.15s;
                 }
 
+                .w-actions.compact { gap: 8px; }
+                .w-actions.compact .w-action-btn { padding: 8px 9px; min-height: 44px; font-size: .93rem; gap: 5px; }
+                .w-actions.compact .w-action-scan { flex: 0 0 auto; padding-inline: 12px; color: var(--color-primary); background: var(--color-surface); border: 1px solid var(--color-gray-300); }
                 .w-action-btn:hover { filter: brightness(0.92); }
 
                 .w-action-receive { background: var(--color-success, #22c55e); }
@@ -822,6 +867,6 @@ const Wallet = () => {
             `}</style>
         </div>
     );
-};
+}
 
 export default Wallet;

@@ -16,6 +16,8 @@ import { deleteAccount } from '../services/account.service';
 import { moderatorsOwn } from '../services/moderation.service';
 import { isAdminPubkey } from '../middleware/auth';
 import { config } from '../config';
+import { hasMembershipException, memberTestServer } from '../services/memberAccess';
+import { adminMembership } from '../services/satlantisMemberships';
 import { recomputeListingScore, recomputeAllScores as recomputeAllDirectoryScores } from '../services/directoryReputation.service';
 import {
     applyPoints,
@@ -76,7 +78,7 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
         ]);
 
         res.json({
-            data: users,
+            data: memberTestServer() ? users.map(u => ({...u, satlantis:{...adminMembership(u.nostrPubkey), exception:hasMembershipException(u)}})) : users,
             pagination: { page: parseInt(page as string, 10), limit: take, total, totalPages: Math.ceil(total / take) },
         });
     } catch (error) {

@@ -52,7 +52,7 @@ export default function DateScopeSheet({ title, date, onPick, onClose }) {
                         <span>{t('events.dates.dateAndAfter', { date })}</span>
                     </button>
                 </div>
-                <button type="button" className="ds-group ds-cancel" onClick={onClose}>{t('events.dates.cancel')}</button>
+                <button type="button" data-swipe-back="" className="ds-group ds-cancel" onClick={onClose}>{t('events.dates.cancel')}</button>
             </div>
             <style jsx>{`
                 .ds-overlay {

@@ -21,7 +21,7 @@ const NO_PRF = "This device can't create passkeys (missing PRF support). Try a d
  * accounts, with Take your key), and the passkey backup on the web. The
  * public key is on Settings → Nostr.
  */
-const NostrKeys = () => {
+const NostrKeys = ({ back = "/settings/nostr" }) => {
     const { t } = useTranslation();
     const { user } = useAuth();
     const npub = user?.nostrPubkey ? nip19.npubEncode(user.nostrPubkey) : null;
@@ -185,7 +185,7 @@ const NostrKeys = () => {
     );
 
     return (
-        <SettingsPage title={t('nostrSettings.yourKey')} back="/settings/nostr">
+        <SettingsPage title={t('nostrSettings.yourKey')} back={back}>
             <div className="nostr-keys">
             {!npub ? (
                 <SettingsGroup>

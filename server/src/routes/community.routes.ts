@@ -1,0 +1,279 @@
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { getEventHash, type Event } from 'nostr-tools/pure';
+import prisma from '../lib/prisma';
+import { Prisma } from '@prisma/client';
+import { directVisibility, grantedDisplayName, hasMembership, mutualFriend } from '../services/memberAccess';
+import { hasProfileName, memberContactProfile, memberPreviewProfile } from '../services/memberPreviewProfile';
+import management, { channelDirectory, visibleChannels, permissions } from './communityManagement';
+import { hash, roomRumor, roomSeal, roomWrap, readRoom, validRoomSeal, validWrap, hostedKey, hostedDM, openHostedDM } from '../services/communityChat';
+import { signAsHostedUser } from '../services/hostedSigner.service';
+import { deliverNotification, notificationsRead } from '../services/notification.service';
+import { blockedIds } from '../services/moderation.service';
+import { requireTerms, screenContent } from '../middleware/contentRules';
+import { objectionableField, objectionableResponse } from '../services/contentFilter';
+import { validate } from '../middleware/validate';
+import rateLimit from 'express-rate-limit';
+
+import { base, hex, wrapSchema, route } from './chatValidation';
+import { directInbox } from '../services/directInbox';
+import groupRouter, { groupDirectory } from './privateGroups';
+
+import attachmentRouter, { fileFields, fileUrl, hostedFileTags, requireOwnedAttachment } from './chatAttachments';
+import callRouter from './audioCalls';
+
+import communityAlertsRouter from './communityAlertPreferences';
+import { queueBuildyReply } from '../services/buildyJobs';
+import { channelNotices } from '../services/communityAlerts';
+import { communityBot } from '../services/buildyWelcome';
+
+const router = Router();
+const postingLimit = rateLimit({
+    windowMs: 60_000, max: 60, keyGenerator: req => req.user!.id,
+    standardHeaders: true, legacyHeaders: false, message: { error: 'Please wait a moment before posting again' },
+});
+const roomPost = z.object({...base, ...fileFields, content:z.string().trim().min(1).max(2500).optional(),
+    parent:hex.optional(), seal:wrapSchema.optional()}).refine(body=>
+    body.attachmentId ? !!body.fileTags && body.content === undefined : !!body.content && !body.fileTags);
+const dmPost = z.object({...base, ...fileFields, recipient:hex, content:z.string().trim().min(1).max(2500).optional(),
+    incoming:wrapSchema.optional(), outgoing:wrapSchema.optional()});
+async function directRecipient(db: Prisma.TransactionClient, senderId: string, pubkey: string) {
+    const recipient = await db.user.findFirst({
+        where: { nostrPubkey: pubkey, isBanned: false, deletedAt: null, ...directVisibility(senderId),
+            OR: [{ id: senderId }, mutualFriend(senderId)],
+        },
+        select: { id: true, nostrPubkey: true, email: true },
+    });
+    return recipient && hasMembership(recipient) ? recipient : null;
+}
+
+const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false, direct = false) => {
+    const hidden = direct ? [] : await blockedIds(me.id);
+    const people = await prisma.user.findMany({
+        where: { isBanned: false, deletedAt: null, ...(direct ? directVisibility(me.id) : { id: { notIn: hidden } }) },
+        select: {
+            id: true, email: true, nostrPubkey: true, isAdmin: true, role: true, profile: { select: { name: true, avatar: true } },
+            ...(direct && {
+                followers: { where: { followerId: me.id }, select: { followerId: true } },
+                following: { where: { followingId: me.id }, select: { followingId: true } },
+            }),
+        },
+    });
+    const list = await Promise.all(people.filter(person => hasMembership(person)).map(async person => {
+        return {
+            id: person.nostrPubkey,
+            ...await memberContactProfile(person, loadProfiles, person.id === me.id ? 'You' : 'BIES member'),
+            staff: permissions(person).moderate,
+            ...(direct && {
+                userId: person.id,
+                following: Boolean(person.followers?.length),
+                followsYou: Boolean(person.following?.length),
+            }),
+        };
+    }));
+    const bot = !direct && communityBot();
+    if (bot) list.push(bot);
+    return list;
+};
+router.use((_req,res,next) => {res.set('Cache-Control','private, no-store'); next();});
+router.use('/alerts',communityAlertsRouter);
+router.use('/attachments',attachmentRouter);
+router.use('/calls',callRouter);
+router.use('/manage', management);
+router.use('/groups',postingLimit,requireTerms,groupRouter);
+router.get('/profile', route(async (req,res) => {
+    const user = req.user!;
+    const profile = await prisma.profile.findUnique({where:{userId:user.id},select:{name:true}});
+    if (hasProfileName(profile?.name)) { res.json({profile:null}); return; }
+    const publicProfile = await memberPreviewProfile(user.nostrPubkey, true);
+    const name = grantedDisplayName(user);
+    res.json({profile:publicProfile || (name ? {name} : null)});
+}));
+router.get('/rooms', route(async (req,res) => {
+    const people = await readPeople(req.user!, true, req.query.view === 'direct');
+    const groups = req.query.groups === '1' && req.query.view === 'direct' ? await groupDirectory(req.user!, people) : [];
+    res.json({ ...await channelDirectory(req.user!), people, groups });
+}));
+router.post('/rooms/:room/:action', postingLimit, requireTerms, validate(roomPost), screenContent(['content']), route(async(req,res)=>{
+    const me=req.user!, room=req.params.room;
+    const channel = await prisma.communityChannel.findFirst({where:{id:room,...visibleChannels(me)}});
+    if (!channel || !['prepare','send'].includes(req.params.action)) {res.sendStatus(404);return;}
+    if (channel.readOnly && !permissions(me).moderate) {res.status(403).json({error:'Only staff can post here.'});return;}
+    const {content,nonce,ms,seal,attachmentId,fileTags}=req.body as z.infer<typeof roomPost>;
+    const tags=attachmentId ? hostedFileTags(attachmentId,fileTags) : undefined;
+    const description=tags?.find(([key])=>key==='description')?.[1];
+    const name=tags?.find(([key])=>key==='name')?.[1];
+    const rejected=objectionableField({description,name});
+    if(rejected) {res.status(422).json(objectionableResponse(rejected));return;}
+    const parent=req.body.parent ? await prisma.communityMessage.findUnique({where:{id:req.body.parent}}) : null;
+    if(req.body.parent && (!parent || parent.channel!==room || parent.removedAt || parent.parent)) {res.status(409).json({error:'The thread is unavailable'});return;}
+    const rumor=roomRumor(room,me.nostrPubkey,attachmentId ? fileUrl(attachmentId) : content!,ms,nonce,parent || undefined,tags);
+    const template=roomSeal(room,rumor);
+    if(req.params.action==='prepare') {res.json(template);return;}
+    const signed=seal || await signAsHostedUser(me.id,template,'server');
+    if(!signed || !validRoomSeal(room,rumor,signed)) {res.status(403).json({error:'A signature from this account is required'});return;}
+    const envelope = JSON.stringify(roomWrap(room,signed));
+    const posted = await prisma.$transaction(async tx => {
+        const current = await tx.communityChannel.findFirst({where:{id:room,revision:channel.revision,...visibleChannels(me)}});
+        if (!current || (current.readOnly && !permissions(me).moderate) ||
+            (parent && !await tx.communityMessage.count({where:{id:parent.id,removedAt:null}}))) return false;
+        if (await tx.communityMessage.count({where:{id:rumor.id}})) return [];
+        await requireOwnedAttachment(tx,me.id,attachmentId);
+        await tx.communityMessage.upsert({where:{id:rumor.id},update:{},create:{id:rumor.id,channel:room,author:me.nostrPubkey,parent:parent?.id,envelope,attachmentId}});
+        if (!parent && !attachmentId && content) await queueBuildyReply(tx,current,rumor.id,content);
+        return channelNotices(tx,current,{id:rumor.id,author:me.nostrPubkey,senderId:me.id,text:content || ''});
+    });
+    if (!posted) {res.status(409).json({error:'This channel or thread changed. Refresh and try again.'});return;}
+    await Promise.all(posted.map(notice=>deliverNotification(notice).catch(()=>console.warn('[Community] Channel notification delivery failed'))));
+    res.json({id:rumor.id});
+}));
+function readChannelPost(row: {channel:string; envelope:string; attachmentId:string | null}) {
+    try {
+        const {content,tags}=readRoom(row.channel,row.envelope);
+        if (row.attachmentId) {
+            const label=tags.some(([key,value])=>key==='bies-media' && value==='voice') ? 'Voice message' : 'Attachment';
+            return {content:label,fileTags:tags,attachmentId:row.attachmentId};
+        }
+        // A deleted attachment can leave the signed message behind.
+        return {content:tags.some(([key])=>key==='bies-media') ? 'Attachment unavailable' : content};
+    } catch { return {content:'This message could not be opened.'}; }
+}
+router.get('/rooms/:room/pins', route(async(req,res)=>{
+    const me=req.user!, room=req.params.room;
+    if (!await prisma.communityChannel.count({where:{id:room,...visibleChannels(me)}})) {res.sendStatus(404);return;}
+    const people=await readPeople(me);
+    const pins=await prisma.communityMessage.findMany({where:{channel:room,removedAt:null,pinnedAt:{not:null},author:{in:people.map(p=>p.id)}},orderBy:{pinnedAt:'desc'}});
+    res.json({messages:pins.map(p=>({id:p.id,room,name:people.find(a=>a.id===p.author)?.name,content:readChannelPost(p).content}))});
+}));
+router.post('/moderation/:room/:id', postingLimit, requireTerms, route(async(req,res)=>{
+    const me=req.user!, {room,id}=req.params;
+    if (!permissions(me).moderate) {res.sendStatus(403);return;}
+    const action=z.enum(['pin','unpin','remove']).safeParse(req.body?.action);
+    if (!action.success || !hex.safeParse(id).success) {res.sendStatus(400);return;}
+    const result=await prisma.$transaction(async tx=>{
+        if (!await tx.communityChannel.count({where:{id:room,...visibleChannels(me)}})) return 404;
+        const post=await tx.communityMessage.findFirst({where:{id,channel:room,removedAt:null}});
+        if (!post) return 404;
+        if (action.data==='remove') {
+            await tx.communityMessage.updateMany({where:{channel:room,OR:[{id},{parent:id}],removedAt:null},data:{removedAt:new Date(),pinnedAt:null}});
+        } else {
+            if (post.parent) return 400;
+            if (action.data==='pin' && !post.pinnedAt && await tx.communityMessage.count({where:{channel:room,pinnedAt:{not:null},removedAt:null}})>=50) return 409;
+            await tx.communityMessage.update({where:{id},data:{pinnedAt:action.data==='pin' ? post.pinnedAt || new Date() : null}});
+        }
+        return 200;
+    });
+    if (result===409) {res.status(409).json({error:'This channel already has 50 pinned messages.'});return;}
+    if (result!==200) {res.sendStatus(result);return;}
+    res.json({saved:true});
+}));
+router.post('/direct',postingLimit,requireTerms,validate(dmPost),route(async(req,res)=>{
+    const me=req.user!, {recipient, content, incoming, outgoing, nonce, ms, attachmentId, fileTags}=req.body as z.infer<typeof dmPost>;
+    const friendshipRequired = () => res.status(403).json({ error: 'You can only message members who follow you back.' });
+    if (!await directRecipient(prisma, me.id, recipient)) { friendshipRequired(); return; }
+    const id=hash(me.nostrPubkey+':dm:'+nonce);
+    let received=incoming, sent=outgoing;
+    if(content!==undefined || fileTags!==undefined){
+        const key=await hostedKey(me.id);
+        if(!key){res.sendStatus(403);return;}
+        try {
+            const data={kind:attachmentId?15:14,pubkey:me.nostrPubkey,content:attachmentId?fileUrl(attachmentId):content!,created_at:Math.floor(ms/1000),
+                tags:[['p',recipient],['client',nonce],...(attachmentId?hostedFileTags(attachmentId,fileTags):[])]};
+            const rumor={...data,id:getEventHash(data)};
+            received=await hostedDM(key,me.id,rumor,recipient);
+            sent=recipient===me.nostrPubkey?received:await hostedDM(key,me.id,rumor,me.nostrPubkey);
+        } finally {key.fill(0);}
+    }
+    if(!received || !sent || !validWrap(received,recipient) || !validWrap(sent,me.nostrPubkey)){res.status(400).json({error:'Invalid message envelope'});return;}
+    const saved = await prisma.$transaction(async tx => {
+        const friend = await directRecipient(tx, me.id, recipient);
+        if (!friend) return null;
+        // A retry can arrive after delivery or after the recipient cleared the alert.
+        if (await tx.communityMessage.findUnique({where:{id},select:{id:true}})) return {};
+        await requireOwnedAttachment(tx,me.id,attachmentId);
+        await tx.communityMessage.create({data:{id,attachmentId,channel:'direct',author:me.nostrPubkey,recipient,envelope:JSON.stringify(received),senderCopy:JSON.stringify(sent)}});
+        if (friend.id === me.id) return {};
+        const notification = await tx.notification.create({data:{
+            id:directNoticeId(id), userId:friend.id, type:'NEW_MESSAGE', title:'New direct message',
+            body:'A friend sent you a message.',
+            data:JSON.stringify({senderId:me.id, link:'/messages?contact='+encodeURIComponent(me.id)}),
+        }});
+        return {notification};
+    });
+    if (!saved) { friendshipRequired(); return; }
+    if (saved.notification) await deliverNotification(saved.notification).catch(err => console.error('[Community] DM notification delivery failed:',err));
+    res.json({id});
+}));
+function directNoticeId(id: string) { return 'dm-' + id; }
+
+router.post('/direct/read', validate(z.object({ids:z.array(hex).min(1).max(250)})), route(async(req,res)=>{
+    const userId = req.user!.id;
+    const result = await prisma.notification.updateMany({
+        where:{userId,type:'NEW_MESSAGE',isRead:false,id:{in:req.body.ids.map(directNoticeId)}},
+        data:{isRead:true,readAt:new Date()},
+    });
+    if (result.count) await notificationsRead(userId);
+    res.json({read:result.count});
+}));
+router.post('/inbox/read', validate(z.object({room:z.union([hex,z.string().regex(/^g-[a-f0-9]{64}$/)])})), route(async(req,res)=>{
+    const {room}=req.body, me=req.user!;
+    let link:string;
+    if (room.startsWith('g-')) {
+        if (!await prisma.privateChatMember.count({where:{groupId:room,userId:me.id,state:{not:'left'}}})) {res.sendStatus(404);return;}
+        link='/messages?group='+room;
+    } else {
+        const peer=await prisma.user.findFirst({where:{nostrPubkey:room,...directVisibility(me.id)},select:{id:true}});
+        if (!peer) {res.sendStatus(404);return;}
+        link='/messages?contact='+peer.id;
+    }
+    const result=await prisma.notification.updateMany({where:{userId:me.id,isRead:false,type:'NEW_MESSAGE',data:{contains:JSON.stringify(link)}},data:{isRead:true,readAt:new Date()}});
+    if (result.count) await notificationsRead(me.id);
+    res.json({read:result.count});
+}));
+router.get('/history',route(async(req,res)=>{
+    const me=req.user!, directOnly=req.query.view==='direct';
+    const people=await readPeople(me, false, directOnly);
+    const authors=people.map(p=>p.id);
+    const directory=directOnly ? null : await channelDirectory(me);
+    const channels=directory?.rooms.map(r=>r.id) || [];
+    const groups = directOnly && req.query.groups === '1' ? await groupDirectory(me,people) : [];
+    const joined = groups.filter(g=>g.state==='joined').map(g=>g.id);
+    const visible:Prisma.CommunityMessageWhereInput={
+        removedAt:null, author:{in:authors}, ...(directOnly ? {OR:[
+            {channel:'direct',OR:[{recipient:me.nostrPubkey},{author:me.nostrPubkey,recipient:{in:authors}}]},
+            {channel:{in:joined},recipient:me.nostrPubkey},
+        ]} : {channel:{in:channels}}),
+    };
+    const latest=(where:Prisma.CommunityMessageWhereInput)=>prisma.communityMessage.findMany({where,orderBy:[{createdAt:'desc'},{id:'desc'}],take:250});
+    const selected=directOnly && typeof req.query.room==='string' ? req.query.room : '';
+    const selection:Prisma.CommunityMessageWhereInput|undefined=joined.includes(selected) ? {channel:selected} : authors.includes(selected)
+        ? {channel:'direct',OR:[{author:me.nostrPubkey,recipient:selected},{author:selected,recipient:me.nostrPubkey}]} : undefined;
+    const [recent,thread,inbox]=await Promise.all([
+        latest(visible),selection ? latest({AND:[visible,selection]}) : [],
+        directOnly && req.query.groups==='1' ? directInbox(me.id,me.nostrPubkey,people,groups.map(g=>g.id)) : undefined,
+    ]);
+    res.set('Cache-Control','private, no-store');
+    const rows=[...new Map([...recent,...thread].map(row=>[row.id,row])).values()];
+    const unread = new Set(directOnly ? (await prisma.notification.findMany({
+        where:{userId:me.id,isRead:false,id:{in:rows.filter(r=>r.recipient===me.nostrPubkey).map(r=>directNoticeId(r.id))}},
+        select:{id:true},
+    })).map(n=>n.id) : []);
+    const key=directOnly && rows.length ? await hostedKey(me.id) : null;
+    try {
+        const messages=rows.flatMap<Record<string, unknown>>(row=>{
+            const info={id:row.id,room:row.channel,author:row.author,time:row.createdAt.getTime(),parent:row.parent,
+                name:people.find(p=>p.id===row.author)?.name || row.author.slice(0,12)};
+            if(!directOnly) return [{...info,pinned:!!row.pinnedAt,...readChannelPost(row)}];
+            const group=row.channel!=='direct' ? row.channel : undefined;
+            const own=!group && row.author===me.nostrPubkey;
+            const room=group || (own?row.recipient!:row.author);
+            // Invalid ciphertext from a participant must not make the rest of the inbox unavailable.
+            try {
+                const envelope:Event=JSON.parse(own?row.senderCopy!:row.envelope);
+                return [{...info,room,group,attachmentId:row.attachmentId || undefined,recipient:row.recipient,attachmentSaved:!!row.attachmentSavedAt,unread:unread.has(directNoticeId(row.id)), ...(key ? openHostedDM(key,envelope,row.author,row.recipient!,group) : {envelope})}];}
+            catch {return [];}
+        });
+        res.json({messages,directory:{...directory,people,groups,inbox}});
+    } finally {key?.fill(0);}
+}));
+export default router;

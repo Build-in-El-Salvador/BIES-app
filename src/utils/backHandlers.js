@@ -19,6 +19,8 @@ export function addBackHandler(handler) {
     };
 }
 
+export const hasBackHandler = () => handlers.length > 0;
+
 /** Runs the newest handler. False when nothing is open. */
 export function runBackHandler() {
     const handler = handlers[handlers.length - 1];

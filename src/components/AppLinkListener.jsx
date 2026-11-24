@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isNativePlatform } from '../utils/platform';
 import { publicUrl } from '../utils/publicUrl';
+import { MEMBER_TEST } from '../config/featureFlags';
 import { appPathFromUrl } from '../utils/appLinks';
 import { pathOrNotifications } from '../utils/appPaths';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
@@ -33,11 +34,16 @@ export default function AppLinkListener() {
     useEffect(() => {
         const open = () => {
             const path = takeTappedPath();
-            if (path) navigateRef.current(pathOrNotifications(path, flagsRef.current));
+            if (path) navigateRef.current(pathOrNotifications(path, flagsRef.current), { state: { sectionEntry: true } });
         };
-        open(); // a tap that launched the app
+        // Let the launch route finish its initial redirect before following a
+        // notification retained while the session and membership were restored.
+        const launch = window.setTimeout(open, 0);
         window.addEventListener(OPEN_PATH_EVENT, open);
-        return () => window.removeEventListener(OPEN_PATH_EVENT, open);
+        return () => {
+            window.clearTimeout(launch);
+            window.removeEventListener(OPEN_PATH_EVENT, open);
+        };
     }, []);
 
     useEffect(() => {
@@ -48,8 +54,8 @@ export default function AppLinkListener() {
         let handle = null;
         let gone = false;
         Promise.resolve(app.addListener('appUrlOpen', ({ url } = {}) => {
-            const path = appPathFromUrl(url, origin);
-            if (path) navigateRef.current(path);
+            const path = appPathFromUrl(url, origin, MEMBER_TEST);
+            if (path) navigateRef.current(path, { state: { sectionEntry: true } });
         })).then((h) => {
             if (gone) h?.remove?.();
             else handle = h;

@@ -53,3 +53,8 @@ test('only in-app paths', () => {
         assert.equal(pathOrNotifications(bad, web), NOTIFICATIONS_PATH);
     }
 });
+
+test('a private member build opens the conversation named in a message alert', () => {
+    assert.equal(pathAvailable('/messages?contact=friend', app, true), true);
+    assert.equal(pathAvailable('/dashboard/messages', app, true), false);
+});

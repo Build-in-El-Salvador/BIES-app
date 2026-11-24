@@ -1,3 +1,4 @@
+import { MEMBER_TEST } from '../config/featureFlags';
 import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -8,7 +9,8 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useFeature } from '../context/FeatureFlagsContext';
 import { isNativePlatform } from '../utils/platform';
-import { profilesApi, uploadApi, projectsApi, settingsApi } from '../services/api';
+import { needsProfile, withPreviewProfile } from '../utils/profileComplete';
+import { communityApi, profilesApi, uploadApi, projectsApi, settingsApi } from '../services/api';
 import { nostrLinkFields } from '../services/nostrProfileLinks';
 import { nostrSigner } from '../services/nostrSigner';
 import { mediaService } from '../services/mediaService';
@@ -150,11 +152,14 @@ const ProfileEdit = () => {
         let cancelled = false;
         (async () => {
             try {
-                const profile = await profilesApi.me();
+                const saved = await profilesApi.me();
+                const preview = MEMBER_TEST && needsProfile({ profile: saved })
+                    ? (await communityApi.read('profile').catch(() => null))?.profile : null;
+                const profile = withPreviewProfile(saved, preview);
                 if (cancelled || !profile) return;
                 const roles = rolesOf(profile);
                 const next = {
-                    ...namePartsOf(profile),
+                    ...namePartsOf(preview && !saved.firstName && !saved.lastName ? { name: profile.name } : profile),
                     roles: roles.length ? roles : [EMPTY_ROLE],
                     location: profile.location || '',
                     bio: profile.bio || '',

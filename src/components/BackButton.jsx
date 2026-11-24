@@ -20,7 +20,7 @@ export default function BackButton({ to, onClick, fallback = '/', label, overlay
     const aria = label || t('common.back', 'Back');
     const icon = <ChevronLeft size={26} strokeWidth={2.25} aria-hidden="true" />;
 
-    if (to) return <Link to={to} className={cls} aria-label={aria} data-testid={testId}>{icon}</Link>;
+    if (to) return <Link to={to} data-swipe-parent={to} className={cls} aria-label={aria} data-testid={testId}>{icon}</Link>;
     const goBack = (e) => {
         e.stopPropagation();
         if (onClick) onClick(e);
@@ -31,5 +31,5 @@ export default function BackButton({ to, onClick, fallback = '/', label, overlay
         else if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
         else navigate(fallback, { replace: true });
     };
-    return <button type="button" className={cls} aria-label={aria} onClick={goBack} data-testid={testId}>{icon}</button>;
+    return <button type="button" data-swipe-back={onClick ? '' : undefined} data-swipe-parent={fallback} className={cls} aria-label={aria} onClick={goBack} data-testid={testId}>{icon}</button>;
 }
