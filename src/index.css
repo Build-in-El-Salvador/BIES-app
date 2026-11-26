@@ -682,14 +682,14 @@ textarea {
 
 .app-content {
   min-height: calc(100vh - 73px);
-  padding-top: calc(70px + env(safe-area-inset-top, 0px));
+  padding-top: calc(70px + var(--call-banner-height, 0px) + env(safe-area-inset-top, 0px));
 }
 
 @media (max-width: 768px) {
   .app-content {
     min-height: 100vh;
     min-height: 100dvh; /* dynamic viewport height — excludes browser chrome */
-    padding-top: calc(73px + env(safe-area-inset-top, 0px));
+    padding-top: calc(73px + var(--call-banner-height, 0px) + env(safe-area-inset-top, 0px));
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
     /* space for bottom nav + safe area */
     overflow-x: clip; /* prevent horizontal overflow without creating a scroll container —

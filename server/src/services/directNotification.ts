@@ -1,22 +1,8 @@
 import prisma from '../lib/prisma';
 import { directVisibility, hasMembership } from './memberAccess';
-import { memberContactProfile } from './memberPreviewProfile';
 import { hostedKey, openHostedDM } from './communityChat';
 
 const senderFields = { id:true, nostrPubkey:true, email:true, profile:{select:{name:true,avatar:true}} } as const;
-export async function directSenderName(id: string) {
-    const user = await prisma.user.findUniqueOrThrow({where:{id}, select:senderFields});
-    return (await memberContactProfile(user, false)).name;
-}
-
-// Historical notifications used a fixed title. Resolve their actor from the saved notice.
-export async function directNoticeTitles(userId: string, senderIds: string[]) {
-    if (!senderIds.length) return new Map<string,string>();
-    const users = await prisma.user.findMany({where:{id:{in:senderIds},isBanned:false,deletedAt:null,...directVisibility(userId)},select:senderFields});
-    const titles = new Map<string,string>();
-    for (const user of users) titles.set(user.id,(await memberContactProfile(user,false)).name);
-    return titles;
-}
 
 export async function directNotificationPreviews(user: {id:string;nostrPubkey:string}, ids: string[]) {
     const notices = await prisma.notification.findMany({where:{id:{in:ids.map(id=>'dm-'+id)},userId:user.id,type:'NEW_MESSAGE'},select:{id:true}});

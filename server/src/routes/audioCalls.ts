@@ -7,11 +7,12 @@ import { validate } from '../middleware/validate';
 import { requireTerms } from '../middleware/contentRules';
 import { hasMembership, mutualFriend } from '../services/memberAccess';
 import { sendToUser } from '../services/websocket.service';
+import { memberContactProfile } from '../services/memberPreviewProfile';
 import { notifyIncomingCall } from '../services/apns.service';
 import { hex, route } from './chatValidation';
 
 const router=Router();
-const peerFields={id:true,nostrPubkey:true,email:true,profile:{select:{name:true}}} as const;
+const peerFields={id:true,nostrPubkey:true,email:true,profile:{select:{name:true,avatar:true}}} as const;
 const now=()=>new Date();
 const ringMs=50_000, leaseMs=100_000;
 const sdp=z.string().min(16).max(32000).refine(value=>{
@@ -63,7 +64,7 @@ router.post('/',starts,requireTerms,validate(z.object({id:z.string().uuid(),peer
     });
     if (result.status!==200) {res.status(result.status).json({error:result.status===409?'A call is already in progress.':'You can call mutual friends only.'});return;}
     if (result.callee) sendToUser(result.callee,{type:'audio_call'});
-    if (result.callee) void notifyIncomingCall(result.callee,id).catch(()=>console.error('[Calls] Incoming call push failed'));
+    if (result.callee) void notifyIncomingCall(result.callee,id,me.id).catch(()=>console.error('[Calls] Incoming call push failed'));
     res.json({id});
 }));
 let nextExpirySweep=0;
@@ -80,7 +81,7 @@ router.get('/current',route(async(req,res)=>{
     if (!hasMembership(other) || !await prisma.user.count({where:{id:other.id,...friend(me.id)}})) {
         await prisma.audioCall.deleteMany({where:{id:call.id}});res.json({call:null});return;
     }
-    res.json({call:{id:call.id,outgoing,peer:other.nostrPubkey,name:other.profile?.name || 'BIES friend',
+    res.json({call:{id:call.id,outgoing,peer:other.nostrPubkey,...await memberContactProfile(other,true),
         offer:outgoing?undefined:call.offer,answer:call.answer,expiresAt:call.expiresAt,validForMs:Math.max(0,call.expiresAt.getTime()-Date.now())}});
 }));
 router.post('/:id/answer',requireTerms,validate(z.object({answer:sdp})),route(async(req,res)=>{

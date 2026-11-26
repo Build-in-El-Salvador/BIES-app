@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
+import { memberSenderName } from '../services/memberPreviewProfile';
 import { notifyFollow } from '../services/notification.service';
 import { cache, TTL } from '../services/redis.service';
 import { blockedEitherWay, hasBlocked, hiddenFromIds, isStaffUser } from '../services/moderation.service';
@@ -73,13 +74,9 @@ export async function followUser(req: Request, res: Response): Promise<void> {
 
         // Notify the followed user. Follows aren't posted to the feed, as on
         // Facebook, Instagram and LinkedIn.
-        const follower = await prisma.user.findUnique({
-            where: { id: followerId },
-            include: { profile: { select: { name: true } } },
-        });
         await notifyFollow({
             followedId: followingId,
-            followerName: follower?.profile?.name || 'Someone',
+            followerName: await memberSenderName(followerId, true),
             followerId,
         });
 

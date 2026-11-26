@@ -560,12 +560,25 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
             : [];
         const rsvp = new Map(mine.map((a) => [a.eventId, a]));
 
+        const going = new Map<string, Array<{id:string;profile:{name:string;avatar:string}|null}>>();
+        if (req.query.discovery === 'true' && rows.length) {
+            const people = await prisma.eventAttendee.findMany({
+                where: { status:'GOING', user:{...ACTIVE,id:{notIn:hidden}},
+                    OR:rows.map(e=>({eventId:e.id,...(repeats(e)?{occurrenceStart:shownKey(e,now)}:{})})) },
+                select:{eventId:true,user:{select:{id:true,profile:{select:{name:true,avatar:true}}}}},
+                orderBy:{joinedAt:'asc'},
+            });
+            for(const {eventId,user} of people){
+                if(!going.has(eventId))going.set(eventId,[]);
+                going.get(eventId)!.push(user);
+            }
+        }
         res.json({
             // My own answer (for the date shown), and who invited me to a proposed meetup I haven't answered.
             data: rows.map((e) => {
                 const mineHere = rsvp.get(e.id);
                 const invite = myInvite(e, mineHere?.status);
-                return { ...eventCard(e, hiddenSet, now), rsvpStatus: answerFor(e, mineHere, now), ...(invite ? { myInvite: invite } : {}) };
+                return { ...eventCard(e, hiddenSet, now), ...(req.query.discovery === 'true'?{going:going.get(e.id)||[]}:{}), rsvpStatus: answerFor(e, mineHere, now), ...(invite ? { myInvite: invite } : {}) };
             }),
             pagination: { page, limit: take, total, totalPages: Math.ceil(total / take) },
         });

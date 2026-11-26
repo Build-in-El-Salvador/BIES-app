@@ -37,6 +37,7 @@ import { memberTestServer } from './services/memberAccess';
 import { membershipRoutes, startMembershipVerification } from './routes/membership.routes';
 import { memberTestGate } from './middleware/memberTest';
 import communityRoutes from './routes/community.routes';
+import discoveryRoutes from './routes/memberDiscovery';
 import { startBuildyJobs } from './services/buildyJobs';
 import { startChatDeliverySweep } from './services/chatDelivery';
 import authRoutes from './routes/auth.routes';
@@ -263,6 +264,7 @@ if (memberTestServer()) {
     app.use('/api/satlantis-wallet', satlantisWalletRoutes);
     app.get('/api/satlantis-calendar', publicSatlantisCalendar);
     app.use('/api', memberTestGate);
+    app.use('/api/community/discovery', discoveryRoutes);
     app.use('/api/community', communityRoutes);
 }
 app.use('/api/flags', flagsRoutes);

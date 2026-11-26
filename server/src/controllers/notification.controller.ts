@@ -2,7 +2,7 @@
  * Notification controller — list, read, and manage user notifications.
  */
 
-import { directNoticeTitles } from '../services/directNotification';
+import { hasProfileName, noticeActorNames } from '../services/memberPreviewProfile';
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { z } from 'zod';
@@ -62,9 +62,15 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
         }));
 
         const legacy = parsed.filter(n => n.type === 'NEW_MESSAGE' && n.id.startsWith('dm-') && n.title === 'New direct message' && typeof n.data?.senderId === 'string');
-        if (legacy.length) {
-            const titles = await directNoticeTitles(userId, legacy.map(n=>n.data.senderId));
-            for (const n of legacy) n.title = titles.get(n.data.senderId) || 'BIES member';
+        const follows = parsed.filter(n => {
+            if (n.type !== 'FOLLOW' || typeof n.data?.followerId !== 'string') return false;
+            const actor = n.title.replace(/ (?:started following|followed) you$/i, '');
+            return !hasProfileName(actor) || ['Someone', 'BIES member'].includes(actor);
+        });
+        if (legacy.length || follows.length) {
+            const names = await noticeActorNames(userId, [...legacy.map(n => n.data.senderId), ...follows.map(n => n.data.followerId)]);
+            for (const n of legacy) n.title = names.get(n.data.senderId) || 'BIES member';
+            for (const n of follows) n.title = (names.get(n.data.followerId) || 'BIES member') + ' started following you';
         }
         res.set('Cache-Control', 'private, no-store').json({
             data: parsed,

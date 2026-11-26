@@ -10,6 +10,7 @@
 
 import http2 from 'http2';
 import jwt from 'jsonwebtoken';
+import { memberSenderName } from './memberPreviewProfile';
 import prisma from '../lib/prisma';
 import { config } from '../config';
 
@@ -231,14 +232,16 @@ export async function sendApnsToUser(userId: string, payload: { badge: number } 
     return sent;
 }
 
-export async function notifyIncomingCall(userId:string, callId:string) {
+export async function notifyIncomingCall(userId:string, callId:string, callerId:string) {
     if (!isApnsEnabled()) return;
     const now=new Date();
     const prefs=await prisma.userSettings.findUnique({where:{userId},select:{pushNotifications:true,notifyMessages:true}});
     if (prefs && (!prefs.pushNotifications || !prefs.notifyMessages)) return;
     const registrations=await prisma.voipRegistration.findMany({where:{session:{userId,revokedAt:null,expiresAt:{gt:now},maxExpiresAt:{gt:now}}}});
+    if (!registrations.length) return;
+    const callerName = await memberSenderName(callerId, true);
     await Promise.allSettled(registrations.map(async registration=>{
-        const result=await sendOne(registration.token,JSON.stringify({aps:{},callId}),buildProviderToken(),true);
+        const result=await sendOne(registration.token,JSON.stringify({aps:{},callId,callerName}),buildProviderToken(),true);
         if (result.stale) await prisma.voipRegistration.deleteMany({where:registration});
     }));
 }

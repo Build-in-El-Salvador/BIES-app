@@ -32,7 +32,10 @@ import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST,
 // exclude pages whose flag is disabled — even from user-customized tab sets.
 // The stored preference keeps the id, so re-enabling the feature restores
 // the user's tab untouched.
+const directoryIds = ['trusted', 'farms', 'talent', 'opportunities'];
+const currentPage = id => MEMBER_TEST && (directoryIds.includes(id) || id === 'discover') ? 'directory' : id;
 export const NAV_PAGES = [
+  ...(MEMBER_TEST ? [{ id: 'directory', path: '/directory', icon: Building2, labelKey: 'memberDirectory.title', auth: true }] : []),
   { id: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.shortTitle', auth: true },
   { id: 'feed', path: '/feed', icon: MessageSquare, labelKey: 'mobileNav.home' },
   // Opportunities: investments, businesses for sale, jobs, partnerships, programs.
@@ -67,25 +70,26 @@ export const NAV_PAGES = [
   { id: 'admin', path: '/admin', icon: Shield, labelKey: 'nav.adminPanel', auth: true, staffOnly: true },
   { id: 'settings', path: '/settings', icon: Settings, labelKey: 'nav.settings', auth: true },
   { id: 'feedback', path: '/feedback', icon: MessageCircle, labelKey: 'customNav.pages.feedback', flag: 'feedback' },
-];
+].filter(page => !MEMBER_TEST || !directoryIds.includes(page.id));
 
 export const NAV_PAGES_BY_ID = Object.fromEntries(NAV_PAGES.map((p) => [p.id, p]));
 
 // Legacy public navigation used by signed-out and pilot previews.
 export const MENU_PAGES = [
-  'profile', 'hub', 'feed', 'members', 'trusted', 'farms', 'talent', 'opportunities', 'marketplace',
+  'profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'farms', 'talent', 'opportunities', 'marketplace',
   'events', 'media', 'courses', 'news', 'community', 'messages', 'notifications', 'cowork', 'wallet', 'bounties',
   'leaderboard', 'dashboard',
 ];
 export const MENU_BOTTOM_PAGES = ['feedback', 'settings'];
 
 export function pageEnabled(page, flags, user) {
+  if (page.id === 'directory') return ['directories', 'talent', 'projects'].some(flag => flags[flag] !== false);
   if (page.staffOnly && !(user?.isAdmin || user?.role === 'MOD')) return false;
   if (page.id === 'cowork' && !COWORK_ENABLED || page.id === 'courses' && !COURSES_ENABLED) return false;
   return !page.flag || flags[page.flag] !== false;
 }
 
-const firstApps = ['community', 'messages', 'members', 'events', 'trusted', 'farms', 'talent', 'opportunities'];
+const firstApps = ['community', 'messages', 'members', 'events', 'directory', 'trusted', 'farms', 'talent', 'opportunities'];
 export const HUB_APPS = [...new Set([...firstApps, ...NAV_PAGES.map(page => page.id)])]
   .filter(id => id !== 'hub' && NAV_PAGES_BY_ID[id]);
 export const DEFAULT_PINS = ['members', 'events', 'profile'];
@@ -95,8 +99,8 @@ export function hubLayout(saved) {
   const order = Array.isArray(saved?.order) ? saved.order : [];
   const pins = Array.isArray(saved?.pins) ? saved.pins : DEFAULT_PINS;
   return {
-    order: [...new Set([...order.filter(id => HUB_APPS.includes(id)), ...HUB_APPS])],
-    pins: [...new Set(pins.filter(canPin))],
+    order: [...new Set([...order.map(currentPage).filter(id => HUB_APPS.includes(id)), ...HUB_APPS])],
+    pins: [...new Set(pins.map(currentPage).filter(canPin))],
     view: saved?.view === 'list' ? 'list' : 'grid',
   };
 }
@@ -121,7 +125,7 @@ export const DEFAULT_BOTTOM_NAV = CHAT_PILOT_ENABLED || MEMBER_TEST
 
 // What fills a slot a switched-off page leaves (Opportunities, before its
 // switch is on): the default bar's pages, then these.
-const SPARE_TABS = [...DEFAULT_BOTTOM_NAV, 'members', 'talent'];
+const SPARE_TABS = [...DEFAULT_BOTTOM_NAV, 'members', currentPage('talent')];
 
 // Bars saved before Home: the old default becomes the new one. A bar saved
 // since ends with SAVED_MARK (savedTabs), so a member who picks those same
@@ -147,7 +151,7 @@ export function sanitizeTabs(ids) {
   const result = [];
   for (const saved of ids) {
     if (typeof saved !== 'string') continue;
-    const id = Object.prototype.hasOwnProperty.call(RENAMED, saved) ? RENAMED[saved] : saved;
+    const id = currentPage(Object.prototype.hasOwnProperty.call(RENAMED, saved) ? RENAMED[saved] : saved);
     if (Object.prototype.hasOwnProperty.call(NAV_PAGES_BY_ID, id) && !seen.has(id)) {
       seen.add(id);
       result.push(id);

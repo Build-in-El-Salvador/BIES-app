@@ -261,7 +261,7 @@ const Events = () => {
                 @media (max-width: 768px) { .events-header { display: none; } }
                 .ev-content { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
                 .ev-search-row { display: flex; align-items: center; gap: 0.75rem; }
-                .ev-search-row > .bies-search-field { flex: 1; }
+                .ev-search-row > :global(.bies-search-field) { flex: 1; }
                 .ev-add-wrap { position: relative; flex-shrink: 0; }
                 .ev-add {
                     display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px;

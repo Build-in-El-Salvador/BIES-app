@@ -1,4 +1,5 @@
 {
+  "memberDirectory": {"title": "Directory"},
   "hub": {
     "title": "Builder’s Hub",
     "shortTitle": "Hub",
@@ -15,6 +16,7 @@
     "unpinned": "{{page}} removed from sidebar",
     "moved": "{{page}} moved to position {{position}}",
     "descriptions": {
+      "directory": "Discover businesses, farms, talents and opportunities.",
       "community": "Join the conversation in community channels.",
       "messages": "Read and send direct messages.",
       "members": "Find people in the BIES community.",

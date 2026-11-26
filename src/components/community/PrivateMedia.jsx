@@ -5,6 +5,7 @@ import { communityApi } from '../../services/api';
 import { describeVoice, encryptAttachment, maxAttachmentBytes, maxPhotoDescriptionLength, previewImage } from '../../services/privateAttachment';
 import { receiveAttachment, storeAttachment } from '../../services/deviceAttachments';
 import ModerationSheet from '../moderation/ModerationSheet';
+import LiveVoiceWaveform from './LiveVoiceWaveform';
 import VoiceMessage from './VoiceMessage';
 import './PrivateMedia.css';
 
@@ -155,17 +156,21 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
     const [description,setDescription]=useState('');
     const [phase,setPhase]=useState('idle'), [seconds,setSeconds]=useState(0), [issue,setIssue]=useState('');
     const pickers=useRef({}), recorder=useRef(null), stream=useRef(null), timer=useRef(null), prepared=useRef(null), live=useRef(false);
+    const meterContext = useRef(null);
     const lock=useRef(false);
     const url=useFileUrl(file,voice);
     function releaseMic() {
         clearInterval(timer.current);
         stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;
+        meterContext.current?.close().catch(() => {});
+        meterContext.current = null;
     }
     useEffect(()=>{
         live.current=true;
         return ()=>{
             live.current=false;
             if (recorder.current?.state==='recording') recorder.current.stop();
+            recorder.current=null;
             releaseMic();
         };
     },[]);
@@ -180,6 +185,14 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
         lock.current=true;setIssue('');setPhase('permission');
         try {
             if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Error('Voice recording is unavailable on this device.');
+            // Unlock Web Audio during the mic tap, before a permission prompt can consume the gesture.
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                try {
+                    meterContext.current = new AudioContext();
+                    meterContext.current.resume().catch(() => {});
+                } catch { /* Metering is optional. */ }
+            }
             const media=await navigator.mediaDevices.getUserMedia({audio:true});
             if (!live.current) {media.getTracks().forEach(t=>t.stop());return;}
             stream.current=media;
@@ -207,6 +220,15 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
                 if (elapsed>=180 && rec.state==='recording') rec.stop();
             },250);
         } catch(e) {releaseMic();lock.current=false;if(live.current){setPhase('idle');setIssue(e.name==='NotAllowedError'?'Allow microphone access to record a voice message.':e.message);}}
+    }
+    function discardRecording() {
+        const rec = recorder.current;
+        if (rec?.state !== 'recording') return;
+        recorder.current = null; // Ignore the final chunk and stop event for this take.
+        rec.stop();
+        releaseMic();
+        lock.current = false;
+        setPhase('idle');
     }
     async function submit(e) {
         e.preventDefault();
@@ -244,13 +266,22 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
                 onChange={e=>{setDescription(e.target.value);prepared.current=null;}}/>}</div>
             <button type="button" aria-label="Discard attachment" disabled={busy} onClick={()=>select(null)}><Trash2 size={18}/></button></div>}
         <form className="pilot-composer dm-media-composer" onSubmit={submit}>
-            <button type="button" className="pilot-icon-button" aria-label="Add attachment" disabled={busy} onClick={()=>setSheet(true)}><Plus size={21}/></button>
-            {phase==='recording' ? <span className="dm-recording" role="status">Recording {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</span> :
-                phase==='permission' ? <span className="dm-recording">Opening microphone…</span> : file ? <span className="dm-recording">{phase==='sending'?'Sending…':'Ready to send'}</span> :
+            {phase === 'recording' ? <>
+                <button type="button" className="dm-record-discard" aria-label="Discard recording" onClick={discardRecording}><Trash2 size={20}/></button>
+                <div className="dm-record-meter">
+                    <span role="status" className="sr-only">Recording voice message</span>
+                    <span className="dm-record-light" aria-hidden="true" />
+                    <span role="timer" aria-label="Recording duration" className="dm-record-time">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
+                    <LiveVoiceWaveform audioContext={meterContext.current} stream={stream.current} />
+                </div>
+                <button type="button" className="btn btn-primary" aria-label="Stop recording" title="Stop and review" onClick={()=>{if(recorder.current?.state==='recording')recorder.current.stop();}}><Square size={16} fill="currentColor"/></button>
+            </> : <>
+                <button type="button" className="pilot-icon-button" aria-label="Add attachment" disabled={busy} onClick={()=>setSheet(true)}><Plus size={21}/></button>
+                {phase==='permission' ? <span className="dm-recording" role="status">Opening microphone…</span> : file ? <span className="dm-recording">{phase==='sending'?'Sending…':'Ready to send'}</span> :
                 <input type="text" aria-label={label} maxLength={2500} placeholder={label} value={draft} onChange={e=>onChange(e.target.value)}/>}
-            {phase==='recording' ? <button type="button" className="btn btn-primary" aria-label="Stop recording" onClick={()=>{if(recorder.current?.state==='recording')recorder.current.stop();}}><Square size={17}/></button> :
-                file || draft.trim() ? <button className="btn btn-primary" aria-label="Send message" disabled={busy || status!=='ready'}><Send size={18}/></button> :
+                {file || draft.trim() ? <button className="btn btn-primary" aria-label="Send message" disabled={busy || status!=='ready'}><Send size={18}/></button> :
                 <button className="btn btn-primary" type="button" aria-label="Record voice message" disabled={busy || status!=='ready'} onClick={record}><Mic size={19}/></button>}
+            </>}
         </form>
         {['camera','photos','files'].map(kind=><input key={kind} hidden type="file" aria-label={'Choose '+kind} ref={el=>{pickers.current[kind]=el;}}
             accept={kind==='files'?undefined:'image/*'} capture={kind==='camera'?'environment':undefined} onChange={e=>{const next=e.target.files?.[0];e.target.value='';if(next)select(next);}}/>)}

@@ -578,7 +578,38 @@ async function memberEvents(params) {
     return { data: sorted.slice(0, Number(params.limit) || 50), total: sorted.length, stale: available.some(source => source.stale) };
 }
 
+// The member app joins the two calendars once, including each page of the member API.
+async function discoveryEvents({past, active}) {
+    const params=past?{past:'true'}:{upcoming:'true'};
+    const local=async () => {
+        const data=[];
+        for(let page=1; active(); page++){
+            const result=await get('/events',{...params,discovery:'true',page,limit:50});
+            data.push(...result.data);
+            if(page >= (result.pagination?.totalPages || 1))break;
+        }
+        return {data};
+    };
+    const sources=await Promise.allSettled([local(),listCalendarEvents({...params,limit:Number.MAX_SAFE_INTEGER})]);
+    const available=sources.filter(s=>s.status==='fulfilled').map(s=>s.value);
+    if(!available.length)throw sources[0].reason;
+    const ids=new Set(),tickets=new Set(),data=[];
+    for(const source of available)for(const event of source.data){
+        const ticket=event.ticketUrl && event.ticketUrl+'|'+Date.parse(event.startDate);
+        if(ids.has(event.id)||(ticket&&tickets.has(ticket)))continue;
+        ids.add(event.id);if(ticket)tickets.add(ticket);
+        data.push(event);
+    }
+    data.sort((a,b)=>(past?-1:1)*(Date.parse(a.startDate)-Date.parse(b.startDate)));
+    return {data,stale:available.length!==sources.length||available.some(s=>s.stale)};
+}
+export const discoveryApi = {
+    state: items => post('/community/discovery/state',{items}),
+    mark: (kind,id,field,on) => put('/community/discovery/mark',{kind,id,field,on}),
+};
+
 export const eventsApi = {
+    discoveryList: discoveryEvents,
     list: (params = {}) => MEMBER_TEST ? memberEvents(params) : get('/events', params),
     // params: { category, upcoming, search, isOfficial, isEndorsed, hostId, page, limit }
 

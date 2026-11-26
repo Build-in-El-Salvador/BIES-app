@@ -27,9 +27,12 @@ const env = vi.hoisted(() => {
 const push = vi.hoisted(() => vi.fn(async (_userId: string, _payload: object) => 1));
 vi.mock('../services/apns.service', () => ({isApnsEnabled: () => true, sendApnsToUser: push, notifyIncomingCall:vi.fn(async()=>{})}));
 import prisma from '../lib/prisma';
+import { followUser } from '../controllers/follow.controller';
+import { listNotifications } from '../controllers/notification.controller';
 import { memberTestGate } from '../middleware/memberTest';
 import { membershipRoutes } from '../routes/membership.routes';
 import satlantisWallet from '../routes/satlantisWallet.routes';
+import discovery from '../routes/memberDiscovery';
 import community from '../routes/community.routes';
 import admin from '../routes/admin.routes';
 import { createSession, signAccessToken } from '../services/session.service';
@@ -71,6 +74,9 @@ beforeAll(async () => {
     app.use('/satlantis-wallet', satlantisWallet);
     app.use('/membership', membershipRoutes);
     app.use(memberTestGate);
+    app.post('/profiles/:id/follow', followUser);
+    app.get('/notifications', listNotifications);
+    app.use('/community/discovery', discovery);
     app.use('/community', community);
     app.use('/admin', admin);
     server=http.createServer(app);
@@ -85,6 +91,34 @@ afterAll(async () => {
     fs.rmSync(env.dir,{recursive:true,force:true});
 });
 describe('isolated community', () => {
+    it('shares follows with active mutual friends while keeping bookmarks private across sessions', async () => {
+        const reader = await identity('DiscoveryReader'), friend = await identity('DiscoveryFriend');
+        grant(alice, bob, carol, reader, friend);
+        try {
+            const item = await prisma.talentListing.create({data:{title:'Discovery fixture',userId:friend.id}});
+            const target = {kind:'talent',id:item.id};
+            const key = 'talent:'+item.id;
+            const state = async (who:Person) => (await call('/community/discovery/state',who,{items:[target]})).data.items[key];
+            const mark = async (field:string,on:boolean) => fetch(url+'/community/discovery/mark',{method:'PUT',
+                headers:{'Content-Type':'application/json',Authorization:'Bearer '+friend.token},body:JSON.stringify({...target,field,on})});
+            expect((await call('/community/discovery/state',guest,{items:[target]})).status).toBe(403);
+            for (const field of ['followed','saved','followed']) expect((await mark(field,true)).status).toBe(200);
+            expect(await state(friend)).toMatchObject({followed:true,saved:true});
+            expect(await state(reader)).toMatchObject({followed:false,saved:false,friends:[]});
+            await prisma.follow.createMany({data:[{followerId:reader.id,followingId:friend.id},{followerId:friend.id,followingId:reader.id}]});
+            const dm = (author:Person,peer:Person) => prisma.communityMessage.create({data:{
+                id:randomUUID(),channel:'direct',author:author.nostrPubkey,recipient:peer.nostrPubkey,envelope:'opaque test envelope'}});
+            await dm(friend,reader);
+            expect((await state(reader)).friends).toEqual([]);
+            await dm(reader,friend);
+            expect(await state(reader)).toMatchObject({saved:false,friends:[{id:friend.id}]});
+            expect((await mark('followed',false)).status).toBe(200);
+            expect((await state(reader)).friends).toEqual([]);
+            expect((await state(friend)).saved).toBe(true);
+            await prisma.block.create({data:{blockerId:friend.id,blockedId:reader.id}});
+            expect(await state(reader)).toBeUndefined();
+        } finally {grant(alice,bob,carol);}
+    });
     it('keeps one reminder per user, renewal date and phase even after deletion or a retry', async () => {
         const person = await identity('Renewals');
         const now = Date.now(), expiresAt = now + 2*day;
@@ -428,6 +462,37 @@ describe('isolated community', () => {
         await sweepChatDelivery();
         expect(fs.existsSync(filename)).toBe(false);
         expect(await prisma.chatAttachment.findUnique({where:{id}})).toBeNull();
+    });
+    it('uses the BIES profile name in follow pushes, old bell entries and both call panels', async () => {
+        const caller = await identity('Name lookup'), friend = await identity('Sofia Castillo');
+        grant(alice, bob, carol, caller, friend);
+        const placeholder = 'nostr:' + caller.nostrPubkey.slice(0, 8);
+        await prisma.profile.update({where:{userId:caller.id},data:{name:placeholder}});
+        const originalFetch = globalThis.fetch;
+        const profile = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) =>
+            input === 'https://app.buildinelsalvador.com/api/profiles/' + caller.nostrPubkey
+                ? Promise.resolve(Response.json({name:'Diego Morales',user:{nostrPubkey:caller.nostrPubkey}}))
+                : originalFetch(input, init));
+        const id = randomUUID();
+        try {
+            expect((await call('/profiles/' + friend.id + '/follow', caller, {})).status).toBe(201);
+            expect(push).toHaveBeenCalledWith(friend.id, expect.objectContaining({title:'Diego Morales started following you'}));
+            await prisma.notification.create({data:{type:'FOLLOW', userId:friend.id, title:placeholder + ' started following you',
+                body:'', data:JSON.stringify({followerId:caller.id})}});
+            const notices = (await call('/notifications', friend)).data.data;
+            expect(notices.filter((n:{type:string}) => n.type === 'FOLLOW').map((n:{title:string}) => n.title))
+                .toEqual(['Diego Morales started following you', 'Diego Morales started following you']);
+            await prisma.follow.create({data:{followerId:friend.id, followingId:caller.id}});
+            const offer = 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=fingerprint:sha-256 ' + 'AB:'.repeat(31) + 'CD\r\n';
+            expect((await call('/community/calls', caller, {id,peer:friend.nostrPubkey,offer})).status).toBe(200);
+            expect((await call('/community/calls/current', friend)).data.call.name).toBe('Diego Morales');
+            expect((await call('/community/calls/current', caller)).data.call.name).toBe('Sofia Castillo');
+        } finally {
+            profile.mockRestore();
+            await prisma.audioCall.deleteMany({where:{id}});
+            grant(alice,bob,carol);
+            push.mockClear();
+        }
     });
     it('restricts calls to mutual friends, protects the answer and closes both sessions',async()=>{
         const sender=await identity('Caller'), peer=await identity('Callee'), stranger=await identity('Observer');

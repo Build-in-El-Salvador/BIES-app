@@ -4,7 +4,7 @@ import { getEventHash, type Event } from 'nostr-tools/pure';
 import prisma from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { directVisibility, grantedDisplayName, hasMembership, mutualFriend } from '../services/memberAccess';
-import { hasProfileName, memberContactProfile, memberPreviewProfile } from '../services/memberPreviewProfile';
+import { hasProfileName, memberContactProfile, memberPreviewProfile, memberSenderName } from '../services/memberPreviewProfile';
 import management, { channelDirectory, visibleChannels, permissions } from './communityManagement';
 import { hash, roomRumor, roomSeal, roomWrap, readRoom, validRoomSeal, validWrap, hostedKey, hostedDM, openHostedDM } from '../services/communityChat';
 import { signAsHostedUser } from '../services/hostedSigner.service';
@@ -16,7 +16,7 @@ import { validate } from '../middleware/validate';
 import rateLimit from 'express-rate-limit';
 
 import { base, hex, wrapSchema, route } from './chatValidation';
-import { directSenderName, directNotificationPreviews } from '../services/directNotification';
+import { directNotificationPreviews } from '../services/directNotification';
 import { directInbox } from '../services/directInbox';
 import groupRouter, { groupDirectory } from './privateGroups';
 
@@ -186,7 +186,7 @@ router.post('/direct',postingLimit,requireTerms,validate(dmPost),route(async(req
         } finally {key.fill(0);}
     }
     if(!received || !sent || !validWrap(received,recipient) || !validWrap(sent,me.nostrPubkey)){res.status(400).json({error:'Invalid message envelope'});return;}
-    const senderName = await directSenderName(me.id);
+    const senderName = await memberSenderName(me.id);
     const saved = await prisma.$transaction(async tx => {
         const friend = await directRecipient(tx, me.id, recipient);
         if (!friend) return null;

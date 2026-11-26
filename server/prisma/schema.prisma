@@ -24,6 +24,7 @@ model SatlantisMembershipLink {
 }
 
 model User {
+  discoveryMarks DiscoveryMark[]
   communityAlertPreferences CommunityAlertPreference[]
   buildyWelcome BuildyWelcome?
 
@@ -1878,4 +1879,15 @@ model SatlantisRenewalNotice {
   user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([userId, expiresAt, phase])
   @@map("satlantis_renewal_notices")
+}
+
+model DiscoveryMark {
+  userId String @map("user_id")
+  kind String
+  target String
+  field String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, kind, target, field])
+  @@index([kind, target, field])
+  @@map("discovery_marks")
 }

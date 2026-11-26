@@ -15,7 +15,7 @@ const appRoot = () => document.getElementById('root');
  * it, unless `onClose` is left out. Give each step its own `key`, so the new
  * step takes focus and is announced.
  */
-const ModerationSheet = ({ title, onClose, children, className = '', avoidKeyboard = false }) => {
+const ModerationSheet = ({ title, onClose, children, className = '', avoidKeyboard = false, closeLabel, closeIcon: CloseIcon = X }) => {
     const { t } = useTranslation();
     const sheetRef = useRef(null);
     const overlayRef = useRef(null);
@@ -77,8 +77,8 @@ const ModerationSheet = ({ title, onClose, children, className = '', avoidKeyboa
                 <div className="mod-head">
                     <h2 className="mod-title" id={titleId}>{title}</h2>
                     {onClose && (
-                        <button type="button" data-swipe-back="" className="mod-close" onClick={onClose} aria-label={t('common.close')}>
-                            <X size={20} />
+                        <button type="button" data-swipe-back="" className="mod-close" onClick={onClose} aria-label={closeLabel || t('common.close')}>
+                            <CloseIcon size={20} />
                         </button>
                     )}
                 </div>

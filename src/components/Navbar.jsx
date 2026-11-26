@@ -10,7 +10,7 @@ import { Search, ChevronDown, LogIn, LogOut, Trophy, X } from 'lucide-react';
 import NostrNotifications from './NostrNotifications';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { addBackHandler } from '../utils/backHandlers';
-import { BOUNTIES_ENABLED, COWORK_ENABLED, MARKETPLACE_ENABLED } from '../config/featureFlags';
+import { BOUNTIES_ENABLED, COWORK_ENABLED, MARKETPLACE_ENABLED, MEMBER_TEST } from '../config/featureFlags';
 import { MENU_PAGES, MENU_BOTTOM_PAGES, menuPages, pageEnabled } from '../config/navPages';
 import logoHorizontalWhite from '../assets/logo-horizontal-white.svg';
 import logoIconDark from '../assets/logo-icon-dark.svg';
@@ -56,10 +56,12 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   ] : [
     ...(isAuthenticated && !chatPreview ? [{ label: t('hub.title'), path: '/hub' }] : []),
     { label: t('nav.members'), path: '/members', squeeze: true },
+    ...(MEMBER_TEST ? (['directories','talent','projects'].some(featureOn) ? [{ label: t('memberDirectory.title'), path: '/directory' }] : []) : [
     { label: t('nav.opportunities'), path: '/opportunities', flag: 'projects' },
     { label: t('mobileNav.farms'), path: '/farms', flag: 'directories' },
     { label: t('nav.trusted'), path: '/trusted', flag: 'directories' },
     { label: t('nav.talent'), path: '/talents', flag: 'talent' },
+    ]),
     ...(MARKETPLACE_ENABLED ? [{ label: t('marketplace.entryLabel'), path: '/market', flag: 'marketplace' }] : []),
     { label: t('nav.events'), path: '/events', flag: 'events', squeeze: true },
     ...(chatPreview ? [
@@ -90,6 +92,8 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   const getPageTitle = () => {
     const path = location.pathname;
     if (path === '/' || path === '/feed') return t('pageTitles.biesFeed');
+    if (MEMBER_TEST && path === '/directory') return t('memberDirectory.title');
+    if (MEMBER_TEST && path === '/events') return t('nav.events');
     if (path.startsWith('/farms')) return t('pageTitles.farmDirectory');
     if (path.startsWith('/trusted')) return t('pageTitles.certifiedDirectory');
     if (path.startsWith('/talents')) return t('pageTitles.talent');
@@ -117,6 +121,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
 
   return (
     <nav className="navbar" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, display: 'flex', flexDirection: 'column' }}>
+      <div id="navbar-call" />
       <div className="container flex items-center justify-between" style={{ minHeight: '70px', position: 'relative' }}>
 
         {/* Logo */}
@@ -189,7 +194,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
 
         {/* Right Actions */}
         {guestActions || <div className="actions flex items-center gap-md">
-          <div className="search-container relative flex items-center">
+          {!(MEMBER_TEST && ['/events', '/directory'].includes(location.pathname)) && <div className="search-container relative flex items-center">
             {isSearchOpen ? (
               <form onSubmit={handleSearchSubmit} className="search-form flex items-center">
                 <input
@@ -215,7 +220,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                 <Search size={20} />
               </button>
             )}
-          </div>
+          </div>}
           <div className="notifications-menu relative">
             {isAuthenticated && !phoneWidth && <NostrNotifications />}
           </div>

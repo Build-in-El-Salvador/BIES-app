@@ -94,6 +94,7 @@ const Overview = lazyPage(() => import('./pages/Overview'));
 const Following = lazyPage(() => import('./pages/Following'));
 const NotFound = lazyPage(() => import('./pages/NotFound'));
 
+const MemberDiscovery = lazyPage(() => import('./pages/discovery/MemberDiscovery'));
 const DirectoryList = lazyPage(() => import('./pages/directory/DirectoryList'));
 const ListingDetail = lazyPage(() => import('./pages/directory/ListingDetail'));
 const CreateListing = lazyPage(() => import('./pages/directory/CreateListing'));
@@ -263,7 +264,7 @@ function walletSettingsRoutes(signedIn) {
 
 function calendarRoutes(member, fallback) {
     return <>
-        <Route path="/events" element={<Events />} />
+        <Route path="/events" element={member ? <MemberDiscovery events /> : <Events />} />
         {['create', 'propose'].map(action => <Route key={action} path={'/events/' + action} element={<CalendarAction member={member} />} />)}
         <Route path="/events/my" element={<Navigate to="/events" replace />} />
         <Route path="/events/:id" element={<EventDetailById />} />
@@ -494,21 +495,22 @@ const AppContent = () => {
                     <Route path="/join/:code" element={<NotInStoreApp><Join /></NotInStoreApp>} />
 
                     {/* Farm Directory and BIES Trusted: pages of their own, so members can put them in their bottom bar */}
-                    <Route path="/farms" element={<FeatureRoute flag="directories"><ProtectedRoute><DirectoryList type="FARM" /></ProtectedRoute></FeatureRoute>} />
+                    {MEMBER_TEST && <Route path="/directory" element={<ProtectedRoute><MemberDiscovery /></ProtectedRoute>} />}
+                    <Route path="/farms" element={<FeatureRoute flag="directories"><ProtectedRoute>{MEMBER_TEST ? <Navigate to="/directory?category=farm" replace /> : <DirectoryList type="FARM" />}</ProtectedRoute></FeatureRoute>} />
                     <Route path="/farms/new" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing key="new-farm" type="FARM" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/farms/:id" element={<FeatureRoute flag="directories"><MemberOrPreview section="farms"><ListingDetail /></MemberOrPreview></FeatureRoute>} />
                     <Route path="/farms/:id/edit" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing editMode /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/trusted" element={<FeatureRoute flag="directories"><ProtectedRoute><DirectoryList type="PROVIDER" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/trusted" element={<FeatureRoute flag="directories"><ProtectedRoute>{MEMBER_TEST ? <Navigate to="/directory?category=business" replace /> : <DirectoryList type="PROVIDER" />}</ProtectedRoute></FeatureRoute>} />
                     <Route path="/trusted/new" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing key="new-business" type="PROVIDER" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/trusted/:id" element={<FeatureRoute flag="directories"><MemberOrPreview section="trusted"><ListingDetail /></MemberOrPreview></FeatureRoute>} />
                     <Route path="/trusted/:id/edit" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing editMode /></ProtectedRoute></FeatureRoute>} />
                     {/* BIES Talents: members' skills and services, with their proof of work */}
-                    <Route path="/talents" element={<FeatureRoute flag="talent"><ProtectedRoute><TalentList /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/talents" element={<FeatureRoute flag="talent"><ProtectedRoute>{MEMBER_TEST ? <Navigate to="/directory?category=talent" replace /> : <TalentList />}</ProtectedRoute></FeatureRoute>} />
                     <Route path="/talents/new" element={<FeatureRoute flag="talent"><ProtectedRoute><TalentForm key="new-talent" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/talents/:id" element={<FeatureRoute flag="talent"><MemberOrPreview section="talents"><TalentDetail /></MemberOrPreview></FeatureRoute>} />
                     <Route path="/talents/:id/edit" element={<FeatureRoute flag="talent"><ProtectedRoute><TalentForm editMode /></ProtectedRoute></FeatureRoute>} />
                     {/* Opportunities: investments, businesses for sale, jobs, partnerships, programs (the projects flag) */}
-                    <Route path="/opportunities" element={<FeatureRoute flag="projects"><ProtectedRoute><OpportunityList /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/opportunities" element={<FeatureRoute flag="projects"><ProtectedRoute>{MEMBER_TEST && !location.search ? <Navigate to="/directory?category=opportunity" replace /> : <OpportunityList />}</ProtectedRoute></FeatureRoute>} />
                     <Route path="/opportunities/new" element={<FeatureRoute flag="projects"><ProtectedRoute><OpportunityForm key="new-opportunity" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/opportunities/:id" element={<FeatureRoute flag="projects"><MemberOrPreview section="opportunities"><OpportunityDetail /></MemberOrPreview></FeatureRoute>} />
                     <Route path="/opportunities/:id/edit" element={<FeatureRoute flag="projects"><ProtectedRoute><OpportunityForm editMode /></ProtectedRoute></FeatureRoute>} />

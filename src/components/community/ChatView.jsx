@@ -322,7 +322,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                     {contact.group ? <Users size={20}/> : <Avatar name={contact.name} src={contact.avatar} />}<h2>{contact.name}</h2>
                     {onCreateGroup && !contact.group && contact.id!==ownPubkey && canMessage(contact,ownPubkey,true) &&
                         <button type="button" className="pilot-icon-button dm-call-trigger" aria-label={'Audio call with '+contact.name}
-                            onClick={()=>window.dispatchEvent(new CustomEvent('bies:start-audio-call',{detail:{peer:contact.id,name:contact.name}}))}><Phone size={19}/></button>}
+                            onClick={()=>window.dispatchEvent(new CustomEvent('bies:start-audio-call',{detail:{peer:contact.id,name:contact.name,avatar:contact.avatar}}))}><Phone size={19}/></button>}
                     {contact.group && <button className="pilot-icon-button dm-group-info" type="button" aria-label="Group members" onClick={()=>setGroupSheet(contact.id)}><Users size={19}/></button>}
                 </header>
                 <Timeline group={contact.group} onMessageMenu={m=>{setCopyFailed(false); setBubble(m.id);}}
