@@ -36,7 +36,7 @@ function formatTxTime(iso) {
  * Connected: balance card (+ lightning address chip), Receive/Send modals and
  * a recent-transactions list that hides itself when the backend can't list.
  */
-const Wallet = () => {
+const Wallet = ({ personalOnly = false }) => {
     const { t } = useTranslation();
     const { user } = useAuth();
     const {
@@ -178,7 +178,7 @@ const Wallet = () => {
             ) : !connected ? (
                 <>
                     {/* STATE B.1 — instant custodial wallet */}
-                    {COINOS_ENABLED && (
+                    {COINOS_ENABLED && !personalOnly && (
                         <div className="w-card" data-testid="wallet-create-card">
                             <h2 className="w-card-title">{t('wallet.create.title', 'Create your BIES wallet')}</h2>
                             <p className="w-card-sub">
@@ -225,7 +225,7 @@ const Wallet = () => {
                         <p className="w-card-sub">
                             {t('wallet.connectOwn.subtitle', 'Link a Lightning wallet you already use — via Nostr Wallet Connect, or an existing Coinos account.')}
                         </p>
-                        <WalletConnect />
+                        <WalletConnect personalOnly={personalOnly} />
                     </div>
                 </>
             ) : (

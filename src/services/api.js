@@ -194,7 +194,9 @@ export const authApi = {
         get('/auth/nostr-challenge', { pubkey }),
 
     nostrLogin: (pubkey, signedEvent) =>
-        post('/auth/nostr-login', withInviteCode(withVoucherCode({ pubkey, signedEvent })))
+        post('/auth/nostr-login', withInviteCode(withVoucherCode({ pubkey, signedEvent,
+            ...(window.location.pathname.endsWith('/login/nostr') && new URLSearchParams(window.location.search).get('membership') === '1'
+                ? { membershipApplicant: true } : {}) })))
             .then(signedIn),
 
     me: () => get('/auth/me'),

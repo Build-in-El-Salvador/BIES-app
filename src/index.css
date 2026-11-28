@@ -890,3 +890,17 @@ html.keyboard-open body::after { display: none !important; }
 [data-theme="dark"] .rsvp-btn:not(.going) {
   box-shadow: 0 0 0 1px rgba(100, 149, 237, 0.35) !important;
 }
+
+.attendee-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: calc(.85rem + env(safe-area-inset-top, 0px)) 1rem .85rem;
+  background: var(--color-navy, #10223a);
+}
+.attendee-nav a { color: white; padding: .35rem 0; }
+.attendee-nav a.active { text-decoration: underline; text-underline-offset: .3em; }
+.attendee-settings { display: grid; justify-items: start; gap: 1rem; }

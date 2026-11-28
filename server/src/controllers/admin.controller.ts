@@ -104,7 +104,7 @@ export async function banUser(req: Request, res: Response): Promise<void> {
         const user = await prisma.user.update({
             where: { id: req.params.id },
             data: { isBanned: banned },
-            select: { id: true, email: true, nostrPubkey: true, isBanned: true },
+            select: { id: true, email: true, nostrPubkey: true, isBanned: true, role: true },
         });
 
         // Update relay whitelist: remove on ban, restore on unban. A ban also
@@ -115,7 +115,7 @@ export async function banUser(req: Request, res: Response): Promise<void> {
             await removePushTargets(user.id);
             // Events they host as a business stay up, with whoever answers for it.
             await handOverListingEvents(user.id).catch((err) => console.error('[Admin] Listing events hand-over failed:', err));
-        } else {
+        } else if (user.role !== 'ATTENDEE') {
             addToRelayWhitelist(user.nostrPubkey);
         }
         // Their page and the lists they're in change at once, not when the cache runs out.
@@ -164,8 +164,8 @@ export async function setUserRole(req: Request, res: Response): Promise<void> {
             select: { role: true, isAdmin: true },
         });
         
-        if ((role === 'MOD' || targetUser?.role === 'MOD') && !req.user!.isAdmin) {
-            res.status(403).json({ error: 'Only admins can promote or demote admins and mods' }); return;
+        if ((role === 'MOD' || ['ATTENDEE', 'MOD'].includes(targetUser?.role || '')) && !req.user!.isAdmin) {
+            res.status(403).json({ error: 'Only admins can upgrade an attendee or change a moderator role' }); return;
         }
 
         const user = await prisma.user.update({
@@ -605,7 +605,7 @@ export async function restoreUser(req: Request, res: Response): Promise<void> {
 
         const targetUser = await prisma.user.findUnique({
             where: { id: req.params.id },
-            select: { id: true, nostrPubkey: true, deletedAt: true, profile: { select: { name: true } } },
+            select: { id: true, nostrPubkey: true, deletedAt: true, role: true, profile: { select: { name: true } } },
         });
         if (!targetUser || !targetUser.deletedAt) {
             res.status(404).json({ error: 'Trashed user not found' }); return;
@@ -613,7 +613,7 @@ export async function restoreUser(req: Request, res: Response): Promise<void> {
 
         await prisma.user.update({ where: { id: req.params.id }, data: { deletedAt: null } });
 
-        addToRelayWhitelist(targetUser.nostrPubkey);
+        if (targetUser.role !== 'ATTENDEE') addToRelayWhitelist(targetUser.nostrPubkey);
 
         await Promise.all([
             cache.delPattern('profiles:'),

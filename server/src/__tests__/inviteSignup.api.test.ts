@@ -62,12 +62,17 @@ import {
 } from '../services/invite.service';
 import { resetSignupLimits } from '../services/signupLimit.service';
 
+import { createHmac, randomUUID } from 'node:crypto';
+import eventsRoutes from '../routes/events.routes';
+import walletRoutes from '../routes/wallet.routes';
+
 const ORIGIN = 'https://app.example.test';
 let server: http.Server;
 let base: string;
 
 beforeAll(async () => {
     fs.mkdirSync(env.dir, { recursive: true });
+    fs.closeSync(fs.openSync(path.join(env.dir, 'test.db'), 'a'));
     execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
     const app = express();
     app.set('trust proxy', true);
@@ -75,6 +80,8 @@ beforeAll(async () => {
     app.use(auditLog);
     app.use('/api/auth', authRoutes);
     app.use('/api/invites', inviteRoutes);
+    app.use('/api/events', eventsRoutes);
+    app.use('/api/wallet', walletRoutes);
     app.use('/api/admin', adminRoutes);
     app.use('/api/vouchers', voucherRoutes);
     server = http.createServer(app);
@@ -592,5 +599,45 @@ describe('Admin Panel → Invites', () => {
         const body = normalizeInviteCode(code)!;
         expect(JSON.stringify(logs)).not.toContain(body);
         expect(JSON.stringify(logs)).not.toContain(code);
+    });
+});
+
+describe('Membership website provisioning', () => {
+    it('reserves one private key, then claims it with a verified mailbox and basic access', async () => {
+        process.env.BIES_MEMBERSHIP_BRIDGE_KEY = 'local-membership-contract-test-key-value';
+        const email = newEmail();
+        const data = { purpose: 'bies-prospect-v1', id: randomUUID(), email, issued: Math.floor(Date.now()/1000) };
+        const payload = JSON.stringify(data);
+        const signature = createHmac('sha256', process.env.BIES_MEMBERSHIP_BRIDGE_KEY).update(payload).digest('hex');
+        const submit = (sig: string) => fetch(base + '/api/auth/membership-prospect', {
+            method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BIES-Provision-Signature': sig }, body: payload,
+        });
+        expect((await submit('')).status).toBe(401);
+        const sent = mail.sent.length;
+        expect((await submit(signature)).status).toBe(204);
+        const reserved = await prisma.membershipReservation.findUniqueOrThrow({ where: { email } });
+        expect((await submit(signature)).status).toBe(204);
+        expect(await userByEmail(email)).toBeNull();
+        expect(mail.sent.length).toBe(sent);
+        expect(relayAllows(reserved.nostrPubkey)).toBe(false);
+        await setInviteOnly(true);
+        const login = await emailSignUp(email);
+        expect(login.status).toBe(201);
+        expect(login.body.user.nostrPubkey).toBe(reserved.nostrPubkey);
+        expect(login.body.user.role).toBe('ATTENDEE');
+        expect(login.text).not.toContain(reserved.encryptedPrivkey);
+        expect(await prisma.membershipReservation.findUnique({ where: { email } })).toBeNull();
+        expect((await submit(signature)).status).toBe(204);
+        expect(await prisma.membershipReservation.count({ where: { email } })).toBe(0);
+        const token = login.body.token;
+        expect((await call('GET','/api/events',{token})).status).toBe(200);
+        expect((await call('GET','/api/admin/users',{token})).body.reason).toBe('membership_required');
+        expect((await call('POST','/api/events',{token,body:{}})).body.reason).toBe('membership_required');
+        // This read checks the account's network-free local wallet status.
+        const wallet = await call('GET','/api/wallet/coinos/balance',{token});
+        expect(wallet.body.reason).not.toBe('membership_required');
+        expect((await call('PUT', '/api/admin/users/'+login.body.user.id+'/role', { token:mike.token,body:{role:'MEMBER'} })).status).toBe(200);
+        expect((await call('GET','/api/auth/me',{token})).body.role).toBe('MEMBER');
+        await setInviteOnly(false);
     });
 });

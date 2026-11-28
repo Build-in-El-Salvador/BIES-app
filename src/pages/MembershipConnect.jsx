@@ -25,7 +25,7 @@ export default function MembershipConnect() {
         return <p className="p-10">{t('membershipConnect.openFromSite')}</p>;
     }
     if (!user) {
-        return <Navigate to={query.get('method') === 'nostr' ? '/login/nostr' : '/login'} state={{ from: location }} replace />;
+        return <Navigate to={query.get('method') === 'nostr' ? '/login/nostr?membership=1' : '/login'} state={{ from: location }} replace />;
     }
     async function connect() {
         setBusy(true);

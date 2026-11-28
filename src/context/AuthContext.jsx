@@ -47,7 +47,7 @@ export const AuthProvider = ({ children }) => {
     // holds the two sheets back while it's open (DeleteAccount.jsx).
     const [gatesHeld, holdGates] = useState(false);
     const [linkingMembership, setLinkingMembership] = useState(false);
-    const profilePending = !termsPending && needsProfile(user);
+    const profilePending = user?.role !== 'ATTENDEE' && !termsPending && needsProfile(user);
     useEffect(() => {
         // A request refused for want of the current terms (api.js).
         const onTermsRequired = (e) => setUser((prev) => (prev

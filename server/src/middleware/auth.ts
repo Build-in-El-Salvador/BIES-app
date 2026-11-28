@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { attendeeRoute } from './attendeeAccess';
 import { config } from '../config';
 import { SESSION_END_MESSAGES, checkSession, verifyAccessToken } from '../services/session.service';
 
@@ -49,6 +50,10 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
             res.status(401).json({ error: SESSION_END_MESSAGES[session.reason], reason: session.reason });
             return;
         }
+        if (session.user.role === 'ATTENDEE' && !attendeeRoute(req.method, req.originalUrl)) {
+            res.status(403).json({ error: 'This feature requires an active membership.', reason: 'membership_required' });
+            return;
+        }
         req.user = session.user;
         req.sessionId = token.claims.sid;
     } catch (error) {
@@ -73,7 +78,7 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
         if (token.ok) {
             try {
                 const session = await checkSession(token.claims.sid, token.claims.userId);
-                if (session.ok) {
+                if (session.ok && (session.user.role !== 'ATTENDEE' || attendeeRoute(req.method, req.originalUrl))) {
                     req.user = session.user;
                     req.sessionId = token.claims.sid;
                 }

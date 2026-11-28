@@ -18,7 +18,10 @@ import {
 
 import { membershipIdentity } from '../controllers/membershipIdentity.controller';
 
+import { membershipProspect } from '../controllers/membershipProspect.controller';
+
 const router = Router();
+router.post('/membership-prospect', membershipProspect);
 router.post('/membership-identity', requireKnownOrigin, authenticate, membershipIdentity);
 
 // Public routes. Every POST here refuses other sites (requireKnownOrigin):

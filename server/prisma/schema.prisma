@@ -15,7 +15,18 @@ datasource db {
 // User & Auth
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Unclaimed website applicants are private and have no sessions or app privileges.
+model MembershipReservation {
+  email            String   @id
+  nostrPubkey      String   @unique @map("nostr_pubkey")
+  encryptedPrivkey String   @map("encrypted_privkey")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@map("membership_reservations")
+}
+
 model User {
+  websiteApplicant Boolean @default(false) @map("website_applicant")
   id               String   @id @default(cuid())
   email            String?  @unique
   passwordHash     String?  @map("password_hash")

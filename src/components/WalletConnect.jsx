@@ -45,7 +45,7 @@ const WALLET_GUIDES = [
     },
 ];
 
-const WalletConnect = () => {
+const WalletConnect = ({ personalOnly = false }) => {
     const {
         connected, walletType, balance, loading, error,
         connect, connectCoinos, disconnect, refreshBalance,
@@ -161,7 +161,7 @@ const WalletConnect = () => {
                         >
                             <Wallet size={14} /> NWC
                         </button>
-                        {COINOS_ENABLED && (
+                        {COINOS_ENABLED && !personalOnly && (
                             <button
                                 className={`wallet-tab ${mode === 'coinos' ? 'active' : ''}`}
                                 onClick={() => { setMode('coinos'); setLocalError(null); }}

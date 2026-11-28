@@ -175,10 +175,10 @@ const Settings = () => {
                 ))}
             </SettingsGroup>
 
-            {zapsOn && (
+            {(zapsOn || (user?.websiteApplicant && !isNativePlatform())) && (
                 <SettingsGroup title={t('settings.lightningWallet')}>
                     <SettingsRow icon={Wallet} label={t('settings.openWalletLabel', 'BIES Wallet')} to="/wallet" testId="settings-open-wallet" />
-                    <div className="set-pad"><WalletConnect /></div>
+                    <div className="set-pad"><WalletConnect personalOnly={!zapsOn} /></div>
                 </SettingsGroup>
             )}
 

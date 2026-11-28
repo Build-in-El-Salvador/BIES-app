@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, NavLink, Navigate, useLocation, useParams } from 'react-router-dom';
 import { UserModeProvider, useUserMode } from './context/UserModeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
@@ -276,6 +276,42 @@ const LegacyNewProject = () => {
     return <Navigate to={edit ? `/opportunities/${edit}/edit` : '/opportunities/new?type=investment'} replace />;
 };
 
+function MemberWallet() {
+    const { user } = useAuth();
+    const serverWallet = useFeature('zaps');
+    if (user?.websiteApplicant && !isNativePlatform()) return <Wallet personalOnly={!serverWallet} />;
+    return <FeatureRoute flag="zaps"><ProtectedRoute><Wallet /></ProtectedRoute></FeatureRoute>;
+}
+
+function AttendeeApp() {
+    const { user, logout } = useAuth();
+    return <>
+        <AppLinkListener /><BackButtonListener /><SystemBarsSync />
+        <nav className="attendee-nav" aria-label="BIES">
+            <NavLink to="/events">{i18n.t('events.page.title')}</NavLink>
+            <NavLink to="/wallet">{i18n.t('settings.openWalletLabel', 'BIES Wallet')}</NavLink>
+            <NavLink to="/settings">{i18n.t('nav.settings')}</NavLink>
+        </nav>
+        <Suspense fallback={<PageLoading />}>
+            <Routes>
+                <Route path="/events" element={<FeatureRoute flag="events"><Events /></FeatureRoute>} />
+                <Route path="/events/:id" element={<FeatureRoute flag="events"><EventDetailById /></FeatureRoute>} />
+                <Route path="/wallet" element={<MemberWallet />} />
+                <Route path="/membership-connect" element={<MembershipConnect />} />
+                <Route path="/settings" element={<main className="p-10 attendee-settings">
+                    <h1>{i18n.t('nav.settings')}</h1>
+                    {user.hostedKey && <NavLink to="/settings/your-key">{i18n.t('settings.yourKey', 'Your Nostr key')}</NavLink>}
+                    <NavLink to="/settings/delete-account">{i18n.t('settings.deleteAccount', 'Delete account')}</NavLink>
+                    <button type="button" onClick={logout}>{i18n.t('settings.logOut')}</button>
+                </main>} />
+                <Route path="/settings/your-key" element={<TakeYourKey />} />
+                <Route path="/settings/delete-account" element={<DeleteAccount />} />
+                <Route path="*" element={<Navigate to="/events" replace />} />
+            </Routes>
+        </Suspense>
+    </>;
+}
+
 const AppContent = () => {
     const { user, loading } = useAuth();
     const location = useLocation();
@@ -325,7 +361,7 @@ const AppContent = () => {
     // they're likely to open next, so those open without waiting.
     const preloaded = useRef(false);
     useEffect(() => {
-        if (loading || !user || preloaded.current) return;
+        if (loading || !user || user.role === 'ATTENDEE' || preloaded.current) return;
         preloaded.current = true;
         preloadPages();
     }, [loading, user]);
@@ -334,6 +370,7 @@ const AppContent = () => {
     // where there's no launch screen). It stays over "/" while that sends
     // them on to Home or to sign in.
     if (loading) return <BootSplash />;
+    if (user?.role === 'ATTENDEE') return <AttendeeApp />;
 
     return (
         <>
@@ -439,7 +476,7 @@ const AppContent = () => {
                     {/* No build-time gate: the wallet page must stay reachable for
                         NWC-only users even if Coinos were re-disabled. Runtime-gated
                         by the 'zaps' slug only. */}
-                    <Route path="/wallet" element={<FeatureRoute flag="zaps"><ProtectedRoute><Wallet /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/wallet" element={<MemberWallet />} />
                     {COURSES_ENABLED && (
                         <>
                             <Route path="/courses" element={<FeatureRoute flag="courses"><ProtectedRoute><CourseCatalog /></ProtectedRoute></FeatureRoute>} />

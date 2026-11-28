@@ -137,6 +137,7 @@ export function attachWebSocketServer(httpServer: Server): void {
                 ws.close(CLOSE_SESSION_ENDED, session.reason);
                 return;
             }
+            if (session.user.role === 'ATTENDEE') { ws.close(1008, 'membership_required'); return; }
             // Closed meanwhile, by the client or because the session ended.
             if (ws.readyState !== WebSocket.OPEN) return;
             register(ws, session.user.id, checked.claims.sid);

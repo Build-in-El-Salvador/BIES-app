@@ -4,7 +4,7 @@ import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { config } from '../config';
 import { isAdminPubkey } from '../middleware/auth';
-import { encryptPrivateKey } from '../services/crypto.service';
+import { claimReservedIdentity, newHostedIdentity } from '../services/membershipProspect.service';
 import { publishRelayList } from '../services/nostr.service';
 import { HEX_PUBKEY_RE, addToRelayWhitelist } from '../services/relayWhitelist.service';
 import { recordOnboardingRedemption } from '../services/voucher.service';
@@ -70,6 +70,7 @@ export function publicUser(user: any) {
         role: user.role,
         isAdmin: user.isAdmin,
         hostedKey: !!user.encryptedPrivkey,
+        ...(user.websiteApplicant ? { websiteApplicant: true } : {}),
         termsAccepted: user.termsVersion === config.termsVersion,
         termsVersion: config.termsVersion,
         profile: sanitizeProfile(user.profile),
@@ -175,25 +176,15 @@ function refuseNewAccount(res: Response, refusal: { reason: InviteRefusal; retry
  * to the client.
  */
 async function createHostedUser(email: string, invite: { code?: unknown; required: boolean }) {
-    const { generateSecretKey, getPublicKey } = await import('nostr-tools/pure');
-    const secretKey = generateSecretKey();
-    const nostrPubkey = getPublicKey(secretKey);
-    const encryptedPrivkey = encryptPrivateKey(Buffer.from(secretKey).toString('hex'));
-    secretKey.fill(0);
-
     try {
-        // The account and the invite code it used, in one transaction.
-        const user = await createAccount((tx) => tx.user.create({
-            data: {
-                email,
-                nostrPubkey,
-                encryptedPrivkey,
-                role: 'MEMBER',
-                // The app asks for a name after the first sign-in.
-                profile: { create: { name: '' } },
-            },
-            include: { profile: true },
-        }), invite);
+        const user = await createAccount(async tx => {
+            const reserved = await claimReservedIdentity(tx, email);
+            if (reserved) return reserved;
+            return tx.user.create({
+                data: { email, ...await newHostedIdentity(), role: 'MEMBER', profile: { create: { name: '' } } },
+                include: { profile: true },
+            });
+        }, invite);
         return { user, created: true };
     } catch (err) {
         // Two codes for a new address verified at the same moment: the other
@@ -293,6 +284,12 @@ export async function verifyEmailLogin(req: Request, res: Response): Promise<voi
         });
 
         if (!user) {
+            // Only the verified mailbox can activate this previously reserved key.
+            const attendee = await prisma.$transaction(tx => claimReservedIdentity(tx, result.email));
+            if (attendee) {
+                await completeEmailSignIn(req, res, attendee, true, voucherCode);
+                return;
+            }
             // App Review's address (REVIEW_LOGIN_EMAIL, server config) never needs a code.
             const refusal = isReviewAddress(result.email) ? null : await inviteRefusal(req, inviteCode);
             if (refusal) {
@@ -356,9 +353,9 @@ async function completeEmailSignIn(req: Request, res: Response, user: any, isNew
 
     // Relay access, re-granted on every sign-in as Nostr login does, once
     // the member has accepted the terms of use (acceptTerms grants it then).
-    if (user.termsAcceptedAt) addToRelayWhitelist(user.nostrPubkey, { proven: true });
+    if (user.role !== 'ATTENDEE' && user.termsAcceptedAt) addToRelayWhitelist(user.nostrPubkey, { proven: true });
 
-    if (isNewUser) {
+    if (isNewUser && user.role !== 'ATTENDEE') {
         // Attribute the signup to an onboarding voucher (fire-and-forget — never blocks signup)
         recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
             console.error('[Voucher] Onboarding attribution failed:', err)
@@ -484,12 +481,13 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
         });
 
         const isEnvAdmin = isAdminPubkey(pubkey);
+        const applying = req.body.membershipApplicant === true && !isEnvAdmin;
 
         if (!user) {
             // Invite-only sign-up: a new key needs an invite code that works.
             // Nothing is made without one, and the key isn't let onto the
             // relay. The admins in ADMIN_PUBKEYS never need one.
-            const refusal = isEnvAdmin ? null : await inviteRefusal(req, inviteCode);
+            const refusal = isEnvAdmin || applying ? null : await inviteRefusal(req, inviteCode);
             if (refusal) {
                 refuseNewAccount(res, refusal);
                 return;
@@ -505,7 +503,8 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
                 user = await createAccount((tx) => tx.user.create({
                     data: {
                         nostrPubkey: pubkey,
-                        role: 'MEMBER',
+                        websiteApplicant: applying,
+                        role: applying ? 'ATTENDEE' : 'MEMBER',
                         isAdmin: isEnvAdmin,
                         profile: {
                             create: {
@@ -514,7 +513,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
                         },
                     },
                     include: { profile: true },
-                }), { code: inviteCode, required: !isEnvAdmin && await isInviteOnly() });
+                }), { code: inviteCode, required: !isEnvAdmin && !applying && await isInviteOnly() });
             } catch (err) {
                 if (!(err instanceof InviteRejected)) throw err;
                 recordInviteFailure(req.ip);
@@ -523,12 +522,12 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
             }
 
             // Attribute the signup to an onboarding voucher (fire-and-forget — never blocks login)
-            recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
+            if (!applying) recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
                 console.error('[Voucher] Onboarding attribution failed:', err)
             );
 
             // Publish NIP-65 relay list for the new user
-            publishRelayList(user.id).catch((err) =>
+            if (!applying) publishRelayList(user.id).catch((err) =>
                 console.error('[Nostr] Relay list publish failed:', err)
             );
 
@@ -563,7 +562,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
         // Signing in proves the key, so a member rejoining after deleting
         // their account gets access back. Not before they've accepted the
         // terms of use: acceptTerms grants it then.
-        if (user.termsAcceptedAt) addToRelayWhitelist(pubkey, { proven: true });
+        if (user.role !== 'ATTENDEE' && user.termsAcceptedAt) addToRelayWhitelist(pubkey, { proven: true });
 
         res.locals.auditUserId = user.id;
         res.json({ user: publicUser(user), ...session });
