@@ -16,7 +16,10 @@ import {
     logoutOthers,
 } from '../controllers/auth.controller';
 
+import { membershipIdentity } from '../controllers/membershipIdentity.controller';
+
 const router = Router();
+router.post('/membership-identity', requireKnownOrigin, authenticate, membershipIdentity);
 
 // Public routes. Every POST here refuses other sites (requireKnownOrigin):
 // a form elsewhere must not sign a visitor into someone else's account or

@@ -46,6 +46,7 @@ export const AuthProvider = ({ children }) => {
     // Deleting the account needs neither the terms nor a name: that page
     // holds the two sheets back while it's open (DeleteAccount.jsx).
     const [gatesHeld, holdGates] = useState(false);
+    const [linkingMembership, setLinkingMembership] = useState(false);
     const profilePending = !termsPending && needsProfile(user);
     useEffect(() => {
         // A request refused for want of the current terms (api.js).
@@ -452,6 +453,7 @@ export const AuthProvider = ({ children }) => {
             refreshUser,
             whenTermsAccepted,
             holdGates,
+            setLinkingMembership,
             isAuthenticated: !!user,
             isBuilder: user?.role === 'BUILDER',
             isInvestor: user?.role === 'INVESTOR',
@@ -463,16 +465,16 @@ export const AuthProvider = ({ children }) => {
             {termsPending && !gatesHeld && (
                 <TermsGate user={user} onAccepted={handleTermsAccepted} onSignOut={logout} />
             )}
-            {profilePending && !gatesHeld && (
+            {profilePending && !gatesHeld && !linkingMembership && (
                 <ProfileGate key={user.id} user={user} onDone={refreshUser} onSignOut={logout} />
             )}
-            {showMigratePrompt && !termsPending && !profilePending && (
+            {showMigratePrompt && !linkingMembership && !termsPending && !profilePending && (
                 <PasskeyMigratePrompt
                     onClose={dismissMigratePrompt}
                     onMigrated={handleMigrated}
                 />
             )}
-            {showPushPrompt && !showMigratePrompt && !termsPending && !profilePending && (
+            {showPushPrompt && !linkingMembership && !showMigratePrompt && !termsPending && !profilePending && (
                 <PushPermissionPrompt onClose={dismissPushPrompt} />
             )}
         </AuthContext.Provider>

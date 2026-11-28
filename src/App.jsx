@@ -70,6 +70,7 @@ const CreateBounty = lazyPage(() => import('./pages/CreateBounty'));
 const Notifications = lazyPage(() => import('./pages/Notifications'));
 const ArticleDetail = lazyPage(() => import('./pages/ArticleDetail'));
 import Login from './pages/Login';
+const MembershipConnect = lazyPage(() => import('./pages/MembershipConnect'));
 const Signup = lazyPage(() => import('./pages/Signup'));
 const AmberCallback = lazyPage(() => import('./pages/AmberCallback'));
 const VoucherRedeem = lazyPage(() => import('./pages/VoucherRedeem'));
@@ -354,6 +355,7 @@ const AppContent = () => {
                     } />
                     <Route path="/login" element={<Login />} />
                     <Route path="/login/nostr" element={<Login nostr />} />
+                    <Route path="/membership-connect" element={<MembershipConnect />} />
                     <Route path="/signup" element={<Signup />} />
                     {/* Invite-only sign-up: enter a code, or land from an invite link (the code after #) */}
                     <Route path="/invite" element={<Invite />} />

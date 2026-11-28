@@ -175,6 +175,7 @@ const signedIn = (data) => {
 };
 
 export const authApi = {
+    membershipIdentity: (request) => post('/auth/membership-identity', request),
     // Email sign-in: a 6-digit code by email, then a session. The first
     // sign-in creates the account, with a key BIES holds.
     emailStart: (email, lang) => post('/auth/email/start', { email, lang }),

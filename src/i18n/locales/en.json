@@ -1,4 +1,11 @@
 {
+  "membershipConnect": {
+    "openFromSite": "Open this page from your BIES membership application.",
+    "title": "Connect your BIES account",
+    "description": "BIES will attach this Nostr public key to your membership application for staff review.",
+    "confirm": "Use this account",
+    "retry": "Could not connect your account. Please try again."
+  },
   "common": {
     "tryAgain": "Try Again",
     "loading": "Loading...",
