@@ -1,3 +1,4 @@
+import { membershipPairRequest } from '../utils/membershipPair.js';
 /**
  * BIES API Client
  *
@@ -195,7 +196,7 @@ export const authApi = {
 
     nostrLogin: (pubkey, signedEvent) =>
         post('/auth/nostr-login', withInviteCode(withVoucherCode({ pubkey, signedEvent,
-            ...(globalThis.location?.pathname?.endsWith('/login/nostr') && new URLSearchParams(globalThis.location.search).get('membership') === '1'
+            ...(membershipPairRequest() || (globalThis.location?.pathname?.endsWith('/login/nostr') && new URLSearchParams(globalThis.location.search).get('membership') === '1')
                 ? { membershipApplicant: true } : {}) })))
             .then(signedIn),
 

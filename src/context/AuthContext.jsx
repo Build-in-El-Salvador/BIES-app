@@ -28,7 +28,7 @@ const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
 
-export const AuthProvider = ({ children }) => {
+export const AuthProvider = ({ children, membershipPair = false }) => {
     const [user, setUser] = useState(null);
     // For handlers registered once, which would otherwise see the first `user`.
     const userRef = useRef(null);
@@ -46,7 +46,7 @@ export const AuthProvider = ({ children }) => {
     // Deleting the account needs neither the terms nor a name: that page
     // holds the two sheets back while it's open (DeleteAccount.jsx).
     const [gatesHeld, holdGates] = useState(false);
-    const [linkingMembership, setLinkingMembership] = useState(false);
+    const [linkingMembership, setLinkingMembership] = useState(membershipPair);
     const profilePending = user?.role !== 'ATTENDEE' && !termsPending && needsProfile(user);
     useEffect(() => {
         // A request refused for want of the current terms (api.js).
@@ -125,7 +125,7 @@ export const AuthProvider = ({ children }) => {
                     // Warm up the NIP-46 connection so the first signing action
                     // doesn't stall on a cold reconnect. Guarded to bunker mode
                     // only — tryRestore() for 'nsec' would fire a WebAuthn prompt.
-                    if (nostrSigner.storedMethod === 'bunker') {
+                    if (!membershipPair && nostrSigner.storedMethod === 'bunker') {
                         nostrSigner.tryRestore().catch(() => {});
                     }
                 }
@@ -212,6 +212,7 @@ export const AuthProvider = ({ children }) => {
     // ─── WebSocket setup ───────────────────────────────────────────────────
 
     const initWebSocket = useCallback((user) => {
+        if (membershipPair) return null;
         let connectedBefore = false;
         const ws = new BiesWebSocket(
             // onMessage
@@ -252,7 +253,7 @@ export const AuthProvider = ({ children }) => {
         initPushSubscription();
 
         return ws;
-    }, [initPushSubscription]);
+    }, [membershipPair, initPushSubscription]);
 
     // ─── Auth actions ──────────────────────────────────────────────────────
 

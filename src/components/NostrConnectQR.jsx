@@ -20,13 +20,14 @@ const NOSTRCONNECT_TIMEOUT_MS = 120_000;
  * @param {function} props.onSuccess - receives the AuthContext login result
  * @param {function} props.onError - receives an error message string
  */
-const NostrConnectQR = ({ onSuccess, onError }) => {
+const NostrConnectQR = ({ onSuccess, onError, membershipPair = false }) => {
     const { t } = useTranslation();
     const { loginWithNostrConnect } = useAuth();
     // waiting | connecting | timeout | cancelled | error
     const [status, setStatus] = useState('waiting');
     const [uri, setUri] = useState('');
     const [copied, setCopied] = useState(false);
+    const [manualCopy, setManualCopy] = useState(false);
     const controllerRef = useRef(null);
     // Guards stale fromURI resolutions after regenerate/unmount.
     const sessionIdRef = useRef(0);
@@ -38,10 +39,11 @@ const NostrConnectQR = ({ onSuccess, onError }) => {
         controllerRef.current = controller;
         const sessionId = ++sessionIdRef.current;
 
-        const { uri: connectUri, clientSk } = nostrConnectService.createConnectSession();
+        const { uri: connectUri, clientSk } = nostrConnectService.createConnectSession(membershipPair ? [] : undefined);
         setUri(connectUri);
         setStatus('waiting');
         setCopied(false);
+        setManualCopy(false);
 
         // Settle on abort/timeout independently of fromURI's promise: with the
         // production multi-relay config, nostr-tools can leave the pairing
@@ -119,15 +121,18 @@ const NostrConnectQR = ({ onSuccess, onError }) => {
          
     }, []);
 
-    const copyUri = () => {
-        navigator.clipboard.writeText(uri);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+    const copyUri = async () => {
+        try {
+            await navigator.clipboard.writeText(uri);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        } catch { setManualCopy(true); }
     };
 
     return (
         <div className="ncq-root">
-            {status === 'waiting' && (
+            {status === 'waiting' && !uri && <p role="status">{t('common.connecting')}</p>}
+            {status === 'waiting' && uri && (
                 <>
                     {/* Mobile: deep link first; desktop: QR first */}
                     {mobile && (
@@ -158,7 +163,8 @@ const NostrConnectQR = ({ onSuccess, onError }) => {
                         readOnly
                         value={uri}
                         data-testid="nostrconnect-uri"
-                        className="ncq-uri-field"
+                        aria-label={t('login.copyUri')}
+                        className={manualCopy ? 'ncq-visible-uri' : 'ncq-uri-field'}
                         onFocus={(e) => e.target.select()}
                     />
                     <button type="button" className="ncq-copy-btn" onClick={copyUri}>

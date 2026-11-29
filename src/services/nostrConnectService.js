@@ -210,7 +210,7 @@ export const nostrConnectService = {
      * Client-initiated pairing (nostrconnect://): generate the client key,
      * secret and URI for the signer to scan / open.
      */
-    createConnectSession() {
+    createConnectSession(perms = NIP46_PERMS) {
         const clientSk = generateSecretKey();
         const secret = skToHex(generateSecretKey()).slice(0, 32);
         const uri = createNostrConnectURI({
@@ -219,7 +219,7 @@ export const nostrConnectService = {
             secret,
             name: 'BIES',
             url: typeof window !== 'undefined' ? window.location.origin : undefined,
-            perms: NIP46_PERMS,
+            perms,
         });
         return { uri, clientSk };
     },

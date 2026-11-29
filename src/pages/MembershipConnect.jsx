@@ -21,7 +21,14 @@ export default function MembershipConnect() {
         setLinkingMembership(true);
         return () => setLinkingMembership(false);
     }, [allowedSite, setLinkingMembership]);
-    if (!allowedSite || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    const valid = allowedSite && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+    const nostrPair = valid && query.get('method') === 'nostr';
+    // Old website tabs may still open this route. Finish on the pairing document.
+    useEffect(() => {
+        if (nostrPair) window.location.replace('/membership-pair.html?' + new URLSearchParams({ id, site }));
+    }, [id,site,nostrPair]);
+    if (nostrPair) return <p role="status">Opening Nostr sign-in…</p>;
+    if (!valid) {
         return <p className="p-10">{t('membershipConnect.openFromSite')}</p>;
     }
     if (!user) {

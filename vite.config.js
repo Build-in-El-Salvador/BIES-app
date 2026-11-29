@@ -111,6 +111,7 @@ export default defineConfig({
         }),
     ],
     build: {
+        rollupOptions: { input: { app: 'index.html', membership: 'membership-pair.html' } },
         // Transpile down to older Safari so the app boots on pre-iOS-16 iPhones.
         target: ['es2019', 'safari13'],
     },
