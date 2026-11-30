@@ -155,6 +155,12 @@
     "returning": "Already have an account?",
     "noSaved": "No BIES recovery key was selected.",
     "failure": "Could not complete sign-in. Please try again."
+  "membershipConnect": {
+    "openFromSite": "Open this page from your BIES membership application.",
+    "title": "Connect your BIES account",
+    "description": "BIES will attach this Nostr public key to your membership application for staff review.",
+    "confirm": "Use this account",
+    "retry": "Could not connect your account. Please try again."
   },
   "common": {
     "tryAgain": "Try Again",

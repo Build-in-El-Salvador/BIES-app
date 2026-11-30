@@ -25,6 +25,7 @@
  * (false in amber mode) before signing.
  */
 
+import { membershipPairRequest } from '../utils/membershipPair.js';
 import { nip19, verifyEvent } from 'nostr-tools';
 // Vendored: nostr-tools ships nip55 but omits it from its exports map.
 import { getPublicKeyUri, signEventUri, encryptNip44Uri, decryptNip44Uri } from '../utils/nip55.js';
@@ -170,6 +171,8 @@ export const amberSignerService = {
 
     _callbackUrl(opId) {
         // Amber appends the raw result to the end of this string.
+        const pair = membershipPairRequest(window.location);
+        if (pair) return `${window.location.origin}/membership-pair.html?${new URLSearchParams(pair)}&op=${opId}&result=`;
         return `${window.location.origin}/amber-callback?op=${opId}&result=`;
     },
 
@@ -189,6 +192,7 @@ export const amberSignerService = {
         const op = {
             id, type, createdAt: Date.now(), status: 'pending',
             request, result: null, error: null,
+            membershipPair: membershipPairRequest(window.location),
             resume: resume || { kind: 'generic', returnPath: window.location.pathname },
         };
         const ops = readOps();
@@ -393,6 +397,9 @@ export const amberSignerService = {
         if (!op || Date.now() - (op.createdAt || 0) > OP_TTL_MS) {
             return { kind: 'stale' };
         }
+
+        const pair = membershipPairRequest(window.location);
+        if (pair?.site !== op.membershipPair?.site || pair?.id !== op.membershipPair?.id) return { kind: 'stale' };
 
         if (!value) {
             op.status = 'error';

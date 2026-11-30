@@ -1,3 +1,4 @@
+import { membershipPairRequest } from '../utils/membershipPair.js';
 /**
  * BIES API Client
  *
@@ -202,6 +203,7 @@ export const membershipApi = {
 };
 
 export const authApi = {
+    membershipIdentity: (request) => post('/auth/membership-identity', request),
     // Email sign-in: a 6-digit code by email, then a session. The first
     // sign-in creates the account, with a key BIES holds.
     emailStart: (email, lang) => post('/auth/email/start', { email, lang }),
@@ -220,7 +222,9 @@ export const authApi = {
         get('/auth/nostr-challenge', { pubkey }),
 
     nostrLogin: (pubkey, signedEvent) =>
-        post('/auth/nostr-login', withInviteCode(withVoucherCode({ pubkey, signedEvent })))
+        post('/auth/nostr-login', withInviteCode(withVoucherCode({ pubkey, signedEvent,
+            ...(membershipPairRequest() || (globalThis.location?.pathname?.endsWith('/login/nostr') && new URLSearchParams(globalThis.location.search).get('membership') === '1')
+                ? { membershipApplicant: true } : {}) })))
             .then(signedIn),
 
     me: () => get('/auth/me'),

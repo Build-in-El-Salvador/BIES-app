@@ -915,3 +915,16 @@ html { overscroll-behavior-x: none; }
 }
 .membership-retry p { flex: 1; margin: 0; }
 .membership-retry button { min-height: 44px; color: var(--color-primary); }
+.attendee-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: calc(.85rem + env(safe-area-inset-top, 0px)) 1rem .85rem;
+  background: var(--color-navy, #10223a);
+}
+.attendee-nav a { color: white; padding: .35rem 0; }
+.attendee-nav a.active { text-decoration: underline; text-underline-offset: .3em; }
+.attendee-settings { display: grid; justify-items: start; gap: 1rem; }

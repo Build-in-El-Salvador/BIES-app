@@ -34,6 +34,7 @@ const keep = (filter) => (e) => filter === 'all'
 const Events = () => {
     const { t, i18n } = useTranslation();
     const { user } = useAuth();
+    const canOrganize = user?.role !== 'ATTENDEE';
     const lang = i18n.language;
     const [params, setParams] = useSearchParams();
     const past = params.get('past') === '1';
@@ -141,7 +142,7 @@ const Events = () => {
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                     />
-                    <div className="ev-add-wrap">
+                    {canOrganize && <div className="ev-add-wrap">
                         <button type="button" className="ev-add" aria-label={t('events.page.add')} aria-haspopup="menu" aria-expanded={addMenu} onClick={() => setAddMenu((v) => !v)}>
                             <Plus size={22} />
                         </button>
@@ -154,7 +155,7 @@ const Events = () => {
                                 </div>
                             </>
                         )}
-                    </div>
+                    </div>}
                 </div>
 
                 <div className="ev-chips" role="group" aria-label={t('events.page.title')}>
@@ -181,7 +182,7 @@ const Events = () => {
                     <div className="ev-empty">
                         <CalendarDays size={28} aria-hidden="true" />
                         <p>{past ? t('events.page.noPast') : events.length ? t('events.page.noneFiltered') : t('events.page.none')}</p>
-                        {!past && !events.length && (
+                        {canOrganize && !past && !events.length && (
                             <Link to="/events/create" className="ev-empty-cta"><Plus size={16} /> {t('events.page.add')}</Link>
                         )}
                     </div>

@@ -115,6 +115,7 @@ export default defineConfig(({ mode }) => ({
         }),
     ],
     build: {
+        rollupOptions: { input: { app: 'index.html', membership: 'membership-pair.html' } },
         // Transpile down to older Safari so the app boots on pre-iOS-16 iPhones.
         target: mode === 'chat-pilot' ? 'es2022' : ['es2019', 'safari13'],
     },

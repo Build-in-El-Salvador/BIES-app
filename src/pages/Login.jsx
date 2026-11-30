@@ -26,7 +26,7 @@ const INVITE_REASONS = ['invite_required', 'invite_invalid'];
  * Sign-in, on two screens: /login is email, and /login/nostr (`nostr`) holds
  * the Nostr methods, with a Back to the email screen.
  */
-const Login = ({ nostr = false }) => {
+const Login = ({ nostr = false, onPaired }) => {
     const { t } = useTranslation();
     const { user: authedUser, loading: authLoading, loginWithNostr, loginWithNsec, loginWithSeedPhrase, loginWithBunker, loginWithPasskey } = useAuth();
     const navigate = useNavigate();
@@ -109,7 +109,7 @@ const Login = ({ nostr = false }) => {
 
     // Redirect to dashboard if already logged in
     useEffect(() => {
-        if (!authLoading && authedUser && !offering.current) {
+        if (!onPaired && !authLoading && authedUser && !offering.current) {
             navigate(afterSignIn, { replace: true });
         }
     }, [authLoading, authedUser, navigate]);
@@ -117,6 +117,7 @@ const Login = ({ nostr = false }) => {
     const handleResult = (result) => {
         offering.current = false;
         if (result.success) {
+            if (onPaired) { onPaired(result.user); return; }
             // In place of the sign-in page, so back doesn't return to it.
             navigate(afterSignIn, { replace: true });
         } else {
@@ -376,7 +377,7 @@ const Login = ({ nostr = false }) => {
     return (
         <div className="login-container">
             <div className="login-card">
-                {nostr && !offer && (
+                {nostr && !onPaired && !offer && (
                     <BackButton onClick={backToEmail} label={t('common.back')} className="login-back" />
                 )}
 
@@ -450,7 +451,7 @@ const Login = ({ nostr = false }) => {
                         <span>{error}</span>
                     </div>
                 )}
-                {error && error === inviteError && (
+                {!onPaired && error && error === inviteError && (
                     <button type="button" className="w-full btn-login" style={{ marginBottom: '1rem' }} onClick={() => navigate('/invite')}>
                         {t('invite.enterCode')}
                     </button>
@@ -697,6 +698,7 @@ const Login = ({ nostr = false }) => {
                         {bunkerView === 'scan' ? (
                             <NostrConnectQR
                                 onSuccess={handleResult}
+                                membershipPair={!!onPaired}
                                 onError={(msg) => setError(msg)}
                             />
                         ) : (

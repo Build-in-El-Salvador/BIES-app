@@ -28,7 +28,7 @@ const AuthContext = createContext();
 
 export const useAuth = () => useContext(AuthContext);
 
-export const AuthProvider = ({ children }) => {
+export const AuthProvider = ({ children, membershipPair = false }) => {
     const [user, setUser] = useState(null);
     // For handlers registered once, which would otherwise see the first `user`.
     const userRef = useRef(null);
@@ -46,7 +46,8 @@ export const AuthProvider = ({ children }) => {
     // Deleting the account needs neither the terms nor a name: that page
     // holds the two sheets back while it's open (DeleteAccount.jsx).
     const [gatesHeld, holdGates] = useState(false);
-    const profilePending = !MEMBER_TEST && hasCommunityAccess(user) && !termsPending && needsProfile(user);
+    const [linkingMembership, setLinkingMembership] = useState(membershipPair);
+    const profilePending = !MEMBER_TEST && user?.role !== 'ATTENDEE' && hasCommunityAccess(user) && !termsPending && needsProfile(user);
     const [preview, setPreview] = useState(null);
     const previewKey = MEMBER_TEST && hasCommunityAccess(user) && !termsPending && needsProfile(user) ? user.nostrPubkey : null;
     useEffect(() => {
@@ -135,7 +136,7 @@ export const AuthProvider = ({ children }) => {
                     // Warm up the NIP-46 connection so the first signing action
                     // doesn't stall on a cold reconnect. Guarded to bunker mode
                     // only — tryRestore() for 'nsec' would fire a WebAuthn prompt.
-                    if (nostrSigner.storedMethod === 'bunker') {
+                    if (!membershipPair && nostrSigner.storedMethod === 'bunker') {
                         nostrSigner.tryRestore().catch(() => {});
                     }
                 }
@@ -265,7 +266,7 @@ export const AuthProvider = ({ children }) => {
     }, [memberId, loading, fetchInitialNotifications, initPushSubscription]);
 
     const initWebSocket = useCallback((user) => {
-        if (!hasCommunityAccess(user)) return null;
+        if (membershipPair || user?.role === 'ATTENDEE' || !hasCommunityAccess(user)) return null;
         let connectedBefore = false;
         const ws = new BiesWebSocket(
             // onMessage
@@ -304,7 +305,7 @@ export const AuthProvider = ({ children }) => {
         setWsClient(ws);
 
         return ws;
-    }, [fetchInitialNotifications]);
+    }, [membershipPair, initPushSubscription]);
 
     // ─── Auth actions ──────────────────────────────────────────────────────
 
@@ -504,6 +505,7 @@ export const AuthProvider = ({ children }) => {
             refreshUser, applyAccess,
             whenTermsAccepted,
             holdGates,
+            setLinkingMembership,
             isAuthenticated: !!user,
             isBuilder: user?.role === 'BUILDER',
             isInvestor: user?.role === 'INVESTOR',
@@ -515,16 +517,16 @@ export const AuthProvider = ({ children }) => {
             {termsPending && !gatesHeld && (
                 <TermsGate user={user} onAccepted={handleTermsAccepted} onSignOut={logout} />
             )}
-            {profilePending && !gatesHeld && (
+            {profilePending && !gatesHeld && !linkingMembership && (
                 <ProfileGate key={user.id} user={user} onDone={refreshUser} onSignOut={logout} />
             )}
-            {showMigratePrompt && !termsPending && !profilePending && (
+            {showMigratePrompt && !linkingMembership && !termsPending && !profilePending && (
                 <PasskeyMigratePrompt
                     onClose={dismissMigratePrompt}
                     onMigrated={handleMigrated}
                 />
             )}
-            {showPushPrompt && !showMigratePrompt && !termsPending && !profilePending && (
+            {showPushPrompt && !linkingMembership && !showMigratePrompt && !termsPending && !profilePending && (
                 <PushPermissionPrompt onClose={dismissPushPrompt} />
             )}
         </AuthContext.Provider>

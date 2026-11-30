@@ -167,6 +167,12 @@
       "changed": "Esta dirección ya no está disponible. Elige un contacto de nuevo.",
       "remove": "Quitar"
     }
+  "membershipConnect": {
+    "openFromSite": "Abra esta página desde su solicitud de membresía de BIES.",
+    "title": "Conecte su cuenta BIES",
+    "description": "BIES asociará esta clave pública de Nostr a su solicitud para que el equipo pueda revisarla.",
+    "confirm": "Usar esta cuenta",
+    "retry": "No se pudo conectar la cuenta. Vuelva a intentarlo."
   },
   "common": {
     "tryAgain": "Intentar de nuevo",

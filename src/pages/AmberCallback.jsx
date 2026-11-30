@@ -28,7 +28,7 @@ import { useAuth } from '../context/AuthContext';
  * Android Chrome may block — so a manual "Continue in Amber" button is
  * always rendered alongside the attempt.
  */
-const AmberCallback = () => {
+const AmberCallback = ({ onPaired }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { completeExternalLogin } = useAuth();
@@ -44,7 +44,18 @@ const AmberCallback = () => {
         ranRef.current = true;
 
         const directive = amberSignerService.handleCallback(window.location.search);
+        if (onPaired) {
+            const clean = new URL(location.href);
+            clean.search = new URLSearchParams({ site:clean.searchParams.get('site'), id:clean.searchParams.get('id') });
+            history.replaceState(history.state, '', clean.pathname + clean.search);
+        }
 
+        const finish = (user, event) => {
+            if (onPaired && user?.nostrPubkey !== event?.pubkey) throw Error('Please reconnect your Nostr signer.');
+            const path = completeExternalLogin(user);
+            if (onPaired) onPaired(user);
+            else navigate(path, { replace: true });
+        };
         const run = async () => {
             switch (directive.kind) {
                 case 'continue-login': {
@@ -60,8 +71,11 @@ const AmberCallback = () => {
                         // If this tab survives and the result lands in another
                         // tab, the promise resolves — finish here too.
                         const signedEvent = await signPromise;
+                        // A surviving pairing window got this result from the new callback
+                        // tab. That tab alone exchanges the single-use challenge.
+                        if (onPaired) return;
                         const user = await authService.finishAmberLogin(signedEvent);
-                        navigate(completeExternalLogin(user), { replace: true });
+                        finish(user, signedEvent);
                     } catch (err) {
                         setPhase('error');
                         setMessage(err.message || 'Login failed.');
@@ -73,7 +87,7 @@ const AmberCallback = () => {
                     setMessage(t('amberCallback.processing'));
                     try {
                         const user = await authService.finishAmberLogin(directive.signedEvent);
-                        navigate(completeExternalLogin(user), { replace: true });
+                        finish(user, directive.signedEvent);
                     } catch (err) {
                         setPhase('error');
                         setMessage(err.message || 'Login failed.');

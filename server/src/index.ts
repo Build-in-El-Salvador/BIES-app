@@ -1,3 +1,4 @@
+import { pruneMembershipReservations } from './services/membershipProspect.service';
 import express from 'express';
 import cors from 'cors';
 import { publicSatlantisCalendar } from './services/publicSatlantisCalendar';
@@ -367,10 +368,12 @@ server.listen(config.port, () => {
     const pruneAuditIps = () => forgetOldAuditIps()
         .then((count) => { if (count) console.log(`[Audit] Removed IP addresses from ${count} entries over 90 days old`); })
         .catch((err) => console.error('[Audit] Cleanup failed:', err));
+    const pruneProspects = () => pruneMembershipReservations().catch(() => console.error('[Membership] Reservation cleanup failed'));
+    pruneProspects();
     pruneSessions();
     pruneReports();
     pruneAuditIps();
-    setInterval(() => { pruneSessions(); pruneReports(); pruneAuditIps(); }, 12 * 60 * 60 * 1000).unref();
+    setInterval(() => { pruneProspects(); pruneSessions(); pruneReports(); pruneAuditIps(); }, 12 * 60 * 60 * 1000).unref();
 
     // Proposed meetups past their decide-by time without enough people: called off.
     startProposalSweep();

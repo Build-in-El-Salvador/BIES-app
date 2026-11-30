@@ -42,7 +42,7 @@ const Wallet = props => {
     return <WalletView {...props} wallet={wallet} />;
 };
 
-export function WalletView({ nwcOnly = false, wallet }) {
+export function WalletView({ nwcOnly = false, personalOnly = false, wallet }) {
     const { t, i18n } = useTranslation();
     const { user } = useAuth();
     const {
@@ -200,7 +200,7 @@ export function WalletView({ nwcOnly = false, wallet }) {
             ) : !connected ? (
                 <>
                     {/* STATE B.1 — instant custodial wallet */}
-                    {!nwcOnly && COINOS_ENABLED && (
+                    {!personalOnly && !nwcOnly && COINOS_ENABLED && (
                         <div className="w-card" data-testid="wallet-create-card">
                             <h2 className="w-card-title">{t('wallet.create.title', 'Create your BIES wallet')}</h2>
                             <p className="w-card-sub">
@@ -248,7 +248,7 @@ export function WalletView({ nwcOnly = false, wallet }) {
                         <p className="w-card-sub">
                             {nwcOnly ? (i18n.language?.startsWith('es') ? 'Pega un enlace de Nostr Wallet Connect de tu billetera Lightning.' : 'Paste a Nostr Wallet Connect link from your Lightning wallet.') : t('wallet.connectOwn.subtitle', 'Link a Lightning wallet you already use — via Nostr Wallet Connect, or an existing Coinos account.')}
                         </p>
-                        <WalletConnect nwcOnly={nwcOnly} />
+                        <WalletConnect nwcOnly={nwcOnly} personalOnly={personalOnly} />
                     </div>
                 </>
             ) : (

@@ -8,7 +8,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY index.html vite.config.js version.json ./
+COPY index.html membership-pair.html vite.config.js version.json ./
 COPY public/ public/
 COPY src/ src/
 COPY server/src/shared/ server/src/shared/

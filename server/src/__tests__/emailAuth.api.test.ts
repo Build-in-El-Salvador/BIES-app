@@ -170,6 +170,7 @@ vi.mock('../lib/prisma', () => {
     // Invite-only sign-up stays off here (inviteSignup.api.test.ts covers it
     // against a real database), and an account is made in a transaction.
     const client: Record<string, unknown> = {
+        membershipReservation: { findUnique: vi.fn(async () => null) },
         emailCode: db.emailCode, user: db.user, profile: db.profile, session: db.session,
         siteSettings: { findUnique: vi.fn(async () => null) },
     };

@@ -11,7 +11,7 @@ import InitialAvatar from '../../components/InitialAvatar';
 // Addresses sign-up used to hand out: they work but aren't verified (server: services/nip05.ts).
 const GIVEN_AT_SIGNUP = /^nostr-[0-9a-f]{8}\d*$/;
 
-const ROLE_OPTIONS = ['', 'MEMBER', 'BUILDER', 'INVESTOR', 'EVENT_HOST', 'EDUCATOR', 'MOD', 'ADMIN'];
+const ROLE_OPTIONS = ['', 'ATTENDEE', 'MEMBER', 'BUILDER', 'INVESTOR', 'EVENT_HOST', 'EDUCATOR', 'MOD', 'ADMIN'];
 
 // ─── Sync Modal ──────────────────────────────────────────────────────────────
 
@@ -601,10 +601,11 @@ const AdminUsers = () => {
                                                 <select
                                                     value={u.isAdmin ? 'ADMIN' : u.role}
                                                     onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                                                    disabled={actionLoading === u.id || ((u.isAdmin || u.role === 'MOD') && !isAdmin)}
+                                                    disabled={actionLoading === u.id || ((u.isAdmin || ['ATTENDEE','MOD'].includes(u.role)) && !isAdmin)}
                                                     className="role-select"
                                                     title={(u.isAdmin || u.role === 'MOD') && !isAdmin ? 'Only admins can change admin/mod roles' : ''}
                                                 >
+                                                    {u.role === 'ATTENDEE' && <option value="ATTENDEE">ATTENDEE</option>}
                                                     <option value="MEMBER">MEMBER</option>
                                                     <option value="BUILDER">BUILDER</option>
                                                     <option value="INVESTOR">INVESTOR</option>

@@ -46,7 +46,7 @@ const WALLET_GUIDES = [
     },
 ];
 
-const WalletConnect = ({ nwcOnly = false }) => {
+const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
     const { i18n } = useTranslation();
     const es = i18n.language?.startsWith('es');
     const GuidePanel = nwcOnly ? 'details' : 'div';
@@ -165,7 +165,7 @@ const WalletConnect = ({ nwcOnly = false }) => {
                         >
                             <Wallet size={14} /> NWC
                         </button>
-                        {!nwcOnly && COINOS_ENABLED && (
+                        {!personalOnly && !nwcOnly && COINOS_ENABLED && (
                             <button
                                 className={`wallet-tab ${mode === 'coinos' ? 'active' : ''}`}
                                 onClick={() => { setMode('coinos'); setLocalError(null); }}

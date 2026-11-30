@@ -162,7 +162,7 @@ export async function acceptTerms(req: Request, res: Response): Promise<void> {
             include: { profile: true },
         });
         // The members' relay, from now on (sign-in waits for the terms).
-        if (hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
+        if (user.role !== 'ATTENDEE' && hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
         res.json({ user: publicUser(user) });
     } catch (error) {
         console.error('[Terms] Accept failed:', error);

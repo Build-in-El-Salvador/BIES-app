@@ -1,3 +1,4 @@
+import { membershipPairRequest } from '../utils/membershipPair.js';
 /**
  * authService — bridges the frontend auth flow with the BIES backend.
  *
@@ -370,7 +371,7 @@ export const authService = {
         amberSignerService.setLoginState({ step: 'awaiting-pubkey', startedAt: Date.now() });
         // Navigates away; the promise only settles if this tab stays alive
         // (not-installed watchdog, or callback landing in another tab).
-        return amberSignerService.requestPublicKey(AMBER_PERMISSIONS, {
+        return amberSignerService.requestPublicKey(membershipPairRequest() ? [] : AMBER_PERMISSIONS, {
             kind: 'login-pubkey',
             returnPath: '/login/nostr',
         });
