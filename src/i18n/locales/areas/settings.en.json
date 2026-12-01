@@ -102,6 +102,17 @@
             "accessMeta": "You're signed out on every device",
             "keyMeta": "The key BIES keeps for you, and the Nostr identity with it",
             "review": "Review deletion"
+        },
+        "feedback": {
+            "type": "Type",
+            "suggestion": "Suggestion",
+            "problem": "Problem",
+            "question": "Question",
+            "page": "Page",
+            "pageGuessed": "The page you were on",
+            "questionLabel": "Your question",
+            "questionPlaceholder": "What would you like to know?",
+            "send": "Send feedback"
         }
     },
     "moderation": {

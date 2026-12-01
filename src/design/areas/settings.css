@@ -353,3 +353,40 @@
 .st-check { align-items: flex-start; }
 .st-check input { margin-top: 1px; accent-color: #a84132; }
 .st-check span { font-weight: 550; line-height: 1.45; }
+
+/* ---------- Send feedback ---------- */
+
+.lk-page .st-field-error { margin: -6px 0 10px; font-size: 12px; color: #a84132; }
+.lk-page .st-count { text-align: right; margin: -6px 0 6px; }
+.st-shot-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    border: 1px dashed var(--lk-field-border);
+    border-radius: 10px;
+    background: var(--lk-field-bg);
+    color: var(--lk-muted);
+    font: 500 13px/1.3 var(--lk-font);
+    cursor: pointer;
+}
+.st-shot-add svg { width: 16px; height: 16px; }
+.st-shot { position: relative; justify-self: start; }
+.st-shot img { display: block; max-width: 100%; max-height: 220px; border-radius: 10px; border: 1px solid var(--lk-border); }
+.st-shot-remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #272526cc;
+    color: #fff;
+    cursor: pointer;
+}
+.st-shot-remove svg { width: 15px; height: 15px; }
+.st-feedback .lk-btn.lk-block + .st-note { margin-top: 10px; }

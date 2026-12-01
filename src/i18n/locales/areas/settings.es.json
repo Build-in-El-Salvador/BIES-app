@@ -102,6 +102,17 @@
             "accessMeta": "Se cierra su sesión en todos sus dispositivos",
             "keyMeta": "La clave que BIES guarda por usted, y con ella su identidad Nostr",
             "review": "Revisar la eliminación"
+        },
+        "feedback": {
+            "type": "Tipo",
+            "suggestion": "Sugerencia",
+            "problem": "Problema",
+            "question": "Pregunta",
+            "page": "Página",
+            "pageGuessed": "La página en la que estaba",
+            "questionLabel": "Su pregunta",
+            "questionPlaceholder": "¿Qué le gustaría saber?",
+            "send": "Enviar comentarios"
         }
     },
     "moderation": {
