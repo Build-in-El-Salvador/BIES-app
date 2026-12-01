@@ -12,13 +12,17 @@ type Identity = { nostrPubkey: string; email?: string | null; isAdmin?: boolean 
 // checks stay cheap; refreshed every minute and right after an admin change.
 type Exception = 'admin' | 'moderator' | 'granted';
 let accessExceptions = new Map<string, Exception>();
+let exceptionsLoaded = false;
 export async function refreshAccessExceptions(): Promise<void> {
     const rows = await prisma.user.findMany({
         where: { deletedAt: null, isBanned: false, OR: [{ isAdmin: true }, { role: 'MOD' }, { appAccessGrantedAt: { not: null } }] },
         select: { nostrPubkey: true, isAdmin: true, role: true },
     });
     accessExceptions = new Map(rows.map(row => [row.nostrPubkey, row.isAdmin ? 'admin' : row.role === 'MOD' ? 'moderator' : 'granted']));
+    exceptionsLoaded = true;
 }
+/** Whether the exceptions above have loaded at least once (before that, nobody reads as an exception). */
+export function accessExceptionsLoaded(): boolean { return exceptionsLoaded; }
 export function startAccessExceptionRefresh(): void {
     const load = () => refreshAccessExceptions().catch(() => console.error('[Membership] Could not load app access exceptions'));
     void load();

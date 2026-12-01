@@ -255,4 +255,26 @@ describe('live member mode', () => {
         const app = await call('GET', `/api/member/directory/${listing.id}`, { token: owner.token });
         expect(app.body.category).toBe('cafe');
     });
+
+    it('relay access follows app access only once the old paths are gated, and only on a definite no', async () => {
+        const { revokeLapsedRelayAccess } = await import(['..', 'services', 'memberPrivileges'].join('/'));
+        const [lapsed, admin] = [await person(), await person({ admin: true })];
+        const outside = 'e'.repeat(64); // not a BIES account (a bot or the ticket issuer)
+        const file = process.env.RELAY_WHITELIST_PATH!;
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, [lapsed.nostrPubkey, admin.nostrPubkey, outside].join('\n') + '\n');
+        const verdict = (no: boolean | null) => (user: { isAdmin: boolean }) => (user.isAdmin ? true : no);
+        const ready = () => true;
+        try {
+            // Before the member app ships, the old app's Feed still needs relay access.
+            expect(await revokeLapsedRelayAccess(ready, verdict(false))).toEqual([]);
+            process.env.BIES_GATE_LEGACY_API = '1';
+            expect(await revokeLapsedRelayAccess(() => false, verdict(false))).toEqual([]); // roster or exceptions not loaded
+            expect(await revokeLapsedRelayAccess(ready, verdict(null))).toEqual([]);         // membership unknown
+            expect(listed(lapsed.nostrPubkey)).toBe(true);
+            expect(await revokeLapsedRelayAccess(ready, verdict(false))).toEqual([lapsed.nostrPubkey]);
+            expect([lapsed, admin].map(p => listed(p.nostrPubkey))).toEqual([false, true]);
+            expect(listed(outside)).toBe(true);
+        } finally { delete process.env.BIES_GATE_LEGACY_API; }
+    });
 });

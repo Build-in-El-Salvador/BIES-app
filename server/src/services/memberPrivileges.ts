@@ -6,12 +6,14 @@
  *
  * Access often arrives after sign-up (a member links Satlantis, an admin
  * grants it, a payment lands), so this runs on start, every minute, and right
- * after a link or a grant. Losing access does not remove relay access here.
+ * after a link or a grant. Losing access removes relay access only once the
+ * old app's paths are gated too (revokeLapsedRelayAccess).
  */
 import fs from 'node:fs';
 import prisma from '../lib/prisma';
-import { hasMembership, liveMemberServer, memberTestServer } from './memberAccess';
-import { addToRelayWhitelist, HEX_PUBKEY_RE, WHITELIST_PATH } from './relayWhitelist.service';
+import { accessExceptionsLoaded, hasMembership, liveMemberServer, memberTestServer, verifiedCommunityAccess } from './memberAccess';
+import { addToRelayWhitelist, HEX_PUBKEY_RE, removeFromRelayWhitelist, WHITELIST_PATH } from './relayWhitelist.service';
+import { rosterStatus } from './satlantisMemberships';
 import { publishRelayList } from './nostr.service';
 
 function listedKeys(): Set<string> {
@@ -40,8 +42,37 @@ export async function grantMemberPrivileges(onlyUserId?: string): Promise<void> 
     }
 }
 
+type Access = (user: { nostrPubkey: string; email: string | null; isAdmin: boolean }) => boolean | null;
+
+/**
+ * Relay access follows app access once the old app and website are gated by
+ * membership too (BIES_GATE_LEGACY_API=1, set when the member app ships: Mike's
+ * decision of 2026-12-01). Until then the old app's Feed still needs it.
+ *
+ * Only a definite "no" removes anyone, and only while a fresh Satlantis roster
+ * and the admin/moderator/grant exceptions are loaded: an outage or a
+ * misconfiguration never empties the list. Keys that aren't BIES accounts
+ * (Buildy, the ticket issuer) are never touched.
+ */
+export async function revokeLapsedRelayAccess(
+    ready: () => boolean = () => rosterStatus().connected && accessExceptionsLoaded(),
+    access: Access = verifiedCommunityAccess,
+): Promise<string[]> {
+    if (!liveMemberServer() || process.env.BIES_GATE_LEGACY_API !== '1' || !ready()) return [];
+    const listed = [...listedKeys()].filter(key => HEX_PUBKEY_RE.test(key));
+    if (!listed.length) return [];
+    const users = await prisma.user.findMany({
+        where: { nostrPubkey: { in: listed }, deletedAt: null },
+        select: { nostrPubkey: true, email: true, isAdmin: true },
+    });
+    const lapsed = users.filter(user => access(user) === false).map(user => user.nostrPubkey);
+    for (const key of lapsed) removeFromRelayWhitelist(key);
+    return lapsed;
+}
+
 export function startMemberPrivilegeSync(): void {
-    const run = () => grantMemberPrivileges().catch(() => console.warn('[Membership] Member privilege sync failed'));
+    const run = () => grantMemberPrivileges().then(() => revokeLapsedRelayAccess())
+        .catch(() => console.warn('[Membership] Member privilege sync failed'));
     setTimeout(run, 15_000).unref();
     setInterval(run, 60_000).unref();
 }
