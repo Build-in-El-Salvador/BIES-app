@@ -625,3 +625,5 @@ label.lk-mini-action { cursor: pointer; }
 .lke-badges .lke-drawer > div > p { margin: 6px 0 5px !important; font-size: 11px; font-weight: 650; color: var(--lk-muted); }
 .lke-badges .lk-tag img { display: block; }
 .lke-badges > summary .lke-chev { margin-left: auto; }
+.lke-live > summary { cursor: pointer; font-weight: 600; margin-bottom: 9px; }
+.lke-live .lk-btn.lk-block { margin-top: 4px; }

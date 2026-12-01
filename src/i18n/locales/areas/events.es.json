@@ -26,7 +26,8 @@
             "live": "Entradas en vivo de Satlantis",
             "liveHint": "Elige tus entradas aquí. Satlantis completa la compra y te envía la entrada.",
             "frame": "Entradas de Satlantis para {{title}}",
-            "note": "Satlantis, el calendario de eventos de BIES, vende y entrega las entradas."
+            "note": "Satlantis, el calendario de eventos de BIES, vende y entrega las entradas.",
+            "load": "Cargar entradas en vivo"
         },
         "attendees": {
             "title": "Asistentes al evento",

@@ -99,6 +99,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
     }, [profile.user?.nostrPubkey, profile.nostrNpub]);
     // Their posts in the BIES feed, unless they turned them off (Settings → Privacy).
     const feedEnabled = useFeature('feed');
+    const membersEnabled = useFeature('members');
     const showPosts = feedEnabled && !!pubkey && profile.nostrFeedMode !== 'off';
 
     // Another member's profile in the same page (from their network): none
@@ -475,7 +476,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                     ) : (
                         <p className="pv-muted">
                             {isOwn
-                                ? <>{t('profileView.networkEmptyOwn')} <Link to="/members" className="pv-link">{t('profileView.findMembers')}</Link></>
+                                ? <>{t('profileView.networkEmptyOwn')} {membersEnabled && <Link to="/members" className="pv-link">{t('profileView.findMembers')}</Link>}</>
                                 : t('profileView.networkEmpty')}
                         </p>
                     )}

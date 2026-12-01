@@ -26,7 +26,8 @@
             "live": "Live ticket options from Satlantis",
             "liveHint": "Choose your tickets here. Satlantis completes the purchase and sends your ticket.",
             "frame": "Satlantis tickets for {{title}}",
-            "note": "Tickets are sold and delivered by Satlantis, BIES’s event calendar."
+            "note": "Tickets are sold and delivered by Satlantis, BIES’s event calendar.",
+            "load": "Load live ticket options"
         },
         "attendees": {
             "title": "Event attendees",

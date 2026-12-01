@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight, CalendarDays, Info, Search, Users } from 'lucide-react';
+import { ArrowUpRight, CalendarDays, Info, Search, Ticket, Users } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { hasCommunityAccess } from '../../config/featureFlags';
 import { listCalendarEvents } from '../../services/satlantisCatalog';
@@ -40,6 +40,7 @@ export function EventTickets() {
     const { t, i18n } = useTranslation();
     const lang = i18n.language;
     const { event, missing, failed, reload } = useEvent(id);
+    const [live, setLive] = useState(false);
     if (!event) return <Unavailable missing={missing} failed={failed} reload={reload} />;
     if (event.source !== 'satlantis') return <Navigate to={eventPath(event)} replace />;
     const embeddable = /^satlantis-[1-9]\d*$/.test(event.id);
@@ -53,12 +54,16 @@ export function EventTickets() {
         {over ? <Empty icon={CalendarDays} title={t('lke.tickets.closed')}>{t('lke.tickets.closedHint')}</Empty>
             : restricted ? <p className="lke-checkout-note"><Info strokeWidth={STROKE} aria-hidden="true" />{t('luma.onlineCheckoutUnavailable')}</p>
                 : <>
-                    {embeddable && <section className="lke-live" aria-label={t('lke.tickets.live')}>
+                    {embeddable && <details className="lke-live" open>
+                        <summary>{t('lke.tickets.live')}</summary>
                         <p>{t('lke.tickets.liveHint')}</p>
-                        <iframe className="lke-frame" title={t('lke.tickets.frame', { title: event.title })}
-                            src={'https://www.satlantis.io/embed/events/' + event.id.slice('satlantis-'.length) + '/tickets'}
-                            allow="payment" referrerPolicy="strict-origin-when-cross-origin" />
-                    </section>}
+                        {/* Loaded when asked for: the checkout takes the focus (and the page) as it opens. */}
+                        {live
+                            ? <iframe className="lke-frame" title={t('lke.tickets.frame', { title: event.title })}
+                                src={'https://www.satlantis.io/embed/events/' + event.id.slice('satlantis-'.length) + '/tickets'}
+                                allow="payment" referrerPolicy="strict-origin-when-cross-origin" />
+                            : <Btn block icon={Ticket} onClick={() => setLive(true)}>{t('lke.tickets.load')}</Btn>}
+                    </details>}
                     <p className="lke-checkout-note"><Info strokeWidth={STROKE} aria-hidden="true" />{t('lke.tickets.note')}</p>
                     {event.ticketUrl && <Btn block variant="secondary" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">
                         {t('luma.openEvent')}<ArrowUpRight strokeWidth={STROKE} aria-hidden="true" /></Btn>}
