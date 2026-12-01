@@ -70,6 +70,16 @@ test('back without history goes up a level in Settings, else to the section home
     assert.equal(parentPath('/builder/u1'), '/profile');
 });
 
+test("back without history from a course's pages goes to the page they belong to", () => {
+    assert.equal(parentPath('/dashboard/builder/course/c1/lesson/l1'), '/dashboard/builder/course/c1');
+    assert.equal(parentPath('/dashboard/builder/course/c1/lesson/new'), '/dashboard/builder/course/c1');
+    assert.equal(parentPath('/dashboard/builder/course/c1/extras'), '/dashboard/builder/course/c1');
+    assert.equal(parentPath('/dashboard/builder/course/c1'), '/dashboard/courses');
+    assert.equal(parentPath('/dashboard/builder/new-course'), '/dashboard/courses');
+    assert.equal(parentPath('/courses/c1/lesson/l1'), '/courses/c1');
+    assert.equal(parentPath('/dashboard/analytics'), '/dashboard');
+});
+
 test('the "…" defaults: saved, members and a report, each only while its feature is on', () => {
     const ids = (a) => [...a.tiles, ...a.commands].map((x) => x.id);
     assert.deepEqual(ids(defaultActions('directory')), ['savedListings', 'findMembers', 'report']);

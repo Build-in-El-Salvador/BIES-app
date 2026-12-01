@@ -91,7 +91,20 @@ export const isSectionHome = (pathname) => String(pathname || '/').split('/').fi
  * opened from a link or a notification): one level up in Settings, Staff
  * and the dashboard, otherwise the section's home.
  */
+// Pages whose level up isn't a page of its own: a course's builder pages
+// lead to the builder, the builder and a new course to My courses, a lesson
+// to its course.
+const PARENTS = [
+    [/^\/dashboard\/builder\/course\/([^/]+)\/(extras|lesson\/[^/]+)\/?$/, (m) => `/dashboard/builder/course/${m[1]}`],
+    [/^\/dashboard\/builder\/(course\/[^/]+|new-course)\/?$/, () => '/dashboard/courses'],
+    [/^\/courses\/([^/]+)\/lesson\/[^/]+\/?$/, (m) => `/courses/${m[1]}`],
+];
+
 export function parentPath(pathname, isOn = () => true) {
+    for (const [pattern, to] of PARENTS) {
+        const m = String(pathname || '').match(pattern);
+        if (m) return to(m);
+    }
     const parts = String(pathname || '/').split('/').filter(Boolean);
     if (parts.length >= 3 && ['settings', 'admin', 'dashboard'].includes(parts[0])) return '/' + parts.slice(0, -1).join('/');
     const home = SECTIONS[sectionOf(pathname, isOn)][1];

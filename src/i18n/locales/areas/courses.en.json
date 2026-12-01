@@ -86,7 +86,30 @@
             "failed": "Couldn't check your answers. Try again."
         },
         "builder": {
-            "title": "Course builder"
+            "title": "Course builder",
+            "actions": "Course actions",
+            "draft": "Course draft",
+            "extras": "Edit team & photos",
+            "curriculum": "Curriculum",
+            "addLesson": "Add lesson",
+            "studentView": "Student view",
+            "editDetails": "Edit course details",
+            "noLessons": "No lessons yet",
+            "noLessonsHint": "Add the first lesson to start the curriculum.",
+            "submit": "Submit for review",
+            "submitting": "Submitting…",
+            "submitHint": "The BIES team reviews a course before it appears in Courses.",
+            "submitNeedsLesson": "Add a lesson before you submit the course for review.",
+            "submitFailed": "Couldn't submit the course. Try again.",
+            "submitted": "Submitted. You'll get a notification once the course is reviewed.",
+            "inReview": "The BIES team is reviewing this course. You'll get a notification once it's done.",
+            "changes": "Changes requested",
+            "addTitle": "Add a lesson",
+            "kinds": {
+                "TEXT": "Text, pictures and links",
+                "VIDEO": "A YouTube or Vimeo video, or a video file",
+                "QUIZ": "Questions with one right answer each"
+            }
         },
         "dash": {
             "title": "Dashboard",
@@ -154,6 +177,72 @@
             "review": "In review",
             "published": "Published",
             "changes": "Changes requested"
+        },
+        "form": {
+            "newTitle": "New course",
+            "editTitle": "Edit course",
+            "title": "Course title",
+            "summary": "Summary",
+            "level": "Level",
+            "create": "Create draft",
+            "titleRequired": "Give the course a title.",
+            "emailInvalid": "Enter an email address like name@example.com.",
+            "saveFailed": "Couldn't save the course. Try again.",
+            "teamHint": "Add other members who work on this course.",
+            "teamSheetHint": "Members on the team appear on the course page with their role. Only you edit the course.",
+            "role": "Role",
+            "optional": "(optional)",
+            "roleHint": "e.g. Photographer",
+            "photosHint": "Add images to the gallery. The first is the course's cover.",
+            "moreTitle": "More about the course",
+            "moreHint": "Optional details for the course page.",
+            "details": "Course details",
+            "category": "Topic",
+            "format": "Format",
+            "aboutHint": "(Markdown works)",
+            "price": "Price in sats",
+            "priceHint": "(0 or empty: free)",
+            "backToReview": "Edits to a published course send it back to review before they appear."
+        },
+        "extras": {
+            "title": "Team & photos"
+        },
+        "lessonForm": {
+            "newTitle": "New lesson",
+            "editTitle": "Edit lesson",
+            "types": {
+                "TEXT": "Reading",
+                "VIDEO": "Video",
+                "QUIZ": "Quiz"
+            },
+            "title": "Lesson title",
+            "titleRequired": "Give the lesson a title.",
+            "body": "Lesson body",
+            "bodyHint": "(Markdown works)",
+            "video": "Video link",
+            "caption": "Caption",
+            "prompt": "Question",
+            "pickCorrect": "Pick the right answer.",
+            "option": "Answer {{n}}",
+            "correct": "Answer {{n}} is right",
+            "removeOption": "Remove answer {{n}}",
+            "addOption": "Add an answer",
+            "removeQuestion": "Remove question",
+            "addQuestion": "Add a question",
+            "passPct": "Score to pass (%)",
+            "minutes": "Duration in minutes",
+            "preview": "Preview lesson",
+            "previewHint": "Members can open it before they enroll.",
+            "save": "Save lesson",
+            "saveFailed": "Couldn't save the lesson. Try again.",
+            "actions": "Lesson actions",
+            "moveUp": "Move earlier",
+            "moveDown": "Move later",
+            "moveFailed": "Couldn't move the lesson. Try again.",
+            "delete": "Delete lesson",
+            "deleteTitle": "Delete this lesson?",
+            "deleteBody": "“{{title}}” and members' progress on it will be removed. This can't be undone.",
+            "deleteFailed": "Couldn't delete the lesson. Try again."
         }
     }
 }

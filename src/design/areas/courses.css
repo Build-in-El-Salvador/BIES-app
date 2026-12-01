@@ -209,3 +209,55 @@
 .lkco-dashboard .lk-quickgrid { margin: 0 0 4px; }
 .lkco-art-blank { display: grid; place-items: center; color: var(--lk-tone-sky); background: var(--lk-wash-sky) !important; }
 .lkco-art-blank svg { width: 22px; height: 22px; stroke-width: 1.8; }
+
+/* ---------- Course authoring ---------- */
+
+.lkco-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 10px 0 !important;
+    font-size: 12px;
+    line-height: 1.45 !important;
+    color: var(--lk-muted);
+}
+.lkco-notice > svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.lkco-notice span { display: grid; gap: 2px; }
+.lkco-notice strong { color: var(--lk-ink); font-weight: 650; }
+.lkco-notice.lkco-good { color: #375d44; background: #e8f3e9; border-color: #d3e6d6; }
+.lkco-builder .lk-actions + .lk-btn.lk-block { margin-top: 0; }
+.lkco-page .lkd-team-chips small { display: block; color: var(--lk-muted); font-size: 10px; overflow-wrap: anywhere; }
+.lkco-team-list { margin: 0 0 8px; }
+.lkco-team-member { border-bottom: 1px solid var(--lk-rule); padding-bottom: 8px; }
+.lkco-team-member .lk-row { border-bottom: 0; padding-bottom: 4px; }
+.lkco-role { margin: 0 !important; }
+.lkco-form .lk-seg { margin-top: 4px; }
+.lkco-video-preview { margin: 0 0 12px; border-radius: 13px; overflow: hidden; }
+.lkco-question-edit {
+    border: 0;
+    border-top: 1px solid var(--lk-rule);
+    margin: 0;
+    padding: 10px 0 2px;
+    min-width: 0;
+}
+.lkco-question-edit legend { padding: 0; font-size: 12px; font-weight: 650; color: var(--lk-muted); }
+.lkco-option-note { color: var(--lk-muted); font-size: 12px; margin: 0 0 6px !important; }
+.lkco-option-edit { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.lkco-option-edit input[type='radio'] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #2a2829; }
+.lkco-option-edit input[type='text'] {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #d9d4d0;
+    border-radius: 10px;
+    padding: 10px;
+    background: #fff;
+    font: 400 14px/1.35 var(--lk-font);
+    color: var(--lk-ink);
+}
+.lkco-option-edit .lkd-row-remove:disabled { opacity: 0.35; }
+.lkco-quiz-editor > .lk-btn { margin-top: 10px; }
+:root[data-theme='dark'] .lkco-option-edit input[type='text'] { background: var(--lk-panel); border-color: var(--lk-rule); }
+.lkco-page .lk-btn.lkco-extras-btn { margin: 4px 0 0; }
+.lkco-extras .lk-title { margin-bottom: 8px !important; }
+.lkco-extras .lk-lede { margin: 0 0 14px !important; }
+.lkco-form-tag { margin: -4px 0 4px; }
