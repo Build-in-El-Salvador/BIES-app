@@ -34,6 +34,9 @@ const SAFE_ID_RE = /^[a-zA-Z0-9_-]+$/;
 const QUIZ_ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
 const QUIZ_ATTEMPTS_PER_WINDOW = 5;
 
+/** Why a course with a price is refused: courses are free for now. */
+export const FREE_ONLY = 'Courses are free for now, so a course cannot have a price';
+
 // Course staff powers (any course's drafts, edits, deletion and paid lessons)
 // are admin-only: moderators handle reports and the directory.
 function isCourseAdmin(req: Request): boolean {
@@ -124,7 +127,9 @@ export const createCourseSchema = z.object({
     format: z.enum(['SELF_PACED', 'VIDEO', 'LIVE', 'TEXT', 'WORKSHOP']).default('SELF_PACED'),
     coverImage: z.string().max(500).optional().or(z.literal('')),
     tags: z.array(z.string().max(40)).max(10).optional(),
-    priceSats: z.number().int().min(0).max(100_000_000).default(0),
+    // Courses are free for now: nothing in the app sells one, so a price is
+    // refused. 0 is still accepted (it's what a free course has).
+    priceSats: z.number().int().min(0).max(0, { message: FREE_ONLY }).default(0),
     nostrPublish: z.enum(['none', 'bies', 'public', 'both']).default('bies'),
 });
 
@@ -297,7 +302,10 @@ async function loadOwnedCourse(
 
 /**
  * GET /courses
- * Public catalog — active, published courses. Metadata only.
+ * Public catalog — active, published, free courses. Metadata only.
+ *
+ * Courses are free for now: one with a price (from before) can't be bought,
+ * so it isn't listed, and an older app's "Paid" filter finds none.
  */
 export async function listCourses(req: Request, res: Response): Promise<void> {
     try {
@@ -305,10 +313,14 @@ export async function listCourses(req: Request, res: Response): Promise<void> {
         const skip = (parseInt(page as string, 10) - 1) * parseInt(limit as string, 10);
         const take = Math.min(parseInt(limit as string, 10), 50);
 
+        if (priced === 'paid') {
+            res.json({ data: [], pagination: { page: parseInt(page as string, 10), limit: take, total: 0, totalPages: 0 } });
+            return;
+        }
+
         const cKey = cacheKey.courses({
             category: (category as string) || '',
             level: (level as string) || '',
-            priced: (priced as string) || '',
             search: (search as string) || '',
             sort: (sort as string) || '',
             page: page as string,
@@ -320,11 +332,9 @@ export async function listCourses(req: Request, res: Response): Promise<void> {
             return;
         }
 
-        const where: any = { status: 'active', isPublished: true };
+        const where: any = { status: 'active', isPublished: true, priceSats: 0 };
         if (category && typeof category === 'string') where.category = category.toUpperCase();
         if (level && typeof level === 'string') where.level = level.toUpperCase();
-        if (priced === 'free') where.priceSats = 0;
-        if (priced === 'paid') where.priceSats = { gt: 0 };
         if (search && typeof search === 'string') {
             where.OR = [
                 { title: { contains: search } },
@@ -748,6 +758,12 @@ export async function submitCourse(req: Request, res: Response): Promise<void> {
             res.status(400).json({ error: `Cannot submit a course with status "${existing.status}"` });
             return;
         }
+        // A course priced before courses went free-only: saving its details
+        // makes it free, then it can go to review.
+        if ((existing.priceSats as number) > 0) {
+            res.status(400).json({ error: FREE_ONLY });
+            return;
+        }
 
         const lessons = await prisma.lesson.findMany({
             where: { courseId: existing.id },
@@ -772,19 +788,6 @@ export async function submitCourse(req: Request, res: Response): Promise<void> {
             }
             if (!complete) {
                 res.status(400).json({ error: 'A quiz lesson is missing its answer key' });
-                return;
-            }
-        }
-
-        if ((existing.priceSats as number) > 0) {
-            const profile = await prisma.profile.findUnique({
-                where: { userId: existing.authorId },
-                select: { lightningAddress: true },
-            });
-            if (!profile?.lightningAddress) {
-                res.status(400).json({
-                    error: 'Paid courses require a Lightning address on your profile',
-                });
                 return;
             }
         }

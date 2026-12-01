@@ -4,25 +4,27 @@ import { useTranslation } from 'react-i18next';
 import { AlertCircle, ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { coursesApi } from '../../services/api';
 import VideoEmbed from '../../components/courses/VideoEmbed';
-import { Btn, Empty, Field, STROKE, Tag } from '../../design/kit';
+import { Btn, Empty, Field, Seg, STROKE, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { usePageActions } from '../../design/chrome';
 import { FieldError } from '../directory/editorParts';
 import '../../design/areas/directory.css';
 import '../../design/areas/courses.css';
 
-const TYPES = ['TEXT', 'VIDEO', 'QUIZ'];
+// A new lesson is a reading or a video. Quizzes aren't offered for now, but
+// one made before still opens here and saves.
+const NEW_TYPES = ['TEXT', 'VIDEO'];
+const TYPES = [...NEW_TYPES, 'QUIZ'];
 const MAX_QUESTIONS = 50;
 const MAX_OPTIONS = 6;
 const MIN_OPTIONS = 2;
 const emptyQuestion = () => ({ prompt: '', options: ['', ''], correctIndex: 0 });
 
 /**
- * New lesson or Edit lesson, as the design study's form: the lesson's
- * title, its body and its length in minutes, then Save lesson. A lesson is a
- * reading, a video or a quiz (?type=, chosen on the course builder); any
- * lesson can be opened before enrolling. Moving and deleting a lesson are in
- * the "…" sheet.
+ * New lesson or Edit lesson, as the design study's form: for a new lesson,
+ * Reading or Video (?type= picks one), then the lesson's title, its body and
+ * its length in minutes, then Save lesson. A preview lesson can be opened
+ * before enrolling. Moving and deleting a lesson are in the "…" sheet.
  */
 export default function LessonEditor() {
     const { t } = useTranslation();
@@ -33,7 +35,7 @@ export default function LessonEditor() {
     const builder = `/dashboard/builder/course/${courseId}`;
     const asked = String(searchParams.get('type') || '').toUpperCase();
 
-    const [type, setType] = useState(TYPES.includes(asked) ? asked : 'TEXT');
+    const [type, setType] = useState(NEW_TYPES.includes(asked) ? asked : 'TEXT');
     const [loading, setLoading] = useState(isEdit);
     const [loadError, setLoadError] = useState('');
     const [saving, setSaving] = useState(false);
@@ -160,7 +162,8 @@ export default function LessonEditor() {
 
     return <div className="lk-page lkco-page lkd-form lkco-form">
         <h1 className="lk-title">{t(isEdit ? 'lkco.lessonForm.editTitle' : 'lkco.lessonForm.newTitle')}</h1>
-        {type !== 'TEXT' && <div className="lkco-tagline lkco-form-tag"><Tag>{t('lkco.lessonForm.types.' + type)}</Tag></div>}
+        {isEdit ? type !== 'TEXT' && <div className="lkco-tagline lkco-form-tag"><Tag>{t('lkco.lessonForm.types.' + type)}</Tag></div>
+            : <Seg label={t('lkco.lessonForm.type')} items={NEW_TYPES.map((k) => [k, t('lkco.lessonForm.types.' + k)])} value={type} onChange={setType} />}
         <form className="lkd-editor" onSubmit={save} noValidate>
             <Field id="lkco-lesson-title" label={t('lkco.lessonForm.title')} value={title} maxLength={200} autoComplete="off" required
                 aria-invalid={titleError ? true : undefined} aria-describedby={titleError ? 'lkco-lesson-title-error' : undefined}

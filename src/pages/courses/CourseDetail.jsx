@@ -3,21 +3,18 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     AlertCircle, Ban, BookOpen, Bookmark, BookmarkCheck, Clock, Flag, Globe, Mail, MessageCircle,
-    Navigation, Pencil, Phone, SearchX, Share, Check, Zap,
+    Navigation, Pencil, Phone, SearchX, Share, Check,
 } from 'lucide-react';
 import { coursesApi, discoveryApi } from '../../services/api';
 import { getAssetUrl } from '../../utils/assets';
-import { isNativePlatform } from '../../utils/platform';
 import { openExternal } from '../../utils/openExternal';
 import { publicUrl } from '../../utils/publicUrl';
 import { isAppleDevice } from '../../utils/mapApps';
 import { isPlaceholderName } from '../../utils/profileComplete';
 import { useAuth } from '../../context/AuthContext';
-import { useFeature } from '../../context/FeatureFlagsContext';
 import { useLightbox } from '../../context/LightboxContext';
 import MarkdownView from '../../components/courses/MarkdownView';
 import CertificateCard from '../../components/courses/CertificateCard';
-import CourseUnlockModal from '../../components/courses/CourseUnlockModal';
 import EmailSheet from '../../components/EmailSheet';
 import { useModerationDialogs } from '../../components/moderation/useModerationDialogs';
 import '../../components/moderation/Moderation.css';
@@ -34,27 +31,20 @@ import { courseMinutes, LessonRow, lessonsLine, levelLabel } from './courseParts
  * author), the lessons, then Photos and Team. Save, Share, how to reach the
  * instructor, report and block are in the app bar's "…" sheet.
  *
- * The store apps sell nothing: a paid course shows no price there, and its
- * locked lessons say only that they aren't open in the app. On the website
- * a course is bought with a zap, so only while Zaps is on.
+ * Courses are free for now: nothing here sells one. A course priced from
+ * before isn't available, except to its author and staff.
  */
 const CourseDetail = () => {
     const { id } = useParams();
     const { t } = useTranslation();
-    const { user } = useAuth();
+    const { user, isAdmin } = useAuth();
     const lightbox = useLightbox();
-    const native = isNativePlatform();
-    // Paying for a course is a zap: it needs Zaps on, and never in the store apps.
-    const zapsOn = useFeature('zaps');
-    const selling = !native && zapsOn;
 
     const [course, setCourse] = useState(null);
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
     const [enrolling, setEnrolling] = useState(false);
     const [problem, setProblem] = useState('');
-    const [unlockInfo, setUnlockInfo] = useState(null);
-    const [unlockLoading, setUnlockLoading] = useState(false);
     const [contactOpen, setContactOpen] = useState(false);
     const [emailOpen, setEmailOpen] = useState(false);
     const [copied, setCopied] = useState(false);
@@ -80,16 +70,19 @@ const CourseDetail = () => {
 
     const { openReport, openBlock, dialogs } = useModerationDialogs({ onBlocked: () => fetchCourse() });
 
+    // A course with a price can't be bought now, so only its author and staff open it.
+    const unavailable = !!course && course.priceSats > 0 && user?.id !== course.authorId && !isAdmin;
+
     // Saved (the study's Save): a discovery mark, as for a listing.
     const [saved, setSaved] = useState(null);
     useEffect(() => {
-        if (!user?.id || course?.status !== 'active') { setSaved(null); return undefined; }
+        if (!user?.id || course?.status !== 'active' || unavailable) { setSaved(null); return undefined; }
         let current = true;
         discoveryApi.state([{ kind: 'course', id }])
             .then((r) => { if (current) setSaved(!!r?.items?.['course:' + id]?.saved); })
             .catch(() => {});
         return () => { current = false; };
-    }, [id, user?.id, course?.status]);
+    }, [id, user?.id, course?.status, unavailable]);
     const toggleSave = async () => {
         const next = !saved;
         setSaved(next);
@@ -98,7 +91,7 @@ const CourseDetail = () => {
 
     // The app bar's "…" (the study's course actions), set once the course is here.
     const more = useRef(null);
-    usePageActions(course && !loading ? { title: t('lkco.course.actions'), context: true, ...(more.current || {}) } : null);
+    usePageActions(course && !loading && !unavailable ? { title: t('lkco.course.actions'), context: true, ...(more.current || {}) } : null);
 
     const enroll = async () => {
         setEnrolling(true);
@@ -112,30 +105,13 @@ const CourseDetail = () => {
             setEnrolling(false);
         }
     };
-    const openUnlock = async () => {
-        if (!selling) return;
-        setUnlockLoading(true);
-        setProblem('');
-        try {
-            const info = await coursesApi.purchaseStatus(id);
-            if (info?.purchased) {
-                await coursesApi.enroll(id).catch(() => {});
-                await fetchCourse();
-            } else {
-                setUnlockInfo(info);
-            }
-        } catch (err) {
-            setProblem(err?.data?.error || err?.message || '');
-        } finally {
-            setUnlockLoading(false);
-        }
-    };
 
     if (loading) return <div className="lk-page lkco-page lkco-detail"><p className="lk-status" role="status">{t('lkco.loading')}</p></div>;
 
-    if (notFound || !course) {
+    if (notFound || !course || unavailable) {
         return <div className="lk-page lkco-page lkco-detail">
-            <Empty icon={SearchX} title={t('lkco.course.notFound')}>{problem || t('lkco.course.notFoundHint')}</Empty>
+            {unavailable ? <Empty icon={SearchX} title={t('lkco.course.unavailable')}>{t('lkco.course.unavailableHint')}</Empty>
+                : <Empty icon={SearchX} title={t('lkco.course.notFound')}>{problem || t('lkco.course.notFoundHint')}</Empty>}
             <Btn block to="/courses">{t('lkco.courses.title')}</Btn>
         </div>;
     }
@@ -144,15 +120,13 @@ const CourseDetail = () => {
     const isOwner = !!user?.id && user.id === course.authorId;
     const authorName = isPlaceholderName(author.profile?.name) ? t('profileView.newMember') : author.profile.name;
     const authorPath = isOwner ? '/profile' : `/builder/${author.nostrPubkey || course.authorId}`;
-    const isPaid = (course.priceSats || 0) > 0;
     const enrolled = !!course.enrolled;
-    const purchased = !!course.purchased;
     const completedIds = course.myEnrollment?.completedLessonIds || [];
     const lessons = [...(course.lessons || [])].sort((a, b) => a.position - b.position);
     const lessonCount = course.lessonCount ?? lessons.length;
     const completedAt = course.myEnrollment?.completedAt;
-    const locked = (lesson) => isPaid && !purchased && !lesson.isFreePreview && !isOwner;
-    const opens = (lesson) => !locked(lesson) && (isOwner || enrolled || purchased || lesson.isFreePreview);
+    // Its author and staff (reviewing it) read every lesson; members once enrolled.
+    const opens = (lesson) => isOwner || isAdmin || enrolled || lesson.isFreePreview;
     const next = lessons.find((l) => !completedIds.includes(l.id)) || lessons[0];
     const info = course.listingDetails || {};
     const photos = (Array.isArray(info.photos) ? info.photos : []).filter(Boolean);
@@ -195,23 +169,15 @@ const CourseDetail = () => {
         ].filter(Boolean),
     };
 
-    // The one action under the title.
+    // The one action under the title (none for staff looking at a course in review).
     let action = null;
-    let note = '';
     if (isOwner) {
         action = <Btn variant="secondary" icon={Pencil} to={`/dashboard/builder/course/${course.id}`}>{t('lkco.course.toBuilder')}</Btn>;
     } else if (enrolled && next && !completedAt) {
         action = <Btn icon={BookOpen} to={`/courses/${course.id}/lesson/${next.id}`}>{t('lkco.course.continue')}</Btn>;
     } else if (enrolled && completedAt && lessons[0]) {
         action = <Btn variant="secondary" icon={BookOpen} to={`/courses/${course.id}/lesson/${lessons[0].id}`}>{t('lkco.course.review')}</Btn>;
-    } else if (isPaid && !purchased) {
-        if (!selling) note = t(native ? 'lkco.course.notInApp' : 'lkco.course.unavailable');
-        else {
-            const canPay = !!author.profile?.lightningAddress;
-            action = <Btn icon={Zap} onClick={openUnlock} disabled={unlockLoading || !canPay}>{t('lkco.course.unlock', { n: course.priceSats })}</Btn>;
-            note = canPay ? t('courses.unlock.body') : t('courses.unlock.noLightning');
-        }
-    } else if (!enrolled) {
+    } else if (!enrolled && course.status === 'active') {
         action = <Btn icon={BookOpen} onClick={enroll} disabled={enrolling}>{enrolling ? t('lkco.course.enrolling') : t('lkco.course.enroll')}</Btn>;
     }
 
@@ -224,10 +190,7 @@ const CourseDetail = () => {
                 onOpen={course.coverImage ? () => lightbox.open(getAssetUrl(course.coverImage)) : undefined} />
             <PlaceHeader credit={<CreditPill role={t('lkco.course.instructor')} person={author} name={authorName} to={authorPath} />}
                 title={course.title} lede={course.summary}>
-                {(level || (isPaid && selling)) && <div className="lkco-tagline">
-                    {level && <Tag>{level}</Tag>}
-                    {isPaid && selling && <Tag tone="warm">{t('courses.priceSats', { n: course.priceSats })}</Tag>}
-                </div>}
+                {level && <div className="lkco-tagline"><Tag>{level}</Tag></div>}
                 <p className="lk-meta lkco-meta"><Clock strokeWidth={STROKE} aria-hidden="true" />
                     <span>{lessonsLine(t, lessonCount, minutes)}{enrolled && !completedAt && lessonCount > 0 ? ' · ' + t('lkco.course.done', { n: completedIds.length, total: lessonCount }) : ''}</span></p>
                 {enrolled && !completedAt && lessonCount > 0 && <progress className="lkco-progress" value={completedIds.length} max={lessonCount}
@@ -235,8 +198,7 @@ const CourseDetail = () => {
             </PlaceHeader>
 
             {action && <Actions>{action}</Actions>}
-            {note && <p className="lkco-note">{note}</p>}
-            {problem && <p className="lkco-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{problem}</p>}
+            {problem &&<p className="lkco-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{problem}</p>}
             {completedAt && <div className="lkco-certificate">
                 <SectionHead title={t('lkco.course.complete')} />
                 <CertificateCard courseTitle={course.title} coverImage={course.coverImage} issuedAt={completedAt}
@@ -246,7 +208,7 @@ const CourseDetail = () => {
             <SectionHead title={t('lkco.course.lessons')} />
             {lessons.length > 0
                 ? <div className="lk-list">{lessons.map((lesson, i) => <LessonRow key={lesson.id} t={t} lesson={lesson} index={i}
-                    done={completedIds.includes(lesson.id)} locked={locked(lesson)}
+                    done={completedIds.includes(lesson.id)}
                     to={opens(lesson) ? `/courses/${course.id}/lesson/${lesson.id}` : undefined} />)}</div>
                 : <Empty icon={BookOpen} title={t('lkco.course.noLessons')}>{t('lkco.course.noLessonsHint')}</Empty>}
 
@@ -271,11 +233,6 @@ const CourseDetail = () => {
                 <GroupBox>{contactRows.map(({ key, ...row }) => <Row key={key} {...row} />)}</GroupBox>
             </BottomSheet>}
             {emailOpen && <EmailSheet email={info.email} onClose={() => setEmailOpen(false)} />}
-            {unlockInfo && selling && <CourseUnlockModal course={course} purchaseInfo={unlockInfo}
-                instructorName={authorName}
-                instructorAvatar={author.profile?.avatar ? getAssetUrl(author.profile.avatar) : undefined}
-                onClose={() => setUnlockInfo(null)}
-                onUnlocked={async () => { await coursesApi.enroll(id).catch(() => {}); await fetchCourse(); }} />}
         </div>
     );
 };

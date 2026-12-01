@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, BookOpen, CheckCircle, Eye, Info, ListChecks, Pencil, PlayCircle, Plus, Send, Users } from 'lucide-react';
+import { AlertCircle, BookOpen, CheckCircle, Eye, Info, Pencil, Plus, Send, Users } from 'lucide-react';
 import { coursesApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { nostrService } from '../../services/nostrService';
 import { nostrSigner } from '../../services/nostrSigner';
-import { Actions, Btn, Empty, GroupBox, Row, SectionHead, STROKE, Tag } from '../../design/kit';
-import { TopSheet } from '../../design/sheets';
+import { Actions, Btn, Empty, SectionHead, STROKE, Tag } from '../../design/kit';
 import { usePageActions } from '../../design/chrome';
 import { LessonRow } from '../courses/courseParts';
 import '../../design/areas/courses.css';
@@ -22,8 +21,9 @@ const STATUS = {
 /**
  * The course builder as the design study has it: the course's name, its
  * state, "Edit team & photos", the curriculum (each lesson opens its
- * editor), then Add lesson (a reading, video or quiz) and Student view. Submitting for review sits
- * under them while the course is a draft; its details are in the "…" sheet.
+ * editor), then Add lesson (a reading or a video, chosen on the lesson's
+ * form) and Student view. Submitting for review sits under them while the
+ * course is a draft; its details are in the "…" sheet.
  */
 export default function CourseBuilder() {
     const { t } = useTranslation();
@@ -37,7 +37,6 @@ export default function CourseBuilder() {
     const [actionError, setActionError] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
-    const [adding, setAdding] = useState(false);
 
     const fetchCourse = useCallback(async () => {
         try {
@@ -141,7 +140,7 @@ export default function CourseBuilder() {
                     to={`/dashboard/builder/course/${course.id}/lesson/${lesson.id}`} />)}</div>
                 : <Empty icon={BookOpen} title={t('lkco.builder.noLessons')}>{t('lkco.builder.noLessonsHint')}</Empty>}
             <Actions>
-                <Btn icon={Plus} onClick={() => setAdding(true)} aria-haspopup="dialog" aria-expanded={adding}>{t('lkco.builder.addLesson')}</Btn>
+                <Btn icon={Plus} to={`/dashboard/builder/course/${course.id}/lesson/new`}>{t('lkco.builder.addLesson')}</Btn>
                 <Btn variant="secondary" icon={Eye} to={`/courses/${course.id}`}>{t('lkco.builder.studentView')}</Btn>
             </Actions>
             {canSubmit && <>
@@ -149,11 +148,6 @@ export default function CourseBuilder() {
                 <p className="lkco-note">{t(lessons.length ? 'lkco.builder.submitHint' : 'lkco.builder.submitNeedsLesson')}</p>
             </>}
             {actionError && <p className="lkco-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{actionError}</p>}
-            {adding && <TopSheet title={t('lkco.builder.addTitle')} onClose={() => setAdding(false)}>
-                <GroupBox>{[['TEXT', BookOpen, 'leaf'], ['VIDEO', PlayCircle, 'sky'], ['QUIZ', ListChecks, 'gold']].map(([type, icon, tone]) =>
-                    <Row key={type} icon={icon} tone={tone} title={t('lkco.lessonForm.types.' + type)} meta={t('lkco.builder.kinds.' + type)}
-                        to={`/dashboard/builder/course/${course.id}/lesson/new${type === 'TEXT' ? '' : '?type=' + type}`} />)}</GroupBox>
-            </TopSheet>}
         </div>
     );
 }
