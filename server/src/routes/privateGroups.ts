@@ -26,6 +26,15 @@ function eligible(user: Group['members'][number]['user']) {
 function blocked(db:DB, ids:string[]) {
     return db.block.count({where:{blockerId:{in:ids},blockedId:{in:ids}}});
 }
+/** A block between someone joining (or invited) and anyone in the group; older blocks between members don't count. */
+function blocksNewcomers(db:DB, newcomers:string[], everyone:string[]) {
+    return db.block.count({where:{OR:[{blockerId:{in:newcomers},blockedId:{in:everyone}},{blockedId:{in:newcomers},blockerId:{in:everyone}}]}});
+}
+/** Who this member blocked or was blocked by: they're left out of each other's group delivery. */
+async function apartFrom(db:DB|typeof prisma, userId:string) {
+    const blocks=await db.block.findMany({where:{OR:[{blockerId:userId},{blockedId:userId}]},select:{blockerId:true,blockedId:true}});
+    return new Set(blocks.map(b=>b.blockerId===userId?b.blockedId:b.blockerId));
+}
 function joined(group:Group) {
     return group.members.filter(m=>m.state==='joined' && eligible(m.user));
 }
@@ -40,13 +49,15 @@ export async function groupDirectory(me:Me, people:{id:string;following?:boolean
         where:{members:{some:{userId:me.id,state:{not:'left'}}}}, include:withMembers,
     });
     const roster = new Map(people.map(p=>[p.id,p]));
+    const apart = await apartFrom(prisma, me.id);
     return rooms.flatMap(g=>{
         const mine = g.members.find(m=>m.userId===me.id)!;
         const state = mine.state;
         const visible = g.members.filter(m=>roster.has(m.user.nostrPubkey));
         const inviter = roster.get(mine.invitedBy || g.founder);
         if (state==='invited' && (!inviter?.following || !inviter?.followsYou || visible.length!==g.members.length)) return [];
-        const audience = joined(g);
+        // Members with a block between them and me don't get my messages (nor I theirs).
+        const audience = joined(g).filter(m=>!apart.has(m.userId));
         const keys = audience.filter(m=>roster.has(m.user.nostrPubkey)).map(m=>m.user.nostrPubkey).sort();
         return [{id:g.id,name:g.name,group:true,state,founder:roster.has(g.founder) ? g.founder : undefined,role:mine.role,participants:visible.map(m=>({id:m.user.nostrPubkey,state:m.state,role:m.role})),
             recipients:keys,canSend:state==='joined' && keys.length===audience.length && keys.length>=2}];
@@ -100,7 +111,7 @@ router.post('/:id/membership', validate(z.object({action:z.enum(['join','leave']
             const inviter=await tx.user.findFirst({where:{nostrPubkey:mine.invitedBy || group.founder,...mutualFriend(me.id)},select:selectUser});
             const ids=group.members.map(m=>m.userId);
             if (!inviter || !eligible(inviter) || !group.members.some(m=>m.userId===inviter.id && m.state==='joined')
-                || await blocked(tx,ids)) return {status:403,updated:[]};
+                || await blocksNewcomers(tx,[me.id],ids)) return {status:403,updated:[]};
         }
         await tx.privateChatMember.update({where:{groupId_userId:{groupId:id,userId:me.id}},data:{state:joining?'joined':'left'}});
         const updated=[me.id];
@@ -146,7 +157,8 @@ router.post('/:id/invite', validate(z.object({friends:z.array(hex).min(1).max(ma
         const keys=friends.filter(k=>!group.members.some(m=>m.user.nostrPubkey===k));
         if (keys.length+group.members.length > maxMembers) return null;
         const invited=await tx.user.findMany({where:{nostrPubkey:{in:keys},...mutualFriend(me.id)},select:selectUser});
-        if(invited.length!==keys.length || !invited.every(eligible) || await blocked(tx,[...group.members.map(m=>m.userId),...invited.map(u=>u.id)])) return null;
+        const newcomers=invited.map(u=>u.id);
+        if(invited.length!==keys.length || !invited.every(eligible) || await blocksNewcomers(tx,newcomers,[...group.members.map(m=>m.userId),...newcomers])) return null;
         for (const user of invited) {
             const data={state:'invited',role:'member',invitedBy:me.nostrPubkey};
             await tx.privateChatMember.upsert({where:{groupId_userId:{groupId:id,userId:user.id}},create:{groupId:id,userId:user.id,...data},update:data});
@@ -160,6 +172,28 @@ router.post('/:id/invite', validate(z.object({friends:z.array(hex).min(1).max(ma
     await deliver(notices);res.json({saved:true});
 }));
 
+// An owner takes someone out of the group (a member, an admin or another owner,
+// or an invitation). Invitations they sent and haven't been answered go too.
+router.post('/:id/remove', validate(z.object({person:hex})), route(async(req,res)=>{
+    const id=req.params.id, me=req.user!;
+    const result=await prisma.$transaction(async tx=>{
+        const group=await viewGroup(tx,id,me.id);
+        const actor=group?.members.find(m=>m.userId===me.id);
+        if (!group || actor?.state!=='joined' || actor.role!=='owner') return {status:403,updated:[] as string[]};
+        const target=group.members.find(m=>m.user.nostrPubkey===req.body.person && m.userId!==me.id);
+        if (!target) return {status:404,updated:[] as string[]};
+        const pending=group.members.filter(m=>m.state==='invited' && m.invitedBy===target.user.nostrPubkey);
+        const gone=[target,...pending];
+        await tx.privateChatMember.updateMany({where:{groupId:id,userId:{in:gone.map(m=>m.userId)}},data:{state:'left'}});
+        await tx.notification.updateMany({where:{userId:{in:gone.map(m=>m.userId)},type:'NEW_MESSAGE',isRead:false,
+            data:{contains:JSON.stringify('/messages?group='+id)}},data:{isRead:true,readAt:new Date()}});
+        return {status:200,updated:gone.map(m=>m.userId)};
+    });
+    if (result.status!==200) {res.status(result.status).json({error:'Removing this member is unavailable.'});return;}
+    await Promise.all(result.updated.map(notificationsRead));
+    res.json({saved:true});
+}));
+
 const groupPost=z.object({...base,...fileFields,recipients:z.array(hex).min(2).max(maxMembers),
     content:z.string().trim().min(1).max(2500).optional(),copies:z.array(wrapSchema).min(2).max(maxMembers).optional()});
 router.post('/:id/send', validate(groupPost), route(async(req,res)=>{
@@ -170,10 +204,9 @@ router.post('/:id/send', validate(groupPost), route(async(req,res)=>{
     async function audience(db:DB) {
         const group=await viewGroup(db,groupId,me.id);
         if (!group || !group.members.some(m=>m.userId===me.id && m.state==='joined')) return null;
-        const members=joined(group);
-        const others=members.filter(m=>m.userId!==me.id).map(m=>m.userId);
-        const between = await db.block.count({where:{OR:[{blockerId:me.id,blockedId:{in:others}},{blockedId:me.id,blockerId:{in:others}}]}});
-        return between ? null : members;
+        // A block between me and a member leaves them out of this message, rather than stopping it.
+        const apart=await apartFrom(db,me.id);
+        return joined(group).filter(m=>!apart.has(m.userId));
     }
     const stale=()=>res.status(409).json({error:'The group membership changed. Review the members and send again.'});
     const initial=await audience(prisma);

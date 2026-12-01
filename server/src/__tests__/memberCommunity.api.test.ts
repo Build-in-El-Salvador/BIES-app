@@ -777,14 +777,32 @@ describe('isolated community', () => {
             expect(JSON.stringify(notifications)).not.toContain(rumor.content);
             expect(notifications.every(n=>JSON.parse(n.data).link==='/messages?group='+id)).toBe(true);
             await prisma.block.create({data:{blockerId:later.id,blockedId:first.id}});
-            expect((await call(endpoint+'/send',first,{...signed,nonce:randomUUID()})).status).toBe(403);
+            // A block leaves the two out of each other's messages; the group keeps working for both.
+            expect((await call(endpoint+'/send',first,{...signed,nonce:randomUUID()})).status).toBe(409);
+            const apart=[owner.nostrPubkey,first.nostrPubkey].sort();
+            expect((await call(rooms,first)).data.groups).toContainEqual(expect.objectContaining({id,recipients:apart,canSend:true}));
+            const quiet={kind:14,content:'Only the owner gets this one',created_at:1710000100,tags:[...apart.map(k=>['p',k]),['group',id]]};
+            expect((await call(endpoint+'/send',first,{nonce:randomUUID(),ms:Date.now(),recipients:apart,copies:apart.map(k=>wrapEvent(quiet,first.sk,k))})).status).toBe(200);
+            expect((await call(history,owner)).data.messages).toContainEqual(expect.objectContaining({room:id,content:quiet.content}));
             expect((await call(history,later)).data.messages).toHaveLength(0);
+            // An older block between two members doesn't stop the group inviting someone else.
+            await prisma.follow.createMany({data:[{followerId:owner.id,followingId:outsider.id},{followerId:outsider.id,followingId:owner.id}]});
+            expect((await call(endpoint+'/invite',owner,{friends:[outsider.nostrPubkey]})).status).toBe(200);
             expect((await call(endpoint+'/membership',later,{action:'leave'})).status).toBe(200);
             expect((await call(endpoint+'/membership',later,{action:'join'})).status).toBe(404);
             expect((await call(rooms,later)).data.groups).toHaveLength(0);
             expect((await call(endpoint+'/send',owner,{...body,nonce:randomUUID()})).status).toBe(200);
             expect((await call(history,later)).data.messages).toHaveLength(0);
             expect((await call(history,outsider)).data.messages).toHaveLength(0);
+            // Owners can take people out: a member, and an invitation.
+            expect((await call(endpoint+'/role',owner,{person:first.nostrPubkey,role:'member'})).status).toBe(200);
+            expect((await call(endpoint+'/remove',first,{person:owner.nostrPubkey})).status).toBe(403);
+            expect((await call(endpoint+'/remove',owner,{person:later.nostrPubkey})).status).toBe(404);
+            expect((await call(endpoint+'/remove',owner,{person:outsider.nostrPubkey})).status).toBe(200);
+            expect((await call(endpoint+'/remove',owner,{person:first.nostrPubkey})).status).toBe(200);
+            expect((await call(rooms,first)).data.groups).toHaveLength(0);
+            expect((await call(rooms,outsider)).data.groups).toHaveLength(0);
+            expect((await call(endpoint+'/membership',first,{action:'join'})).status).toBe(404);
         } finally {grant(alice,bob,carol);}
     });
     it('lets community admins manage channels and moderators curate posts without granting access to private mail', async()=>{

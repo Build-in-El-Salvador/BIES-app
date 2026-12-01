@@ -3,7 +3,7 @@
 // and settings, and a conversation's shared files.
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArchiveRestore, Book, Check, ChevronRight, Eye, EyeOff, Flag, Folder, Info, LogOut, Mail, MailOpen, MessageCircle, MoreHorizontal, Pin, PinOff, Search, Shield, Star, UserPlus, Users } from 'lucide-react';
+import { Archive, ArchiveRestore, Book, Check, ChevronRight, Eye, EyeOff, Flag, Folder, Info, LogOut, Mail, MailOpen, MessageCircle, MoreHorizontal, Pin, PinOff, Search, Shield, Star, UserMinus, UserPlus, Users } from 'lucide-react';
 import { Badge, Btn, Empty, Field, GroupBox, PageTitle, Row, SearchField, SectionHead, STROKE } from '../../design/kit';
 import { TopSheet } from '../../design/sheets';
 import { previewImage } from '../../services/privateAttachment';
@@ -250,6 +250,7 @@ export function GroupMembers({ group, people, ownPubkey, onMembership, onAdd, on
     const [error, setError] = useState('');
     const [confirm, setConfirm] = useState(false);
     const [guide, setGuide] = useState(false);
+    const [removing, setRemoving] = useState('');
     const invited = group.state === 'invited';
     const roleName = (p) => p.state === 'invited' ? t('lkChat.invited') : t('lkChat.roles.' + p.role, p.role);
     const roster = group.participants.map((p) => {
@@ -292,13 +293,20 @@ export function GroupMembers({ group, people, ownPubkey, onMembership, onAdd, on
                 <div>
                     <button type="button" className="lk-textlink" aria-expanded={guide} onClick={() => setGuide(!guide)}><Info strokeWidth={STROKE} aria-hidden="true" />{t('lkChat.aboutRoles')}</button>
                     {guide && <p className="lk-hint">{t('lkChat.rolesGuide')}</p>}
-                    {group.participants.filter((p) => p.state === 'joined').map((p) => {
+                    {group.participants.filter((p) => p.state === 'joined' || (p.state === 'invited' && p.id !== ownPubkey)).map((p) => {
                         const person = people.find((x) => x.id === p.id);
                         const name = person?.name || t('lkChat.member');
+                        const sure = removing === p.id;
+                        // Taking someone out: a second tap confirms.
+                        const remove = p.id !== ownPubkey && <button type="button" className="lk-textlink lk-group-remove" disabled={busy}
+                            onClick={() => (sure ? change('remove', { person: p.id }).then(() => setRemoving('')) : setRemoving(p.id))}>
+                            <UserMinus strokeWidth={STROKE} aria-hidden="true" />{sure ? t('lkChat.confirmRemove', { name }) : t('lkChat.removeMember')}</button>;
+                        if (p.state === 'invited') return <Field key={p.id} label={name} hint={t('lkChat.invited')}>{remove}</Field>;
                         return <Field key={p.id} label={p.id === ownPubkey ? t('lkChat.youName', { name }) : name}>
                             <select value={p.role} disabled={busy} aria-label={t('lkChat.roleFor', { name })} onChange={(e) => change('role', { person: p.id, role: e.target.value })}>
                                 {['owner', 'admin', 'member'].map((role) => <option key={role} value={role}>{t('lkChat.roles.' + role)}</option>)}
                             </select>
+                            {remove}
                         </Field>;
                     })}
                 </div>

@@ -982,3 +982,6 @@ button.lk-bubble { cursor: default; }
 .lk-wave { display: flex; align-items: center; gap: 2px; height: 25px; }
 .lk-wave i { display: block; width: 3px; border-radius: 8px; background: #6d8398; }
 @media (prefers-reduced-motion: no-preference) { .lk-wave i { transition: height 0.12s ease-out; } }
+
+/* Owner: take someone out of a private group (under their role). */
+.lk-textlink.lk-group-remove { margin-top: 8px; color: var(--lk-danger, #b42318); }

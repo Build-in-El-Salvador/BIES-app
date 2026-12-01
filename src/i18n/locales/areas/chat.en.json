@@ -332,6 +332,8 @@
             "stopped": "Recording stopped unexpectedly.",
             "allowMic": "Allow microphone access to record a voice note."
         },
-        "noPosts": "No posts yet"
+        "noPosts": "No posts yet",
+        "removeMember": "Remove from group",
+        "confirmRemove": "Remove {{name}}? Tap again to confirm"
     }
 }

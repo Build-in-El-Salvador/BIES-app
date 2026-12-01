@@ -332,6 +332,8 @@
             "stopped": "La grabación se detuvo de forma inesperada.",
             "allowMic": "Permite el acceso al micrófono para grabar una nota de voz."
         },
-        "noPosts": "Aún no hay publicaciones"
+        "noPosts": "Aún no hay publicaciones",
+        "removeMember": "Quitar del grupo",
+        "confirmRemove": "¿Quitar a {{name}}? Toca de nuevo para confirmar"
     }
 }
