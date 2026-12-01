@@ -137,6 +137,11 @@
             "banner": "Portada",
             "changePicture": "Cambiar foto de perfil",
             "details": "Datos"
+        },
+        "album": {
+            "title": "Álbum de fotos",
+            "photos": "Fotos",
+            "actions": "Acciones del álbum"
         }
     },
     "profileView": {

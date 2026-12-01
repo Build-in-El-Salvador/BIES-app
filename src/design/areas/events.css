@@ -596,3 +596,18 @@ label.lk-mini-action { cursor: pointer; }
 .profile-form-page.lke-pe .lk-btn.lk-block + .lk-btn.lk-block { margin-top: 8px; }
 @media (max-width: 768px) { .profile-form-page.lke-pe .lk-page { padding-top: 0; } }
 :root[data-theme='dark'] .profile-form-page.lke-pe .pf-input { background: var(--lk-panel); border-color: var(--lk-rule); }
+
+/* ---------- Photo album ---------- */
+
+.lke-album .lk-lede { margin: 0 0 4px; }
+.lke-album-meta { flex-wrap: wrap; margin: 0 0 6px !important; }
+.lke-album-meta a { color: #4e6175; font-weight: 600; text-decoration: none; }
+.lke-album-desc { margin: 4px 0 12px !important; color: #4f4848; font-size: 13px; }
+.lke-photogrid { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lke-photogrid li { position: relative; }
+.lke-photogrid li > button:first-child { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #e4e1dc; cursor: zoom-in; }
+.lke-photogrid img { display: block; width: 100%; height: min(27vw, 116px); object-fit: cover; }
+@media (min-width: 769px) { .lke-photogrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lke-photogrid img { height: 160px; } }
+.lke-photo-more { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: #fffdf7eb; color: #36332f; cursor: pointer; }
+.lke-photo-more svg { width: 15px; height: 15px; }
+.lke-cover-badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 30px; background: #fffdf7eb; color: #36332f; font-size: 10px; font-weight: 600; }
