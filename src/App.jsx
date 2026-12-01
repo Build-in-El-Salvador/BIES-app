@@ -712,6 +712,11 @@ const AppContent = () => {
                             <NostrSettings />
                         </ProtectedRoute>
                     } />
+                    <Route path="/settings/nostr/identity" element={
+                        <ProtectedRoute>
+                            <NostrSettings identity />
+                        </ProtectedRoute>
+                    } />
                     <Route path="/settings/nostr/key" element={
                         <ProtectedRoute>
                             <NostrKeys />

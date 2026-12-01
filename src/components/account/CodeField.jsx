@@ -21,27 +21,29 @@ export function useCountdown() {
  */
 const CodeField = ({ id, email, value, onChange, onResend, resendIn, busy }) => {
     const { t } = useTranslation();
+    // In the design kit's field style (design/areas/settings.css).
     return (
-        <div className="acct-code">
-            <p className="acct-muted">{t('account.code.sent', { email })}</p>
-            <label htmlFor={id} className="acct-label">{t('account.code.label')}</label>
-            <input
-                id={id}
-                className="acct-code-input"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]*"
-                maxLength={CODE_LENGTH}
-                placeholder="000000"
-                value={value}
-                onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
-                autoFocus
-            />
-            <button type="button" className="acct-link" onClick={onResend} disabled={busy || resendIn > 0}>
+        <div className="st-code">
+            <p className="st-step">{t('account.code.sent', { email })}</p>
+            <label htmlFor={id} className="lk-field">{t('account.code.label')}
+                <input
+                    id={id}
+                    className="st-code-input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]*"
+                    maxLength={CODE_LENGTH}
+                    placeholder="000000"
+                    value={value}
+                    onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
+                    autoFocus
+                />
+            </label>
+            <button type="button" className="lk-textlink" onClick={onResend} disabled={busy || resendIn > 0}>
                 {resendIn > 0 ? t('account.code.resendIn', { count: resendIn }) : t('account.code.resend')}
             </button>
-            <p className="acct-hint">{t('account.code.checkSpam')}</p>
+            <p className="st-muted">{t('account.code.checkSpam')}</p>
         </div>
     );
 };

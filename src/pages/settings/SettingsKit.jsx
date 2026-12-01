@@ -6,11 +6,12 @@ import '../../design/areas/settings.css';
 
 /**
  * The study's bare setting line (its `.setting`): the label, then a switch,
- * with no icon or description. The whole line toggles it.
+ * with no icon. The whole line toggles it. `note` is a line under the
+ * label, where the app has more to say than the study.
  */
-export function Toggle({ label, checked, onChange, disabled, testId }) {
+export function Toggle({ label, note, checked, onChange, disabled, testId }) {
     return <label className={'lk-setting st-toggle' + (disabled ? ' st-dim' : '')}>
-        <span>{label}</span>
+        <span>{label}{note && <small>{note}</small>}</span>
         <Switch checked={checked} onChange={onChange} disabled={disabled} data-testid={testId} />
     </label>;
 }
