@@ -926,7 +926,7 @@ button.lk-bubble { cursor: default; }
 }
 .lk-callstage p { margin: 0 !important; color: #fff; }
 .lk-callstage .call-time { font-variant-numeric: tabular-nums; }
-.lk-callstage small { display: block; color: #ffffffd9; font-size: 11px; }
+.lk-callstage small { display: block; color: #fff; font-size: 12px; font-weight: 500; }
 .lk-call-actions {
     display: flex;
     justify-content: center;
@@ -950,7 +950,7 @@ button.lk-bubble { cursor: default; }
 .lk-call-key svg { width: 18px; height: 18px; }
 .lk-call-key.lk-end { background: #bd433e; border-color: #bd433e; color: #fff; }
 .lk-call-key[aria-pressed='true'],
-.lk-call-key[aria-expanded='true'] { background: #fff; box-shadow: 0 0 0 2px #9dbbe0; }
+.lk-call-key[aria-expanded='true'] { background: #fff; }
 .lk-call-key:disabled { opacity: 0.45; cursor: default; }
 .lk-call-key:focus-visible,
 .lk-call-note:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

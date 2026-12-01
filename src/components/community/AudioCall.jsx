@@ -179,7 +179,8 @@ function CallLayer({ layer, titleId, onEscape, children }) {
     escape.current = onEscape;
     useEffect(() => {
         const trigger = document.activeElement;
-        layer.current?.querySelector('.lk-call-actions button, .lk-call-note, .lk-key')?.focus({ preventScroll: true });
+        const first = ['.lk-call-actions button:not([disabled])', '.lk-call-note', '.lk-key'].map((sel) => layer.current?.querySelector(sel)).find(Boolean);
+        first?.focus({ preventScroll: true });
         const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); escape.current(); } };
         document.addEventListener('keydown', onKey);
         return () => {
