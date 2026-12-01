@@ -169,7 +169,8 @@
                 "location": "Location",
                 "mapUrl": "Map link",
                 "website": "Website",
-                "instagram": "Instagram"
+                "instagram": "Instagram",
+                "social": "Other social profile"
             },
             "hints": {
                 "phone": "+503 …",
@@ -178,7 +179,8 @@
                 "location": "City, address, or pickup point",
                 "mapUrl": "Paste a map link",
                 "website": "your-site.com",
-                "instagram": "@username or profile link"
+                "instagram": "@username or profile link",
+                "social": "Paste a profile link"
             },
             "photos": "Photos",
             "photosHint": "Add images to the gallery.",
@@ -235,6 +237,26 @@
                 "partnership": "Partnership",
                 "program": "Program"
             }
+        },
+        "market": {
+            "add": "Sell an item",
+            "search": "Search marketplace",
+            "sold": "Sold",
+            "from": "Listings from",
+            "newest": "Newest",
+            "name": "Name (A–Z)",
+            "failed": "The marketplace didn't load",
+            "failedHint": "Check your connection and try again.",
+            "untitled": "Untitled listing",
+            "noSavedHint": "Tap Save on a listing to find it here.",
+            "none": "Nothing for sale yet",
+            "edit": "Edit listing",
+            "editTitle": "Edit market listing",
+            "title": "Listing title",
+            "price": "Price",
+            "priceHint": "(in sats or USD)",
+            "currency": "Currency",
+            "note": "Your listing also appears on Shopstr and other Nostr marketplaces."
         }
     },
     "lk": {

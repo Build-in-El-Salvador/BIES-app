@@ -19,7 +19,7 @@ export const FieldError = ({ id, children }) => children
 /**
  * The three optional groups of "Listing actions". `fields` says which this
  * kind keeps (by key: phone, whatsapp, email, location, mapUrl, website,
- * instagram); a group with none is left out. `open` is the set of open
+ * instagram, social); a group with none is left out. `open` is the set of open
  * groups (opened again when the server finds a problem in one).
  */
 export function ListingActionsFields({ fields, values, onChange, open, onToggle, errors = {} }) {
@@ -31,7 +31,7 @@ export function ListingActionsFields({ fields, values, onChange, open, onToggle,
             { key: 'email', type: 'email', inputMode: 'email', autoComplete: 'email' },
         ] },
         { key: 'location', icon: Navigation, items: [{ key: 'location' }, { key: 'mapUrl', type: 'url', inputMode: 'url' }] },
-        { key: 'links', icon: AtSign, items: [{ key: 'website', type: 'url', inputMode: 'url' }, { key: 'instagram' }] },
+        { key: 'links', icon: AtSign, items: [{ key: 'website', type: 'url', inputMode: 'url' }, { key: 'instagram' }, { key: 'social', type: 'url', inputMode: 'url' }] },
     ].map((g) => ({ ...g, items: g.items.filter((f) => fields.includes(f.key)) })).filter((g) => g.items.length);
     return <div className="lk-form-group">
         <h2>{t('lkd.form.actionsTitle')}</h2>

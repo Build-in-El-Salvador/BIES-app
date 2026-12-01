@@ -169,7 +169,8 @@
                 "location": "Ubicación",
                 "mapUrl": "Enlace del mapa",
                 "website": "Sitio web",
-                "instagram": "Instagram"
+                "instagram": "Instagram",
+                "social": "Otro perfil social"
             },
             "hints": {
                 "phone": "+503 …",
@@ -178,7 +179,8 @@
                 "location": "Ciudad, dirección o punto de recogida",
                 "mapUrl": "Pega un enlace del mapa",
                 "website": "tu-sitio.com",
-                "instagram": "@usuario o enlace del perfil"
+                "instagram": "@usuario o enlace del perfil",
+                "social": "Pega el enlace de un perfil"
             },
             "photos": "Fotos",
             "photosHint": "Añade imágenes a la galería.",
@@ -235,6 +237,26 @@
                 "partnership": "Alianza",
                 "program": "Programa"
             }
+        },
+        "market": {
+            "add": "Vender un artículo",
+            "search": "Buscar en el mercado",
+            "sold": "Vendido",
+            "from": "Listados de",
+            "newest": "Más recientes",
+            "name": "Nombre (A–Z)",
+            "failed": "No se pudo cargar el mercado",
+            "failedHint": "Revisa tu conexión e inténtalo de nuevo.",
+            "untitled": "Listado sin título",
+            "noSavedHint": "Toca Guardar en un listado para encontrarlo aquí.",
+            "none": "Todavía no hay nada a la venta",
+            "edit": "Editar listado",
+            "editTitle": "Editar listado del mercado",
+            "title": "Título del listado",
+            "price": "Precio",
+            "priceHint": "(en sats o USD)",
+            "currency": "Moneda",
+            "note": "Tu listado también aparece en Shopstr y otros mercados de Nostr."
         }
     },
     "lk": {

@@ -17,13 +17,14 @@ export const isSensitiveListing = (listing) =>
 export const marketCategoryLabel = (t, slug) =>
     t(`marketplace.categories.${slug}`, String(slug).replace(/-/g, ' ').replace(/(^|\s)\S/g, (m) => m.toUpperCase()));
 
-/** "21,000 sats" / "150 USD" price label shared by the marketplace pages. */
+/** "21,000 sats" / "$150" (another currency: "150 EUR") price label shared by the marketplace pages. */
 export const formatListingPrice = (price) => {
     if (!price || price.amount == null || price.amount === '') return '';
     const amt = Number(price.amount);
     const formatted = Number.isFinite(amt) ? amt.toLocaleString('en-US') : String(price.amount);
     const cur = String(price.currency || '').toUpperCase();
     if (!cur) return formatted;
+    if (cur === 'USD') return '$' + formatted;
     return cur === 'SATS' ? `${formatted} sats` : `${formatted} ${cur}`;
 };
 

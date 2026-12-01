@@ -34,6 +34,15 @@ router.get('/bookmark',authenticate,route(async(req,res)=>{
     const saved=await prisma.discoveryMark.findFirst({where:{userId:req.user!.id,kind:'marketplace',target:key.data,field:'saved'},select:{target:true}});
     res.json({saved:!!saved});
 }));
+// The member's saved listings (their addresses), for the marketplace's Saved tab.
+router.get('/bookmarks', authenticate, route(async (req, res) => {
+    const marks = await prisma.discoveryMark.findMany({
+        where: { userId: req.user!.id, kind: 'marketplace', field: 'saved' },
+        take: 500, select: { target: true },
+    });
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ saved: marks.map((m) => m.target) });
+}));
 router.put('/bookmark',authenticate,validate(z.object({naddr:address,saved:z.boolean()})),route(async(req,res)=>{
     const key={userId:req.user!.id,kind:'marketplace',target:req.body.naddr,field:'saved'};
     if(req.body.saved) await prisma.discoveryMark.upsert({where:{userId_kind_target_field:key},create:key,update:{}});

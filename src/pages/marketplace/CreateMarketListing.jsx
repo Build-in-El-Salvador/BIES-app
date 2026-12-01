@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { MEMBER_TEST } from '../../config/featureFlags';
+import MarketEditor from './MarketEditor';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Loader2, AlertCircle, Camera, X, Store, Globe } from 'lucide-react';
@@ -553,4 +555,7 @@ const CreateMarketListing = ({ editMode = false }) => {
     );
 };
 
-export default CreateMarketListing;
+/** The member app has the design study's listing form (Mike's choice); the original web app keeps this one. */
+export default function CreateMarketListingPage(props) {
+    return MEMBER_TEST ? <MarketEditor {...props} /> : <CreateMarketListing {...props} />;
+}

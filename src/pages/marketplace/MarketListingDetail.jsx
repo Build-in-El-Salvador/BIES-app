@@ -1,12 +1,11 @@
 import { publicUrl } from '../../utils/publicUrl';
 import { useModerationDialogs } from '../../components/moderation/useModerationDialogs';
-import ModerationSheet from '../../components/moderation/ModerationSheet';
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    Globe, Bookmark, Share, MoreHorizontal, Flag, Phone, MapPin, Loader2, Package, ExternalLink, MessageCircle,
-    Edit3, Trash2, Tag, CheckCircle, RefreshCw, EyeOff, Ban, ShieldOff, User,
+    Globe, Bookmark, BookmarkCheck, Share, Flag, Phone, MapPin, Package, ExternalLink, MessageCircle, Mail, AtSign,
+    Navigation, Pencil, Trash2, CheckCircle, RefreshCw, EyeOff, Ban, ShieldOff, SearchX, Zap,
 } from 'lucide-react';
 import { nostrService } from '../../services/nostrService';
 import { marketplaceApi } from '../../services/api';
@@ -19,8 +18,12 @@ import {
     formatListingPrice,
     isSensitiveListing,
 } from '../../components/marketplace/MarketListingCard';
-import BackButton from '../../components/BackButton';
-import InitialAvatar from '../../components/InitialAvatar';
+import { openExternal } from '../../utils/openExternal';
+import { useLightbox } from '../../context/LightboxContext';
+import { Btn, Empty, GroupBox, Row, SectionHead, STROKE } from '../../design/kit';
+import { BottomSheet } from '../../design/sheets';
+import { usePageActions } from '../../design/chrome';
+import { CreditPill, ListingHero, ListingIcons, PhotoMosaic, PlaceHeader } from '../directory/listingParts';
 
 /**
  * Marketplace listing detail page, modeled on directory/ListingDetail.jsx:
@@ -33,7 +36,9 @@ const MarketListingDetail = () => {
     const { t } = useTranslation();
     const { user, isStaff } = useAuth();
 
-    const [menuOpen, setMenuOpen] = useState(false);
+    const lightbox = useLightbox();
+    const [zapOpen, setZapOpen] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
     const { openReport, dialogs } = useModerationDialogs();
     const [contactsOpen,setContactsOpen]=useState(false);
     const [saved,setSaved]=useState(false);
@@ -89,33 +94,17 @@ const MarketListingDetail = () => {
         return () => { cancelled = true; };
     }, [naddr]);
 
-    if (loading) {
-        return (
-            <div className="market-detail-page">
-                <div className="container" style={{ textAlign: 'center', padding: '4rem 0' }}>
-                    <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', margin: '0 auto', color: 'var(--color-gray-500)' }} />
-                </div>
-            </div>
-        );
-    }
+    // The app bar's "…" (the study's Listing actions), set once it's here.
+    const more = useRef(null);
+    usePageActions(listing && !loading ? { title: t('lkd.detail.actions'), context: true, ...(more.current || {}) } : null);
+
+    if (loading) return <div className="lk-page lkd-detail"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;
 
     if (error || !listing) {
         return (
-            <div className="market-detail-page">
-                <div className="container">
-                    <div style={{ textAlign: 'center', padding: '4rem 0' }}>
-                        <h2>{t('marketplace.loadError')}</h2>
-                        <Link
-                            to="/market"
-                            style={{
-                                marginTop: '1.5rem', display: 'inline-flex', alignItems: 'center', gap: 8,
-                                textDecoration: 'none', fontWeight: 500, color: 'var(--color-primary)',
-                            }}
-                        >
-                            {t('marketplace.title')}
-                        </Link>
-                    </div>
-                </div>
+            <div className="lk-page lkd-detail">
+                <Empty icon={SearchX} title={t('marketplace.loadError')} />
+                <Btn block to="/market">{t('marketplace.title')}</Btn>
             </div>
         );
     }
@@ -162,8 +151,7 @@ const MarketListingDetail = () => {
     };
 
     const handleDelete = async () => {
-        if (!window.confirm(t('marketplace.deleteConfirm'))) return;
-        setBusy(true);
+            setBusy(true);
         setActionError('');
         try {
             if (nostrSigner.signsOnDevice) {
@@ -190,513 +178,91 @@ const MarketListingDetail = () => {
         }
     };
 
+    const contact = listing.contact || {};
+    const contactRows = [
+        contact.phone && { key: 'phone', icon: Phone, tone: 'fig', title: t('lkd.detail.call'), meta: contact.phone, href: 'tel:' + contact.phone.replace(/[^+0-9]/g, '') },
+        contact.whatsapp && { key: 'whatsapp', icon: MessageCircle, tone: 'leaf', title: 'WhatsApp', meta: contact.whatsapp, onClick: () => openExternal('https://wa.me/' + contact.whatsapp.replace(/\D/g, '')) },
+        contact.email && { key: 'email', icon: Mail, tone: 'sky', title: t('luma.email'), meta: contact.email, href: 'mailto:' + encodeURIComponent(contact.email) },
+        !isSeller && { key: 'message', icon: MessageCircle, tone: 'sky', title: t('marketplace.messageSeller'), onClick: () => navigate('/messages', { state: { pubkey: listing.pubkey } }) },
+    ].filter(Boolean);
+    const website = /^https?:\/\//i.test(contact.website || '') ? contact.website : '';
+    const social = /^https?:\/\//i.test(contact.social || '') ? contact.social : '';
+    const toggleSave = async () => {
+        setPendingSave(true);
+        try { await marketplaceApi.bookmark(naddr, !saved); setSaved(!saved); } catch (e) { setActionError(e.message); } finally { setPendingSave(false); }
+    };
+    const share = async () => {
+        const url = publicUrl('/market/' + encodeURIComponent(naddr));
+        try { if (navigator.share) await navigator.share({ title: listing.title, url }); else await navigator.clipboard.writeText(url); } catch (e) { if (e.name !== 'AbortError') setActionError(e.message); }
+    };
+    const icons = [
+        contactRows.length > 0 && { key: 'contact', label: t('luma.contact'), icon: Phone, tint: 'contact', onClick: () => setContactsOpen(true) },
+        listing.location && { key: 'location', label: t('lkd.detail.location'), icon: Navigation, tint: 'location', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(listing.location) },
+        website && { key: 'website', label: t('directory.actions.website'), icon: Globe, tint: 'website', onClick: () => openExternal(website) },
+        social && { key: 'socials', label: t('lkd.detail.socials'), icon: AtSign, tint: 'socials', onClick: () => openExternal(social) },
+        user && { key: 'save', label: saved ? t('directory.actions.saved') : t('directory.actions.save'), icon: saved ? BookmarkCheck : Bookmark, pressed: saved, onClick: pendingSave ? undefined : toggleSave },
+        { key: 'share', label: t('directory.actions.share'), icon: Share, onClick: share },
+    ].filter(Boolean);
+    const category = (listing.categories || [])[0];
+    const lede = [priceLabel, category && marketCategoryLabel(t, category), listing.quantity].filter(Boolean).join(' · ');
+    const gallery = images.slice(1);
+    more.current = {
+        tiles: [
+            user && { id: 'save', label: saved ? t('directory.actions.saved') : t('directory.actions.save'), icon: saved ? BookmarkCheck : Bookmark, onClick: toggleSave },
+            { id: 'share', label: t('directory.actions.share'), icon: Share, onClick: share },
+        ].filter(Boolean),
+        commands: [
+            isSeller && { id: 'edit', label: t('lkd.market.edit'), icon: Pencil, to: `/market/${listing.naddr}/edit` },
+            isSeller && { id: 'sold', label: isSold ? t('marketplace.reactivate') : t('marketplace.markSold'), icon: isSold ? RefreshCw : CheckCircle, onClick: handleToggleSold },
+            isSeller && { id: 'delete', label: t('marketplace.delete'), icon: Trash2, onClick: () => setConfirmDelete(true) },
+            { id: 'shopstr', label: t('marketplace.viewOnShopstr'), icon: ExternalLink, onClick: () => openExternal(shopstrUrl(listing.naddr)) },
+            !isSeller && { id: 'zap', label: t('marketplace.zapSeller'), icon: Zap, onClick: () => setZapOpen(true) },
+            isStaff && !isSeller && { id: 'hide', label: t('marketplace.adminHide'), icon: ShieldOff, onClick: () => handleAdminBlock('address', `30402:${listing.pubkey}:${listing.dTag}`) },
+            isStaff && !isSeller && { id: 'blockSeller', label: t('marketplace.adminBlockSeller'), icon: Ban, onClick: () => handleAdminBlock('pubkey', listing.pubkey) },
+            !isSeller && listing.event && { id: 'report', label: t('moderation.menu.reportListing'), icon: Flag, report: true,
+                onClick: () => openReport({ type: 'marketplace', id: listing.id, event: listing.event }, { name: listing.title }) },
+        ].filter(Boolean),
+    };
+    const sellerName = listing.sellerName || `${(listing.pubkey || '').slice(0, 12)}…`;
+
     return (
-        <div className="market-detail-page">
-            {/* Hero image — full-bleed on mobile, rounded column on desktop */}
-            <div className="mk-hero-wrap">
-                <div className="mk-hero">
-                    {images[activeImage] ? (
-                        <img
-                            src={images[activeImage]}
-                            alt={listing.title || ''}
-                            loading="lazy"
-                            className="mk-hero-img"
-                            style={blurImages ? { filter: 'blur(24px)' } : undefined}
-                        />
-                    ) : (
-                        <div className="mk-hero-fallback">
-                            <Package size={56} />
-                        </div>
-                    )}
-                    {blurImages && images.length > 0 && (
-                        <div className="mk-cw-overlay">
-                            <EyeOff size={28} />
-                            <span>{t('marketplace.contentWarning')}</span>
-                            <button type="button" className="mk-cw-reveal" onClick={() => setRevealed(true)}>
-                                {t('marketplace.revealImage')}
-                            </button>
-                        </div>
-                    )}
-                    {isSold && <span className="mk-detail-sold">{t('marketplace.sold')}</span>}
-                    <BackButton fallback="/market" overlay label={t('marketplace.title')} />
-                </div>
-                {images.length > 1 && (
-                    <div className="mk-thumbs">
-                        {images.map((img, i) => (
-                            <button
-                                key={`${img}-${i}`}
-                                type="button"
-                                className={`mk-thumb ${i === activeImage ? 'active' : ''}`}
-                                onClick={() => setActiveImage(i)}
-                            >
-                                <img
-                                    src={img}
-                                    alt=""
-                                    loading="lazy"
-                                    style={blurImages ? { filter: 'blur(8px)' } : undefined}
-                                />
-                            </button>
-                        ))}
-                    </div>
-                )}
+        <div className="lk-page lkd-detail">
+            {dialogs}
+            <div className={'lkd-market-hero' + (blurImages ? ' lkd-blur' : '')}>
+                <ListingHero photo={images[0]} alt={listing.title || ''} icon={Package} />
+                {blurImages && images.length > 0 && <button type="button" className="lkd-reveal" onClick={() => setRevealed(true)}>
+                    <EyeOff strokeWidth={STROKE} aria-hidden="true" />{t('marketplace.contentWarning')} · {t('marketplace.revealImage')}</button>}
             </div>
+            <PlaceHeader credit={<CreditPill role={t('lkd.detail.seller')} person={{ profile: { name: sellerName, avatar: listing.sellerAvatar } }} to={'/builder/' + listing.pubkey} />}
+                title={listing.title} lede={lede} place={listing.location} placeIcon={MapPin}>
+                {isSold && <p className="lkd-status lkd-closed"><CheckCircle strokeWidth={STROKE} aria-hidden="true" />{t('marketplace.sold')}</p>}
+            </PlaceHeader>
+            {actionError && <p className="lkd-form-error" role="alert">{actionError}</p>}
+            {busy && <p className="lk-status" role="status">{t('lkd.form.saving')}</p>}
+            <ListingIcons items={icons} label={t('lkd.detail.actions')} />
 
-            <div className="container">
-                <div className="mk-detail-content">
-                    <div className="mk-head-row">
-                        <h1 className="mk-detail-title">{listing.title}</h1>
-                        <button type="button" className="luma-more" aria-label={t('moderation.menu.more')} onClick={() => setMenuOpen(true)}><MoreHorizontal size={21}/></button>
-                        {priceLabel && <span className="mk-detail-price">{priceLabel}</span>}
-                    </div>
+            {listing.content && <>
+                <SectionHead title={t('directory.about')} />
+                {/* Plain text only, never rendered as HTML */}
+                <p className="lkd-about">{listing.content}</p>
+            </>}
+            {gallery.length > 0 && !blurImages && <section>
+                <SectionHead title={t('lkd.form.photos')} />
+                <PhotoMosaic photos={gallery} label={listing.title} onOpen={(i) => lightbox.open(gallery[i], gallery)} />
+            </section>}
 
-                    {/* Seller */}
-                    <div className="mk-seller-row">
-                        <Link className="mk-seller-avatar" to={'/builder/'+listing.pubkey} aria-label={listing.sellerName || listing.pubkey}>
-                            {listing.sellerAvatar ? (
-                                <img src={listing.sellerAvatar} alt="" loading="lazy" />
-                            ) : (
-                                <InitialAvatar name={listing.sellerName} />
-                            )}
-                        </Link>
-                        <span className="mk-seller-name">
-                            {listing.sellerName || `${(listing.pubkey || '').slice(0, 12)}…`}
-                        </span>
-                        {publishedDate && <span className="mk-published">{publishedDate}</span>}
-                    </div>
-
-                    {listing.location && (
-                        <div className="mk-detail-meta">
-                            <MapPin size={16} />
-                            <span>{listing.location}</span>
-                        </div>
-                    )}
-
-                    {actionError && <p className="mk-action-error">{actionError}</p>}
-
-                    <div className="luma-listing-actions">
-                        {Object.keys(listing.contact || {}).some(k=>['phone','whatsapp','email'].includes(k) && listing.contact[k]) && <button onClick={()=>setContactsOpen(true)}><Phone/><small>{t('luma.contact')}</small></button>}
-                        {listing.location && <a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(listing.location)} target="_blank" rel="noopener noreferrer"><MapPin/><small>{t('directory.actions.directions')}</small></a>}
-                        {['website','social'].filter(k=>/^https?:\/\//i.test(listing.contact?.[k])).map(k=><a key={k} href={listing.contact[k]} target="_blank" rel="noopener noreferrer"><Globe/><small>{t('luma.'+k)}</small></a>)}
-                        {user && <button disabled={pendingSave} aria-pressed={saved} onClick={async()=>{setPendingSave(true);try{await marketplaceApi.bookmark(naddr,!saved);setSaved(!saved);}catch(e){setActionError(e.message);}finally{setPendingSave(false);}}}><Bookmark fill={saved?'currentColor':'none'}/><small>{t('luma.save')}</small></button>}
-                        <button onClick={async()=>{const url=publicUrl('/market/'+encodeURIComponent(naddr));try{if(navigator.share)await navigator.share({title:listing.title,url});else await navigator.clipboard.writeText(url);}catch(e){if(e.name!=='AbortError')setActionError(e.message);}}}><Share/><small>{t('directory.actions.share')}</small></button>
-                    </div>
-                    {contactsOpen && <ModerationSheet title={t('luma.contact')} onClose={()=>setContactsOpen(false)}>
-                        {listing.contact.phone && <a className="community-menu-item" href={'tel:'+listing.contact.phone.replace(/[^+0-9]/g,'')}>{t('luma.phone')}</a>}
-                        {listing.contact.whatsapp && <a className="community-menu-item" href={'https://wa.me/'+listing.contact.whatsapp.replace(/\D/g,'')} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-                        {listing.contact.email && <a className="community-menu-item" href={'mailto:'+encodeURIComponent(listing.contact.email)}>{t('luma.email')}</a>}
-                    </ModerationSheet>}
-                    {/* Actions */}
-                    <div className="mk-actions">
-                        <a
-                            className="mk-action-btn"
-                            href={shopstrUrl(listing.naddr)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            <ExternalLink size={15} /> {t('marketplace.viewOnShopstr')}
-                        </a>
-                        {!isSeller && (
-                            <>
-                                <button
-                                    type="button"
-                                    className="mk-action-btn"
-                                    onClick={() => navigate('/messages', { state: { pubkey: listing.pubkey } })}
-                                >
-                                    <MessageCircle size={15} /> {t('marketplace.messageSeller')}
-                                </button>
-                                <ZapButton
-                                    recipients={[{
-                                        pubkey: listing.pubkey,
-                                        name: listing.sellerName || 'Seller',
-                                        avatar: listing.sellerAvatar || '',
-                                    }]}
-                                    eventId={listing.id}
-                                    label={t('marketplace.zapSeller')}
-                                />
-                            </>
-                        )}
-                    </div>
-                    {menuOpen && <ModerationSheet className="luma-top-sheet" title={t('moderation.menu.more')} onClose={() => setMenuOpen(false)}>
-                        <a className="community-menu-item" href={shopstrUrl(listing.naddr)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />{t('luma.sharedPreview')}</a>
-                        {!isSeller && listing.event && <button className="community-menu-item" onClick={() => {
-                            setMenuOpen(false);
-                            openReport({type:'marketplace',id:listing.id,event:listing.event},{name:listing.title});
-                        }}><Flag size={16}/>{t('moderation.menu.reportListing')}</button>}
-                        {isSeller && (
-                            <>
-                                <Link
-                                    to={`/market/${listing.naddr}/edit`}
-                                    className="community-menu-item"
-                                    style={{ textDecoration: 'none' }}
-                                >
-                                    <Edit3 size={15} /> {t('marketplace.edit')}
-                                </Link>
-                                <button
-                                    type="button"
-                                    className="community-menu-item"
-                                    onClick={handleToggleSold}
-                                    disabled={busy}
-                                >
-                                    {isSold ? <RefreshCw size={15} /> : <CheckCircle size={15} />}
-                                    {isSold ? t('marketplace.reactivate') : t('marketplace.markSold')}
-                                </button>
-                                <button
-                                    type="button"
-                                    className="community-menu-item danger"
-                                    onClick={handleDelete}
-                                    disabled={busy}
-                                >
-                                    <Trash2 size={15} /> {t('marketplace.delete')}
-                                </button>
-                            </>
-                        )}
-                    {/* Staff moderation */}
-                    {isStaff && !isSeller && (
-                        <div className="mk-admin-row">
-                            <button
-                                type="button"
-                                className="mk-admin-btn"
-                                disabled={busy}
-                                onClick={() => handleAdminBlock('address', `30402:${listing.pubkey}:${listing.dTag}`)}
-                            >
-                                <ShieldOff size={14} /> {t('marketplace.adminHide')}
-                            </button>
-                            <button
-                                type="button"
-                                className="mk-admin-btn"
-                                disabled={busy}
-                                onClick={() => handleAdminBlock('pubkey', listing.pubkey)}
-                            >
-                                <Ban size={14} /> {t('marketplace.adminBlockSeller')}
-                            </button>
-                        </div>
-                    )}
-
-                    </ModerationSheet>}
-                    {dialogs}
-                    {/* Description — plain text only, never rendered as HTML */}
-                    {listing.content && (
-                        <section className="mk-detail-section">
-                            <p className="mk-description">{listing.content}</p>
-                        </section>
-                    )}
-
-                    {/* Categories */}
-                    {(listing.categories || []).length > 0 && (
-                        <section className="mk-detail-section">
-                            <div className="mk-category-chips">
-                                {listing.categories.map((slug) => (
-                                    <span key={slug} className="mk-category-chip">
-                                        <Tag size={14} />
-                                        {marketCategoryLabel(t, slug)}
-                                    </span>
-                                ))}
-                            </div>
-                        </section>
-                    )}
-                </div>
-            </div>
-
-            <style jsx>{`
-                .market-detail-page {
-                    padding-bottom: 4rem;
-                }
-
-                .mk-hero-wrap {
-                    max-width: 760px;
-                    margin: 0 auto;
-                }
-                .mk-hero {
-                    position: relative;
-                    width: 100%;
-                    aspect-ratio: 16 / 9;
-                    overflow: hidden;
-                    background: var(--color-blue-tint);
-                }
-                .mk-hero-img {
-                    width: 100%;
-                    height: 100%;
-                    object-fit: cover;
-                    display: block;
-                }
-                .mk-hero-fallback {
-                    width: 100%;
-                    height: 100%;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    color: var(--color-primary);
-                    opacity: 0.55;
-                    background: linear-gradient(135deg, var(--color-blue-tint), var(--color-green-tint));
-                }
-
-                .mk-cw-overlay {
-                    position: absolute;
-                    inset: 0;
-                    z-index: 4;
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 0.6rem;
-                    background: rgba(0, 0, 0, 0.35);
-                    color: white;
-                    font-size: 0.9rem;
-                    font-weight: 600;
-                    text-align: center;
-                    padding: 1rem;
-                }
-                .mk-cw-reveal {
-                    border: none;
-                    background: var(--color-surface);
-                    color: var(--color-gray-900);
-                    font-size: 0.82rem;
-                    font-weight: 600;
-                    padding: 0.45rem 1.1rem;
-                    border-radius: var(--radius-full);
-                    cursor: pointer;
-                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-                }
-
-                .mk-detail-sold {
-                    position: absolute;
-                    top: 16px;
-                    right: 16px;
-                    z-index: 5;
-                    background: rgba(0, 0, 0, 0.65);
-                    color: white;
-                    font-size: 0.78rem;
-                    font-weight: 700;
-                    text-transform: uppercase;
-                    letter-spacing: 0.03em;
-                    padding: 4px 12px;
-                    border-radius: var(--radius-full);
-                }
-
-                .mk-thumbs {
-                    display: flex;
-                    gap: 0.5rem;
-                    padding: 0.6rem 1rem 0;
-                    overflow-x: auto;
-                }
-                .mk-thumb {
-                    width: 64px;
-                    height: 48px;
-                    padding: 0;
-                    border-radius: var(--radius-md);
-                    border: 2px solid transparent;
-                    overflow: hidden;
-                    background: var(--color-blue-tint);
-                    cursor: pointer;
-                    flex-shrink: 0;
-                }
-                .mk-thumb.active {
-                    border-color: var(--color-primary);
-                }
-                .mk-thumb img {
-                    width: 100%;
-                    height: 100%;
-                    object-fit: cover;
-                    display: block;
-                }
-
-                .mk-detail-content {
-                    max-width: 760px;
-                    margin: 0 auto;
-                    padding-top: 1rem;
-                }
-
-                .mk-head-row {
-                    display: flex;
-                    align-items: flex-start;
-                    justify-content: space-between;
-                    gap: 0.75rem;
-                    margin-bottom: 0.75rem;
-                }
-                .mk-detail-title {
-                    font-size: 1.6rem;
-                    font-weight: 800;
-                    margin: 0;
-                    line-height: 1.25;
-                    min-width: 0;
-                    overflow-wrap: break-word;
-                }
-                .mk-detail-price {
-                    flex-shrink: 0;
-                    background: var(--color-blue-tint);
-                    color: var(--color-primary);
-                    font-size: 1rem;
-                    font-weight: 800;
-                    padding: 0.35rem 0.9rem;
-                    border-radius: var(--radius-full);
-                    white-space: nowrap;
-                }
-
-                .mk-seller-row {
-                    display: flex;
-                    align-items: center;
-                    gap: 0.6rem;
-                    margin-bottom: 0.6rem;
-                    min-width: 0;
-                }
-                .mk-seller-avatar {
-                    width: 34px;
-                    height: 34px;
-                    border-radius: 50%;
-                    overflow: hidden;
-                    flex-shrink: 0;
-                    background: var(--color-blue-tint);
-                    color: var(--color-primary);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
-                .mk-seller-avatar img {
-                    width: 100%;
-                    height: 100%;
-                    object-fit: cover;
-                    display: block;
-                }
-                .mk-seller-name {
-                    font-size: 0.92rem;
-                    font-weight: 600;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-                .mk-published {
-                    font-size: 0.8rem;
-                    color: var(--color-gray-500);
-                    flex-shrink: 0;
-                }
-
-                .mk-detail-meta {
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    color: var(--color-gray-600);
-                    font-size: 0.92rem;
-                    margin-bottom: 0.75rem;
-                    min-width: 0;
-                }
-                .mk-detail-meta span {
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                .mk-action-error {
-                    margin: 0 0 0.75rem;
-                    font-size: 0.85rem;
-                    color: var(--color-error, #b91c1c);
-                }
-
-                .mk-actions {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: center;
-                    gap: 0.5rem;
-                    margin: 0.75rem 0 0.5rem;
-                }
-                .mk-action-btn {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 0.45rem 0.95rem;
-                    border-radius: var(--radius-full);
-                    border: 1px solid var(--color-gray-300);
-                    background: var(--color-surface);
-                    color: var(--color-gray-700);
-                    font-size: 0.85rem;
-                    font-weight: 600;
-                    cursor: pointer;
-                    text-decoration: none;
-                    white-space: nowrap;
-                    transition: border-color 0.15s, color 0.15s, background 0.15s;
-                }
-                .mk-action-btn:hover:not(:disabled) {
-                    border-color: var(--color-primary);
-                    color: var(--color-primary);
-                }
-                .mk-action-btn.danger {
-                    color: var(--color-error, #b91c1c);
-                }
-                .mk-action-btn.danger:hover:not(:disabled) {
-                    border-color: var(--color-error, #b91c1c);
-                    color: var(--color-error, #b91c1c);
-                    background: var(--color-red-tint);
-                }
-                .mk-action-btn:disabled {
-                    opacity: 0.6;
-                    cursor: default;
-                }
-
-                .mk-admin-row {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 0.5rem;
-                    margin-bottom: 0.5rem;
-                }
-                .mk-admin-btn {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 5px;
-                    padding: 0.35rem 0.8rem;
-                    border-radius: var(--radius-full);
-                    border: 1px dashed var(--color-gray-300);
-                    background: none;
-                    color: var(--color-gray-500);
-                    font-size: 0.78rem;
-                    font-weight: 600;
-                    cursor: pointer;
-                }
-                .mk-admin-btn:hover:not(:disabled) {
-                    border-color: var(--color-error, #b91c1c);
-                    color: var(--color-error, #b91c1c);
-                }
-                .mk-admin-btn:disabled {
-                    opacity: 0.6;
-                    cursor: default;
-                }
-
-                .mk-detail-section {
-                    margin-top: 1.5rem;
-                }
-
-                .mk-description {
-                    margin: 0;
-                    font-size: 0.95rem;
-                    line-height: 1.7;
-                    color: var(--color-gray-700);
-                    white-space: pre-wrap;
-                    overflow-wrap: break-word;
-                }
-
-                .mk-category-chips {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 0.6rem;
-                }
-                .mk-category-chip {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 6px;
-                    padding: 0.4rem 0.9rem;
-                    border-radius: var(--radius-full);
-                    background: var(--color-blue-tint);
-                    color: var(--color-primary);
-                    font-size: 0.83rem;
-                    font-weight: 600;
-                }
-
-                @media (min-width: 769px) {
-                    .mk-hero-wrap {
-                        padding-top: 1.5rem;
-                    }
-                    .mk-hero {
-                        border-radius: var(--radius-lg);
-                    }
-                }
-            `}</style>
+            {contactsOpen && <BottomSheet title={t('luma.contact')} onClose={() => setContactsOpen(false)}>
+                <GroupBox>{contactRows.map(({ key, ...row }) => <Row key={key} {...row} />)}</GroupBox>
+            </BottomSheet>}
+            {zapOpen && <BottomSheet title={t('marketplace.zapSeller')} onClose={() => setZapOpen(false)}>
+                <ZapButton recipients={[{ pubkey: listing.pubkey, name: listing.sellerName || 'Seller', avatar: listing.sellerAvatar || '' }]}
+                    eventId={listing.id} label={t('marketplace.zapSeller')} />
+            </BottomSheet>}
+            {confirmDelete && <BottomSheet title={t('marketplace.delete')} onClose={() => setConfirmDelete(false)}>
+                <p className="lkd-sheet-text">{t('marketplace.deleteConfirm')}</p>
+                <Btn variant="danger" block icon={Trash2} onClick={() => { setConfirmDelete(false); handleDelete(); }} disabled={busy}>{t('marketplace.delete')}</Btn>
+                <Btn variant="secondary" block onClick={() => setConfirmDelete(false)}>{t('common.cancel', 'Cancel')}</Btn>
+            </BottomSheet>}
         </div>
     );
 };

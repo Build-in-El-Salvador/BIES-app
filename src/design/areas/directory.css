@@ -552,3 +552,28 @@ div.lkd-hero { cursor: default; }
 .lkd-status.lkd-soon { color: #7e5928; }
 .lkd-status.lkd-closed { color: #8b3929; }
 .lkd-quote { margin: 10px 0 !important; padding-left: 10px; border-left: 3px solid var(--lk-rule); color: var(--lk-muted); font-style: italic; }
+.lkd-blur img { filter: blur(14px); }
+.lkd-market-hero { position: relative; }
+.lkd-market-hero.lkd-blur .lkd-hero img { filter: blur(24px); }
+.lkd-reveal {
+    position: absolute;
+    inset: auto 10px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    border: 0;
+    border-radius: 12px;
+    background: #15120fb8;
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lkd-reveal svg { width: 15px; height: 15px; }
+.lkd-price-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 0.6fr); gap: 10px; }
+.lkd-price-row .lk-field { margin-bottom: 12px; }
+.lkd-note { display: flex; gap: 6px; align-items: flex-start; margin: 12px 0 0 !important; }
+.lkd-note svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
