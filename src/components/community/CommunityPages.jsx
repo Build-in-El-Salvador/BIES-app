@@ -123,7 +123,8 @@ export function PersonRows({ people, meta }) {
 export function ChannelMembers({ room, people, ownPubkey, onBack }) {
     const { t } = useTranslation();
     const [query, setQuery] = useState('');
-    const members = people.filter((p) => !p.bot && (!room.staffOnly || p.staff))
+    // Members who hid themselves from Members aren't listed (their posts still show who wrote them).
+    const members = people.filter((p) => !p.bot && !p.unlisted && (!room.staffOnly || p.staff))
         .filter((p) => matchesAll(query, p.name, p.role, p.place))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((p) => ({ ...p, to: p.id === ownPubkey ? '/profile' : p.userId ? '/builder/' + p.userId : null }));

@@ -59,14 +59,16 @@ const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false
     const people = await prisma.user.findMany({
         where: { isBanned: false, deletedAt: null, ...(direct ? directVisibility(me.id) : { id: { notIn: hidden } }) },
         select: {
-            id: true, email: true, nostrPubkey: true, isAdmin: true, role: true, profile: { select: { name: true, avatar: true, title: true, location: true, privacy: true } },
+            id: true, email: true, nostrPubkey: true, isAdmin: true, role: true, profile: { select: { name: true, avatar: true, title: true, location: true, privacy: true, isPublic: true } },
             ...(direct && {
                 followers: { where: { followerId: me.id }, select: { followerId: true } },
                 following: { where: { followingId: me.id }, select: { followingId: true } },
             }),
         },
     });
-    const list: { id: string; name: string; avatar: string; staff: boolean; userId?: string; bot?: boolean }[] = await Promise.all(people.filter(person => hasMembership(person)).map(async person => {
+    // Who is staff is for staff to know (profilePrivacy.ts): to other members they're members.
+    const staffViewer = permissions(me).moderate;
+    const list: { id: string; name: string; avatar: string; staff: boolean; userId?: string; bot?: boolean; unlisted?: boolean }[] = await Promise.all(people.filter(person => hasMembership(person)).map(async person => {
         // What they do and where, as on their profile, for member and contact rows.
         // The place follows their Settings → Privacy choice for location.
         const role = person.profile?.title.trim();
@@ -74,8 +76,10 @@ const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false
         return {
             id: person.nostrPubkey,
             ...await memberContactProfile(person, loadProfiles, person.id === me.id ? 'You' : 'BIES member'),
-            staff: permissions(person).moderate,
+            staff: staffViewer && permissions(person).moderate,
             userId: person.id,
+            // Hidden from Members: their posts still carry their name, but member lists leave them out.
+            ...(person.id !== me.id && person.profile?.isPublic === false && { unlisted: true }),
             ...(role && { role }),
             ...(place && { place }),
             ...(direct && {

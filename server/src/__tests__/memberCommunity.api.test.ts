@@ -603,10 +603,18 @@ describe('isolated community', () => {
             await prisma.profile.update({where:{userId:carol.id},data:{privacy:JSON.stringify({location:'ONLY_ME'})}});
             expect((await call('/community/rooms',alice)).data.people).toContainEqual({id:carol.nostrPubkey,userId:carol.id,name:'Carol on BIES',avatar:'',staff:false,role:'Coffee grower'});
             expect((await call('/community/rooms',carol)).data.people).toContainEqual(expect.objectContaining({id:carol.nostrPubkey,place:'Santa Ana'}));
+            // Who is staff shows only to staff; someone hidden from Members is marked unlisted to others.
+            await prisma.user.update({where:{id:carol.id},data:{role:'MOD'}});
+            await prisma.profile.update({where:{userId:carol.id},data:{isPublic:false}});
+            expect((await call('/community/rooms',alice)).data.people).toContainEqual(expect.objectContaining({id:carol.nostrPubkey,staff:false,unlisted:true}));
+            const own=(await call('/community/rooms',carol)).data.people.find((p:{id:string})=>p.id===carol.nostrPubkey);
+            expect(own).toMatchObject({staff:true});
+            expect(own).not.toHaveProperty('unlisted');
             expect((await call('/community/profile',carol)).data.profile).toBeNull();
         } finally {
             mocked.mockRestore();
-            await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol',avatar:'',title:'',location:'',privacy:'{}'}});
+            await prisma.user.update({where:{id:carol.id},data:{role:'MEMBER'}});
+            await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol',avatar:'',title:'',location:'',privacy:'{}',isPublic:true}});
         }
     });
     it('saves a hosted post and a personal-signer reply and deduplicates a retry',async()=>{
