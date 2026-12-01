@@ -599,10 +599,14 @@ describe('isolated community', () => {
             await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol on BIES',avatar:''}});
             await prisma.profile.update({where:{userId:carol.id},data:{title:' Coffee grower ',location:'Santa Ana'}});
             expect((await call('/community/rooms',alice)).data.people).toContainEqual({id:carol.nostrPubkey,userId:carol.id,name:'Carol on BIES',avatar:'',staff:false,role:'Coffee grower',place:'Santa Ana'});
+            // A location kept to "Only me" stays out of other members' lists, but not her own.
+            await prisma.profile.update({where:{userId:carol.id},data:{privacy:JSON.stringify({location:'ONLY_ME'})}});
+            expect((await call('/community/rooms',alice)).data.people).toContainEqual({id:carol.nostrPubkey,userId:carol.id,name:'Carol on BIES',avatar:'',staff:false,role:'Coffee grower'});
+            expect((await call('/community/rooms',carol)).data.people).toContainEqual(expect.objectContaining({id:carol.nostrPubkey,place:'Santa Ana'}));
             expect((await call('/community/profile',carol)).data.profile).toBeNull();
         } finally {
             mocked.mockRestore();
-            await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol',avatar:'',title:'',location:''}});
+            await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol',avatar:'',title:'',location:'',privacy:'{}'}});
         }
     });
     it('saves a hosted post and a personal-signer reply and deduplicates a retry',async()=>{

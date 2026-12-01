@@ -10,6 +10,7 @@ import { hash, roomRumor, roomSeal, roomWrap, readRoom, validRoomSeal, validWrap
 import { signAsHostedUser } from '../services/hostedSigner.service';
 import { deliverNotification, notificationsRead } from '../services/notification.service';
 import { hiddenFromIds } from '../services/moderation.service';
+import { privacyOf } from '../services/profilePrivacy';
 import { releaseRetired, retireDelivered } from '../services/chatDelivery';
 import { requireTerms, screenContent } from '../middleware/contentRules';
 import { objectionableField, objectionableResponse } from '../services/contentFilter';
@@ -58,7 +59,7 @@ const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false
     const people = await prisma.user.findMany({
         where: { isBanned: false, deletedAt: null, ...(direct ? directVisibility(me.id) : { id: { notIn: hidden } }) },
         select: {
-            id: true, email: true, nostrPubkey: true, isAdmin: true, role: true, profile: { select: { name: true, avatar: true, title: true, location: true } },
+            id: true, email: true, nostrPubkey: true, isAdmin: true, role: true, profile: { select: { name: true, avatar: true, title: true, location: true, privacy: true } },
             ...(direct && {
                 followers: { where: { followerId: me.id }, select: { followerId: true } },
                 following: { where: { followingId: me.id }, select: { followingId: true } },
@@ -67,7 +68,9 @@ const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false
     });
     const list: { id: string; name: string; avatar: string; staff: boolean; userId?: string; bot?: boolean }[] = await Promise.all(people.filter(person => hasMembership(person)).map(async person => {
         // What they do and where, as on their profile, for member and contact rows.
-        const role = person.profile?.title.trim(), place = person.profile?.location.trim();
+        // The place follows their Settings → Privacy choice for location.
+        const role = person.profile?.title.trim();
+        const place = person.id === me.id || privacyOf(person.profile?.privacy).location === 'MEMBERS' ? person.profile?.location.trim() : '';
         return {
             id: person.nostrPubkey,
             ...await memberContactProfile(person, loadProfiles, person.id === me.id ? 'You' : 'BIES member'),
