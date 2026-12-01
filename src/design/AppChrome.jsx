@@ -5,10 +5,10 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bookmark, Check, ChevronLeft, ChevronRight, Flag, LogOut, Menu, MessageSquare, MoreHorizontal, Pencil, Settings, Shield, Users } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, Flag, LogOut, Menu, MessageSquare, MoreHorizontal, Pencil, Settings, Shield, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
-import { canPin, menuPages, NAV_PAGES_BY_ID, pageEnabled } from '../config/navPages';
+import { menuPages, NAV_PAGES_BY_ID, pageEnabled } from '../config/navPages';
 import { withPreviewProfile } from '../utils/profileComplete';
 import { ticketsOnly } from '../utils/storeBuild';
 import useHubLayout from '../hooks/useHubLayout';
@@ -16,7 +16,7 @@ import Avatar from '../components/Avatar';
 import InitialAvatar from '../components/InitialAvatar';
 import AppGlyph from '../components/AppGlyph';
 import NostrNotifications from '../components/NostrNotifications';
-import { Row, SettingRow, STROKE } from './kit';
+import { Row, STROKE } from './kit';
 import { SideSheet, TopSheet } from './sheets';
 import { useChrome } from './chrome';
 import { crumbKey, defaultActions, isSectionHome, parentPath, sectionOf, tileTone } from './sections';
@@ -139,8 +139,7 @@ export function ShortcutDrawer({ onClose }) {
     const { user, isAuthenticated, previewProfile } = useAuth();
     const { flags } = useFeatureFlags();
     const profile = withPreviewProfile(user?.profile, previewProfile);
-    const { order, pins, togglePin } = useHubLayout(user?.id);
-    const [editing, setEditing] = useState(false);
+    const { pins } = useHubLayout(user?.id);
     const isOn = (page) => pageEnabled(page, flags, user) && (!page.auth || isAuthenticated);
     // In the order they were pinned, as in the study.
     const shortcuts = menuPages(pins, isOn);
@@ -156,21 +155,18 @@ export function ShortcutDrawer({ onClose }) {
         </Link>
         <div className="lk-drawer-section">
             <h3>{t('lk.drawer.shortcuts')}</h3>
-            <button type="button" className="lk-textlink" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-                {editing ? <Check strokeWidth={STROKE} aria-hidden="true" /> : <Pencil strokeWidth={STROKE} aria-hidden="true" />}
-                {t(editing ? 'lk.drawer.done' : 'lk.drawer.edit')}
-            </button>
+            {/* Edit opens a page of its own (the study's hubEdit), as the study pushes it. */}
+            <Link className="lk-textlink" to="/hub/edit" onClick={onClose}>
+                <Pencil strokeWidth={STROKE} aria-hidden="true" />{t('lk.drawer.edit')}
+            </Link>
         </div>
-        {editing
-            ? <div className="lk-list">{menuPages(order.filter(canPin), (page) => pageEnabled(page, flags, user)).map((page) =>
-                <SettingRow key={page.id} label={t('lk.drawer.pin', { page: t(page.labelKey) })} checked={pins.includes(page.id)} onChange={() => togglePin(page.id)} />)}</div>
-            : <nav className="lk-drawer-shortcuts" aria-label={t('lk.drawer.shortcuts')}>
-                {shortcuts.map((page) => <Link key={page.id} to={page.path} state={{ sectionEntry: true }} onClick={onClose}
-                    aria-current={active(page.path) ? 'page' : undefined}>
-                    <span className={'lk-app-tile lk-tone-' + tileTone(page.id)}><AppGlyph page={page} /></span>
-                    <span>{t(page.labelKey)}</span>
-                </Link>)}
-            </nav>}
+        <nav className="lk-drawer-shortcuts" aria-label={t('lk.drawer.shortcuts')}>
+            {shortcuts.map((page) => <Link key={page.id} to={page.path} state={{ sectionEntry: true }} onClick={onClose}
+                aria-current={active(page.path) ? 'page' : undefined}>
+                <span className={'lk-app-tile lk-tone-' + tileTone(page.id)}><AppGlyph page={page} /></span>
+                <span>{t(page.labelKey)}</span>
+            </Link>)}
+        </nav>
         <div className="lk-drawer-more">
             {!pins.includes('settings') && row(NAV_PAGES_BY_ID.settings, Settings, t('nav.settings'))}
             {row(NAV_PAGES_BY_ID.admin, Shield, t('luma.staff'))}

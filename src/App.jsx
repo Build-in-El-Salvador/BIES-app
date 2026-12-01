@@ -63,6 +63,11 @@ const CalendarAction = lazyPage(() => import('./pages/CalendarAction'));
 const WalletSettings = lazyPage(() => import('./pages/settings/WalletSettings'));
 const MembershipSettings = lazyPage(() => import('./pages/settings/MembershipSettings'));
 const MemberAccess = lazyPage(() => import('./pages/settings/MemberAccess'));
+// The design study's onboarding screens (member app).
+const Welcome = lazyPage(() => import('./pages/onboarding/Welcome'));
+const MembershipPending = lazyPage(() => import('./pages/onboarding/MembershipPending'));
+const ProfileSetup = lazyPage(() => import('./pages/onboarding/ProfileSetup'));
+const ShortcutsEdit = lazyPage(() => import('./pages/settings/ShortcutsEdit'));
 const WalletRecovery = lazyPage(() => import('./pages/settings/WalletRecovery'));
 const AttendeeWallet = lazyPage(() => import('./pages/AttendeeWallet'));
 const MemberChat = lazyPage(() => import('./pages/MemberChat'));
@@ -228,6 +233,7 @@ function walletSettingsRoutes(signedIn) {
     return <>
         <Route path="/settings/membership" element={guard(<MembershipSettings />)} />
         <Route path="/settings/membership/access" element={guard(<MemberAccess />)} />
+        <Route path="/settings/membership/pending" element={guard(<MembershipPending />)} />
         {!ticketsOnly() && <>
             <Route path="/settings/wallet" element={guard(LIVE_MEMBERS ? <Wallet personalOnly /> : <WalletSettings />)} />
             <Route path="/settings/wallet/recovery" element={guard(<WalletRecovery />)} />
@@ -485,6 +491,10 @@ const AppContent = () => {
         <Routes>
             {calendarRoutes(false, access?.pending ? <GuestEvents /> : undefined)}
             {walletSettingsRoutes(!!user)}
+            {/* Signed out, the app starts on the design study's Welcome. */}
+            <Route path="/" element={user ? <Navigate to="/events" replace /> : <Navigate to="/welcome" replace />} />
+            <Route path="/welcome" element={user ? <Navigate to="/events" replace /> : <Welcome />} />
+            <Route path="/profile-setup" element={user ? <ProfileSetup /> : <Navigate to="/login" replace />} />
             <Route path="/account" element={<GuestAccount />} />
             {/* A listing someone shared: its public preview (the study's publicPreview). */}
             <Route path="/trusted/:id" element={<ListingPreview section="trusted" />} />
@@ -518,6 +528,8 @@ const AppContent = () => {
                     {/* Public Routes */}
                     <Route path="/" element={user ? <Navigate to="/directory" replace /> : <Navigate to="/login" replace />} />
                     <Route path="/hub" element={<FeatureRoute flag="hub"><ProtectedRoute><BuildersHub /></ProtectedRoute></FeatureRoute>} />
+                    {/* The shortcut menu's pins (the design study's hubEdit): the drawer's Edit opens it, Hub or not. */}
+                    {MEMBER_TEST && <Route path="/hub/edit" element={<ProtectedRoute><ShortcutsEdit /></ProtectedRoute>} />}
                     <Route path="/home" element={<Navigate to="/directory" replace />} />
                     <Route path="/feed" element={
                         <FeatureRoute flag="feed"><ProtectedRoute><Feed /></ProtectedRoute></FeatureRoute>
@@ -682,8 +694,9 @@ const AppContent = () => {
 
                     <Route path="/project/:id" element={<ProjectMoved />} />
 
-                    {/* Old link: the name-and-photo step now opens over the app (ProfileGate). */}
-                    <Route path="/profile-setup" element={<Navigate to="/directory" replace />} />
+                    {/* The member app's name step is a page (the design study's profileSetup); elsewhere it opens over the app (ProfileGate). */}
+                    <Route path="/profile-setup" element={MEMBER_TEST ? <ProtectedRoute><ProfileSetup /></ProtectedRoute> : <Navigate to="/directory" replace />} />
+                    {MEMBER_TEST && <Route path="/welcome" element={<Navigate to="/directory" replace />} />}
                     <Route path="/profile" element={
                         <ProtectedRoute>
                             <Profile />
@@ -726,6 +739,11 @@ const AppContent = () => {
                     <Route path="/settings/nostr" element={
                         <ProtectedRoute>
                             <NostrSettings />
+                        </ProtectedRoute>
+                    } />
+                    <Route path="/settings/nostr/identity" element={
+                        <ProtectedRoute>
+                            <NostrSettings identity />
                         </ProtectedRoute>
                     } />
                     <Route path="/settings/nostr/key" element={
@@ -771,7 +789,10 @@ const AppContent = () => {
 // The wallet and navigation reset when the signed-in identity changes.
 // The deletion page must live beyond that reset to display the server's result.
 function AccountDeletionScreen() {
-    const { loading } = useAuth();
+    const { loading, user } = useAuth();
+    // A member deletes from Settings in the app's own chrome (the design
+    // study's deleteAccount); the page hides it once deleting starts.
+    const chrome = MEMBER_TEST && hasCommunityAccess(user);
     useSectionSwipeBack();
     useScrollMemory();
     useEffect(() => {
@@ -781,7 +802,9 @@ function AccountDeletionScreen() {
     }, [loading]);
     return <>
         <BackButtonListener /><SystemBarsSync />
-        <main className="account-deletion-screen"><Suspense fallback={<PageLoading />}><DeleteAccount /></Suspense></main>
+        {chrome && <Navbar />}
+        <main className={'account-deletion-screen' + (chrome ? ' app-content' : '')}><Suspense fallback={<PageLoading />}><DeleteAccount /></Suspense></main>
+        {chrome && <MobileBottomNav />}
     </>;
 }
 

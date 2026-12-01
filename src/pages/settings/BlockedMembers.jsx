@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { Loader2, Shield } from 'lucide-react';
 import { nip19 } from 'nostr-tools';
 import { useAuth } from '../../context/AuthContext';
 import { useBlocks, useMuted } from '../../hooks/useBlocks';
 import { loadBlocks, unblock } from '../../services/blockStore';
 import { unmute } from '../../services/muteStore';
-import { getAssetUrl } from '../../utils/assets';
 import BackButton from '../../components/BackButton';
-import './AccountFlows.css';
+import Avatar from '../../components/Avatar';
 import InitialAvatar from '../../components/InitialAvatar';
+import { Empty, PageTitle, Row, SectionHead, STROKE, Tag } from '../../design/kit';
+import { ErrorLine, Note } from './SettingsKit';
 
 const shortNpub = (pubkey) => {
     try {
@@ -21,10 +21,18 @@ const shortNpub = (pubkey) => {
     }
 };
 
+/** The study's trailing "Unblock" tag, as a button with a full-size target. */
+function TagButton({ label, busy, onClick, name }) {
+    return <button type="button" className="st-tag-button" onClick={onClick} disabled={busy} aria-label={name ? `${label}: ${name}` : label}>
+        <Tag>{busy && <Loader2 className="st-spin" strokeWidth={STROKE} aria-hidden="true" />}{label}</Tag>
+    </button>;
+}
+
 /**
- * Settings → Blocked members: who this member blocked, and Unblock; and the
- * accounts outside BIES muted on this device, and Unmute. What a block does
- * is in BlockDialog (components/moderation).
+ * Settings → Blocked members (the design study's blocked): who this member
+ * blocked, each with Unblock; then the accounts outside BIES muted on this
+ * device, each with Unmute. What a block does is in BlockDialog
+ * (components/moderation).
  */
 const BlockedMembers = () => {
     const { t } = useTranslation();
@@ -53,85 +61,35 @@ const BlockedMembers = () => {
         setRetrying(false);
     };
 
+    let list;
+    if (!loaded) list = <p className="st-note" role="status">{t('common.loading')}</p>;
+    else if (loadFailed && members.length === 0) {
+        list = <ErrorLine action={<button type="button" className="lk-textlink" onClick={retry} disabled={retrying}>{t('common.tryAgain')}</button>}>
+            {t('moderation.blocked.loadFailed')}</ErrorLine>;
+    } else if (members.length === 0) {
+        list = <Empty icon={Shield} title={t('st.blocked.emptyTitle')}>{t('st.blocked.emptyBody')}</Empty>;
+    } else {
+        list = <div className="lk-list">{members.map((m) => {
+            const name = m.name || t('common.unnamed');
+            return <Row key={m.id} title={name} meta={t('st.blocked.meta')}
+                lead={<span className="lk-avatar" aria-hidden="true"><Avatar src={m.avatar} fallback={<InitialAvatar name={m.name} />} /></span>}
+                end={<TagButton label={t('moderation.unblock')} name={name} busy={busyId === m.id} onClick={() => doUnblock(m.id)} />} />;
+        })}</div>;
+    }
+
     return (
-        <div className="acct-page">
-            <div className="back-head acct-head">
-                <BackButton to="/settings" label={t('account.backToSettings')} />
-                <h1 className="acct-title">{t('moderation.blocked.title')}</h1>
-            </div>
-            <div className="acct-card">
-                <p className="acct-muted">{t('moderation.blocked.intro')}</p>
-                {error && (
-                    <div className="acct-error" role="alert"><AlertCircle size={16} /><span>{error}</span></div>
-                )}
-                {!loaded ? (
-                    <Loader2 size={22} className="acct-spin" style={{ alignSelf: 'center' }} />
-                ) : loadFailed && members.length === 0 ? (
-                    <div className="acct-error" role="alert">
-                        <AlertCircle size={16} />
-                        <span>
-                            {t('moderation.blocked.loadFailed')}{' '}
-                            <button type="button" className="acct-link" onClick={retry} disabled={retrying}>
-                                {t('common.tryAgain')}
-                            </button>
-                        </span>
-                    </div>
-                ) : members.length === 0 ? (
-                    <p className="acct-hint">{t('moderation.blocked.empty')}</p>
-                ) : (
-                    <ul className="blocked-list">
-                        {members.map((m) => (
-                            <li key={m.id}>
-                                <span className="blocked-avatar">
-                                    {m.avatar ? <img src={getAssetUrl(m.avatar)} alt="" /> : <InitialAvatar name={m.name} />}
-                                </span>
-                                <span className="blocked-name">{m.name || t('common.unnamed')}</span>
-                                <button
-                                    type="button"
-                                    className="acct-button secondary blocked-unblock"
-                                    onClick={() => doUnblock(m.id)}
-                                    disabled={busyId === m.id}
-                                >
-                                    {busyId === m.id && <Loader2 size={16} className="acct-spin" />}
-                                    {t('moderation.unblock')}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
+        <div className="lk-page st-page">
+            <BackButton fallback="/settings" label={t('account.backToSettings')} />
+            <PageTitle title={t('moderation.blocked.title')} />
+            {error && <ErrorLine>{error}</ErrorLine>}
+            {list}
 
-            {muted.size > 0 && (
-                <div className="acct-card">
-                    <h2>{t('moderation.blocked.mutedTitle')}</h2>
-                    <p className="acct-muted">{t('moderation.blocked.mutedIntro')}</p>
-                    <ul className="blocked-list">
-                        {[...muted].map((pubkey) => (
-                            <li key={pubkey}>
-                                <span className="blocked-name blocked-npub">{shortNpub(pubkey)}</span>
-                                <button
-                                    type="button"
-                                    className="acct-button secondary blocked-unblock"
-                                    onClick={() => unmute(user?.id, pubkey)}
-                                >
-                                    {t('moderation.unmute')}
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-
-            <style>{`
-                .blocked-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-                .blocked-list li { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--color-gray-100); }
-                .blocked-list li:first-child { border-top: none; }
-                .blocked-avatar { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--color-gray-100); color: var(--color-gray-600); font-weight: 600; }
-                .blocked-avatar img { width: 100%; height: 100%; object-fit: cover; }
-                .blocked-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-                .blocked-npub { font-family: Menlo, Consolas, monospace; font-size: 0.85rem; font-weight: 500; }
-                .blocked-unblock { width: auto; padding: 0.4rem 1rem; font-size: 0.9rem; }
-            `}</style>
+            {muted.size > 0 && <>
+                <SectionHead title={t('moderation.blocked.mutedTitle')} />
+                <Note>{t('moderation.blocked.mutedIntro')}</Note>
+                <div className="lk-list">{[...muted].map((pubkey) => <Row key={pubkey} title={<span className="st-npub">{shortNpub(pubkey)}</span>}
+                    end={<TagButton label={t('moderation.unmute')} onClick={() => unmute(user?.id, pubkey)} />} />)}</div>
+            </>}
         </div>
     );
 };

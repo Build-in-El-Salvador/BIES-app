@@ -4,6 +4,8 @@ import { BadgeCheck, Mail, RotateCcw } from 'lucide-react';
 import { membershipApi } from '../services/api';
 import { nostrSigner } from '../services/nostrSigner';
 import { Btn, Field } from '../design/kit';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
+import { ticketsOnly } from '../utils/storeBuild';
 
 export const isRosterOwner = user => user?.email?.toLowerCase() === 'admin@buildinelsalvador.com' ||
     user?.nostrPubkey === '17fb34867c73b6319d9eb4e2bc9492d42754a7373fe110e23b7478fc4d3f91ec';
@@ -14,6 +16,7 @@ export const isRosterOwner = user => user?.email?.toLowerCase() === 'admin@build
  * connects the community's member list. `open`: start with the form shown.
  */
 export default function MembershipCheck({ user, organizer = false, open = false, onResult }) {
+    const { flags } = useFeatureFlags();
     const { t } = useTranslation();
     const [opened, setOpened] = useState(open);
     const [challenge, setChallenge] = useState('');
@@ -48,7 +51,11 @@ export default function MembershipCheck({ user, organizer = false, open = false,
                 }), organizer);
             setChallenge(''); setCode('');
             if (organizer) { setStatus(result); return; }
-            setMessage(t(result.paid ? 'wa.check.verified' : 'wa.check.notPaid'));
+            // What a non-member can still open, naming only features that are on (F-27).
+            const stillOpen = [flags.events !== false && t('lk.sections.events'),
+                flags.wallet !== false && t(ticketsOnly() ? 'lk.sections.tickets' : 'lk.sections.wallet')].filter(Boolean);
+            setMessage(result.paid ? t('wa.check.verified')
+                : stillOpen.length ? t('st.access.notPaidOpen', { pages: stillOpen.join(t('st.access.and')) }) : t('st.access.notPaid'));
             onResult?.(result);
             window.dispatchEvent(new Event('bies:membership-checked'));
         } catch (err) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Bell, Heart, MessageCircle, UserPlus, Eye, Mail, Zap, CalendarDays, Rocket } from 'lucide-react';
+import { Bell, Volume2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFeature } from '../../context/FeatureFlagsContext';
 import { settingsApi, notificationsApi } from '../../services/api';
@@ -8,7 +8,9 @@ import { nativePushPermission, enableNativePush, openNativeAppSettings, register
 import { requestNotificationPermission, subscribeToPush, getPushSubscriptionState } from '../../utils/notificationManager';
 import { isNativePlatform, getPlatform } from '../../utils/platform';
 import { ANDROID_PUSH_ENABLED, MEMBER_TEST } from '../../config/featureFlags';
-import { SettingsPage, SettingsGroup, SettingsRow, Switch } from '../../components/settings/SettingsUI';
+import BackButton from '../../components/BackButton';
+import { GroupBox, PageTitle, Row } from '../../design/kit';
+import { ErrorLine, Note, Notice, Toggle } from './SettingsKit';
 
 /**
  * This browser's push state: 'granted' (subscribed), 'denied', 'prompt'
@@ -53,6 +55,7 @@ const NotificationSettings = () => {
         events: useFeature('events'),
         projects: useFeature('projects'),
     };
+    const communityOn = useFeature('community');
     const [settings, setSettings] = useState(null);
     const [device, setDevice] = useState('prompt');
     const [busy, setBusy] = useState(false);
@@ -109,86 +112,53 @@ const NotificationSettings = () => {
         if (on && device !== 'granted') await allowHere();
     };
 
+    // The study's order first (messages, followers, events, replies), then
+    // the kinds it doesn't list. One line each, as in the study.
     const kinds = [
-        { key: 'notifyLikes', Icon: Heart, label: t('notificationSettings.likes'), desc: t('notificationSettings.likesDesc') },
-        { key: 'notifyComments', Icon: MessageCircle, label: t('notificationSettings.comments'), desc: t('notificationSettings.commentsDesc') },
-        { key: 'notifyFollows', Icon: UserPlus, label: t('notificationSettings.follows') },
-        { key: 'notifyProfileViews', Icon: Eye, label: t('notificationSettings.profileViews'), desc: t('notificationSettings.profileViewsDesc') },
-        flags.messages && { key: 'notifyMessages', Icon: Mail, label: t('notificationSettings.messages'), desc: MEMBER_TEST ? t('notificationSettings.messagesDesc') : undefined },
-        flags.zaps && { key: 'notifyZaps', Icon: Zap, label: t('notificationSettings.zaps') },
-        flags.events && { key: 'notifyEvents', Icon: CalendarDays, label: t('notificationSettings.events'), desc: t('notificationSettings.eventsDesc') },
+        flags.messages && { key: 'notifyMessages', label: t('notificationSettings.messages') },
+        { key: 'notifyFollows', label: t('notificationSettings.follows') },
+        flags.events && { key: 'notifyEvents', label: t('st.alerts.events') },
+        { key: 'notifyComments', label: t('notificationSettings.comments') },
+        { key: 'notifyLikes', label: t('notificationSettings.likes') },
+        { key: 'notifyProfileViews', label: t('notificationSettings.profileViews') },
+        flags.zaps && { key: 'notifyZaps', label: t('notificationSettings.zaps') },
         // Opportunities: pitch deck requests and answers, on projects. Not in
         // the store app, which leaves pitch decks out (appScope.js).
-        flags.projects && !native && { key: 'notifyInvestments', also: 'notifyProjectUpdates', Icon: Rocket, label: t('notificationSettings.projects'), desc: t('notificationSettings.projectsDesc') },
+        flags.projects && !native && { key: 'notifyInvestments', also: 'notifyProjectUpdates', label: t('notificationSettings.projects') },
     ].filter(Boolean);
 
-    const thisDevice = t(native ? 'notificationSettings.thisPhone' : 'notificationSettings.thisBrowser');
     // The Android app has no push yet: no switch there that does nothing.
     const pushHere = !(native && getPlatform() === 'android' && !ANDROID_PUSH_ENABLED);
     const unavailableText = native && getPlatform() === 'android'
         ? t('notificationSettings.unavailableAndroid')
         : t('notificationSettings.unavailable');
 
+    // The study's Notification settings: one box of switches, then Community
+    // alerts. The account's push switch leads the box: the others need it.
     return (
-        <SettingsPage title={t('settings.notifications')} back="/settings">
-            {pushHere && <SettingsGroup>
-                <SettingsRow icon={Bell} label={t('notificationSettings.push')} desc={t('notificationSettings.pushDescAccount')}>
-                    <Switch
-                        checked={pushOn}
-                        disabled={!settings || busy}
-                        onChange={togglePush}
-                        label={t('notificationSettings.push')}
-                        testId="push-switch"
-                    />
-                </SettingsRow>
-                {pushOn && device === 'prompt' && (
-                    <SettingsRow icon={Bell} label={thisDevice} desc={t('notificationSettings.notAllowedHere')}>
-                        <button type="button" className="set-note-action" onClick={allowHere} disabled={busy} data-testid="push-allow-here">
-                            {t('notificationSettings.allowHere')}
-                        </button>
-                    </SettingsRow>
-                )}
-                {pushOn && device === 'unavailable' && (
-                    <div className="set-note" role="status">
-                        <AlertTriangle size={18} aria-hidden="true" />
-                        <div>{unavailableText}</div>
-                    </div>
-                )}
-                {pushOn && device === 'denied' && (
-                    <div className="set-note" role="status">
-                        <AlertTriangle size={18} aria-hidden="true" />
-                        <div>
-                            {t(native ? 'notificationSettings.deniedPhone' : 'notificationSettings.deniedBrowser')}
-                            {native && (
-                                <div>
-                                    <button type="button" className="set-note-action" onClick={openNativeAppSettings}>
-                                        {t('notificationSettings.openPhoneSettings')}
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                )}
-            </SettingsGroup>}
-            {error && <p className="set-error" role="alert">{error}</p>}
-
-            {MEMBER_TEST && user?.communityAccess && <SettingsGroup><SettingsRow icon={MessageCircle} label={t('communityAlerts.title')} to="/settings/community-notifications" /></SettingsGroup>}
-            {settings && (
-                <SettingsGroup title={t('notificationSettings.notifyMe')} footer={t('notificationSettings.footer')}>
-                    {kinds.map(({ key, also, Icon, label, desc }) => (
-                        <SettingsRow key={key} icon={Icon} label={label} desc={desc} disabled={!pushOn}>
-                            <Switch
-                                checked={pushOn && settings[key] !== false}
-                                disabled={!pushOn}
-                                onChange={(on) => save(also ? { [key]: on, [also]: on } : { [key]: on })}
-                                label={label}
-                                testId={`switch-${key}`}
-                            />
-                        </SettingsRow>
-                    ))}
-                </SettingsGroup>
-            )}
-        </SettingsPage>
+        <div className="lk-page st-page">
+            <BackButton fallback="/settings" />
+            <PageTitle title={t('lk.settings.notifications')} />
+            {error && <ErrorLine>{error}</ErrorLine>}
+            {settings && <GroupBox>
+                {pushHere && <Toggle label={t('notificationSettings.push')} checked={pushOn} disabled={busy}
+                    onChange={togglePush} testId="push-switch" />}
+                {kinds.map(({ key, also, label }) => <Toggle key={key} label={label} checked={pushOn && settings[key] !== false}
+                    disabled={!pushOn} onChange={(on) => save(also ? { [key]: on, [also]: on } : { [key]: on })} testId={`switch-${key}`} />)}
+            </GroupBox>}
+            {settings && pushHere && pushOn && device === 'prompt' && <Notice icon={Bell}
+                action={<button type="button" className="lk-textlink" onClick={allowHere} disabled={busy} data-testid="push-allow-here">
+                    {t('notificationSettings.allowHere')}</button>}>
+                {t(native ? 'st.alerts.notAllowedPhone' : 'st.alerts.notAllowedBrowser')}</Notice>}
+            {settings && pushHere && pushOn && device === 'unavailable' && <Notice>{unavailableText}</Notice>}
+            {settings && pushHere && pushOn && device === 'denied' && <Notice
+                action={native && <button type="button" className="lk-textlink" onClick={openNativeAppSettings}>{t('notificationSettings.openPhoneSettings')}</button>}>
+                {t(native ? 'notificationSettings.deniedPhone' : 'notificationSettings.deniedBrowser')}</Notice>}
+            {MEMBER_TEST && user?.communityAccess && communityOn && <div className="st-links">
+                <Row icon={Volume2} tone="sand" title={t('lk.settings.communityAlerts')} to="/settings/community-notifications" />
+            </div>}
+            {settings && <Note>{t('st.alerts.footer')}</Note>}
+        </div>
     );
 };
 

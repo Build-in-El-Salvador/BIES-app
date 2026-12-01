@@ -1,0 +1,187 @@
+{
+    "st": {
+        "privacy": {
+            "directory": "Show me in the member directory",
+            "posts": "Show posts on my profile",
+            "browsePrivately": "Browse privately"
+        },
+        "alerts": {
+            "events": "RSVPs to your events",
+            "footer": "Notices about your account always come through, and everything also shows under the bell.",
+            "notAllowedPhone": "This phone doesn't allow notifications from BIES yet.",
+            "notAllowedBrowser": "This browser doesn't allow notifications from BIES yet."
+        },
+        "channelAlerts": {
+            "mentions": "Channel mentions",
+            "posts": "New community posts",
+            "oneChannel": "Alerts for one channel",
+            "oneChannelMeta": "In Community, open a channel's menu and choose Notification settings",
+            "about": "These apply to every channel, on all your devices. Mentions match @name, @npub or your public key."
+        },
+        "blocked": {
+            "emptyTitle": "No blocked members",
+            "emptyBody": "Members you block will appear here.",
+            "meta": "Hidden from you"
+        },
+        "navbar": {
+            "title": "Customize navigation",
+            "hint": "Drag icons to reorder or replace them. You can also tap an icon, then a position.",
+            "pickedHint": "Choose a position for {{page}}.",
+            "slotHint": "Choose an icon for this position.",
+            "trayTitle": "Your bottom bar",
+            "count": "{{count}} of {{max}}",
+            "positions": "Shortcut positions",
+            "available": "Available pages",
+            "reset": "Reset",
+            "empty": "Empty",
+            "emptyAria": "Position {{position}}, empty",
+            "slotAria": "Position {{position}}, {{page}}",
+            "pickAria": "Select {{page}}",
+            "remove": "Remove {{page}}"
+        },
+        "nostr": {
+            "lede": "Manage the identity you use with BIES.",
+            "identity": "Nostr identity",
+            "identityBody": "Your public ID on Nostr. Anyone can see it, and any Nostr app can find you by it.",
+            "publicId": "Public ID · {{npub}}",
+            "viewKey": "View key backup",
+            "copyId": "Copy public ID"
+        },
+        "key": {
+            "title": "Your Nostr key",
+            "lede": "Account backup",
+            "revealNote": "BIES emails you a code first, so only you can see it.",
+            "next": "Then"
+        },
+        "keys": {
+            "reveal": "Reveal",
+            "hide": "Hide",
+            "copy": "Copy key",
+            "checking": "Checking…",
+            "hidden": "Hidden",
+            "neverShare": "Never share your secret key (nsec). Anyone who has it controls your Nostr identity.",
+            "notInSession": "Your secret key isn't available in this session. Sign in with your nsec or seed phrase, or use your passkey, to reveal it.",
+            "passkeyMismatch": "That passkey belongs to a different account. Choose the passkey for this account, or sign in again with your nsec or seed phrase.",
+            "passkeyFailed": "The passkey didn't work. Sign in again with your nsec or seed phrase to reach your key.",
+            "heldExtension": "Your secret key is in your Nostr browser extension. Export it from the extension's settings.",
+            "heldBunker": "Your secret key is held by your remote signer (NIP-46). Manage it in your signer app.",
+            "heldAmber": "Your secret key is held by the Amber app (NIP-55). Open Amber to manage or export it.",
+            "revealFirst": "Reveal your secret key first, so it can be encrypted with your passkey.",
+            "passkeyTitle": "Passkey quick sign-in",
+            "passkeyPrompt": "Save your key to a passkey for quick biometric sign-in on any device.",
+            "passkeyActive": "Passkey active for this account",
+            "passkeySaved": "Passkey saved. Your key is encrypted and kept on Nostr relays.",
+            "gatewaysAdded": "Backup gateways added ({{gateways}}). Your passkey now has more than one way back.",
+            "noPasskeys": "This browser or device doesn't support passkeys. Try a recent Chrome, Edge or Safari.",
+            "noPrf": "This device can't create passkeys (no PRF support). Try a device with a fingerprint or face sensor.",
+            "noPrfExisting": "This device can't create new passkeys (no PRF support). Your passkey still works for signing in.",
+            "extensionHint": "A password manager extension (such as Bitwarden, 1Password or Dashlane) usually causes this by catching the passkey request. Turn off its passkey feature and try again.",
+            "savePasskey": "Save to passkey",
+            "addGateway": "Add backup gateway",
+            "saving": "Saving…",
+            "remove": "Remove passkey",
+            "removeConfirm": "Confirm: remove on all devices",
+            "removing": "Removing…",
+            "removeNote": "This removes passkey sign-in for this account on every device, not just this one. You can still sign in with your nsec or seed phrase.",
+            "removedEverywhere": "Passkey sign-in removed on all your devices: a deletion request went to the relays. Also delete the \"BIES Account\" passkey from each device or password manager.",
+            "removedHere": "Removed from this browser, but no passkey backup was found on the relays (they may be unreachable). If another device still offers passkey sign-in, try again later.",
+            "saveFailed": "Couldn't save the passkey.",
+            "gatewayFailed": "Couldn't add a backup gateway.",
+            "removeFailed": "Couldn't remove the passkey.",
+            "passkeyFooter": "Your key is encrypted with your passkey (NIP-K1) and the encrypted copy is kept on Nostr relays. A new passkey needs a device or browser with passkey PRF support, which most password manager extensions lack. Keep your nsec or seed phrase backup too."
+        },
+        "delete": {
+            "title": "Delete account",
+            "lede": "Review what happens before you confirm.",
+            "profile": "Profile and account",
+            "profileMeta": "Your profile and your account data",
+            "profileMetaListings": "Your profile, listings and recommendations",
+            "shared": "What you shared",
+            "sharedMeta": "Your posts and messages on BIES",
+            "access": "Your access",
+            "accessMeta": "You're signed out on every device",
+            "keyMeta": "The key BIES keeps for you, and the Nostr identity with it",
+            "review": "Review deletion"
+        },
+        "feedback": {
+            "type": "Type",
+            "suggestion": "Suggestion",
+            "problem": "Problem",
+            "question": "Question",
+            "page": "Page",
+            "pageGuessed": "The page you were on",
+            "questionLabel": "Your question",
+            "questionPlaceholder": "What would you like to know?",
+            "send": "Send feedback"
+        },
+        "access": {
+            "notPaid": "This account has no active Builder or Pioneer membership.",
+            "notPaidOpen": "This account has no active Builder or Pioneer membership. You can still use {{pages}}.",
+            "and": " and "
+        },
+        "push": {
+            "title": "Turn on notifications",
+            "body": "Hear about what matters to you on BIES, even when it isn't open.",
+            "working": "Turning them on…",
+            "done": "Notifications are on",
+            "failed": "Couldn't turn on notifications",
+            "enable": "Turn on",
+            "dismiss": "Not now"
+        },
+        "welcome": {
+            "title": "Welcome to BIES",
+            "coverAlt": "San Salvador and its volcano, seen from the hills",
+            "body": "Find gatherings, meet the people behind them and explore the communities building in El Salvador.",
+            "bodyNoEvents": "Meet the people and explore the communities building in El Salvador.",
+            "explore": "Explore events",
+            "join": "Join BIES through Satlantis"
+        },
+        "join": {
+            "title": "Join BIES",
+            "lede": "Choose your membership through Satlantis.",
+            "codeTitle": "Have a Satlantis code?",
+            "codeBody": "Enter it at Satlantis checkout. A partial discount lowers the price. A full discount covers the payment.",
+            "opens": "Member access opens when Satlantis confirms your membership is active.",
+            "continue": "Continue to Satlantis",
+            "signIn": "Already a member? Sign in",
+            "titleApp": "BIES membership",
+            "ledeApp": "Member access comes with a BIES membership on Satlantis.",
+            "memberTitle": "Already a member?",
+            "memberBody": "Sign in with the email or Nostr account your Satlantis membership uses."
+        },
+        "pending": {
+            "title": "Membership pending",
+            "body": "Satlantis hasn't made your membership active yet. It may be waiting for a payment, or for your invitation or request to be accepted there. Member access opens by itself once it's active.",
+            "meanwhile": "Meanwhile, you can explore the public calendar.",
+            "check": "Check membership access",
+            "view": "View membership status",
+            "short": "Satlantis hasn't made your membership active yet."
+        },
+        "profileSetup": {
+            "title": "Set up your profile",
+            "name": "Display name",
+            "location": "Location",
+            "check": "Check membership access",
+            "save": "Save and continue"
+        },
+        "shortcuts": {
+            "title": "Edit pinned shortcuts",
+            "lede": "Choose the pages that appear in your shortcut menu.",
+            "pinned": "Pinned shortcuts"
+        }
+    },
+    "moderation": {
+        "block": {
+            "hides": "You won't see their profile or anything they share on BIES, and they can't reach you.",
+            "noContact": "Neither of you can follow the other. Any follow between you ends.",
+            "mutedBody": "This account isn't a BIES member, so we've hidden it on this device instead. You can undo this in Settings → Blocked members."
+        },
+        "blocked": {
+            "mutedIntro": "Accounts outside BIES, hidden on this device."
+        }
+    },
+    "membershipConnection": "You’re signed in. Member features come back as soon as we reconnect.",
+    "login": {
+        "amberHint": "Best for quick sign-in. For anything encrypted, connect Amber as a remote signer instead."
+    }
+}

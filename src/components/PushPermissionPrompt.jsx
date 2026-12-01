@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Bell, X, Loader2, Check } from 'lucide-react';
 import { requestNotificationPermission, subscribeToPush } from '../utils/notificationManager';
 import { notificationsApi } from '../services/api';
@@ -10,6 +11,7 @@ import { notificationsApi } from '../services/api';
  * block permission prompts that aren't tied to a user gesture.
  */
 const PushPermissionPrompt = ({ onClose }) => {
+    const { t } = useTranslation();
     const [phase, setPhase] = useState('prompt'); // prompt | working | success | error
 
     const handleEnable = async () => {
@@ -45,25 +47,25 @@ const PushPermissionPrompt = ({ onClose }) => {
             <div className="ppp-body">
                 {phase === 'prompt' && (
                     <>
-                        <div className="ppp-title">Enable push notifications</div>
-                        <div className="ppp-desc">Get notified about messages, comments, and project updates even when BIES isn't open.</div>
+                        <div className="ppp-title">{t('st.push.title')}</div>
+                        <div className="ppp-desc">{t('st.push.body')}</div>
                     </>
                 )}
                 {phase === 'working' && (
-                    <div className="ppp-title">Enabling…</div>
+                    <div className="ppp-title">{t('st.push.working')}</div>
                 )}
                 {phase === 'success' && (
-                    <div className="ppp-title">Notifications enabled</div>
+                    <div className="ppp-title">{t('st.push.done')}</div>
                 )}
                 {phase === 'error' && (
-                    <div className="ppp-title">Could not enable notifications</div>
+                    <div className="ppp-title">{t('st.push.failed')}</div>
                 )}
             </div>
             <div className="ppp-actions">
                 {phase === 'prompt' && (
                     <>
-                        <button className="ppp-enable" onClick={handleEnable}>Enable</button>
-                        <button className="ppp-close" onClick={onClose} aria-label="Dismiss">
+                        <button className="ppp-enable" onClick={handleEnable}>{t('st.push.enable')}</button>
+                        <button className="ppp-close" onClick={onClose} aria-label={t('st.push.dismiss')}>
                             <X size={16} />
                         </button>
                     </>

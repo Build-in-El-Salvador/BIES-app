@@ -1,0 +1,442 @@
+/*
+ * The Settings area of the member app, from the design study: Settings and
+ * its pages, onboarding (welcome, join, membership review, profile set-up)
+ * and the shortcut editor. Built on the kit (luma-kit.css); `st-` classes
+ * are this area's own. Sizes in the study's container units are
+ * `min(Nvw, N*4.3px)`, as in the kit.
+ */
+
+/* ---------- Setting lines (the study's .setting, design-css.css 204-206) ---------- */
+
+.lk-setting.st-toggle {
+    cursor: pointer;
+    color: var(--lk-ink);
+}
+.st-toggle > span {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.3;
+}
+.st-toggle.st-dim > span { color: var(--lk-muted); }
+.st-toggle.st-dim { cursor: default; }
+
+/* A related page under a settings box is a bare row on the page (the study's
+   autoLinks), not one more line in the box. */
+.st-links { margin: 12px 0; }
+.st-links > .lk-row { padding: 12px 0; }
+
+/* ---------- Notes and errors ---------- */
+
+.lk-page .st-note {
+    margin: 8px 2px 14px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--lk-muted);
+}
+.lk-page .st-error {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0;
+    font-size: 12px;
+    line-height: 1.4;
+    align-items: flex-start;
+    color: #a84132;
+}
+.st-error svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.st-error > span { flex: 1 1 12em; min-width: 0; }
+.st-error .lk-textlink { margin-left: auto; padding: 0 4px; color: inherit; }
+:root[data-theme='dark'] .lk-page .st-error { color: #fca5a5; }
+
+/* A select at the end of a row: the value, then the chevrons. */
+.st-page .lk-row .set-select-wrap { margin-inline-start: auto; flex: none; max-width: 48%; }
+.st-page .lk-row .set-select { text-overflow: ellipsis; }
+
+/* Something to know before the settings work here (the study's warm tag colours). */
+.st-notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px 8px;
+    margin: 10px 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #fcf0dc;
+    color: #7e5928;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.st-notice > svg { width: 15px; height: 15px; flex: none; }
+.st-notice > span { flex: 1 1 12em; min-width: 0; }
+.st-notice .lk-textlink { color: inherit; text-decoration: underline; padding: 0; min-height: 0; }
+:root[data-theme='dark'] .st-notice { background: #422006; color: #fde68a; }
+
+/* ---------- Blocked members ---------- */
+
+/* The study's trailing tag ("Unblock"), with a 44px target around it. */
+.st-tag-button {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -6px -4px -6px 0;
+    padding: 0 4px;
+    display: grid;
+    place-items: center;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+}
+.st-tag-button:disabled { cursor: default; opacity: 0.6; }
+.st-tag-button .lk-tag { font-size: 10px; }
+.st-spin { width: 11px; height: 11px; }
+@media (prefers-reduced-motion: no-preference) {
+    .st-spin { animation: st-spin 1s linear infinite; }
+}
+@keyframes st-spin { to { transform: rotate(360deg); } }
+.st-npub { font-family: Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0; }
+
+/* ---------- Customize navigation (design-css.css 347-381) ---------- */
+
+.st-navbar .st-edit-hint { min-height: 2.8em; }
+.st-desktop-note { display: none; }
+@media (min-width: 769px) {
+    .st-desktop-note { display: block; }
+}
+.st-edit-tray {
+    position: sticky;
+    top: calc(var(--lk-page-top) - min(3.07vw, 13.2px));
+    z-index: 2;
+    border: 1px solid #e8cdbd;
+    border-radius: 17px;
+    background: linear-gradient(145deg, #fffaf4fa, #e8f0faf9);
+    padding: 9px 4px 6px;
+    margin: 12px 0 16px;
+    box-shadow: 0 4px 12px #4a332110;
+}
+.st-tray-head,
+.st-editor-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.st-tray-head { padding: 0 6px 5px; font-size: 12px; }
+.st-tray-head span { font-size: 10px; color: var(--lk-muted); }
+.lk-page .st-editor-section h2 { font-size: 16px; }
+.st-editor-section .lk-textlink { min-height: 44px; margin: -13px 0; }
+.st-edit-slots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1px;
+}
+.st-edit-palette {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px 4px;
+    padding: 8px 0 13px;
+    border-radius: 14px;
+}
+.st-edit-palette.st-drop-out { background: #f9eadd; outline: 1px dashed #df9e72; }
+.st-edit-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 5px 1px 3px;
+    border-radius: 10px;
+    border: 1.5px solid transparent;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: grab;
+    /* pan-y keeps the page scrolling on touch; the drag hook claims the
+       gesture only after its lift hold. */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.st-edit-tile:active { cursor: grabbing; }
+.st-edit-tile .lk-app-tile { width: 39px; height: 39px; border-radius: 12px; }
+.st-edit-tile .lk-app-tile .app-glyph { --glyph-size: 23px; }
+.st-in-slot .lk-app-tile,
+.st-empty-tile { width: clamp(30px, min(9vw, 38.7px), 41px); height: clamp(30px, min(9vw, 38.7px), 41px); }
+.st-in-slot .lk-app-tile .app-glyph { --glyph-size: 21px; }
+.st-empty-tile {
+    display: grid;
+    place-items: center;
+    color: #887c73;
+    border: 1px dashed #a4968b;
+    border-radius: 10px;
+    box-sizing: border-box;
+}
+.st-empty-tile svg { width: 16px; height: 16px; }
+.st-tile-label {
+    font-size: clamp(10px, min(2.85vw, 12.25px), 12px);
+    line-height: 1.15;
+    font-weight: 600;
+    color: #514d4e;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+.st-in-slot .st-tile-label {
+    font-size: clamp(9px, min(2.5vw, 10.75px), 11px);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: -0.015em;
+}
+.st-edit-tile.st-picked { border-color: #7696ba; background: #edf3f9; }
+.st-edit-tile.st-over-slot { border-color: #dd864e; background: #fff3e8; }
+.st-edit-tile.st-origin { border-color: #dd864e; }
+.st-dragging .st-edit-tile { transition: transform 0.2s ease; }
+.st-edit-footer {
+    display: flex;
+    gap: 7px;
+    justify-content: flex-end;
+    align-items: center;
+    position: sticky;
+    z-index: 3;
+    bottom: calc(min(5vw, 21.5px) + env(safe-area-inset-bottom, 0px));
+    padding: 8px;
+    margin-top: 4px;
+    background: #fffdfbf5;
+    border: 1px solid var(--lk-rule);
+    border-radius: 14px;
+    box-shadow: 0 5px 16px #31272b12;
+}
+.st-edit-footer .lk-btn { font-size: 12px; min-height: 36px; }
+.st-drag-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 10001;
+    pointer-events: none;
+    will-change: transform;
+    transform: translate3d(-1000px, -1000px, 0);
+    /* top-left origin so the grab offset and scale line up */
+    transform-origin: top left;
+    filter: drop-shadow(0 5px 6px #332a3830);
+}
+.st-drag-ghost .lk-app-tile { width: 45px; height: 45px; border-radius: 13px; }
+.st-drag-ghost .lk-app-tile .app-glyph { --glyph-size: 25px; }
+@media (prefers-reduced-motion: reduce) {
+    .st-dragging .st-edit-tile { transition: none; }
+}
+:root[data-theme='dark'] .st-edit-tray { background: linear-gradient(145deg, #1e293bfa, #253349fa); border-color: var(--lk-rule); }
+:root[data-theme='dark'] .st-edit-footer { background: var(--lk-panel); }
+:root[data-theme='dark'] .st-tile-label { color: var(--lk-ink); }
+:root[data-theme='dark'] .st-edit-tile:is(.st-over-slot, .st-picked) { background: var(--lk-wash); }
+.st-toggle small {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--lk-muted);
+}
+
+/* ---------- State pages (the study's views.state) ---------- */
+
+.st-state-tile .lk-tileicon { margin: 2px 0 0; }
+.lk-page .st-state-box p { margin: 7px 0; }
+.st-state-box .lk-tag { margin: 0; }
+.lk-page .st-muted { color: var(--lk-muted); font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
+.lk-page .st-over { font-size: 11px; font-weight: 650; color: var(--lk-muted); margin: 0 0 6px; }
+.st-qr { display: grid; place-items: center; padding: 12px 0; }
+.st-qr svg { background: #fff; padding: 12px; border-radius: 12px; border: 1px solid var(--lk-border); box-sizing: content-box; }
+
+/* ---------- Nostr identity ---------- */
+
+.lk-page .st-address {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+    margin-top: 2px;
+}
+.st-address svg { width: 17px; height: 17px; flex: none; color: var(--lk-tone-sky); }
+.st-address-box form { margin: 10px 0 0; }
+.st-name-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 41px;
+    padding: 0 10px;
+    border: 1px solid var(--lk-field-border);
+    border-radius: 10px;
+    background: var(--lk-field-bg);
+    color: var(--lk-muted);
+    font-size: 13px;
+}
+.st-name-field:focus-within { outline: 3px solid var(--lk-focus); outline-offset: 2px; }
+.st-name-field svg { width: 15px; height: 15px; flex: none; }
+.st-name-field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    padding: 10px 0;
+    font: 400 14px/1.35 var(--lk-font);
+    color: var(--lk-ink);
+}
+.st-name-field span { white-space: nowrap; }
+.lk-page .st-hint { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 12px; color: var(--lk-muted); }
+.st-hint svg { width: 13px; height: 13px; flex: none; }
+.lk-page .st-hint.st-bad { color: #a84132; }
+.lk-page .st-hint.st-good { color: #375d44; }
+.st-address-box .lk-actions { margin: 10px 0 0; }
+.st-preview .lk-btn.lk-block { margin-top: 12px; }
+.st-details { margin: 10px 0 0; font-size: 12px; }
+.st-details summary { cursor: pointer; font-weight: 650; color: var(--lk-see-all); min-height: 32px; display: flex; align-items: center; }
+.st-details[open] summary { margin-bottom: 6px; }
+.st-card { border: 1px solid var(--lk-border); border-radius: 13px; overflow: hidden; background: var(--lk-panel); }
+.st-card-banner { display: block; width: 100%; height: 72px; object-fit: cover; background: var(--lk-wash); }
+.st-card-body { display: flex; gap: 12px; padding: 12px; }
+.st-card-photo {
+    width: 48px;
+    height: 48px;
+    flex: none;
+    border-radius: 50%;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    background: var(--lk-wash);
+    color: var(--lk-muted);
+}
+.st-card-photo img { width: 100%; height: 100%; object-fit: cover; }
+.st-card-photo svg { width: 22px; height: 22px; }
+.st-card-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--lk-muted); }
+.st-card-name { font-size: 14px; font-weight: 650; color: var(--lk-ink); overflow-wrap: anywhere; }
+.st-card-line { overflow-wrap: anywhere; }
+.st-card-about { margin-top: 4px; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+
+/* ---------- Your Nostr key (the study's views.key) ---------- */
+
+.st-key-box { padding: 13px; }
+.st-key-box .lk-meta { font-size: 13px; color: var(--lk-ink); gap: 8px; align-items: flex-start; }
+.st-key-box .lk-meta svg { margin-top: 2px; color: var(--lk-muted); }
+.st-key-value { font: 500 12px/1.45 Menlo, Consolas, monospace; overflow-wrap: anywhere; color: #a84132; }
+.lk-page .st-passkey p { margin: 0 0 8px; }
+.st-passkey .lk-actions { margin: 8px 0 0; }
+.st-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; }
+
+/* ---------- Emailed codes and account steps ---------- */
+
+.lk-page .st-step { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
+.st-code .lk-field { margin-top: 10px; }
+.lk-field input.st-code-input {
+    text-align: center;
+    font-size: 22px;
+    letter-spacing: 0.45em;
+    padding-left: calc(10px + 0.45em);
+    font-variant-numeric: tabular-nums;
+    min-height: 48px;
+}
+.st-code .lk-textlink { min-height: 36px; }
+.st-code .lk-textlink:disabled { color: var(--lk-muted); cursor: default; }
+.st-mono textarea { font: 500 12px/1.45 Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.st-focus:focus { outline: none; }
+.lk-page.st-page:focus { outline: none; }
+
+/* ---------- Delete account ---------- */
+
+/* While the account is being deleted, and after: no way out of the page. */
+:root.st-chrome-off :is(.lk-appbar-wrap, .lk-topmist, nav.mobile-bottom-nav, .lk-bottommist, nav.navbar) { display: none !important; }
+.st-check { align-items: flex-start; }
+.st-check input { margin-top: 1px; accent-color: #a84132; }
+.st-check span { font-weight: 550; line-height: 1.45; }
+
+/* ---------- Send feedback ---------- */
+
+.lk-page .st-field-error { margin: -6px 0 10px; font-size: 12px; color: #a84132; }
+.lk-page .st-count { text-align: right; margin: -6px 0 6px; }
+.st-shot-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 44px;
+    border: 1px dashed var(--lk-field-border);
+    border-radius: 10px;
+    background: var(--lk-field-bg);
+    color: var(--lk-muted);
+    font: 500 13px/1.3 var(--lk-font);
+    cursor: pointer;
+}
+.st-shot-add svg { width: 16px; height: 16px; }
+.st-shot { position: relative; justify-self: start; }
+.st-shot img { display: block; max-width: 100%; max-height: 220px; border-radius: 10px; border: 1px solid var(--lk-border); }
+.st-shot-remove {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #272526cc;
+    color: #fff;
+    cursor: pointer;
+}
+.st-shot-remove svg { width: 15px; height: 15px; }
+.st-feedback .lk-btn.lk-block + .st-note { margin-top: 10px; }
+
+/* ---------- Welcome, Join BIES, membership pending, profile set-up ---------- */
+
+.st-cover {
+    position: relative;
+    overflow: hidden;
+    border-radius: 17px;
+    margin: 13px 0 12px;
+    background: #e4ebef;
+}
+.st-cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: min(54vw, 232px);
+    object-fit: cover;
+}
+.st-welcome .st-links { margin-top: 6px; }
+/* The study's access-panel (design-css.css 573-577). */
+.st-access-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 16px;
+    border: 1px solid var(--lk-rule);
+    border-radius: 16px;
+    background: #faf7f2;
+    margin: 12px 0;
+}
+.st-access-panel .lk-tileicon { flex-shrink: 0; }
+.lk-page .st-access-panel h2 { font-size: 16px; margin: 2px 0 4px; }
+.lk-page .st-access-panel p,
+.lk-page .st-access-copy { font-size: 13px; line-height: 1.5; }
+.lk-page .st-access-copy { max-width: none; }
+.st-join .lk-btn svg:last-child:not(:first-child) { width: 13px; height: 13px; }
+:root[data-theme='dark'] .st-access-panel { background: var(--lk-panel); }
+
+/* ---------- Edit pinned shortcuts (rows on the page, design-css.css 204-210) ---------- */
+
+.st-pins .lk-setting { border-bottom-color: #ece8e4; }
+@media (min-width: 769px) {
+    /* Under the desktop navbar. */
+    .st-edit-tray { top: calc(var(--page-top, 1.5rem) + 70px); }
+}
+
+/* Delete account outside the app's chrome (a signed-in non-member): clear of the status bar. */
+.account-deletion-screen:not(.app-content) {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
