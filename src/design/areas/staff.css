@@ -44,6 +44,14 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-links:not(:last-child) > .lk-row:last-child { border-bottom: 1px solid var(--lk-divider); }
 .lks-list > .lk-row .lk-tag { flex: none; max-width: 42%; text-align: center; }
 
+/* Feature controls: a page's tile, its name and its switch (the study's .release-row, design-css.css 873-879). */
+.lks-release { gap: 10px; cursor: pointer; }
+.lks-release > span:not(.lk-app-tile) { flex: 1; min-width: 0; font-weight: 550; font-size: 13px; line-height: 1.3; }
+.lks-release .lk-app-tile { width: 32px; height: 32px; border-radius: 10px; }
+.lks-release .lk-app-tile .app-glyph { --glyph-size: 20px; }
+.lks-release .lk-app-tile > svg { width: 20px; height: 20px; }
+.lks-release:has(input:disabled) { cursor: default; }
+
 /* ---------- Notes, errors, "Show more" ---------- */
 
 .lk-page .lks-note,

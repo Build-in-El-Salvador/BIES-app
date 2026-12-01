@@ -469,6 +469,43 @@
             "grantIt": "Otorgar insignia",
             "granted": "Se otorgó «{{badge}}».",
             "another": "Elegir otro miembro"
+        },
+        "features": {
+            "lede": "Elige qué páginas pueden abrir los miembros. Los cambios se aplican de inmediato.",
+            "adminOnly": "Solo los administradores pueden activar o desactivar páginas. Los moderadores pueden verlas.",
+            "failed": "{{name}} no cambió. Inténtalo de nuevo.",
+            "propagation": "Los demás ven un cambio en unos cinco minutos, o al volver a la app. Una página desactivada sale de los menús, muestra Página no disponible y su API queda cerrada.",
+            "websiteOnly": "Las apps de iOS y Android las mantienen desactivadas, diga lo que diga el interruptor, hasta que una actualización las incluya: {{list}}.",
+            "groups": {
+                "places": "Directorios y eventos",
+                "community": "Comunidad y conversaciones",
+                "tools": "Herramientas para miembros",
+                "account": "Navegación y cuenta",
+                "other": "Otras páginas"
+            },
+            "names": {
+                "directory": "Directorio",
+                "services": "Servicios",
+                "dining": "Gastronomía",
+                "farms": "Fincas",
+                "talent": "Talentos",
+                "projects": "Oportunidades",
+                "events": "Eventos",
+                "marketplace": "Mercado",
+                "community": "Comunidad",
+                "messages": "Mensajes",
+                "feed": "Feed",
+                "members": "Miembros",
+                "points": "Clasificación",
+                "dashboard": "Panel",
+                "courses": "Cursos",
+                "wallet": "Billetera",
+                "zaps": "Zaps",
+                "notifications": "Notificaciones",
+                "hub": "Hub",
+                "feedback": "Enviar comentarios",
+                "directories": "Directorios de fincas y servicios"
+            }
         }
     }
 }

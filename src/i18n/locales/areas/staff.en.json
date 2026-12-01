@@ -469,6 +469,43 @@
             "grantIt": "Grant badge",
             "granted": "Granted \"{{badge}}\".",
             "another": "Choose another member"
+        },
+        "features": {
+            "lede": "Choose which pages members can open. Changes apply right away.",
+            "adminOnly": "Only admins can switch pages on or off. Moderators can look.",
+            "failed": "{{name}} didn't change. Try again.",
+            "propagation": "Others see a change within about five minutes, or when they come back to the app. A page that's off leaves the menus, shows Page unavailable, and its API is closed.",
+            "websiteOnly": "The iOS and Android apps leave these off whatever the switch says, until an app update brings them: {{list}}.",
+            "groups": {
+                "places": "Directories & events",
+                "community": "Community & conversations",
+                "tools": "Member tools",
+                "account": "Navigation & account",
+                "other": "Other pages"
+            },
+            "names": {
+                "directory": "Directory",
+                "services": "Services",
+                "dining": "Dining",
+                "farms": "Farms",
+                "talent": "Talents",
+                "projects": "Opportunities",
+                "events": "Events",
+                "marketplace": "Marketplace",
+                "community": "Community",
+                "messages": "Messages",
+                "feed": "Feed",
+                "members": "Members",
+                "points": "Leaderboard",
+                "dashboard": "Dashboard",
+                "courses": "Courses",
+                "wallet": "Wallet",
+                "zaps": "Zaps",
+                "notifications": "Notifications",
+                "hub": "Hub",
+                "feedback": "Send feedback",
+                "directories": "Farm and service directories"
+            }
         }
     }
 }
