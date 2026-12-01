@@ -303,6 +303,10 @@
             "done": "You’re logged out",
             "doneLede": "You can still browse public events.",
             "doneLedeNoEvents": "Sign in again whenever you’re ready."
+        },
+        "event": {
+            "hostedBy": "Hosted by {{name}}",
+            "about": "About the event"
         }
     }
 }

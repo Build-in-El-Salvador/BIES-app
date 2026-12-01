@@ -303,6 +303,10 @@
             "done": "Cerraste sesión",
             "doneLede": "Aún puedes explorar los eventos públicos.",
             "doneLedeNoEvents": "Vuelve a iniciar sesión cuando quieras."
+        },
+        "event": {
+            "hostedBy": "Organiza {{name}}",
+            "about": "Sobre el evento"
         }
     }
 }

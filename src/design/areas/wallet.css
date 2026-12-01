@@ -377,3 +377,50 @@
 @media (max-width: 768px) {
     .wa-session > .lk-page { padding-top: var(--lk-page-top); }
 }
+
+/* ---------- A public event, for a guest ---------- */
+
+.wa-cover {
+    display: block;
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 17px;
+    margin: 13px 0 12px;
+    padding: 0;
+    border: 0;
+    background: #e4ebef;
+    cursor: zoom-in;
+}
+.wa-cover { height: min(54vw, 232.2px); clip-path: inset(0 round 17px); }
+.wa-event .lk-over { margin: 0 0 2px; }
+.wa-event-info { display: grid; gap: 7px; margin: 12px 0; }
+.wa-event-info .lk-meta { align-items: flex-start; }
+.wa-event-info .lk-meta svg { flex: none; margin-top: 1px; }
+.wa-event-actions { flex-wrap: nowrap; gap: 4px; }
+.wa-event-actions > * { flex: none; }
+.wa-event-actions .wa-event-ticket {
+    inline-size: min(50vw, 56%);
+    min-block-size: clamp(44px, min(12.5vw, 53.75px), 54px);
+    padding-inline: clamp(8px, min(2.5vw, 10.75px), 12px);
+}
+.wa-event-actions .wa-event-icon {
+    inline-size: clamp(44px, min(12.5vw, 53.75px), 54px);
+    block-size: clamp(44px, min(12.5vw, 53.75px), 54px);
+    padding: 0;
+}
+.wa-event-actions .wa-event-icon svg { width: clamp(18px, min(5vw, 21.5px), 22px); height: clamp(18px, min(5vw, 21.5px), 22px); }
+.wa-event-about,
+.wa-event-about :is(p, li) { font-size: inherit; line-height: 1.45; color: var(--lk-ink); }
+.lk-page .wa-event-about p { margin: 0 0 1.45em; }
+.wa-event-attribution { display: flex; justify-content: center; margin-top: 20px; border-top: 1px solid var(--lk-rule); }
+.wa-event-attribution a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    color: var(--lk-muted);
+    font-size: 12px;
+    text-decoration: underline;
+}
+.wa-event-attribution svg { width: 12px; height: 12px; }

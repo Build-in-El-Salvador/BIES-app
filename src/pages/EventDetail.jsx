@@ -33,6 +33,7 @@ import InviteSheet from '../components/events/InviteSheet';
 import biesLogo from '../assets/logo-icon.svg';
 import '../components/moderation/Moderation.css';
 import InitialAvatar from '../components/InitialAvatar';
+import GuestEventDetail from './GuestEventDetail';
 
 /**
  * An event, for members: its cover, when and where, who hosts it (a member
@@ -363,6 +364,9 @@ const EventDetail = () => {
     const mapUrl = event.locationMapUrl || venue?.mapUrl || (event.locationAddress || event.locationName
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([event.locationName, event.locationAddress].filter(Boolean).join(', '))}`
         : '');
+
+    // A signed-out visitor: the design study's public event page.
+    if (!user && event.source === 'satlantis') return <GuestEventDetail event={event} share={share} copied={copied} restricted={restrictedCheckout} kind={kind} />;
 
     const eventActions = <>
                             {bookmark !== null && <button type="button" className="luma-event-icon" aria-label={t('luma.save')} aria-pressed={bookmark} disabled={savingBookmark} onClick={saveEvent}><Bookmark size={19} fill={bookmark ? 'currentColor' : 'none'}/></button>}
