@@ -1,18 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Check, ImagePlus, Loader2, MapPin, Minus, Move, Pencil, Plus, Store, X } from 'lucide-react';
+import { CalendarDays, Camera, ChevronRight, Loader2, MessageCircle, Minus, Move, Pencil, Plus, SlidersHorizontal, Store, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { directoryApi, eventsApi, uploadApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { defaultDecideBy, endAfterMidnight, fromFormFields, invitesOpen, toFormFields } from '../utils/eventFormat';
 import Avatar from '../components/Avatar';
-import BackButton from '../components/BackButton';
 import CoverPhoto from '../components/CoverPhoto';
 import MemberSearchSelect from '../components/MemberSearchSelect';
 import { useCoverFramer } from '../components/CoverFramer';
 import { COVER_ASPECT } from '../utils/coverFrame';
 import ShareCardPreview from '../components/events/ShareCardPreview';
 import { cardDate, SHARE_ASPECT, SHARE_SHADE } from '../utils/shareCard';
+import { Btn, Empty, Field, PageTitle, Row, STROKE, Tag, TileIcon } from '../design/kit';
+import '../design/areas/events.css';
 
 /**
  * Proposing a meetup (/events/propose, ?venue=<listing> from a business's
@@ -230,355 +231,183 @@ export default function ProposeForm() {
         }
     };
 
-    if (loading) return <div className="container" style={{ padding: '4rem 1rem', textAlign: 'center' }}><Loader2 size={28} style={{ animation: 'spin 1s linear infinite' }} /></div>;
-    if (loadFailed) {
-        return (
-            <div className="container" style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                <BackButton fallback={`/events/${id}`} />
-                <p>{t('events.propose.loadFailed')}</p>
-            </div>
-        );
-    }
-    if (notYours) {
-        return (
-            <div className="container" style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                <BackButton fallback={id ? `/events/${id}` : '/events'} />
-                <p>{t('events.propose.notYours')}</p>
-            </div>
-        );
+    if (loading) return <main className="lk-page lke-page" role="status" aria-busy="true"><p className="lk-meta">{t('common.loading')}</p></main>;
+    if (loadFailed || notYours) {
+        return <main className="lk-page lke-page">
+            <Empty icon={CalendarDays} title={t(notYours ? 'events.propose.notYours' : 'events.propose.loadFailed')} />
+            <Btn block variant="secondary" to={id ? `/events/${id}` : '/events'}>{t('events.detail.back')}</Btn>
+        </main>;
     }
 
     if (done) {
-        return (
-            <div className="pf-done container">
-                <span className="pf-done-icon"><Check size={28} aria-hidden="true" /></span>
-                <h1>{t('events.propose.doneTitle')}</h1>
-                <p>{t('events.propose.doneHint')}</p>
-                <section className="pf-addplace">
-                    <span className="pf-addplace-icon"><Store size={22} aria-hidden="true" /></span>
-                    <h2>{t('events.propose.addPlaceTitle', { name: done.placeName })}</h2>
-                    <p>{t('events.propose.addPlaceHint')}</p>
-                    <button
-                        type="button"
-                        className="pf-btn"
-                        onClick={() => navigate('/trusted/new', {
-                            replace: true,
-                            state: { fromEvent: { eventId: done.id, name: done.placeName, mapUrl: withHttps(form.mapUrl), photo: form.thumbnail, coverFrame: form.coverFrame } },
-                        })}
-                    >
-                        {t('events.propose.addPlace')}
-                    </button>
-                    <button type="button" className="pf-btn quiet" onClick={() => navigate(`/events/${done.id}`, { replace: true })}>
-                        {t('events.propose.notNow')}
-                    </button>
-                </section>
-                <style jsx>{`
-                    .pf-done { max-width: 560px; margin: 0 auto; padding: 2.5rem 1rem 3rem; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; box-sizing: border-box; }
-                    .pf-done-icon { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--color-success-bg, #ECFDF5); color: var(--color-success-text); }
-                    .pf-done h1 { margin: 0; font-family: var(--font-display); font-size: 1.9rem; color: var(--color-gray-900); }
-                    .pf-done > p { margin: 0; color: var(--color-gray-500); max-width: 40ch; }
-                    .pf-addplace {
-                        margin-top: 18px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 10px;
-                        padding: 20px 16px; border-radius: 18px; background: var(--color-surface); border: 1px solid var(--color-gray-200);
-                    }
-                    .pf-addplace-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(0, 71, 171, 0.08); color: var(--color-primary); }
-                    .pf-addplace h2 { margin: 0; font-family: var(--font-display); font-size: 1.4rem; line-height: 1.1; color: var(--color-gray-900); overflow-wrap: anywhere; }
-                    .pf-addplace p { margin: 0 0 6px; font-size: 0.9rem; color: var(--color-gray-500); }
-                    .pf-btn { width: 100%; height: 50px; border-radius: var(--radius-full); border: 0; cursor: pointer; background: var(--color-primary); color: #FFFFFF; font-size: 1rem; font-weight: 700; }
-                    .pf-btn.quiet { background: none; color: var(--color-gray-700); border: 1px solid var(--color-gray-300); }
-                `}</style>
+        return <main className="lk-page lke-page lke-form">
+            <PageTitle title={t('events.propose.doneTitle')} lede={t('events.propose.doneHint')} />
+            <div className="lk-box lke-done">
+                <TileIcon icon={Store} tone="sand" />
+                <h2>{t('events.propose.addPlaceTitle', { name: done.placeName })}</h2>
+                <p>{t('events.propose.addPlaceHint')}</p>
+                <Btn block icon={Plus} onClick={() => navigate('/trusted/new', {
+                    replace: true,
+                    state: { fromEvent: { eventId: done.id, name: done.placeName, mapUrl: withHttps(form.mapUrl), photo: form.thumbnail, coverFrame: form.coverFrame } },
+                })}>{t('events.propose.addPlace')}</Btn>
+                <Btn block variant="secondary" onClick={() => navigate(`/events/${done.id}`, { replace: true })}>{t('events.propose.notNow')}</Btn>
             </div>
-        );
+        </main>;
     }
 
     const showMatches = suggesting && !venue && typed.length >= 2;
+    const disclosure = (icon, label, children, { open, hint } = {}) => {
+        const Icon = icon;
+        return <details className="lke-extras" open={open}>
+            <summary><Icon strokeWidth={STROKE} aria-hidden="true" /><span>{label}</span><small>{hint ?? t('lke.form.optional')}</small>
+                <ChevronRight className="lke-chev" strokeWidth={STROKE} aria-hidden="true" /></summary>
+            <div className="lke-drawer">{children}</div>
+        </details>;
+    };
+    const decideSummary = stage === 'proposed' && form.decideDate ? t('lke.propose.goesAheadSummary', { count: form.minAttendees, date: form.decideDate }) : '';
 
     return (
-        <form className="pf container" onSubmit={submit} noValidate>
-            <div className="pf-head">
-                <BackButton fallback={editing ? `/events/${id}` : '/events'} />
-                <h1>{editing ? t('events.propose.editTitle') : t('events.propose.newTitle')}</h1>
-            </div>
-            {!editing && <p className="pf-intro">{t('events.propose.intro')}</p>}
-
-            <section className="pf-group">
-                <label className="pf-label" htmlFor="pf-category">{t('luma.eventType')}</label>
-                <select id="pf-category" className="pf-input" value={form.category} onChange={set('category')}>
-                    <option value="MEETUP">{t('events.categories.MEETUP', 'Meetup')}</option>
-                </select>
-                <label className="pf-label" htmlFor="pf-title">{t('events.propose.title')}</label>
-                <input id="pf-title" className="pf-input" maxLength={200} placeholder={t('events.propose.titlePlaceholder')} value={form.title} onChange={set('title')} />
-            </section>
-
-            <section className="pf-group">
-                <h2 className="pf-h">{t('events.propose.when')}</h2>
-                <label className="pf-label" htmlFor="pf-date">{t('events.propose.date')}</label>
-                <input id="pf-date" type="date" className="pf-input" value={form.startDate} onChange={set('startDate')} />
-                <div className="pf-pair">
-                    <div>
-                        <label className="pf-label" htmlFor="pf-start">{t('events.propose.starts')}</label>
-                        <input id="pf-start" type="time" className="pf-input" value={form.startTime} onChange={set('startTime')} />
-                    </div>
-                    <div>
-                        <label className="pf-label" htmlFor="pf-end">{t('events.propose.ends')}</label>
-                        <input id="pf-end" type="time" className="pf-input" value={form.endTime} onChange={set('endTime')} />
-                    </div>
-                </div>
-                <p className="pf-hint">{t('events.propose.timeHint')}</p>
-            </section>
-
-            <section className="pf-group">
-                <h2 className="pf-h">{t('events.propose.where')}</h2>
-                {venue ? (
-                    <>
-                        <div className="pf-venue">
-                            <span className="pf-venue-photo"><Avatar src={venue.logo || venue.photo} size={48} fallback={<Store size={20} />} /></span>
-                            <span className="pf-venue-text">
-                                <b>{venue.name}</b>
-                                {venue.location && <span>{venue.location}</span>}
-                            </span>
-                            <button type="button" className="pf-venue-x" onClick={untag} aria-label={t('events.propose.change')}><X size={18} /></button>
-                        </div>
-                        <label className="pf-label" htmlFor="pf-map">{t('events.propose.mapLink')}</label>
-                        <input id="pf-map" className="pf-input" inputMode="url" placeholder="https://maps.app.goo.gl/…" value={form.mapUrl} onChange={set('mapUrl')} />
-                        <p className="pf-hint">{venue.mapUrl && form.mapUrl === venue.mapUrl ? t('events.propose.mapFromBusiness') : t('events.propose.mapLinkHint')}</p>
-                    </>
-                ) : (
-                    <>
-                        <div className="pf-where">
-                            <MapPin size={18} className="pf-where-icon" aria-hidden="true" />
-                            <input
-                                id="pf-where"
-                                ref={whereRef}
-                                className="pf-input"
-                                maxLength={200}
-                                autoComplete="off"
-                                role="combobox"
-                                aria-autocomplete="list"
-                                aria-expanded={showMatches}
-                                aria-controls="pf-matches"
-                                placeholder={t('events.propose.wherePlaceholder')}
-                                aria-label={t('events.propose.where')}
-                                value={form.placeName}
-                                onChange={(e) => { setSuggesting(true); set('placeName')(e); }}
+        <main className="lk-page lke-page lke-form">
+            <PageTitle title={editing ? t('lke.propose.editTitle') : t('lke.kinds.proposal')} />
+            <div className="lke-tags"><Tag>{t('lke.kinds.proposal')}</Tag></div>
+            <form onSubmit={submit} noValidate>
+                <Field label={t('lke.propose.type')}>
+                    <select id="pf-category" value={form.category} onChange={set('category')}>
+                        <option value="MEETUP">{t('lke.propose.general')}</option>
+                    </select>
+                </Field>
+                <div className="lke-fields">
+                    {disclosure(Camera, t('lke.propose.photos'), <>
+                        <span className="lke-label">{t('events.propose.cover')}</span>
+                        {venue ? <>
+                            {form.thumbnail && <div className="lke-cover-button" aria-hidden="true"><CoverPhoto src={form.thumbnail} frame={form.coverFrame} /></div>}
+                            <p>{t('events.propose.coverFromBusiness', { name: venue.name })}</p>
+                        </> : <>
+                            <label className="lke-cover-button">
+                                {form.thumbnail && <CoverPhoto src={form.thumbnail} frame={form.coverFrame} />}
+                                <span className="lke-cover-pill">{uploading ? <Loader2 strokeWidth={STROKE} aria-hidden="true" /> : <Camera strokeWidth={STROKE} aria-hidden="true" />}
+                                    {uploading ? t('events.propose.uploading') : form.thumbnail ? t('lke.form.changeCover') : t('lke.form.addCover')}</span>
+                                <input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} />
+                            </label>
+                            {form.thumbnail && <div className="lke-cover-tools">
+                                <Btn variant="secondary" className="lk-mini-action" icon={Move} onClick={() => cover.adjust(form.thumbnail, form.coverFrame)} disabled={uploading}>{t('coverPhoto.position')}</Btn>
+                                <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', shareFrame: '' }))} disabled={uploading}>{t('events.propose.removeCover')}</Btn>
+                            </div>}
+                        </>}
+                        {cover.framer}
+                        {/* What WhatsApp and the like show when it's shared (server/src/services/shareCard.service.ts) */}
+                        <span className="lke-label">{t('events.form.share')}</span>
+                        <p>{t('events.form.shareHint')}</p>
+                        <div className="ef-share">
+                            <ShareCardPreview
+                                format="wide"
+                                label={stage === 'proposed' ? 'proposed' : 'community'}
+                                title={form.title.trim() || t('events.form.sharePlaceholder')}
+                                date={form.startTime ? cardDate(fromFormFields(form.startDate, form.startTime)) : ''}
+                                venue={typed}
+                                extra={stage === 'proposed' ? `Goes ahead with ${form.minAttendees} people` : ''}
+                                cover={form.thumbnail}
+                                frame={form.thumbnail ? form.shareFrame || form.coverFrame : ''}
                             />
                         </div>
-                        {showMatches && (
-                            <div className="pf-matches">
-                                {matches.length > 0 && <p className="pf-matches-h" aria-hidden="true">{t('events.propose.inBusinesses')}</p>}
-                                <div id="pf-matches" role="listbox" aria-label={t('events.propose.inBusinesses')}>
-                                    {matches.map((l) => (
-                                        <button key={l.id} type="button" role="option" aria-selected="false" className="pf-match" onClick={() => tag(l)}>
-                                            <span className="pf-match-photo"><Avatar src={l.logo || l.photo} size={40} fallback={<Store size={18} />} /></span>
-                                            <span className="pf-match-text">
-                                                <b>{l.name}</b>
-                                                <span>{[l.category && t(`directory.categories.${l.category}`, { defaultValue: '' }), l.location].filter(Boolean).join(' · ')}</span>
-                                            </span>
-                                        </button>
-                                    ))}
-                                    <button type="button" role="option" aria-selected="false" className="pf-match typed" onClick={() => setSuggesting(false)}>
-                                        <span className="pf-match-photo plain"><Pencil size={17} aria-hidden="true" /></span>
-                                        <span className="pf-match-text">
-                                            <b>{t('events.propose.useTyped', { name: typed })}</b>
-                                            <span>{t('events.propose.useTypedHint')}</span>
-                                        </span>
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-                        <p className="pf-hint">{t('events.propose.tagHint')}</p>
-                        <label className="pf-label" htmlFor="pf-map">{t('events.propose.mapLink')}</label>
-                        <input id="pf-map" className="pf-input" inputMode="url" placeholder="https://maps.app.goo.gl/…" value={form.mapUrl} onChange={set('mapUrl')} />
-                        <p className="pf-hint">{t('events.propose.mapLinkHint')}</p>
-                    </>
-                )}
-            </section>
-
-            <section className="pf-group">
-                <span className="pf-label">{t('events.propose.cover')}</span>
-                {venue ? (
-                    <>
-                        {form.thumbnail && <div className="pf-cover"><CoverPhoto src={form.thumbnail} frame={form.coverFrame} /></div>}
-                        <p className="pf-hint">{t('events.propose.coverFromBusiness', { name: venue.name })}</p>
-                    </>
-                ) : form.thumbnail ? (
-                    <>
-                        <div className="pf-cover">
-                            <CoverPhoto src={form.thumbnail} frame={form.coverFrame} />
-                            {uploading && <span className="pf-cover-busy"><Loader2 size={22} className="pf-spin" /></span>}
-                        </div>
-                        <div className="pf-cover-tools">
-                            <button type="button" className="pf-small quiet" onClick={() => cover.adjust(form.thumbnail, form.coverFrame)} disabled={uploading}>
-                                <Move size={14} aria-hidden="true" /> {t('coverPhoto.position')}
-                            </button>
-                            <label className="pf-small">{t('events.propose.changeCover')}<input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} /></label>
-                            <button type="button" className="pf-small quiet" onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', shareFrame: '' }))} disabled={uploading}>{t('events.propose.removeCover')}</button>
-                        </div>
-                    </>
-                ) : (
-                    <label className="pf-cover-empty">
-                        {uploading ? <Loader2 size={22} className="pf-spin" /> : <ImagePlus size={22} />}
-                        <span>{uploading ? t('events.propose.uploading') : t('events.propose.addCover')}</span>
-                        <input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} />
-                    </label>
-                )}
-                {cover.framer}
-            </section>
-
-            <section className="pf-group">
-                {/* What WhatsApp and the like show when it's shared (server/src/services/shareCard.service.ts) */}
-                <span className="pf-label">{t('events.form.share')}</span>
-                <p className="pf-hint">{t('events.form.shareHint')}</p>
-                <div className="pf-share">
-                    <ShareCardPreview
-                        format="wide"
-                        label={stage === 'proposed' ? 'proposed' : 'community'}
-                        title={form.title.trim() || t('events.form.sharePlaceholder')}
-                        date={form.startTime ? cardDate(fromFormFields(form.startDate, form.startTime)) : ''}
-                        venue={typed}
-                        extra={stage === 'proposed' ? `Goes ahead with ${form.minAttendees} people` : ''}
-                        cover={form.thumbnail}
-                        frame={form.thumbnail ? form.shareFrame || form.coverFrame : ''}
-                    />
+                        {form.thumbnail && <div className="lke-cover-tools">
+                            <Btn variant="secondary" className="lk-mini-action" icon={Move} onClick={() => share.adjust(form.thumbnail, form.shareFrame || form.coverFrame)} disabled={uploading}>{t('coverPhoto.position')}</Btn>
+                        </div>}
+                        {share.framer}
+                    </>, { open: !!form.thumbnail && !venue })}
                 </div>
-                {form.thumbnail ? (
-                    <div className="pf-cover-tools">
-                        <button type="button" className="pf-small quiet" onClick={() => share.adjust(form.thumbnail, form.shareFrame || form.coverFrame)} disabled={uploading}>
-                            <Move size={14} aria-hidden="true" /> {t('coverPhoto.position')}
-                        </button>
-                    </div>
-                ) : <p className="pf-hint">{t('events.form.shareNoCover')}</p>}
-                {share.framer}
-            </section>
 
-            <section className="pf-group">
-                <h2 className="pf-h">{t('events.propose.numbers')}</h2>
-                {stage === 'proposed' && (
-                    <>
-                        <span className="pf-label" id="pf-min-l">{t('events.propose.goesAheadIf')}</span>
-                        <div className="pf-stepper" role="group" aria-labelledby="pf-min-l">
-                            <button type="button" className="pf-step" aria-label={t('events.propose.fewer')} disabled={form.minAttendees <= MIN}
-                                onClick={() => setForm((f) => ({ ...f, minAttendees: Math.max(MIN, f.minAttendees - 1) }))}>
-                                <Minus size={18} />
-                            </button>
-                            <span className="pf-step-n" aria-live="polite">{form.minAttendees}</span>
-                            <button type="button" className="pf-step" aria-label={t('events.propose.more')} disabled={form.minAttendees >= MAX}
-                                onClick={() => setForm((f) => ({ ...f, minAttendees: Math.min(MAX, f.minAttendees + 1) }))}>
-                                <Plus size={18} />
-                            </button>
-                            <span className="pf-step-words">{t('events.propose.peopleIn')}</span>
+                <Field label={t('lke.propose.idea')} id="pf-title" maxLength={200} placeholder={t('lke.propose.ideaPlaceholder')} value={form.title} onChange={set('title')} />
+                <Field label={t('lke.propose.day')} id="pf-date" type="date" value={form.startDate} onChange={set('startDate')} />
+                <div className="lke-two">
+                    <Field label={t('events.propose.starts')} id="pf-start" type="time" value={form.startTime} onChange={set('startTime')} />
+                    <Field label={t('lke.propose.ends')} id="pf-end" type="time" value={form.endTime} onChange={set('endTime')} />
+                </div>
+                <p className="lk-hint">{t('events.propose.timeHint')}</p>
+
+                {venue ? <Field label={t('lke.propose.location')}>
+                    <span className="lk-row lke-venue">
+                        <span className="lk-avatar lke-org" aria-hidden="true"><Avatar src={venue.logo || venue.photo} fallback={<Store strokeWidth={STROKE} />} /></span>
+                        <span className="lk-rowtext"><strong>{venue.name}</strong>{venue.location && <small>{venue.location}</small>}</span>
+                        <button type="button" className="lk-key" onClick={untag} aria-label={t('events.propose.change')}><X strokeWidth={STROKE} aria-hidden="true" /></button>
+                    </span>
+                </Field> : <>
+                    <Field label={t('lke.propose.location')}>
+                        <input
+                            id="pf-where"
+                            ref={whereRef}
+                            maxLength={200}
+                            autoComplete="off"
+                            role="combobox"
+                            aria-autocomplete="list"
+                            aria-expanded={showMatches}
+                            aria-controls="pf-matches"
+                            placeholder={t('lke.form.locationPlaceholder')}
+                            value={form.placeName}
+                            onChange={(e) => { setSuggesting(true); set('placeName')(e); }}
+                        />
+                    </Field>
+                    {showMatches && <div className="lk-groupbox lke-matches">
+                        {matches.length > 0 && <p className="lk-hint" aria-hidden="true">{t('events.propose.inBusinesses')}</p>}
+                        <div id="pf-matches" role="listbox" aria-label={t('events.propose.inBusinesses')}>
+                            {matches.map((l) => <Row key={l.id} role="option" aria-selected="false" onClick={() => tag(l)} chevron={false}
+                                lead={<span className="lk-avatar lke-org" aria-hidden="true"><Avatar src={l.logo || l.photo} fallback={<Store strokeWidth={STROKE} />} /></span>}
+                                title={l.name} meta={[l.category && t(`directory.categories.${l.category}`, { defaultValue: '' }), l.location].filter(Boolean).join(' · ')} />)}
+                            <Row role="option" aria-selected="false" onClick={() => setSuggesting(false)} chevron={false} icon={Pencil} tone="sand"
+                                title={t('events.propose.useTyped', { name: typed })} meta={t('events.propose.useTypedHint')} />
                         </div>
-                        <label className="pf-label" htmlFor="pf-decide">{t('events.propose.decideBy')}</label>
-                        <div className="pf-pair">
-                            <input id="pf-decide" type="date" className="pf-input" value={form.decideDate} min={toFormFields(new Date()).date} max={form.startDate || undefined}
+                    </div>}
+                    <p className="lk-hint">{t('events.propose.tagHint')}</p>
+                </>}
+
+                <Field label={t('lke.propose.about')} as="textarea" id="pf-about" rows={4} maxLength={5000} placeholder={t('lke.propose.aboutPlaceholder')} value={form.about} onChange={set('about')} />
+
+                <div className="lke-fields">
+                    {stage === 'proposed' && disclosure(Users, t('lke.propose.goesAhead'), <>
+                        <span className="lke-label" id="pf-min-l">{t('events.propose.goesAheadIf')}</span>
+                        <div className="lke-stepper" role="group" aria-labelledby="pf-min-l">
+                            <Btn variant="secondary" aria-label={t('events.propose.fewer')} disabled={form.minAttendees <= MIN}
+                                onClick={() => setForm((f) => ({ ...f, minAttendees: Math.max(MIN, f.minAttendees - 1) }))}><Minus strokeWidth={STROKE} aria-hidden="true" /></Btn>
+                            <output aria-live="polite">{form.minAttendees}</output>
+                            <Btn variant="secondary" aria-label={t('events.propose.more')} disabled={form.minAttendees >= MAX}
+                                onClick={() => setForm((f) => ({ ...f, minAttendees: Math.min(MAX, f.minAttendees + 1) }))}><Plus strokeWidth={STROKE} aria-hidden="true" /></Btn>
+                        </div>
+                        <p>{t('events.propose.peopleIn')}</p>
+                        <div className="lke-two">
+                            <Field label={t('events.propose.decideBy')} id="pf-decide" type="date" value={form.decideDate} min={toFormFields(new Date()).date} max={form.startDate || undefined}
                                 onChange={(e) => { setDecideTouched(true); set('decideDate')(e); }} />
-                            <input type="time" className="pf-input" aria-label={t('events.propose.decideBy')} value={form.decideTime}
+                            <Field label={t('lke.propose.decideTime')} id="pf-decide-time" type="time" value={form.decideTime}
                                 onChange={(e) => { setDecideTouched(true); set('decideTime')(e); }} />
                         </div>
-                        <p className="pf-hint">{t('events.propose.decideByHint')}</p>
-                    </>
-                )}
-                <label className="pf-label" htmlFor="pf-max">{t('events.propose.maxCapacity')} <span className="pf-optional">{t('events.propose.optional')}</span></label>
-                <input id="pf-max" type="number" inputMode="numeric" min={form.minAttendees} max={500} className="pf-input" placeholder={t('events.propose.maxCapacityPlaceholder')} value={form.maxAttendees} onChange={set('maxAttendees')} />
-                <p className="pf-hint">{t('events.propose.maxCapacityHint')}</p>
-            </section>
+                        <p>{t('events.propose.decideByHint')}</p>
+                    </>, { hint: decideSummary })}
+                    {disclosure(SlidersHorizontal, t('lke.propose.details'), <>
+                        <Field label={t('events.propose.mapLink')} id="pf-map" inputMode="url" placeholder="https://maps.app.goo.gl/…" value={form.mapUrl} onChange={set('mapUrl')} />
+                        <p>{venue?.mapUrl && form.mapUrl === venue.mapUrl ? t('events.propose.mapFromBusiness') : t('events.propose.mapLinkHint')}</p>
+                        <Field label={t('events.propose.maxCapacity')} hint={t('events.propose.optional')} id="pf-max" type="number" inputMode="numeric" min={form.minAttendees} max={500}
+                            placeholder={t('events.propose.maxCapacityPlaceholder')} value={form.maxAttendees} onChange={set('maxAttendees')} />
+                        <p>{t('events.propose.maxCapacityHint')}</p>
+                        <Field label={t('events.propose.cost')} id="pf-cost" maxLength={40} placeholder={t('events.propose.costPlaceholder')} value={form.priceLabel} onChange={set('priceLabel')} />
+                    </>, { open: !!(form.maxAttendees || form.priceLabel) })}
+                    {canInvite && disclosure(UserPlus, t('events.propose.invite'), <>
+                        <MemberSearchSelect
+                            value={invitees}
+                            onChange={(list) => setInvitees(list.slice(0, MAX_INVITES))}
+                            placeholder={t('events.propose.invitePlaceholder')}
+                            taken={{
+                                ...Object.fromEntries(goingIds.map((uid) => [uid, t('events.proposals.inLabel')])),
+                                ...(user?.id ? { [user.id]: t('events.proposals.you') } : {}),
+                            }}
+                        />
+                        <p>{t('events.propose.inviteHint')}</p>
+                    </>, { open: invitees.length > 0 })}
+                </div>
 
-            <section className="pf-group">
-                <label className="pf-label" htmlFor="pf-cost">{t('events.propose.cost')}</label>
-                <input id="pf-cost" className="pf-input" maxLength={40} placeholder={t('events.propose.costPlaceholder')} value={form.priceLabel} onChange={set('priceLabel')} />
-                <label className="pf-label" htmlFor="pf-about">{t('events.propose.about')} <span className="pf-optional">{t('events.propose.optional')}</span></label>
-                <textarea id="pf-about" className="pf-input pf-area" rows={4} maxLength={5000} placeholder={t('events.propose.aboutPlaceholder')} value={form.about} onChange={set('about')} />
-            </section>
-
-            {canInvite && (
-                <section className="pf-group">
-                    <span className="pf-label">{t('events.propose.invite')} <span className="pf-optional">{t('events.propose.optional')}</span></span>
-                    <MemberSearchSelect
-                        value={invitees}
-                        onChange={(list) => setInvitees(list.slice(0, MAX_INVITES))}
-                        placeholder={t('events.propose.invitePlaceholder')}
-                        taken={{
-                            ...Object.fromEntries(goingIds.map((uid) => [uid, t('events.proposals.inLabel')])),
-                            ...(user?.id ? { [user.id]: t('events.proposals.you') } : {}),
-                        }}
-                    />
-                    <p className="pf-hint">{t('events.propose.inviteHint')}</p>
-                </section>
-            )}
-
-            {error && <div className="pf-error" role="alert"><AlertCircle size={16} /> <span>{error}</span></div>}
-            <button type="submit" className="pf-submit" disabled={saving || uploading}>
-                {saving ? <><Loader2 size={18} className="pf-spin" /> {t('events.propose.saving')}</> : editing ? t('events.propose.save') : t('events.propose.submit')}
-            </button>
-
-            <style jsx>{`
-                .pf { max-width: 640px; margin: 0 auto; padding-top: var(--page-top, 1.5rem); padding-bottom: 3rem; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; }
-                .pf-head { display: flex; align-items: center; gap: 10px; }
-                .pf-head h1 { margin: 0; font-family: var(--font-display); font-size: 1.8rem; color: var(--color-gray-900); }
-                .pf-intro { margin: -4px 0 0; font-size: 0.9rem; color: var(--color-gray-500); }
-                .pf-group { background: var(--color-surface); border: 1px solid var(--color-gray-200); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-                .pf-h { margin: 0; font-family: var(--font-display); font-size: 1.3rem; color: var(--color-gray-900); }
-                .pf-label { font-size: 0.85rem; font-weight: 600; color: var(--color-gray-800); margin-top: 4px; }
-                .pf-optional { font-weight: 400; color: var(--color-gray-500); }
-                .pf-hint { margin: -2px 0 0; font-size: 0.8rem; color: var(--color-gray-500); }
-                .pf-input {
-                    width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: 12px;
-                    border: 1px solid var(--color-gray-200); background: var(--color-surface); font: inherit; font-size: 0.95rem; color: inherit;
-                }
-                .pf-input:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 71, 171, 0.1); }
-                /* iOS draws date and time boxes at their own width, past the card: fit them. */
-                .pf-input[type='date'], .pf-input[type='time'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; height: 44px; line-height: 42px; text-align: left; }
-                .pf-input::-webkit-date-and-time-value { text-align: left; margin: 0; }
-                .pf-area { padding: 10px 12px; min-height: 96px; resize: vertical; line-height: 1.45; }
-                .pf-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-                .pf-where { position: relative; display: flex; align-items: center; }
-                .pf-where .pf-input { padding-left: 38px; }
-                .pf-where :global(.pf-where-icon) { position: absolute; left: 12px; color: var(--color-gray-400); }
-                .pf-matches { border: 1px solid var(--color-gray-200); border-radius: 14px; overflow: hidden; background: var(--color-surface); box-shadow: var(--shadow-md); }
-                .pf-matches-h { margin: 0; padding: 10px 12px 4px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-gray-500); }
-                .pf-match { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
-                .pf-match:hover { background: var(--color-gray-100); }
-                .pf-match.typed { border-top: 1px solid var(--color-gray-200); }
-                .pf-match-photo { width: 40px; height: 40px; border-radius: 10px; overflow: hidden; flex: none; background: var(--color-gray-100); display: flex; align-items: center; justify-content: center; color: var(--color-gray-500); }
-                .pf-match-photo :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
-                .pf-match-text { min-width: 0; display: flex; flex-direction: column; }
-                .pf-match-text b { font-size: 0.95rem; color: var(--color-gray-900); overflow-wrap: anywhere; }
-                .pf-match-text span { font-size: 0.8rem; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-                .pf-venue { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--color-primary); background: rgba(0, 71, 171, 0.04); }
-                .pf-venue-photo { width: 48px; height: 48px; border-radius: 12px; overflow: hidden; flex: none; background: var(--color-gray-100); display: flex; align-items: center; justify-content: center; color: var(--color-gray-500); }
-                .pf-venue-photo :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
-                .pf-venue-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-                .pf-venue-text b { font-size: 1rem; color: var(--color-gray-900); }
-                .pf-venue-text span { font-size: 0.82rem; color: var(--color-gray-500); }
-                .pf-venue-x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--color-gray-100); color: var(--color-gray-700); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
-                .pf-cover { position: relative; border-radius: 14px; clip-path: inset(0 round 14px); overflow: hidden; aspect-ratio: 16 / 10; background: var(--color-gray-100); }
-                .pf-share { width: 100%; max-width: 420px; }
-                .pf-cover-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.6); }
-                .pf-cover-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-                .pf-small {
-                    flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px;
-                    border-radius: var(--radius-full); border: 0; cursor: pointer; background: var(--color-primary); color: #FFFFFF; font-weight: 700; font-size: 0.85rem;
-                }
-                .pf-small.quiet { border: 1px solid var(--color-gray-300); background: var(--color-surface); color: var(--color-gray-900); }
-                .pf-small:disabled { opacity: 0.5; cursor: default; }
-                .pf-cover-empty {
-                    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 16 / 10; cursor: pointer;
-                    border: 1.5px dashed var(--color-gray-300); border-radius: 14px; color: var(--color-gray-500); font-size: 0.9rem; font-weight: 600;
-                }
-                .pf-stepper { display: flex; align-items: center; gap: 12px; }
-                .pf-step { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--color-gray-300); background: var(--color-surface); color: var(--color-gray-900); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
-                .pf-step:disabled { opacity: 0.4; cursor: default; }
-                .pf-step-n { min-width: 28px; text-align: center; font-family: var(--font-display); font-size: 1.9rem; line-height: 1; color: var(--color-gray-900); }
-                .pf-step-words { font-size: 0.9rem; color: var(--color-gray-700); line-height: 1.3; }
-                .pf-error { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #FEF2F2; color: #B91C1C; font-size: 0.9rem; }
-                .pf-submit {
-                    height: 52px; border: 0; border-radius: var(--radius-full); cursor: pointer;
-                    background: var(--color-primary); color: #FFFFFF; font-size: 1rem; font-weight: 700;
-                    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-                }
-                .pf-submit:disabled { opacity: 0.7; cursor: default; }
-                .pf :global(.pf-spin) { animation: spin 1s linear infinite; }
-            `}</style>
-        </form>
+                {error && <p className="lke-error" role="alert">{error}</p>}
+                <Btn block type="submit" icon={saving ? Loader2 : MessageCircle} disabled={saving || uploading}>
+                    {saving ? t('events.propose.saving') : editing ? t('lke.form.saveChanges') : t('lke.propose.submit')}
+                </Btn>
+            </form>
+        </main>
     );
 }

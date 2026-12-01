@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Calendar, MapPin, RotateCcw, Search } from 'lucide-react';
-import { eventsApi } from '../services/api';
+import { listCalendarEvents } from '../services/satlantisCatalog';
 import { dayLine, timeOf } from '../utils/eventFormat';
 import { ArtCard, Btn, Empty, Field, FeatureCard, PageTitle, SearchField, Seg, STROKE } from '../design/kit';
 import { TopSheet } from '../design/sheets';
@@ -40,7 +40,9 @@ export default function GuestEvents() {
     useEffect(() => {
         let active = true;
         setResult(null);
-        eventsApi.list(past ? {past: 'true', limit: 100} : {upcoming: 'true', limit: 100})
+        // The public calendar only: BIES's own events are for members, so a
+        // signed-in non-member never asks the member API for them.
+        listCalendarEvents(past ? {past: 'true', limit: 100} : {upcoming: 'true', limit: 100})
             .then(data => { if (active) setResult(data); })
             .catch(() => { if (active) setResult({error: true}); });
         return () => { active = false; };

@@ -8,6 +8,7 @@ import { eventsApi } from '../services/api';
 import { payWithWebLN } from '../services/lightningService';
 import { useSatlantisWallet } from '../context/SatlantisWalletContext';
 import { useWallet } from '../hooks/useWallet';
+import { ticketsOnly } from '../utils/storeBuild';
 
 const PREIMAGE_RE = /^[0-9a-fA-F]{64}$/;
 
@@ -161,7 +162,9 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
         return () => window.removeEventListener('keydown', onKey);
     }, [open, walletPaying, onClose]);
 
-    if (!open) return null;
+    // The store apps' wallet is Tickets only (utils/storeBuild.js): no sats
+    // checkout and no wallet top-up there.
+    if (!open || ticketsOnly()) return null;
 
     // Whether the server can confirm settlement on its own (LUD-21 verify).
     // Without it, claiming with a preimage is the ONLY way this ticket can

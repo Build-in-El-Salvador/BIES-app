@@ -579,7 +579,9 @@ export default function MemberDiscovery({ events = false }) {
                     label: text('filterSort'), active: !!(ui.place || ui.sort), expanded: ui.sheet === 'place',
                     onClick: () => { setFilter({ place: ui.place || '', sort: ui.sort || '' }); update({ sheet: 'place' }); },
                 } : undefined}
-                add={adds && addKinds.length ? { label: t(events ? 'lk.discovery.createEvent' : 'lk.discovery.addListingLabel'), onClick: () => update({ sheet: 'add' }) } : undefined}
+                add={adds && addKinds.length ? (events
+                    ? { label: t('lk.discovery.createEvent'), to: '/events/new', onClick: remember }
+                    : { label: t('lk.discovery.addListingLabel'), onClick: () => update({ sheet: 'add' }) }) : undefined}
                 browse={filters || adds}
             />
             {(events || !dir.page) && <SearchField value={ui.query} onChange={(query) => update({ query })} label={text('search')}
@@ -630,7 +632,7 @@ export default function MemberDiscovery({ events = false }) {
                     <button type="button" className="lk-textlink" onClick={() => setRevision((n) => n + 1)}>
                         <RotateCcw strokeWidth={STROKE} aria-hidden="true" />{t('lk.discovery.refresh')}</button>
                 </div>
-                <Actions><Btn variant="secondary" icon={Calendar} onClick={() => update({ period: 'goingTab' })}>{text('yourEvents')}</Btn></Actions>
+                <Actions><Btn variant="secondary" icon={Calendar} to="/events/my" onClick={remember}>{text('yourEvents')}</Btn></Actions>
                 <SectionHead title={t('lk.discovery.explore')} />
                 <QuickGrid items={[
                     { key: 'places', label: text('browse'), icon: MapPin, tone: 'leaf', onClick: () => update({ view: 'places' }) },

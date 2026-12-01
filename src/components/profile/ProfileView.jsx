@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { nip19 } from 'nostr-tools';
 import {
-    Briefcase, Store, Leaf, Rocket, MapPin, Globe, Twitter, Linkedin, Instagram, Link2, User, ImageOff, Plus, CalendarDays,
+    Briefcase, Store, Leaf, Rocket, MapPin, Globe, Twitter, Linkedin, Instagram, Link2, User, ImageOff, Plus, CalendarDays, Edit,
 } from 'lucide-react';
 import { profilesApi, directoryApi, talentApi } from '../../services/api';
 import { useFeature } from '../../context/FeatureFlagsContext';
@@ -15,9 +15,7 @@ import { joinedDate } from '../../utils/joinedDate';
 import { sectionHasContent } from '../../utils/profileSections';
 import { asOthersSeeIt, customLinksOf, instagramLink, rolesOf } from '../../utils/profileFields';
 import Feed from '../../pages/Feed';
-import ZappableTag from '../ZappableTag';
 import ProfileSection from '../ProfileSection';
-import BackButton from '../BackButton';
 import CoverPhoto from '../CoverPhoto';
 import AlbumsBlock, { useAlbums } from '../albums/AlbumsBlock';
 import TalentSummary from '../talent/TalentSummary';
@@ -30,6 +28,8 @@ import { cachedList, rememberList } from '../../utils/listCache';
 import { joinPages, listOf } from '../../utils/listRequests';
 import VerifiedTick from '../VerifiedTick';
 import InitialAvatar from '../InitialAvatar';
+import { Btn } from '../../design/kit';
+import '../../design/areas/events.css';
 
 // One row: four on a phone, eight on a wide screen (the CSS hides the rest).
 const NETWORK_SHOWN = 8;
@@ -69,7 +69,7 @@ const sameName = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toL
  * @param {boolean}   isOwn
  * @param {ReactNode} bio          the bio as the page wants it shown (e.g. translatable)
  * @param {ReactNode} actions      the buttons under the bio (.pv-btn)
- * @param {boolean}   showBack     a back arrow on the cover
+ * @param {boolean}   showBack     (unused: the app bar has the back key)
  * @param {ReactNode} children     page-specific panels, after the Network
  */
 const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, children }) => {
@@ -98,7 +98,9 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
         } catch { return null; }
     }, [profile.user?.nostrPubkey, profile.nostrNpub]);
     // Their posts in the BIES feed, unless they turned them off (Settings → Privacy).
-    const showPosts = !!pubkey && profile.nostrFeedMode !== 'off';
+    const feedEnabled = useFeature('feed');
+    const membersEnabled = useFeature('members');
+    const showPosts = feedEnabled && !!pubkey && profile.nostrFeedMode !== 'off';
 
     // Another member's profile in the same page (from their network): none
     // of the last one's people or businesses meanwhile, and its answers,
@@ -200,9 +202,10 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
     );
 
     // Talent beside Photos: on your own profile (to add yours), or when they listed some.
-    const showTalent = talentEnabled && (isOwn || talents.length > 0);
+    // The study shows all four tabs; each needs its feature, and says so when it's empty.
+    const showTalent = talentEnabled;
     // Recommendations beside Talent: on your own profile, or when they vouch for any.
-    const showRecommendations = directoriesEnabled && (isOwn || recommendations.total > 0);
+    const showRecommendations = directoriesEnabled;
     const tabs = ['all', 'photos', ...(showTalent ? ['talent'] : []), ...(showRecommendations ? ['recommendations'] : [])];
     // A tab that went away while open (Talents switched off): back to All.
     const openTab = tabs.includes(tab) ? tab : 'all';
@@ -240,7 +243,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
     };
 
     return (
-        <div className="pv">
+        <div className="pv lk-page">
             {/* A strip of the cover; tap it for the whole picture. */}
             <div
                 className={`pv-cover${banner ? ' has-image' : ''}`}
@@ -254,7 +257,6 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
             >
                 {/* The part its member chose, when it's their BIES banner */}
                 {banner && <CoverPhoto src={banner} frame={profile.banner ? profile.coverFrame : ''} />}
-                {showBack && <BackButton overlay fallback="/members" />}
             </div>
 
             <div className="pv-sheet">
@@ -271,11 +273,11 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                         <h1 className="pv-name">{name}{profile.verified && <VerifiedTick size={24} />}</h1>
                         {userId && (
                             <p className="pv-counts">
-                                <Link to={`/members/${userId}/followers`} className="pv-count">
+                                <Link to={`/members/${userId}/followers`} state={isOwn ? undefined : { name }} className="pv-count">
                                     {t('profileView.followers', { count: followers.total })}
                                 </Link>
                                 <span aria-hidden="true"> · </span>
-                                <Link to={`/members/${userId}/following`} className="pv-count">
+                                <Link to={`/members/${userId}/following`} state={isOwn ? undefined : { name }} className="pv-count">
                                     {t('profileView.following', { count: following.total })}
                                 </Link>
                             </p>
@@ -293,6 +295,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                             key={key}
                             type="button"
                             role="tab"
+                            aria-pressed={openTab === key}
                             data-swipe-back={key === 'all' && openTab !== 'all' ? '' : undefined}
                             data-swipe-preview-key={key === 'all' ? 'profile.' + window.history.state?.key : undefined}
                             aria-selected={openTab === key}
@@ -434,7 +437,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                         </ul>
                         {tags.length > 0 && (
                             <div className="pv-tags">
-                                {tags.map((tag, i) => <ZappableTag key={`${tag}-${i}`} tag={tag} />)}
+                                {tags.map((tag, i) => <span key={`${tag}-${i}`} className="lk-tag">{tag}</span>)}
                             </div>
                         )}
                         {isOwn && !filledIn && (
@@ -452,7 +455,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                             {network.length > 0 && !networkHidden && <span className="pv-h2-count">{network.length}</span>}
                         </h2>
                         {network.length > 0 && userId && !networkHidden && (
-                            <Link to={`/members/${userId}/network`} className="pv-link pv-see-all">{t('profileView.seeAll')}</Link>
+                            <Link to={`/members/${userId}/network`} state={isOwn ? undefined : { name }} className="pv-see-all">{t('profileView.seeAll')}</Link>
                         )}
                     </div>
                     {networkHidden ? (
@@ -473,7 +476,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                     ) : (
                         <p className="pv-muted">
                             {isOwn
-                                ? <>{t('profileView.networkEmptyOwn')} <Link to="/members" className="pv-link">{t('profileView.findMembers')}</Link></>
+                                ? <>{t('profileView.networkEmptyOwn')} {membersEnabled && <Link to="/members" className="pv-link">{t('profileView.findMembers')}</Link>}</>
                                 : t('profileView.networkEmpty')}
                         </p>
                     )}
@@ -511,9 +514,10 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                 {showPosts && (
                     <section className="pv-section pv-posts">
                         <h2 className="pv-h2 pv-posts-title">{t('profileView.posts')}</h2>
+                        {isOwn && <Btn variant="secondary" icon={Edit} to="/feed" className="pv-share">{t('lke.profile.shareUpdate')}</Btn>}
                         <Feed
                             author={pubkey}
-                            showCompose={!!isOwn}
+                            showCompose={false}
                             emptyText={t(isOwn ? 'profileView.noPostsOwn' : 'profileView.noPosts')}
                             onPosts={(list, loading) => setPosts({ list, loading })}
                         />
@@ -521,174 +525,6 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                 )}
             </div>
 
-            <style jsx>{`
-                .pv {
-                    max-width: 820px;
-                    margin: 0 auto;
-                    padding-bottom: 2rem;
-                    background: var(--color-surface);
-                    min-height: 100%;
-                }
-                .pv-cover {
-                    position: relative;
-                    height: 150px;
-                    background: linear-gradient(120deg, #0047AB, #0a192f);
-                    overflow: hidden;
-                }
-                .pv-cover.has-image { cursor: zoom-in; }
-                .pv-sheet {
-                    position: relative;
-                    margin-top: -18px;
-                    padding: 0 16px 4px;
-                    background: var(--color-surface);
-                    border-radius: 18px 18px 0 0;
-                }
-                .pv-head { display: flex; align-items: flex-start; gap: 14px; }
-                .pv-avatar {
-                    flex-shrink: 0;
-                    width: 104px; height: 104px;
-                    margin-top: -52px;
-                    padding: 0;
-                    border-radius: 50%;
-                    border: 4px solid var(--color-surface);
-                    background: var(--color-gray-100);
-                    color: var(--color-gray-400);
-                    display: flex; align-items: center; justify-content: center;
-                    overflow: hidden;
-                    cursor: zoom-in;
-                }
-                .pv-avatar img { width: 100%; height: 100%; object-fit: cover; }
-                .pv-title { min-width: 0; padding-top: 12px; }
-                .pv-name {
-                    margin: 0;
-                    font-family: var(--font-sans);
-                    font-size: 1.45rem;
-                    font-weight: 700;
-                    line-height: 1.2;
-                    letter-spacing: -0.01em;
-                    color: var(--color-gray-900);
-                    overflow-wrap: anywhere;
-                }
-                .pv-counts { margin: 4px 0 0; font-size: 0.92rem; color: var(--color-gray-600); }
-                .pv-counts :global(.pv-count) { color: inherit; text-decoration: none; font-weight: 600; }
-                .pv-bio {
-                    margin: 14px 0 0;
-                    font-size: 0.98rem;
-                    line-height: 1.5;
-                    color: var(--color-gray-800);
-                    white-space: pre-line;
-                }
-                .pv-actions { display: flex; gap: 8px; margin-top: 16px; }
-                .pv-actions :global(.pv-btn) {
-                    flex: 1;
-                    min-height: 42px;
-                    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-                    padding: 0 14px;
-                    border-radius: 10px;
-                    border: none;
-                    background: var(--color-gray-100);
-                    color: var(--color-gray-900);
-                    font-weight: 600;
-                    font-size: 0.95rem;
-                    text-decoration: none;
-                    cursor: pointer;
-                    white-space: nowrap;
-                }
-                .pv-actions :global(.pv-btn.primary) { background: var(--color-primary); color: #fff; }
-                /* An explicit width: Safari sizes the menu's wrapper by the icon, not the flex basis. */
-                .pv-actions :global(.pv-btn.icon) { flex: 0 0 48px; width: 48px; min-width: 48px; padding: 0; }
-                .pv-actions :global(.pv-btn:disabled) { opacity: 0.6; cursor: wait; }
-                .pv-actions :global(.pv-menu-wrap) { position: relative; display: flex; flex: 0 0 auto; }
-                /* Four tabs can be wider than a phone: they scroll sideways, not the page. */
-                .pv-tabs {
-                    display: flex; gap: 6px; margin-top: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--color-gray-200);
-                    overflow-x: auto; scrollbar-width: none;
-                }
-                .pv-tabs::-webkit-scrollbar { display: none; }
-                .pv-tab {
-                    flex-shrink: 0;
-                    min-height: 38px;
-                    padding: 0 16px;
-                    border: none;
-                    border-radius: 999px;
-                    background: none;
-                    color: var(--color-gray-700);
-                    font-weight: 600;
-                    font-size: 0.95rem;
-                    cursor: pointer;
-                }
-                .pv-tab.active { background: var(--color-blue-tint, #e8effb); color: var(--color-primary); }
-                @media (max-width: 768px) {
-                    /* All four (with Recommendations) fit a 390px phone, in Spanish too. */
-                    .pv-tabs { gap: 4px; }
-                    .pv-tab { padding: 0 10px; font-size: 0.9rem; }
-                }
-
-                .pv-section { padding: 18px 16px; border-bottom: 8px solid var(--color-gray-100); }
-                .pv-section:last-child { border-bottom: none; }
-                .pv-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-                .pv-section-head .pv-h2 { margin-bottom: 0; }
-                .pv-h2-count { margin-left: 8px; font-weight: 500; color: var(--color-gray-500); }
-                .pv-h2 { margin: 0 0 12px; font-family: var(--font-sans); font-size: 1.15rem; font-weight: 700; color: var(--color-gray-900); }
-                .pv-muted { margin: 0; color: var(--color-gray-500); font-size: 0.9rem; }
-                .pv-block { display: block; margin-top: 2px; }
-                .pv-section :global(.pv-link) { color: var(--color-primary); font-weight: 600; text-decoration: none; }
-                .pv-section :global(.pv-see-all) { font-size: 0.95rem; padding: 4px 0; }
-                .pv-section :global(.pv-add-talent) { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 4px 0; font-size: 0.95rem; }
-                .pv-details { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-                .pv-details li { display: flex; align-items: flex-start; gap: 12px; font-size: 0.98rem; line-height: 1.4; color: var(--color-gray-800); }
-                .pv-details li :global(svg) { flex-shrink: 0; color: var(--color-gray-500); margin-top: 1px; }
-                .pv-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-                /* A link keeps the phone's 36px tap height without spacing out the line under it. */
-                .pv-details li > a { min-height: 0; padding: 7px 0; margin: -7px 0; }
-                .pv-add-details { margin-top: 14px; }
-
-                .pv-network { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-                .pv-network li:nth-child(n + 5) { display: none; }
-                .pv-network :global(.pv-person) { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--color-gray-900); text-align: center; }
-                .pv-person-photo {
-                    width: 72px; height: 72px; border-radius: 50%; overflow: hidden;
-                    display: flex; align-items: center; justify-content: center;
-                    background: var(--color-gray-100); color: var(--color-gray-400);
-                }
-                .pv-person-photo img { width: 100%; height: 100%; object-fit: cover; }
-                .pv-person-name {
-                    font-size: 0.86rem; font-weight: 600; line-height: 1.25;
-                    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-                }
-
-                .pv-recs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-                .pv-more {
-                    width: 100%; min-height: 44px; margin-top: 14px;
-                    border: none; border-radius: 10px;
-                    background: var(--color-gray-100); color: var(--color-gray-900);
-                    font-weight: 600; font-size: 0.95rem; cursor: pointer;
-                }
-                .pv-more:disabled { opacity: 0.6; cursor: wait; }
-
-                .pv-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-                .pv-photo { padding: 0; border: none; aspect-ratio: 1; overflow: hidden; background: var(--color-gray-100); cursor: zoom-in; }
-                .pv-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-                .pv-empty { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--color-gray-500); font-size: 0.92rem; }
-
-                .pv-posts { padding-left: 0; padding-right: 0; padding-bottom: 0; }
-                .pv-posts-title { padding: 0 16px; }
-
-                @media (min-width: 769px) {
-                    .pv { margin-top: 1rem; border-radius: 16px; overflow: hidden; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
-                    /* Rounded with the card: WebKit lets a zoomed-out cover's blurred fill past overflow + radius. */
-                    .pv-cover { height: 220px; clip-path: inset(0 round 16px 16px 0 0); }
-                    .pv-sheet { padding: 0 24px 4px; }
-                    .pv-avatar { width: 148px; height: 148px; margin-top: -74px; }
-                    .pv-title { padding-top: 18px; }
-                    .pv-name { font-size: 1.9rem; }
-                    .pv-section { padding: 22px 24px; }
-                    .pv-network { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-                    .pv-network li:nth-child(n + 5) { display: list-item; }
-                    .pv-posts-title { padding: 0 24px; }
-                    .pv-actions :global(.pv-btn) { flex: 0 1 auto; padding: 0 22px; }
-                }
-            `}</style>
         </div>
     );
 };

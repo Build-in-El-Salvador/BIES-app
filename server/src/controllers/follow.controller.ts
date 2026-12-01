@@ -118,6 +118,19 @@ export async function unfollowUser(req: Request, res: Response): Promise<void> {
     }
 }
 
+type Listed = { profile: { location: string; privacy: unknown } | null };
+/**
+ * A member as a follow list shows them: what they do, and where only if
+ * their privacy setting lets members see it (the list is cached for every
+ * viewer, so it never depends on who's looking). The setting itself stays
+ * on the server.
+ */
+function listed<T extends Listed>(member: T) {
+    if (!member.profile) return member;
+    const { privacy, location, ...profile } = member.profile;
+    return { ...member, profile: { ...profile, location: privacyOf(privacy).location === 'MEMBERS' ? location : '' } };
+}
+
 /**
  * GET /profiles/:id/followers
  * List a user's followers.
@@ -160,7 +173,7 @@ export async function getFollowers(req: Request, res: Response): Promise<void> {
                     follower: {
                         select: {
                             id: true, nostrPubkey: true, isVerified: true,
-                            profile: { select: { name: true, avatar: true, bio: true, company: true } },
+                            profile: { select: { name: true, avatar: true, bio: true, company: true, title: true, location: true, privacy: true } },
                         },
                     },
                 },
@@ -169,7 +182,7 @@ export async function getFollowers(req: Request, res: Response): Promise<void> {
         ]);
 
         const result = {
-            data: followers.map((f) => f.follower),
+            data: followers.map((f) => listed(f.follower)),
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
         };
 
@@ -223,7 +236,7 @@ export async function getFollowing(req: Request, res: Response): Promise<void> {
                     following: {
                         select: {
                             id: true, nostrPubkey: true, isVerified: true,
-                            profile: { select: { name: true, avatar: true, bio: true, company: true } },
+                            profile: { select: { name: true, avatar: true, bio: true, company: true, title: true, location: true, privacy: true } },
                         },
                     },
                 },
@@ -232,7 +245,7 @@ export async function getFollowing(req: Request, res: Response): Promise<void> {
         ]);
 
         const result = {
-            data: following.map((f) => f.following),
+            data: following.map((f) => listed(f.following)),
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
         };
 

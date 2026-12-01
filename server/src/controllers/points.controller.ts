@@ -27,6 +27,8 @@ interface LeaderboardEntry {
     pubkey: string;
     name: string;
     avatar: string;
+    /** Their headline (what they do), which is public. */
+    title: string;
     level: number;
     titleKey: string;
     points: number;
@@ -123,7 +125,7 @@ async function loadLeaderboard(
             user: {
                 select: {
                     nostrPubkey: true,
-                    profile: { select: { name: true, avatar: true } },
+                    profile: { select: { name: true, avatar: true, title: true } },
                 },
             },
         },
@@ -135,6 +137,7 @@ async function loadLeaderboard(
         pubkey: row.user.nostrPubkey,
         name: row.user.profile?.name || '',
         avatar: row.user.profile?.avatar || '',
+        title: row.user.profile?.title || '',
         level: row.level,
         titleKey: titleKeyFor(row.level),
         points: scope === 'monthly' ? row.monthlyPoints : row.lifetimePoints,
@@ -256,7 +259,7 @@ export async function getUserPoints(req: Request, res: Response): Promise<void> 
             select: {
                 id: true,
                 nostrPubkey: true,
-                profile: { select: { name: true, avatar: true } },
+                profile: { select: { name: true, avatar: true, title: true } },
             },
         });
         if (!user) {
@@ -278,6 +281,7 @@ export async function getUserPoints(req: Request, res: Response): Promise<void> 
             pubkey: user.nostrPubkey,
             name: user.profile?.name || '',
             avatar: user.profile?.avatar || '',
+            title: user.profile?.title || '',
             ...presentScore(score, currentMonth),
             badges: badges.map(mergeBadge),
         });
@@ -323,7 +327,7 @@ export async function getMonthSnapshot(req: Request, res: Response): Promise<voi
                 user: {
                     select: {
                         nostrPubkey: true,
-                        profile: { select: { name: true, avatar: true } },
+                        profile: { select: { name: true, avatar: true, title: true } },
                     },
                 },
             },
@@ -337,6 +341,7 @@ export async function getMonthSnapshot(req: Request, res: Response): Promise<voi
                 pubkey: row.user.nostrPubkey,
                 name: row.user.profile?.name || '',
                 avatar: row.user.profile?.avatar || '',
+                title: row.user.profile?.title || '',
                 points: row.points,
             })),
         });

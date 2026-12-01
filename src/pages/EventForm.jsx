@@ -1,14 +1,13 @@
 import { getAssetUrl } from '../utils/assets';
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ImagePlus, Loader2, Link2, AlertCircle, MapPin, Video, Move, Download, ChevronDown, ChevronUp } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Camera, ChevronRight, Clock, Download, ImagePlus, LayoutTemplate, Link2, Loader2, MapPin, Move, Plus, Share2, Ticket, Trash2, Users, X } from 'lucide-react';
 import { directoryApi, eventsApi, uploadApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { fromFormFields, toFormFields, whenShort } from '../utils/eventFormat';
 import { startCheck } from '../components/events/eventRsvp';
 import { dateChip, editScope, fitRepeat, repeatChoiceLabel, repeatChoices, repeatLabel, scopeTitle } from '../utils/eventRepeat';
-import BackButton from '../components/BackButton';
 import RichTextEditor from '../components/RichTextEditor';
 import MemberSearchSelect from '../components/MemberSearchSelect';
 import PartnerPicker from '../components/events/PartnerPicker';
@@ -18,6 +17,11 @@ import DateScopeSheet from '../components/events/DateScopeSheet';
 import ShareCardPreview from '../components/events/ShareCardPreview';
 import { cardDate, SHARE_ASPECT, SHARE_SHADE, shareFormat } from '../utils/shareCard';
 import { CARD_SHADE, COVER_ASPECT, focusOf, parseFrame } from '../utils/coverFrame';
+import { ticketsOnly } from '../utils/storeBuild';
+import { Btn, Empty, Field, PageTitle, Seg, STROKE, Switch, Tag } from '../design/kit';
+import { MemberAvatar } from './directory/listingParts';
+import { kindOf } from './events/CreateEvent';
+import '../design/areas/events.css';
 
 /**
  * Adding or editing an event (/events/create, /events/edit/:id). Who hosts
@@ -66,7 +70,10 @@ export default function EventForm() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const { user } = useAuth();
-    const [form, setForm] = useState(EMPTY);
+    const location = useLocation();
+    // The kind picked on Create an event (?kind=…): its category, and its tag over the form.
+    const chosen = editing ? null : kindOf(location.search);
+    const [form, setForm] = useState(() => (chosen ? { ...EMPTY, category: chosen.category } : EMPTY));
     const [partners, setPartners] = useState([]);
     const [guests, setGuests] = useState([]);
     const [represented, setRepresented] = useState([]);
@@ -310,283 +317,196 @@ export default function EventForm() {
         }
     };
 
-    if (loading) return <div className="container" style={{ padding: '4rem 1rem', textAlign: 'center' }}><Loader2 size={28} style={{ animation: 'spin 1s linear infinite' }} /></div>;
+    if (loading) return <main className="lk-page lke-page" role="status" aria-busy="true"><p className="lk-meta">{t('common.loading')}</p></main>;
     if (notYours) {
-        return (
-            <div className="container" style={{ padding: '2rem 1rem', textAlign: 'center', color: 'var(--color-gray-500)' }}>
-                <BackButton fallback={id ? `/events/${id}` : '/events'} />
-                <p>{t('events.form.notYours')}</p>
-            </div>
-        );
+        return <main className="lk-page lke-page">
+            <Empty icon={CalendarDays} title={t('events.form.notYours')} />
+            <Btn block variant="secondary" to={id ? `/events/${id}` : '/events'}>{t('events.detail.back')}</Btn>
+        </main>;
     }
 
+    // The kind it was created as (the chooser's), or its category's.
+    const kindLabel = chosen ? t('lke.kinds.' + chosen.id) : t(`events.kinds.${form.category}`, { defaultValue: '' });
+    const draft = form.visibility === 'DRAFT';
+    const field = (key, label, props = {}) => <Field label={label} id={'ef-' + key} value={form[key]} onChange={set(key)} {...props} />;
+    const disclosure = (icon, label, children, { open, hint } = {}) => {
+        const Icon = icon;
+        return <details className="lke-extras" open={open}>
+            <summary><Icon strokeWidth={STROKE} aria-hidden="true" /><span>{label}</span><small>{hint ?? t('lke.form.optional')}</small>
+                <ChevronRight className="lke-chev" strokeWidth={STROKE} aria-hidden="true" /></summary>
+            <div className="lke-drawer">{children}</div>
+        </details>;
+    };
+    const startValue = form.startDate ? `${form.startDate}T${form.startTime || '19:00'}` : '';
+    const endValue = form.endDate || form.endTime ? `${form.endDate || form.startDate}T${form.endTime || ''}` : '';
+
     return (
-        <form className="event-form container" onSubmit={submit} noValidate>
-            <div className="ef-head">
-                <BackButton fallback={editing ? `/events/${id}` : '/events'} />
-                <h1>{editing ? t('events.form.editTitle') : t('events.form.newTitle')}</h1>
-            </div>
+        <main className="lk-page lke-page lke-form">
+            <PageTitle title={editing ? t('events.form.editTitle') : t('events.form.newTitle')} />
+            {kindLabel && <div className="lke-tags"><Tag>{kindLabel}</Tag></div>}
+            <form onSubmit={submit} noValidate>
+                <div className="lke-fields">
+                    <div>
+                        <span className="lke-label">{t('events.form.cover')}</span>
+                        <label className="lke-cover-button">
+                            {form.thumbnail && <CoverPhoto src={form.thumbnail} frame={form.coverFrame} />}
+                            <span className="lke-cover-pill">{uploading ? <Loader2 strokeWidth={STROKE} aria-hidden="true" /> : <Camera strokeWidth={STROKE} aria-hidden="true" />}
+                                {uploading ? t('events.form.uploading') : form.thumbnail ? t('lke.form.changeCover') : t('lke.form.addCover')}</span>
+                            <input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} />
+                        </label>
+                        {form.thumbnail && <div className="lke-cover-tools">
+                            <Btn variant="secondary" className="lk-mini-action" icon={Move} onClick={() => cover.adjust(form.thumbnail, form.coverFrame)} disabled={uploading}>{t('coverPhoto.position')}</Btn>
+                            <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', shareFrame: '', cardFrame: f.cardImage ? f.cardFrame : '' }))}>{t('events.form.removeCover')}</Btn>
+                        </div>}
+                        {cover.framer}
+                    </div>
+                    {disclosure(ImagePlus, t('lke.form.gallery'), <>
+                        <p>{t('lke.form.galleryHint')}</p>
+                        <div className="lke-strip">{form.galleryPhotos.map((url, index) => <span key={url + index} className="lke-thumb"><img alt="" src={getAssetUrl(url)} />
+                            <button type="button" aria-label={t('lke.form.removePhoto', { n: index + 1 })} onClick={() => setForm((old) => ({ ...old, galleryPhotos: old.galleryPhotos.filter((_, i) => i !== index) }))}>
+                                <X strokeWidth={STROKE} aria-hidden="true" /></button></span>)}</div>
+                        {form.galleryPhotos.length < 6 && <label className="lke-add"><Plus strokeWidth={STROKE} aria-hidden="true" />{t('lke.form.addPhotos')}
+                            <input type="file" accept="image/*" multiple hidden disabled={uploading} onChange={(e) => { const files = Array.from(e.target.files); e.target.value = ''; addGallery(files); }} /></label>}
+                    </>, { open: form.galleryPhotos.length > 0 })}
+                </div>
 
-            {!editing && (
-                <section className={`ef-group ef-import${importOpen ? ' open' : ''}`}>
-                    <button type="button" className="ef-import-toggle" aria-expanded={importOpen} aria-controls="ef-import-body" onClick={() => setImportOpen((o) => !o)}>
-                        <Download size={18} aria-hidden="true" />
-                        <span>{t('events.form.importLabel')}</span>
-                        {importOpen ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-                    </button>
-                    {importOpen && (
-                        <div id="ef-import-body" className="ef-import-body">
-                            <p className="ef-hint">{t('events.form.importHint')}</p>
-                            <div className="ef-inline">
-                                <span className="ef-input-icon"><Link2 size={16} aria-hidden="true" /></span>
-                                <input id="ef-import" className="ef-input" inputMode="url" placeholder="https://lu.ma/…" aria-label={t('events.form.importLabel')} value={importUrl} onChange={(e) => setImportUrl(e.target.value)} />
-                                <button type="button" className="ef-small-btn" onClick={importFrom} disabled={importing || !importUrl.trim()}>
-                                    {importing ? <Loader2 size={16} className="ef-spin" /> : t('events.form.importButton')}
-                                </button>
-                            </div>
-                            {imported && <p className="ef-ok">{t('events.form.imported')}</p>}
-                        </div>
-                    )}
-                </section>
-            )}
+                {field('title', t('lke.form.name'), { maxLength: 200, placeholder: t('lke.form.namePlaceholder') })}
+                <Field label={t('lke.form.start')} id="ef-start" type="datetime-local" value={startValue}
+                    onChange={(e) => { const [date, time = ''] = e.target.value.split('T'); setStart('startDate')({ target: { value: date } }); setStart('startTime')({ target: { value: time.slice(0, 5) } }); }} />
+                <p className="lk-hint">{atDate ? t('events.form.timeHintDate', { date: dateName }) : repeat ? t('events.form.timeHintRepeat') : t('events.form.timeHint')}</p>
+                {startPassed && <p className="lke-error" role="status">{overAlready ? t('events.form.reasons.already_over') : t('events.form.startsPast')}</p>}
+                {form.online
+                    ? field('onlineUrl', t('events.form.onlineLink'), { inputMode: 'url', placeholder: 'https://zoom.us/j/…', readOnly: !hostSide })
+                    : field('locationName', t('lke.form.location'), { maxLength: 200, placeholder: t('lke.form.locationPlaceholder') })}
+                <Field label={t('lke.form.about')}>
+                    <RichTextEditor value={form.description} onChange={set('description')} placeholder={t('lke.form.aboutPlaceholder')} />
+                </Field>
 
-            {hostSide && (represented.length > 0 || form.hostListingId) && (
-                <section className="ef-group">
-                    <label className="ef-label" htmlFor="ef-host">{t('events.form.hostAs')}</label>
-                    <select id="ef-host" className="ef-input" value={form.hostListingId} onChange={set('hostListingId')}>
+                {hostSide && <label className="lke-host-switch">
+                    <MemberAvatar person={user} />
+                    <span><strong>{t('lke.form.showHost')}</strong><small id="ef-host-hint">{t('lke.form.showHostHint')}</small></span>
+                    <Switch checked={form.showHostedBy} label={t('lke.form.showHost')} aria-describedby="ef-host-hint" onChange={(on) => setForm((old) => ({ ...old, showHostedBy: on }))} />
+                </label>}
+
+                {hostSide && (represented.length > 0 || form.hostListingId) && <Field label={t('events.form.hostAs')}>
+                    <select id="ef-host" value={form.hostListingId} onChange={set('hostListingId')}>
                         <option value="">{t('events.form.me', { name: user?.profile?.name || user?.name || '' })}</option>
                         {hostChoices.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                     </select>
-                    {hostListing?.isOfficial && <p className="ef-ok">{t('events.form.officialHint', { name: hostListing.name })}</p>}
-                </section>
-            )}
+                </Field>}
+                {hostListing?.isOfficial && <p className="lk-hint">{t('events.form.officialHint', { name: hostListing.name })}</p>}
+                {(editing || !chosen) && <Field label={t('events.form.category')}>
+                    <select id="ef-kind" value={form.category} onChange={set('category')}>
+                        {KINDS.map((k) => <option key={k} value={k}>{t(`events.kinds.${k}`)}</option>)}
+                    </select>
+                </Field>}
 
-            <section className="ef-group">
-                <span className="ef-label">{t('events.form.cover')}</span>
-                {form.thumbnail ? (
-                    <>
-                        {/* As the event's page shows it, its buttons below so they hide none of it */}
-                        <div className="ef-cover">
-                            <CoverPhoto src={form.thumbnail} frame={form.coverFrame} />
-                            {uploading && <span className="ef-cover-busy"><Loader2 size={22} className="ef-spin" /></span>}
-                        </div>
-                        <div className="ef-cover-tools">
-                            <button type="button" className="ef-small-btn quiet" onClick={() => cover.adjust(form.thumbnail, form.coverFrame)} disabled={uploading}>
-                                <Move size={14} aria-hidden="true" /> {t('coverPhoto.position')}
-                            </button>
-                            <label className="ef-small-btn">{t('events.form.changeCover')}<input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} /></label>
-                            <button type="button" className="ef-small-btn quiet" onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', shareFrame: '', cardFrame: f.cardImage ? f.cardFrame : '' }))}>{t('events.form.removeCover')}</button>
-                        </div>
-                    </>
-                ) : (
-                    <label className="ef-cover-empty">
-                        {uploading ? <Loader2 size={22} className="ef-spin" /> : <ImagePlus size={22} />}
-                        <span>{uploading ? t('events.form.uploading') : t('events.form.addCover')}</span>
-                        <input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} />
-                    </label>
-                )}
-                {cover.framer}
-                <label className="ef-label" htmlFor="ef-title">{t('events.form.title')}</label>
-                <input id="ef-title" className="ef-input" maxLength={200} placeholder={t('events.form.titlePlaceholder')} value={form.title} onChange={set('title')} />
-                <fieldset className="luma-gallery-field"><legend>{t('opportunities.photos')}</legend>
-                    <div className="luma-gallery">{form.galleryPhotos.map((url,index) => <button type="button" key={url+index} aria-label={t('common.remove') + ' ' + (index+1)} onClick={() => setForm(old => ({...old,galleryPhotos:old.galleryPhotos.filter((_,i)=>i!==index)}))}><img alt="" src={getAssetUrl(url)}/><span aria-hidden="true">×</span></button>)}</div>
-                    {form.galleryPhotos.length < 6 && <input type="file" accept="image/*" multiple disabled={uploading} onChange={e => { const files=Array.from(e.target.files); e.target.value=''; addGallery(files); }}/>}
-                </fieldset>
-                {hostSide && <label className="luma-host-switch"><input type="checkbox" checked={form.showHostedBy} onChange={e=>setForm(old=>({...old,showHostedBy:e.target.checked}))}/>{t('luma.showHost')}</label>}
-                <label className="ef-label" htmlFor="ef-kind">{t('events.form.category')}</label>
-                <select id="ef-kind" className="ef-input" value={form.category} onChange={set('category')}>
-                    {KINDS.map((k) => <option key={k} value={k}>{t(`events.kinds.${k}`)}</option>)}
-                </select>
-                <span className="ef-label">{t('events.form.description')}</span>
-                <RichTextEditor value={form.description} onChange={set('description')} placeholder={t('events.form.descriptionPlaceholder')} />
-            </section>
+                {hostSide && <Field label={t('events.form.visibility')}>
+                    <span className="lke-choices" role="radiogroup" aria-label={t('events.form.visibility')}>
+                        {VISIBILITIES.map((v) => <label key={v} className="lke-choice">
+                            <input type="radio" name="visibility" value={v} checked={form.visibility === v} onChange={set('visibility')} />
+                            <span><strong>{t(`events.form.visibilities.${v}`)}</strong></span>
+                        </label>)}
+                    </span>
+                </Field>}
+                {hostSide && (form.visibility === 'PRIVATE' || otherVisibility === 'INVITE_ONLY') && <Field label={t('events.form.guests')}>
+                    <MemberSearchSelect value={guests} onChange={setGuests} />
+                </Field>}
 
-            <section className="ef-group">
-                {/* What WhatsApp and the like show when it's shared (server/src/services/shareCard.service.ts) */}
-                <span className="ef-label">{t('events.form.share')}</span>
-                <p className="ef-hint">{official ? t('events.form.shareHintOfficial') : t('events.form.shareHint')}</p>
-                <div className={`ef-share${official ? ' sq' : ''}`}>
-                    <ShareCardPreview
-                        format={shareFormat(official)}
-                        label={official ? '' : proposed ? 'proposed' : 'community'}
-                        title={form.title.trim() || t('events.form.sharePlaceholder')}
-                        date={cardDate(shareStart)}
-                        venue={form.online ? 'Online' : form.locationName.trim()}
-                        extra={proposed ? `Goes ahead with ${proposed.min} people` : repeat ? repeatLabel(repeat, ruleDate, english, 'en') : ''}
-                        cover={form.thumbnail}
-                        frame={form.thumbnail ? form.shareFrame || form.coverFrame : ''}
-                    />
-                </div>
-                {form.thumbnail ? (
-                    <div className="ef-cover-tools">
-                        <button type="button" className="ef-small-btn quiet" onClick={() => share.adjust(form.thumbnail, form.shareFrame || form.coverFrame)} disabled={uploading}>
-                            <Move size={14} aria-hidden="true" /> {t('coverPhoto.position')}
-                        </button>
-                    </div>
-                ) : <p className="ef-hint">{t('events.form.shareNoCover')}</p>}
-                {share.framer}
-            </section>
-
-            {official && hostSide && (
-                // A BIES event's card at the top of Events: the cover positioned for
-                // the card's shape, or a photo just for the card. BIES's team only.
-                <section className="ef-group">
-                    <span className="ef-label">{t('events.form.card')}</span>
-                    <p className="ef-hint">{t('events.form.cardHint')}</p>
-                    {form.cardImage || form.thumbnail ? (
-                        <>
-                            <div className="ef-card">
-                                <CoverPhoto
-                                    src={form.cardImage || form.thumbnail}
-                                    frame={form.cardFrame}
-                                    focus={form.cardImage ? undefined : focusOf(parseFrame(form.coverFrame))}
-                                />
-                                <span className="ef-card-shade" style={{ background: CARD_SHADE }} aria-hidden="true" />
-                                <span className="ef-card-words" aria-hidden="true">
-                                    {form.startDate && <small>{whenShort(fromFormFields(form.startDate, form.startTime), i18n.language)}</small>}
-                                    <b>{form.title || t('events.form.titlePlaceholder')}</b>
-                                </span>
-                                {uploading && <span className="ef-cover-busy"><Loader2 size={22} className="ef-spin" /></span>}
-                            </div>
-                            <div className="ef-cover-tools">
-                                <button type="button" className="ef-small-btn quiet" onClick={() => card.adjust(form.cardImage || form.thumbnail, form.cardFrame)} disabled={uploading}>
-                                    <Move size={14} aria-hidden="true" /> {t('coverPhoto.position')}
-                                </button>
-                                <label className="ef-small-btn">
-                                    {form.cardImage ? t('events.form.cardChange') : t('events.form.cardOwnPhoto')}
-                                    <input type="file" accept="image/*" hidden onChange={card.choose} disabled={uploading} />
-                                </label>
-                                {form.cardImage && (
-                                    <button type="button" className="ef-small-btn quiet" onClick={() => setForm((f) => ({ ...f, cardImage: '', cardFrame: '' }))}>
-                                        {t('events.form.cardUseCover')}
-                                    </button>
-                                )}
-                            </div>
-                        </>
-                    ) : (
-                        <label className="ef-cover-empty ef-card-empty">
-                            {uploading ? <Loader2 size={22} className="ef-spin" /> : <ImagePlus size={22} />}
-                            <span>{t('events.form.cardOwnPhoto')}</span>
-                            <input type="file" accept="image/*" hidden onChange={card.choose} disabled={uploading} />
-                        </label>
-                    )}
-                    {card.framer}
-                </section>
-            )}
-
-            <section className="ef-group">
-                <h2 className="ef-h">{t('events.form.when')}</h2>
-                <div className="ef-two">
-                    <div>
-                        <label className="ef-label" htmlFor="ef-start">{t('events.form.starts')}</label>
-                        <div className="ef-pair">
-                            <input id="ef-start" type="date" className="ef-input" value={form.startDate} onChange={setStart('startDate')} />
-                            <input type="time" className="ef-input" aria-label={t('events.form.starts')} value={form.startTime} onChange={setStart('startTime')} />
-                        </div>
-                    </div>
-                    <div>
-                        <label className="ef-label" htmlFor="ef-end">{t('events.form.ends')}</label>
-                        <div className="ef-pair">
-                            <input id="ef-end" type="date" className="ef-input" value={form.endDate} min={form.startDate || undefined} onChange={set('endDate')} />
-                            <input type="time" className="ef-input" aria-label={t('events.form.ends')} value={form.endTime} onChange={set('endTime')} />
-                        </div>
-                    </div>
-                </div>
-                <p className="ef-hint">{atDate ? t('events.form.timeHintDate', { date: dateName }) : repeat ? t('events.form.timeHintRepeat') : t('events.form.timeHint')}</p>
-                {startPassed && (
-                    <p className="ef-warn" role="status">
-                        <AlertCircle size={16} aria-hidden="true" />
-                        <span>{overAlready ? t('events.form.reasons.already_over') : t('events.form.startsPast')}</span>
-                    </p>
-                )}
-                {!proposal && (
-                    <>
-                        <label className="ef-label" htmlFor="ef-repeat">{t('events.form.repeats')}</label>
-                        <select id="ef-repeat" className="ef-input" value={repeat} onChange={set('repeat')} disabled={repeatOptions.length < 2}>
-                            {repeatOptions.map((r) => <option key={r || 'none'} value={r}>{repeatChoiceLabel(r, ruleDate, t, i18n.language)}</option>)}
-                        </select>
-                        {repeat && (
-                            <>
-                                <label className="ef-label" htmlFor="ef-until">{t('events.form.until')}</label>
-                                <input id="ef-until" type="date" className="ef-input" value={form.repeatUntil} min={form.startDate || undefined} onChange={set('repeatUntil')} />
-                                <p className="ef-hint">{t('events.form.untilHint')}</p>
-                            </>
-                        )}
-                    </>
-                )}
-            </section>
-
-            <section className="ef-group">
-                <h2 className="ef-h">{t('events.form.where')}</h2>
-                <div className="ef-seg" role="group" aria-label={t('events.form.where')}>
-                    <button type="button" aria-pressed={!form.online} className={!form.online ? 'on' : ''} disabled={!hostSide} onClick={() => setForm((f) => ({ ...f, online: false }))}><MapPin size={15} /> {t('events.form.inPerson')}</button>
-                    <button type="button" aria-pressed={form.online} className={form.online ? 'on' : ''} disabled={!hostSide} onClick={() => setForm((f) => ({ ...f, online: true }))}><Video size={15} /> {t('events.form.online')}</button>
-                </div>
-                {form.online ? (
-                    <>
-                        <label className="ef-label" htmlFor="ef-online">{t('events.form.onlineLink')}</label>
-                        <input id="ef-online" className="ef-input" inputMode="url" placeholder="https://zoom.us/j/…" value={form.onlineUrl} onChange={set('onlineUrl')} readOnly={!hostSide} />
-                        <p className="ef-hint">{t('events.form.onlineLinkHint')}</p>
-                    </>
-                ) : (
-                    <>
-                        <label className="ef-label" htmlFor="ef-venue">{t('events.form.venue')}</label>
-                        <input id="ef-venue" className="ef-input" maxLength={200} placeholder={t('events.form.venuePlaceholder')} value={form.locationName} onChange={set('locationName')} />
-                        <label className="ef-label" htmlFor="ef-address">{t('events.form.address')}</label>
-                        <input id="ef-address" className="ef-input" maxLength={500} value={form.locationAddress} onChange={set('locationAddress')} />
-                        <label className="ef-label" htmlFor="ef-map">{t('events.form.mapLink')}</label>
-                        <input id="ef-map" className="ef-input" inputMode="url" value={form.locationMapUrl} onChange={set('locationMapUrl')} />
-                        <p className="ef-hint">{t('events.form.mapLinkHint')}</p>
-                    </>
-                )}
-            </section>
-
-            {hostSide ? (
-                <>
-                    <section className="ef-group">
-                        <h2 className="ef-h">{t('events.form.tickets')}</h2>
-                        <label className="ef-label" htmlFor="ef-tickets">{t('events.form.ticketLink')}</label>
-                        <input id="ef-tickets" className="ef-input" inputMode="url" placeholder="https://lu.ma/…" value={form.ticketUrl} onChange={set('ticketUrl')} />
-                        <p className="ef-hint">{t('events.form.ticketLinkHint')}</p>
-                        <label className="ef-label" htmlFor="ef-bitcoin">{t('events.form.bitcoinLink')}</label>
-                        <input id="ef-bitcoin" className="ef-input" inputMode="url" placeholder="https://pretix.eu/…" value={form.bitcoinUrl} onChange={set('bitcoinUrl')} />
-                        <p className="ef-hint">{t('events.form.bitcoinLinkHint')}</p>
-                        <label className="ef-label" htmlFor="ef-price">{t('events.form.price')}</label>
-                        <input id="ef-price" className="ef-input" maxLength={40} placeholder={t('events.form.pricePlaceholder')} value={form.priceLabel} onChange={set('priceLabel')} />
-                    </section>
-
-                    <section className="ef-group">
-                        <h2 className="ef-h">{t('events.form.partners')}</h2>
-                        <p className="ef-hint">{t('events.form.partnersHint')}</p>
+                <div className="lke-fields">
+                    {disclosure(Clock, t('lke.form.timing'), <>
+                        <Field label={t('lke.form.end')} id="ef-end" type="datetime-local" value={endValue} min={startValue || undefined}
+                            onChange={(e) => { const [date, time = ''] = e.target.value.split('T'); setForm((f) => ({ ...f, endDate: date, endTime: time.slice(0, 5) })); }} />
+                        {!proposal && <>
+                            <Field label={t('events.form.repeats')}>
+                                <select id="ef-repeat" value={repeat} onChange={set('repeat')} disabled={repeatOptions.length < 2}>
+                                    {repeatOptions.map((r) => <option key={r || 'none'} value={r}>{repeatChoiceLabel(r, ruleDate, t, i18n.language)}</option>)}
+                                </select>
+                            </Field>
+                            {repeat && <>
+                                {field('repeatUntil', t('events.form.until'), { type: 'date', min: form.startDate || undefined, hint: t('events.form.untilHint') })}
+                            </>}
+                        </>}
+                    </>, { open: !!(repeat || form.endTime) })}
+                    {disclosure(MapPin, t('lke.form.place'), <>
+                        <Seg label={t('events.form.where')} value={form.online ? 'online' : 'inPerson'}
+                            onChange={(v) => hostSide && setForm((f) => ({ ...f, online: v === 'online' }))}
+                            items={[['inPerson', t('events.form.inPerson')], ['online', t('events.form.online')]]} />
+                        {form.online
+                            ? <p>{t('events.form.onlineLinkHint')}</p>
+                            : <>
+                                {field('locationAddress', t('events.form.address'), { maxLength: 500 })}
+                                {field('locationMapUrl', t('events.form.mapLink'), { inputMode: 'url', hint: t('events.form.mapLinkHint') })}
+                            </>}
+                    </>, { open: form.online })}
+                    {hostSide && disclosure(Ticket, t('events.form.tickets'), <>
+                        {field('ticketUrl', t('events.form.ticketLink'), { inputMode: 'url', placeholder: 'https://lu.ma/…' })}
+                        <p>{t('events.form.ticketLinkHint')}</p>
+                        {/* The store apps sell nothing in bitcoin (utils/storeBuild.js). */}
+                        {!ticketsOnly() && <>
+                            {field('bitcoinUrl', t('events.form.bitcoinLink'), { inputMode: 'url', placeholder: 'https://pretix.eu/…' })}
+                            <p>{t('events.form.bitcoinLinkHint')}</p>
+                        </>}
+                        {field('priceLabel', t('events.form.price'), { maxLength: 40, placeholder: t('events.form.pricePlaceholder') })}
+                    </>, { open: !!(form.ticketUrl || form.priceLabel) })}
+                    {hostSide && disclosure(Users, t('events.form.partners'), <>
+                        <p>{t('events.form.partnersHint')}</p>
                         <PartnerPicker value={partners} onChange={setPartners} exclude={{ userId: form.hostListingId ? '' : user?.id, listingId: form.hostListingId }} />
-                    </section>
-
-                    <section className="ef-group">
-                        <h2 className="ef-h">{t('events.form.visibility')}</h2>
-                        <div className="ef-choices">
-                            {VISIBILITIES.map((v) => (
-                                <label key={v} className={`ef-choice${form.visibility === v ? ' on' : ''}`}>
-                                    <input type="radio" name="visibility" value={v} checked={form.visibility === v} onChange={set('visibility')} />
-                                    {t(`events.form.visibilities.${v}`)}
-                                </label>
-                            ))}
+                    </>, { open: partners.length > 0 })}
+                    {disclosure(Share2, t('events.form.share'), <>
+                        {/* What WhatsApp and the like show when it's shared (server/src/services/shareCard.service.ts) */}
+                        <p>{official ? t('events.form.shareHintOfficial') : t('events.form.shareHint')}</p>
+                        <div className={`ef-share${official ? ' sq' : ''}`}>
+                            <ShareCardPreview
+                                format={shareFormat(official)}
+                                label={official ? '' : proposed ? 'proposed' : 'community'}
+                                title={form.title.trim() || t('events.form.sharePlaceholder')}
+                                date={cardDate(shareStart)}
+                                venue={form.online ? 'Online' : form.locationName.trim()}
+                                extra={proposed ? `Goes ahead with ${proposed.min} people` : repeat ? repeatLabel(repeat, ruleDate, english, 'en') : ''}
+                                cover={form.thumbnail}
+                                frame={form.thumbnail ? form.shareFrame || form.coverFrame : ''}
+                            />
                         </div>
-                        {(form.visibility === 'PRIVATE' || otherVisibility === 'INVITE_ONLY') && (
-                            <>
-                                <span className="ef-label">{t('events.form.guests')}</span>
-                                <MemberSearchSelect value={guests} onChange={setGuests} />
-                            </>
-                        )}
-                    </section>
-                </>
-            ) : (
-                <p className="ef-hint ef-host-only">{t('events.form.hostOnly')}</p>
-            )}
+                        {form.thumbnail
+                            ? <div className="lke-cover-tools"><Btn variant="secondary" className="lk-mini-action" icon={Move} onClick={() => share.adjust(form.thumbnail, form.shareFrame || form.coverFrame)} disabled={uploading}>{t('coverPhoto.position')}</Btn></div>
+                            : <p>{t('events.form.shareNoCover')}</p>}
+                        {share.framer}
+                    </>)}
+                    {official && hostSide && disclosure(LayoutTemplate, t('events.form.card'), <>
+                        {/* A BIES event's card at the top of Events: the cover positioned for
+                            the card's shape, or a photo just for the card. BIES's team only. */}
+                        <p>{t('events.form.cardHint')}</p>
+                        {(form.cardImage || form.thumbnail) && <div className="ef-card">
+                            <CoverPhoto src={form.cardImage || form.thumbnail} frame={form.cardFrame} focus={form.cardImage ? undefined : focusOf(parseFrame(form.coverFrame))} />
+                            <span className="ef-card-shade" style={{ background: CARD_SHADE }} aria-hidden="true" />
+                            <span className="ef-card-words" aria-hidden="true">
+                                {form.startDate && <small>{whenShort(fromFormFields(form.startDate, form.startTime), i18n.language)}</small>}
+                                <b>{form.title || t('lke.form.namePlaceholder')}</b>
+                            </span>
+                        </div>}
+                        <div className="lke-cover-tools">
+                            {(form.cardImage || form.thumbnail) && <Btn variant="secondary" className="lk-mini-action" icon={Move} onClick={() => card.adjust(form.cardImage || form.thumbnail, form.cardFrame)} disabled={uploading}>{t('coverPhoto.position')}</Btn>}
+                            <label className="lk-btn lk-secondary lk-mini-action">{form.cardImage ? t('events.form.cardChange') : t('events.form.cardOwnPhoto')}
+                                <input type="file" accept="image/*" hidden onChange={card.choose} disabled={uploading} /></label>
+                            {form.cardImage && <Btn variant="secondary" className="lk-mini-action" onClick={() => setForm((f) => ({ ...f, cardImage: '', cardFrame: '' }))}>{t('events.form.cardUseCover')}</Btn>}
+                        </div>
+                        {card.framer}
+                    </>)}
+                    {!editing && disclosure(Download, t('events.form.importLabel'), <>
+                        <p>{t('events.form.importHint')}</p>
+                        <Field label={t('lke.form.importLink')} id="ef-import" inputMode="url" placeholder="https://lu.ma/…" value={importUrl} onChange={(e) => setImportUrl(e.target.value)} />
+                        <Btn variant="secondary" icon={importing ? Loader2 : Link2} onClick={importFrom} disabled={importing || !importUrl.trim()}>{t('events.form.importButton')}</Btn>
+                        {imported && <p role="status">{t('events.form.imported')}</p>}
+                    </>, { hint: '' })}
+                </div>
+                {!hostSide && <p className="lk-hint">{t('events.form.hostOnly')}</p>}
 
-            {error && <div className="ef-error" role="alert"><AlertCircle size={16} /> <span>{error}</span></div>}
-            <button type="submit" className="ef-submit" disabled={saving || uploading}>
-                {saving ? <><Loader2 size={18} className="ef-spin" /> {t('events.form.saving')}</> : editing ? t('events.form.save') : t('events.form.create')}
-            </button>
+                {error && <p className="lke-error" role="alert">{error}</p>}
+                <Btn block type="submit" icon={saving ? Loader2 : CalendarPlus} disabled={saving || uploading}>
+                    {saving ? t('events.form.saving') : editing ? t('lke.form.saveChanges') : draft ? t('lke.form.saveDraft') : t('events.form.create')}
+                </Btn>
+            </form>
             {asking && atDate && (
                 <DateScopeSheet
                     title={scopeTitle(atDate.loaded.title, atDate.loaded.repeat, atDate.key, t, i18n.language)}
@@ -595,80 +515,6 @@ export default function EventForm() {
                     onClose={() => setAsking(null)}
                 />
             )}
-
-            <style jsx>{`
-                .event-form { max-width: 640px; margin: 0 auto; padding-top: var(--page-top, 1.5rem); padding-bottom: 3rem; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; }
-                .ef-head { display: flex; align-items: center; gap: 10px; }
-                .ef-head h1 { margin: 0; font-family: var(--font-display); font-size: 1.8rem; color: var(--color-gray-900); }
-                .ef-host-only { padding: 12px 14px; border-radius: 12px; background: var(--color-gray-100); }
-                .ef-group { background: var(--color-surface); border: 1px solid var(--color-gray-200); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-                .ef-h { margin: 0; font-family: var(--font-display); font-size: 1.3rem; color: var(--color-gray-900); }
-                .ef-import { padding-top: 6px; padding-bottom: 6px; }
-                .ef-import.open { padding-bottom: 14px; }
-                .ef-import-toggle {
-                    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
-                    font: inherit; font-size: 0.95rem; font-weight: 600; color: var(--color-primary); text-align: left;
-                }
-                .ef-import-toggle span { flex: 1; min-width: 0; }
-                .ef-import-toggle :global(svg:last-child) { color: var(--color-gray-400); }
-                .ef-import-body { display: flex; flex-direction: column; gap: 8px; }
-                .ef-label { font-size: 0.85rem; font-weight: 600; color: var(--color-gray-800); margin-top: 4px; }
-                .ef-hint { margin: -2px 0 0; font-size: 0.8rem; color: var(--color-gray-500); }
-                .ef-ok { margin: 0; font-size: 0.8rem; color: var(--color-success-text); font-weight: 600; }
-                .ef-warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--color-orange-tint); color: var(--color-orange-text); font-size: 0.85rem; line-height: 1.4; }
-                .ef-warn :global(svg) { flex: none; margin-top: 1px; }
-                .ef-input {
-                    width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: 12px;
-                    border: 1px solid var(--color-gray-200); background: var(--color-surface); font: inherit; font-size: 0.95rem; color: inherit;
-                }
-                .ef-input:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 71, 171, 0.1); }
-                /* iOS draws date and time boxes at their own width, past the card: fit them. */
-                .ef-input[type='date'], .ef-input[type='time'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; height: 44px; line-height: 42px; text-align: left; }
-                .ef-input::-webkit-date-and-time-value { text-align: left; margin: 0; }
-                .ef-inline { display: flex; align-items: center; gap: 8px; position: relative; }
-                .ef-inline .ef-input { padding-left: 34px; }
-                .ef-input-icon { position: absolute; left: 12px; color: var(--color-gray-400); display: flex; }
-                .ef-small-btn {
-                    flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px;
-                    border-radius: var(--radius-full); border: 0; cursor: pointer; background: var(--color-primary); color: #FFFFFF; font-weight: 700; font-size: 0.85rem;
-                }
-                .ef-small-btn.quiet { background: rgba(255, 255, 255, 0.92); color: var(--color-gray-900); }
-                .ef-small-btn:disabled { opacity: 0.5; cursor: default; }
-                .ef-cover { position: relative; border-radius: 14px; clip-path: inset(0 round 14px); overflow: hidden; aspect-ratio: 16 / 10; background: var(--color-gray-100); }
-                .ef-card { position: relative; width: 100%; max-width: 280px; aspect-ratio: 4 / 5; border-radius: 20px; clip-path: inset(0 round 20px); overflow: hidden; background: linear-gradient(135deg, var(--color-primary), #0A192F); }
-                .ef-card-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-                .ef-card-words { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 4px; color: #FFFFFF; }
-                .ef-card-words small { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #FFD3BA; }
-                .ef-card-words b { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.05; overflow-wrap: anywhere; }
-                .ef-card-empty { max-width: 280px; aspect-ratio: 4 / 5; }
-                .ef-share { width: 100%; max-width: 420px; }
-                .ef-share.sq { max-width: 320px; }
-                .ef-cover-busy { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.6); }
-                .ef-cover-tools { display: flex; flex-wrap: wrap; gap: 8px; }
-                .ef-cover-tools .ef-small-btn.quiet { border: 1px solid var(--color-gray-300); background: var(--color-surface); }
-                .ef-cover-empty {
-                    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 16 / 10; cursor: pointer;
-                    border: 1.5px dashed var(--color-gray-300); border-radius: 14px; color: var(--color-gray-500); font-size: 0.9rem; font-weight: 600;
-                }
-                .ef-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-                .ef-pair { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
-                .ef-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: var(--color-gray-100); }
-                .ef-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border: 0; border-radius: 9px; background: none; cursor: pointer; font-weight: 600; color: var(--color-gray-500); }
-                .ef-seg button.on { background: var(--color-surface); color: var(--color-gray-900); box-shadow: var(--shadow-sm); }
-                .ef-seg button:disabled { cursor: default; }
-                .ef-choices { display: flex; flex-direction: column; gap: 6px; }
-                .ef-choice { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--color-gray-200); border-radius: 12px; cursor: pointer; font-size: 0.9rem; }
-                .ef-choice.on { border-color: var(--color-primary); background: rgba(0, 71, 171, 0.05); }
-                .ef-error { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #FEF2F2; color: #B91C1C; font-size: 0.9rem; }
-                .ef-submit {
-                    height: 52px; border: 0; border-radius: var(--radius-full); cursor: pointer;
-                    background: var(--color-primary); color: #FFFFFF; font-size: 1rem; font-weight: 700;
-                    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-                }
-                .ef-submit:disabled { opacity: 0.7; cursor: default; }
-                .event-form :global(.ef-spin) { animation: spin 1s linear infinite; }
-                @media (min-width: 640px) { .ef-two { grid-template-columns: 1fr 1fr; } }
-            `}</style>
-        </form>
+        </main>
     );
 }
