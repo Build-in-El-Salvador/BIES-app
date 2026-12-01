@@ -37,6 +37,7 @@ import { Actions, Btn, Empty, PageTitle, SectionHead, STROKE, TileIcon } from '.
 import { BottomSheet, TopSheet } from '../design/sheets';
 import { useRegisterBack } from '../design/chrome';
 import { clockTime, dateLocale, dayLabel } from '../components/community/chatFormat';
+import { YouTubePoster } from '../components/courses/VideoEmbed';
 import '../design/areas/courses.css';
 
 const EXPLORE_ICONS = {
@@ -1654,6 +1655,8 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                         return <audio key={i} src={m.url} controls className="primal-note-audio" preload="metadata" />;
                     }
                     if (m.type === 'youtube') {
+                        // The phone app's origin isn't one YouTube's player accepts: open it instead.
+                        if (isNativePlatform()) return <YouTubePoster key={i} id={m.id} />;
                         return (
                             <iframe
                                 key={i}

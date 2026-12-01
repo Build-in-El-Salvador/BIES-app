@@ -12,8 +12,24 @@ const youtube = (id) => ({
     src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`,
     site: 'YouTube',
     watch: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
-    poster: `https://img.youtube.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`,
+    poster: true,
+    id,
 });
+
+/**
+ * A YouTube video as its thumbnail with a play key that opens it on YouTube
+ * (the in-app browser in the phone app). Used in the phone app, whose page
+ * origin (capacitor://localhost) YouTube's embedded player refuses.
+ */
+export function YouTubePoster({ id }) {
+    const { t } = useTranslation();
+    const label = t('lkco.lesson.watchOn', { site: 'YouTube' });
+    return <button type="button" className="lk-video-poster" onClick={() => openExternal(`https://www.youtube.com/watch?v=${encodeURIComponent(id)}`)} aria-label={label}>
+        <img src={`https://img.youtube.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`} alt="" loading="lazy" />
+        <span className="lk-video-play" aria-hidden="true"><Play strokeWidth={1.8} /></span>
+        <span className="lk-video-site">{label}</span>
+    </button>;
+}
 const vimeo = (id) => ({ kind: 'iframe', src: `https://player.vimeo.com/video/${id}`, site: 'Vimeo', watch: `https://vimeo.com/${id}` });
 
 /**
@@ -90,14 +106,7 @@ const VideoEmbed = ({ url, caption }) => {
 
     return (<>
         <figure style={{ margin: 0 }}>
-            {poster && (
-                <button type="button" className="lk-video-poster" onClick={() => openExternal(video.watch)}
-                    aria-label={t('lkco.lesson.watchOn', { site: video.site })}>
-                    <img src={video.poster} alt="" loading="lazy" />
-                    <span className="lk-video-play" aria-hidden="true"><Play strokeWidth={1.8} /></span>
-                    <span className="lk-video-site">{t('lkco.lesson.watchOn', { site: video.site })}</span>
-                </button>
-            )}
+            {poster && <YouTubePoster id={video.id} />}
             {video.kind === 'iframe' && !poster && (
                 <div style={{
                     position: 'relative',
