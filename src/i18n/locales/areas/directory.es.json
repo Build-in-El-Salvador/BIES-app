@@ -90,6 +90,115 @@
         "team": {
             "edit": "Editar equipo",
             "add": "Añadir miembros"
+        },
+        "filters": {
+            "title": "Filtrar y ordenar",
+            "location": "Ubicación",
+            "placeSearch": "Buscar ciudad, zona o lugar",
+            "suggested": "Ubicaciones sugeridas",
+            "all": "Todos",
+            "sort": "Ordenar por",
+            "reset": "Restablecer",
+            "apply": "Ver resultados",
+            "label": "Filtrar y ordenar {{name}}"
+        },
+        "list": {
+            "all": "Todos",
+            "saved": "Guardados",
+            "category": "Categoría",
+            "produce": "Productos",
+            "venueType": "Tipo de lugar",
+            "noMatches": "Ningún listado coincide",
+            "noMatchesHint": "Prueba con otra búsqueda o guarda un listado.",
+            "noneYet": "Todavía no hay listados",
+            "noneYetHint": "Usa + para añadir el primero.",
+            "noSaved": "Guarda lugares para después",
+            "noSavedHint": "Toca Guardar en un listado para encontrarlo aquí.",
+            "loading": "Cargando…",
+            "memberVerified": "Miembro verificado",
+            "trusted": "BIES Trusted",
+            "services": {
+                "search": "Buscar servicios",
+                "add": "Añadir un servicio"
+            },
+            "farms": {
+                "search": "Buscar fincas",
+                "add": "Añadir una finca"
+            },
+            "dining": {
+                "search": "Buscar dónde comer",
+                "add": "Añadir un lugar para comer"
+            }
+        },
+        "form": {
+            "addService": "Añadir un servicio",
+            "addDining": "Añadir un lugar para comer",
+            "addFarm": "Añadir una finca",
+            "editListing": "Editar listado",
+            "editFarm": "Editar finca",
+            "serviceName": "Nombre del servicio",
+            "venueName": "Nombre del lugar",
+            "listingName": "Nombre del listado",
+            "farmName": "Nombre de la finca",
+            "listingType": "Tipo de listado",
+            "chooseType": "Elige un tipo",
+            "service": "Servicio",
+            "typeRequired": "Elige un tipo de listado",
+            "serviceCategory": "Categoría del servicio",
+            "produce": "Productos",
+            "produceHint": "(separados por comas)",
+            "description": "Descripción",
+            "owner": "Soy el dueño",
+            "ownerHint": "Vincular mi perfil personal de BIES como dueño. Una membresía pagada activa da la insignia Miembro verificado.",
+            "ownFarm": "Esta finca es mía",
+            "ownFarmHint": "Mostrar mi perfil como dueño.",
+            "actionsTitle": "Acciones del listado",
+            "actionsHint": "Elige cómo pueden contactarte. Solo aparecen en el listado los datos que añadas.",
+            "groups": {
+                "contact": "Contacto",
+                "location": "Ubicación",
+                "links": "Sitio web y redes"
+            },
+            "optional": "Opcional",
+            "added_one": "{{count}} añadido",
+            "added_other": "{{count}} añadidos",
+            "fields": {
+                "phone": "Número de teléfono",
+                "whatsapp": "Número de WhatsApp",
+                "email": "Correo electrónico",
+                "location": "Ubicación",
+                "mapUrl": "Enlace del mapa",
+                "website": "Sitio web",
+                "instagram": "Instagram"
+            },
+            "hints": {
+                "phone": "+503 …",
+                "whatsapp": "Incluye el código de país",
+                "email": "nombre@ejemplo.com",
+                "location": "Ciudad, dirección o punto de recogida",
+                "mapUrl": "Pega un enlace del mapa",
+                "website": "tu-sitio.com",
+                "instagram": "@usuario o enlace del perfil"
+            },
+            "photos": "Fotos",
+            "photosHint": "Añade imágenes a la galería.",
+            "addPhotos": "Añadir fotos",
+            "editPhoto": "Editar foto {{n}}",
+            "photo": "Foto {{n}}",
+            "makeCover": "Usarla de portada",
+            "removePhoto": "Quitar foto",
+            "uploadFailed": "No se pudo subir la foto. Inténtalo de nuevo.",
+            "teamHint": "Añade a otros miembros que trabajan en este listado.",
+            "teamTitle": "Equipo",
+            "teamSheetHint": "Las personas del equipo pueden organizar eventos en nombre de este listado. Solo el dueño lo edita.",
+            "done": "Listo",
+            "save": "Guardar listado",
+            "saveChanges": "Guardar cambios",
+            "saving": "Guardando…",
+            "saveFailed": "No se pudo guardar el listado. Inténtalo de nuevo.",
+            "cantEdit": "No puedes editar este listado",
+            "teamOwnerOnly": "Añade a otros miembros que trabajan en este listado. Marca primero “Soy el dueño”: el dueño elige el equipo.",
+            "teamOwnerOnlyFarm": "Añade a otros miembros que trabajan en esta finca. Marca primero “Esta finca es mía”: el dueño elige el equipo."
         }
     }
 }

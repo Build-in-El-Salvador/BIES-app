@@ -4,14 +4,15 @@
 // the photo mosaic and team rows. Styles: design/areas/directory.css.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BadgeCheck, ChevronRight, Info, ThumbsDown, ThumbsUp, User, UserCheck } from 'lucide-react';
-import { Action, STROKE } from '../../design/kit';
-import { BottomSheet } from '../../design/sheets';
+import { BadgeCheck, ChevronRight, Info, MapPin, Search, ThumbsDown, ThumbsUp, User, UserCheck } from 'lucide-react';
+import { Action, Btn, Field, STROKE } from '../../design/kit';
+import { BottomSheet, TopSheet } from '../../design/sheets';
 import Avatar from '../../components/Avatar';
 import CoverPhoto from '../../components/CoverPhoto';
 import InitialAvatar from '../../components/InitialAvatar';
 import { getAssetUrl } from '../../utils/assets';
 import { trustPercent } from '../../components/directory/ListingReviews';
+import { normalize } from '../discovery/memberCatalog';
 import '../../design/areas/directory.css';
 
 const cx = (...names) => names.filter(Boolean).join(' ');
@@ -151,4 +152,54 @@ export function PhotoMosaic({ photos, onOpen, label }) {
             </button>;
         })}
     </div>;
+}
+
+/** A list's picture: the listing's photo, or a blank tile. */
+export function ListArt({ photo }) {
+    return <span className="lk-art"><Avatar src={photo} fallback={<span className="lkd-art-blank" />} /></span>;
+}
+
+/**
+ * The study's "Filter and sort" top sheet for a listing list: a location
+ * (typed, or one of the list's places), one facet (`facet`: { label,
+ * options: [[value, label]] }), the sort, and the app's own switches
+ * (`checks`: [{ key, label }]). Nothing changes until "Show results".
+ * `value` is { place, facet, sort, ...checks }.
+ */
+export function BrowseFilterSheet({ value, places = [], facet, sorts, checks = [], onApply, onClose }) {
+    const { t } = useTranslation();
+    const [draft, setDraft] = useState(value);
+    const set = (changes) => setDraft((d) => ({ ...d, ...changes }));
+    const blank = { place: '', facet: '', sort: '', ...Object.fromEntries(checks.map((c) => [c.key, false])) };
+    const suggestions = places.filter((p) => normalize(p).includes(normalize(draft.place))).slice(0, 6);
+    return <TopSheet title={t('lkd.filters.title')} onClose={onClose}>
+        <form className="lk-browse-filters" onSubmit={(e) => { e.preventDefault(); onApply(draft); }}>
+            <label className="lk-filter-label">{t('lkd.filters.location')}
+                <span className="lk-searchbox"><Search strokeWidth={STROKE} aria-hidden="true" />
+                    <input type="search" value={draft.place} placeholder={t('lkd.filters.placeSearch')} autoComplete="off" enterKeyHint="search"
+                        onChange={(e) => set({ place: e.target.value })} /></span>
+            </label>
+            <div className="lk-place-suggestions" role="group" aria-label={t('lkd.filters.suggested')}>{suggestions.map((p) =>
+                <button type="button" key={p} aria-pressed={draft.place === p} onClick={() => set({ place: p })}>
+                    <MapPin strokeWidth={STROKE} aria-hidden="true" /><span>{p}</span></button>)}</div>
+            {facet && <Field label={facet.label}>
+                <select value={draft.facet} onChange={(e) => set({ facet: e.target.value })}>
+                    <option value="">{t('lkd.filters.all')}</option>
+                    {facet.options.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+                </select>
+            </Field>}
+            <Field label={t('lkd.filters.sort')}>
+                <select value={draft.sort} onChange={(e) => set({ sort: e.target.value })}>
+                    {sorts.map(([v, label]) => <option key={v || 'usual'} value={v}>{label}</option>)}
+                </select>
+            </Field>
+            {checks.map((c) => <label key={c.key} className="lkd-filter-check">
+                <input type="checkbox" checked={!!draft[c.key]} onChange={(e) => set({ [c.key]: e.target.checked })} />{c.label}
+            </label>)}
+            <div className="lk-filter-actions">
+                <Btn variant="secondary" onClick={() => setDraft(blank)}>{t('lkd.filters.reset')}</Btn>
+                <Btn type="submit">{t('lkd.filters.apply')}</Btn>
+            </div>
+        </form>
+    </TopSheet>;
 }

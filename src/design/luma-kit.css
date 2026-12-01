@@ -865,7 +865,8 @@ div.lk-row { cursor: default; }
     font-size: 12px;
     font-weight: 600;
 }
-.lk-field :is(input:not([type='checkbox']):not([type='radio']):not([type='file']), textarea, select) {
+/* :where keeps this at one class, so .lk-field textarea (76px) below wins. */
+.lk-field :is(input:where(:not([type='checkbox']):not([type='radio']):not([type='file'])), textarea, select) {
     box-sizing: border-box;
     width: 100%;
     min-height: 41px;

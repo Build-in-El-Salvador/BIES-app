@@ -90,6 +90,115 @@
         "team": {
             "edit": "Edit team",
             "add": "Add members"
+        },
+        "filters": {
+            "title": "Filter and sort",
+            "location": "Location",
+            "placeSearch": "Search city, area or venue",
+            "suggested": "Suggested locations",
+            "all": "All",
+            "sort": "Sort by",
+            "reset": "Reset",
+            "apply": "Show results",
+            "label": "Filter and sort {{name}}"
+        },
+        "list": {
+            "all": "All",
+            "saved": "Saved",
+            "category": "Category",
+            "produce": "Produce",
+            "venueType": "Venue type",
+            "noMatches": "No matching listings",
+            "noMatchesHint": "Try another search or save a listing.",
+            "noneYet": "Nothing listed yet",
+            "noneYetHint": "Use + to add the first listing.",
+            "noSaved": "Save places for later",
+            "noSavedHint": "Tap Save on a listing to find it here.",
+            "loading": "Loading…",
+            "memberVerified": "Member verified",
+            "trusted": "BIES Trusted",
+            "services": {
+                "search": "Search services",
+                "add": "Add a service"
+            },
+            "farms": {
+                "search": "Search farms",
+                "add": "Add a farm"
+            },
+            "dining": {
+                "search": "Search dining spots",
+                "add": "Add a dining venue"
+            }
+        },
+        "form": {
+            "addService": "Add a service",
+            "addDining": "Add a dining venue",
+            "addFarm": "Add a farm",
+            "editListing": "Edit listing",
+            "editFarm": "Edit farm",
+            "serviceName": "Service name",
+            "venueName": "Venue name",
+            "listingName": "Listing name",
+            "farmName": "Farm name",
+            "listingType": "Listing type",
+            "chooseType": "Choose a type",
+            "service": "Service",
+            "typeRequired": "Choose a listing type",
+            "serviceCategory": "Service category",
+            "produce": "Produce",
+            "produceHint": "(separate with commas)",
+            "description": "Description",
+            "owner": "I am the owner",
+            "ownerHint": "Link my personal BIES profile as the owner. An active paid membership earns the Member verified badge.",
+            "ownFarm": "I own this farm",
+            "ownFarmHint": "Show my profile as the owner.",
+            "actionsTitle": "Listing actions",
+            "actionsHint": "Choose how people can reach you. Only the details you add appear on this listing.",
+            "groups": {
+                "contact": "Contact",
+                "location": "Location",
+                "links": "Website & socials"
+            },
+            "optional": "Optional",
+            "added_one": "{{count}} added",
+            "added_other": "{{count}} added",
+            "fields": {
+                "phone": "Phone number",
+                "whatsapp": "WhatsApp number",
+                "email": "Email address",
+                "location": "Location",
+                "mapUrl": "Map link",
+                "website": "Website",
+                "instagram": "Instagram"
+            },
+            "hints": {
+                "phone": "+503 …",
+                "whatsapp": "Include country code",
+                "email": "name@example.com",
+                "location": "City, address, or pickup point",
+                "mapUrl": "Paste a map link",
+                "website": "your-site.com",
+                "instagram": "@username or profile link"
+            },
+            "photos": "Photos",
+            "photosHint": "Add images to the gallery.",
+            "addPhotos": "Add photos",
+            "editPhoto": "Edit photo {{n}}",
+            "photo": "Photo {{n}}",
+            "makeCover": "Make it the cover",
+            "removePhoto": "Remove photo",
+            "uploadFailed": "That photo didn't upload. Try again.",
+            "teamHint": "Add other members who work on this listing.",
+            "teamTitle": "Team",
+            "teamSheetHint": "People on the team can host events as this listing. Only the owner edits it.",
+            "done": "Done",
+            "save": "Save listing",
+            "saveChanges": "Save changes",
+            "saving": "Saving…",
+            "saveFailed": "Couldn't save the listing. Try again.",
+            "cantEdit": "You can't edit this listing",
+            "teamOwnerOnly": "Add other members who work on this listing. Check “I am the owner” first: the owner picks the team.",
+            "teamOwnerOnlyFarm": "Add other members who work on this farm. Check “I own this farm” first: the owner picks the team."
         }
     }
 }

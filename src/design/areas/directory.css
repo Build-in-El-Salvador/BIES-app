@@ -378,3 +378,144 @@ div.lkd-hero { cursor: default; }
     line-height: 1.45;
 }
 .lkd-notice svg { width: 15px; height: 15px; flex: none; margin-top: 1px; color: var(--lk-muted); }
+
+/* ---------- Listing lists ---------- */
+
+.lkd-art-blank { display: block; width: 100%; height: 100%; background: var(--lk-wash); border-radius: 10px; }
+.lkd-filter-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    font-size: 13px;
+    color: var(--lk-ink);
+}
+.lkd-filter-check input { width: 17px; height: 17px; accent-color: #556783; flex: none; }
+.lkd-list .lk-stack { margin: 12px 0; }
+.lkd-list .lk-status { margin: 12px 0; color: var(--lk-muted); font-size: 13px; }
+.lkd-more { display: grid; place-items: center; padding: 14px 0; color: var(--lk-muted); font-size: 12px; }
+
+/* ---------- Listing forms (the study's listingEditor) ---------- */
+
+.lkd-form .lk-title { margin-bottom: 4px !important; }
+.lkd-field-error {
+    margin: -6px 0 10px !important;
+    color: #8b3929;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.lkd-form-error {
+    display: flex;
+    gap: 7px;
+    align-items: flex-start;
+    margin: 12px 0 0 !important;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #fbeee9;
+    color: #8b3929;
+    font-size: 12px;
+    line-height: 1.45;
+}
+.lkd-form-error svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
+.lkd-editor .lk-btn.lk-block { margin-top: 13px; }
+.lkd-editor .lk-form-group > h2 { margin: 0 !important; }
+.lkd-editor .lk-disclosure > summary strong { font-weight: 650; }
+.lkd-extras-field {
+    padding: 9px 0 12px;
+    border-top: 1px solid var(--lk-rule);
+}
+.lkd-editor .lk-form-group + .lkd-extras-field { margin-top: 14px; }
+.lkd-extras-label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lkd-extras-label h2 { font-size: 17px !important; }
+.lkd-extras-field > p { color: var(--lk-muted); font-size: 12px; line-height: 1.4; margin: 3px 0 0 !important; }
+.lkd-extras-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 640;
+    color: #534659;
+    cursor: pointer;
+}
+.lkd-extras-link:disabled { opacity: 0.5; cursor: default; }
+.lkd-extras-link svg { width: 15px; height: 15px; }
+:root[data-theme='dark'] .lkd-extras-link { color: var(--lk-tone-fig); }
+.lkd-spin { animation: lkd-spin 1s linear infinite; }
+@keyframes lkd-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lkd-spin { animation: none; } }
+.lkd-extras-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(55px, 1fr));
+    gap: 5px;
+    margin-top: 4px;
+}
+.lkd-extras-thumbs button {
+    position: relative;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #ebe7e1;
+    cursor: pointer;
+}
+.lkd-extras-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lkd-extras-thumbs button > span {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fffcf8;
+    color: var(--lk-ink);
+}
+.lkd-extras-thumbs button > span.lkd-cover-mark { right: auto; left: 4px; color: #8b713c; }
+.lkd-extras-thumbs svg { width: 11px; height: 11px; }
+.lkd-photo-preview { border-radius: 14px; overflow: hidden; margin: 0 0 10px; background: #ebe7e1; }
+.lkd-photo-preview img { display: block; width: 100%; max-height: 46vh; object-fit: contain; }
+.lkd-team-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+.lkd-team-chips > span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    border: 1px solid var(--lk-rule);
+    border-radius: 20px;
+    background: #fcfaf7;
+    padding: 3px 9px 3px 3px;
+    font-size: 12px;
+}
+.lkd-team-chips .lk-avatar { width: 29px; height: 29px; font-size: 11px; }
+:root[data-theme='dark'] .lkd-team-chips > span { background: var(--lk-panel); }
+.lkd-row-remove {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: none;
+    color: var(--lk-muted);
+    cursor: pointer;
+}
+.lkd-row-remove svg { width: 17px; height: 17px; }
+.lkd-matches {
+    margin: 4px 0 12px;
+    padding: 12px;
+    border: 1px solid var(--lk-rule);
+    border-radius: 14px;
+    background: #fcfaf7;
+}
+.lkd-matches:focus { outline: none; }
+.lkd-matches:focus-visible { outline: 3px solid var(--lk-focus); outline-offset: 2px; }
+.lkd-matches h2 { font-size: 15px !important; }
+.lkd-matches > p { color: var(--lk-muted); font-size: 12px; margin: 3px 0 0 !important; }
+.lkd-matches .lk-groupbox { margin: 10px 0 0; }
+:root[data-theme='dark'] .lkd-matches { background: var(--lk-panel); }
