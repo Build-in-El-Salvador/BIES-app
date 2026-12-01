@@ -3907,6 +3907,7 @@
     },
     "report": {
       "title": {
+        "course": "Report course",
         "marketplace": "Report listing",
         "group": "Report group",
         "user": "Report this profile",

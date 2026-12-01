@@ -80,6 +80,7 @@ const NewCourse = () => {
 
   const [form, setForm] = useState({
     title: '',
+    listingDetails: {},
     shortDescription: '',
     fullDescription: '',
     category: '',
@@ -100,6 +101,7 @@ const NewCourse = () => {
         if (cancelled) return;
         setForm({
           title: course.title || '',
+          listingDetails: course.listingDetails || {},
           shortDescription: course.summary || '',
           fullDescription: course.description || '',
           category: course.category || '',
@@ -163,6 +165,7 @@ const NewCourse = () => {
 
     const payload = {
       title: form.title.trim(),
+      listingDetails: form.listingDetails,
       summary: form.shortDescription.trim(),
       description: form.fullDescription.trim(),
       coverImage: form.coverImage,
@@ -487,7 +490,28 @@ const NewCourse = () => {
               )}
             </div>
 
-            {/* Action buttons */}
+
+        <fieldset className="luma-market-fields"><legend>{t('luma.contact')}</legend>
+          {['phone','whatsapp','email','website','social','location'].map(key => <label key={key}>
+            {key === 'location' ? t('directory.location') : t('luma.'+key)}
+            <input type={key==='email'?'email':['website','social'].includes(key)?'url':['phone','whatsapp'].includes(key)?'tel':'text'}
+              value={form.listingDetails[key] || ''} maxLength={key==='location'?300:['phone','whatsapp'].includes(key)?64:key==='email'?254:500}
+              onChange={e=>{const value=e.target.value;setForm(old=>({...old,listingDetails:{...old.listingDetails,[key]:value}}));}}/>
+          </label>)}
+        </fieldset>
+        <fieldset className="luma-market-fields"><legend>{t('opportunities.photos')}</legend>
+          <div className="luma-gallery">{(form.listingDetails.photos || []).map((src,index)=>
+            <button type="button" key={src+index} aria-label={t('common.remove')+' '+(index+1)} onClick={()=>setForm(old=>({...old,listingDetails:{...old.listingDetails,photos:old.listingDetails.photos.filter((_,i)=>i!==index)}}))}>
+              <img src={getAssetUrl(src)} alt=""/><span aria-hidden="true">×</span>
+            </button>)}</div>
+          {(form.listingDetails.photos?.length || 0)<6 && <input type="file" accept="image/*" multiple disabled={uploading} onChange={async e=>{
+             const files=Array.from(e.target.files).slice(0,6-(form.listingDetails.photos?.length || 0)); e.target.value='';
+             setUploading(true);
+             try {for(const file of files){const {url}=await uploadApi.media(file);setForm(old=>({...old,listingDetails:{...old.listingDetails,photos:[...(old.listingDetails.photos || []),url]}}));}}
+             catch(err){setError(err.message);} finally{setUploading(false);}
+          }}/>}
+        </fieldset>
+        {/* Action buttons */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <button
                 type="submit"

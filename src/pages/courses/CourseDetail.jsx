@@ -11,6 +11,8 @@ import { useAuth } from '../../context/AuthContext';
 import MarkdownView from '../../components/courses/MarkdownView';
 import CertificateCard from '../../components/courses/CertificateCard';
 import CourseUnlockModal from '../../components/courses/CourseUnlockModal';
+import CourseListingActions from '../../components/courses/CourseListingActions';
+import { useLightbox } from '../../context/LightboxContext';
 import BackButton from '../../components/BackButton';
 import InitialAvatar from '../../components/InitialAvatar';
 
@@ -31,6 +33,7 @@ const CourseDetail = () => {
     const { id } = useParams();
     const { t } = useTranslation();
     const { user } = useAuth();
+    const lightbox = useLightbox();
 
     const [course, setCourse] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -280,13 +283,12 @@ const CourseDetail = () => {
                             </span>
                         </div>
 
-                        {isOwner && (
-                            <Link to={`/dashboard/builder/course/${course.id}`} className="builder-link">
-                                <Settings size={15} /> {t('courses.builder.title')}
-                            </Link>
-                        )}
-
+                        <CourseListingActions key={course.id} course={course} viewer={user}/>
                         {renderCta()}
+
+                        {!!course.listingDetails?.photos?.length && <section className="section-card"><h2>{t('opportunities.photos')}</h2>
+                            <div className="luma-gallery">{course.listingDetails.photos.map((url,i)=><button key={url+i} aria-label={t('opportunities.photos')+' '+(i+1)} onClick={()=>lightbox.open(getAssetUrl(url),course.listingDetails.photos.map(getAssetUrl))}><img src={getAssetUrl(url)} alt=""/></button>)}</div>
+                        </section>}
 
                         {/* About */}
                         {course.description && (

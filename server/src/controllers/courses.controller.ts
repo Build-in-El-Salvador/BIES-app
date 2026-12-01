@@ -63,7 +63,18 @@ export function isAllowedVideoUrl(url: string): boolean {
 
 // ─── Validation ──────────────────────────────────────────────────────────────
 
+const listingDetailsSchema = z.object({
+    phone: z.string().max(64).optional(),
+    whatsapp: z.string().max(64).optional(),
+    email: z.string().email().max(254).or(z.literal('')).optional(),
+    website: z.string().max(500).regex(/^https?:\/\//i).or(z.literal('')).optional(),
+    social: z.string().max(500).regex(/^https?:\/\//i).or(z.literal('')).optional(),
+    location: z.string().max(300).optional(),
+    photos: z.array(z.string().max(2000).regex(/^(?:https:\/\/|\/uploads\/)/)).max(6).optional(),
+});
+
 export const createCourseSchema = z.object({
+    listingDetails: listingDetailsSchema.optional(),
     title: z.string().min(1).max(200),
     summary: z.string().max(300).optional(),
     description: z.string().max(50_000).optional(),
@@ -595,6 +606,7 @@ export async function createCourse(req: Request, res: Response): Promise<void> {
             data: {
                 authorId: req.user!.id,
                 title: body.title,
+                listingDetails: JSON.stringify(body.listingDetails || {}),
                 summary: body.summary ?? '',
                 description: body.description ?? '',
                 category: body.category,
@@ -639,6 +651,7 @@ export async function updateCourse(req: Request, res: Response): Promise<void> {
         ] as const) {
             if (body[field] !== undefined) data[field] = body[field];
         }
+        if (body.listingDetails !== undefined) data.listingDetails = JSON.stringify(body.listingDetails);
         if (body.tags !== undefined) data.tags = JSON.stringify(body.tags);
         Object.assign(data, moderationResetPatch(existing, req));
 

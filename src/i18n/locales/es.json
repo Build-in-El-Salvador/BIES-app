@@ -3778,6 +3778,7 @@
     },
     "report": {
       "title": {
+        "course": "Denunciar curso",
         "marketplace": "Denunciar anuncio",
         "group": "Reportar grupo",
         "user": "Reportar este perfil",

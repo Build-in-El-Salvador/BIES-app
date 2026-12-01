@@ -10,7 +10,7 @@ import { memberContactProfile } from '../services/memberPreviewProfile';
 
 const router = Router();
 const target = z.object({
-    kind: z.enum(['event', 'listing', 'talent', 'opportunity']),
+    kind: z.enum(['event', 'listing', 'talent', 'opportunity', 'course']),
     id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
 });
 type Target = z.infer<typeof target>;
@@ -21,10 +21,10 @@ const asKey = (t: Target) => t.kind + ':' + t.id;
 async function visibleTargets(items: Target[], userId: string) {
     const ids = (kind: Target['kind']) => items.filter((x) => x.kind === kind).map((x) => x.id);
     const person = { isBanned: false, deletedAt: null, ...directVisibility(userId) };
-    const [events, places, talent, projects] = await Promise.all(
-        (['events', 'directories', 'talent', 'projects'] as const).map(isEnabled),
+    const [events, places, talent, projects, courses] = await Promise.all(
+        (['events', 'directories', 'talent', 'projects', 'courses'] as const).map(isEnabled),
     );
-    const [a, b, c, d] = await Promise.all([
+    const [a, b, c, d, courseRows] = await Promise.all([
         events && ids('event').length
             ? prisma.event.findMany({
                   where: {
@@ -60,9 +60,14 @@ async function visibleTargets(items: Target[], userId: string) {
                   select: { id: true },
               })
             : [],
+        courses && ids('course').length
+            ? prisma.course.findMany({
+                where: {id:{in:ids('course')}, status:'active',isPublished:true,author:person},
+                select:{id:true},
+            }) : [],
     ]);
-    const kinds = ['event', 'listing', 'talent', 'opportunity'];
-    const allowed = new Set([a, b, c, d].flatMap((rows, i) => rows.map((x) => kinds[i] + ':' + x.id)));
+    const kinds = ['event', 'listing', 'talent', 'opportunity','course'];
+    const allowed = new Set([a, b, c, d, courseRows].flatMap((rows, i) => rows.map((x) => kinds[i] + ':' + x.id)));
     // Satlantis entries have public numeric provider IDs; no member identity is inferred from that calendar.
     if (events)
         for (const id of ids('event')) if (/^satlantis-[1-9]\d{0,18}$/.test(id)) allowed.add('event:' + id);
@@ -184,7 +189,7 @@ router.put(
     validate(target.extend({ field: z.enum(['followed', 'saved']), on: z.boolean() })),
     route(async (req, res) => {
         const { id, kind, field, on } = req.body;
-        if (field === 'saved' && kind !== 'talent' && kind !== 'event') {
+        if (field === 'saved' && kind !== 'talent' && kind !== 'event' && kind !== 'course') {
             res.status(400).json({ error: 'Use the listing bookmark.' });
             return;
         }

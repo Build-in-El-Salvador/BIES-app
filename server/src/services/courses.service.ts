@@ -141,8 +141,13 @@ export function sanitizeLessonForLearner(lesson: {
 }
 
 /** Parse a Course row's JSON string fields for client responses. */
-export function serializeCourse<T extends { tags: string }>(course: T): T & { tags: string[] } {
-    return { ...course, tags: parseJson<string[]>(course.tags, []) };
+export function serializeCourse<T extends { tags: string; listingDetails?: string }>(course: T) {
+    const {tags, listingDetails, ...fields} = course;
+    return {
+        ...fields,
+        tags: parseJson<string[]>(tags, []),
+        ...(listingDetails === undefined ? {} : {listingDetails: parseJson<Record<string, unknown>>(listingDetails, {})}),
+    };
 }
 
 // ─── Entitlement ─────────────────────────────────────────────────────────────

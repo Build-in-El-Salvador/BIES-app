@@ -27,7 +27,7 @@ import { nip19 } from 'nostr-tools';
 import { verifyEvent, type Event as NostrEvent } from 'nostr-tools/pure';
 import { linksIn, uploadNameOf } from './uploads.service';
 
-export const REPORT_TARGETS = ['marketplace', 'group', 'user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
+export const REPORT_TARGETS = ['course', 'marketplace', 'group', 'user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
 export const REPORT_REASONS = [
     'harassment',
     'sexual',
@@ -78,6 +78,8 @@ async function responsibleMember(type: ReportTarget, id: string, pubkey: string 
             return (await prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true } }))?.id;
         case 'group':
             return await prisma.privateChatMember.count({where:{groupId:id,userId:reporterId,state:{not:'left'}}}) ? null : undefined;
+        case 'course':
+            return (await prisma.course.findFirst({where:{id,isPublished:true,status:'active'},select:{authorId:true}}))?.authorId;
         case 'listing': {
             // Its linked member when staff entered it for them (directory.controller.ts listingMember).
             const listing = await prisma.directoryListing.findUnique({ where: { id }, select: { ownerId: true, memberUserId: true } });
@@ -187,6 +189,7 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
 
 /** What was reported, in a notification: "A post was reported." */
 const TARGET_NOUNS: Record<ReportTarget, string> = {
+    course: 'course',
     marketplace: 'marketplace listing',
     group: 'private group',
     user: 'profile',
@@ -238,6 +241,10 @@ async function describeTarget(type: string, id: string, pubkey: string | null, s
         case 'user': {
             const profile = await prisma.profile.findUnique({ where: { userId: id }, select: { name: true } });
             return { text: `Member profile: ${profile?.name || '(no name)'}`, link: profile ? `/builder/${id}` : null };
+        }
+        case 'course': {
+            const course=await prisma.course.findUnique({where:{id},select:{title:true}});
+            return {text:course?.title || 'Course',link:course ? '/courses/'+id : null};
         }
         case 'listing': {
             const listing = await prisma.directoryListing.findUnique({ where: { id }, select: { name: true, type: true } });

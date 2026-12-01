@@ -212,3 +212,19 @@ test('a BIES-issued ticket can use the signed-in wallet balance once', async ({ 
     await expect.poll(() => sends).toBe(1);
     await expect(pay).toBeDisabled();
 });
+
+test('course listing actions follow the information supplied by the instructor', async ({ page }) => {
+    const course = {id:'course-actions',title:'Permaculture',authorId:'fixture-owner',author:{id:'fixture-owner',profile:{name:'Ana'}},
+        status:'active',isPublished:true,category:'OTHER',level:'BEGINNER',format:'WORKSHOP',tags:[],lessons:[],
+        listingDetails:{email:'course@example.test',website:'https://example.test/workshop',photos:['/directory-categories/farms.webp']}};
+    await page.route('**/api/courses/course-actions', route=>route.fulfill({json:course}));
+    await page.goto('/courses/course-actions');
+    const actions=page.locator('.luma-listing-actions');
+    await expect(actions.getByRole('link',{name:'Website'})).toHaveAttribute('href',course.listingDetails.website);
+    await expect(actions.getByRole('link',{name:'Directions'})).toHaveCount(0);
+    await actions.getByRole('button',{name:'Contact'}).click();
+    await expect(page.getByRole('dialog').getByRole('link',{name:'Email'})).toHaveAttribute('href','mailto:course%40example.test');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.luma-gallery img')).toBeVisible();
+    await expect(page.getByRole('link',{name:'Ana'})).toHaveAttribute('href','/builder/fixture-owner');
+});

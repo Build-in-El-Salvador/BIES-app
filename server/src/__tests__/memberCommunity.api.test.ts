@@ -30,6 +30,7 @@ import prisma from '../lib/prisma';
 import { followUser } from '../controllers/follow.controller';
 import { listNotifications } from '../controllers/notification.controller';
 import eventRoutes from '../routes/events.routes';
+import courseRoutes from '../routes/courses.routes';
 import { memberTestGate } from '../middleware/memberTest';
 import { membershipRoutes } from '../routes/membership.routes';
 import satlantisWallet from '../routes/satlantisWallet.routes';
@@ -76,6 +77,7 @@ beforeAll(async () => {
     app.use('/membership', membershipRoutes);
     app.use(memberTestGate);
     app.use('/events',eventRoutes);
+    app.use('/courses',courseRoutes);
     app.post('/profiles/:id/follow', followUser);
     app.get('/notifications', listNotifications);
     app.use('/community/discovery', discovery);
@@ -539,6 +541,23 @@ describe('isolated community', () => {
             expect((await call(ice,sender)).status).toBe(403);
             expect((await call(path+'/current',peer)).data.call).toBeNull();
         } finally {grant(alice,bob,carol);}
+    });
+    it('keeps optional course contacts and photos on the course and bookmarks per member', async () => {
+        const details = {phone:'+503 2222 2222',website:'https://example.test',photos:['/uploads/course-cover.jpg']};
+        const draft = await call('/courses',alice,{title:'Community workshop',listingDetails:details,nostrPublish:'none'});
+        expect(draft.status).toBe(201);
+        expect(draft.data.listingDetails).toMatchObject(details);
+        const id=draft.data.id;
+        const state = async (who:Person) => (await call('/community/discovery/state',who,{items:[{kind:'course',id}]})).data.items;
+        expect(await state(bob)).toEqual({});
+        await prisma.course.update({where:{id},data:{status:'active',isPublished:true}});
+        expect((await call('/courses/'+id,bob)).data.listingDetails).toMatchObject(details);
+        const saved = await fetch(url+'/community/discovery/mark',{method:'PUT',headers:{
+            Authorization:'Bearer '+bob.token,'Content-Type':'application/json',
+        },body:JSON.stringify({kind:'course',id,field:'saved',on:true})});
+        expect(saved.status).toBe(200);
+        expect((await state(bob))['course:'+id].saved).toBe(true);
+        expect((await state(alice))['course:'+id].saved).toBe(false);
     });
     it('limits the roster and staff room, and allows members to create local events', async () => {
         expect((await call('/community/rooms')).status).toBe(401);

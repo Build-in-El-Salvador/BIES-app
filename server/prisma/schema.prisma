@@ -1552,6 +1552,7 @@ model DirectoryEndorsement {
 // ─────────────────────────────────────────────────────────────────────────────
 
 model Course {
+  listingDetails  String   @default("{}") @map("listing_details")
   id              String   @id @default(cuid())
   authorId        String   @map("author_id")
   title           String
