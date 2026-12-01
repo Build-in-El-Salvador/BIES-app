@@ -627,3 +627,4 @@ label.lk-mini-action { cursor: pointer; }
 .lke-badges > summary .lke-chev { margin-left: auto; }
 .lke-live > summary { cursor: pointer; font-weight: 600; margin-bottom: 9px; }
 .lke-live .lk-btn.lk-block { margin-top: 4px; }
+@media (min-width: 769px) { .lke-cover-button { aspect-ratio: auto; height: 280px; } }
