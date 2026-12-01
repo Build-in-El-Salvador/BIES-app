@@ -1,3 +1,6 @@
+import ListingRecommendation from '../components/ListingRecommendation';
+import ModerationSheet from '../components/moderation/ModerationSheet';
+import { Plus as AddReplyMedia } from 'lucide-react';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { isNativePlatform } from '../utils/platform';
 import { useFeature } from '../context/FeatureFlagsContext';
@@ -212,7 +215,12 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
     const myReactionIds = useRef(new Map());
     const [repostedNotes, setRepostedNotes] = useState(new Set());
     const [replyTarget, setReplyTarget] = useState(null);
+    const [replyMenu,setReplyMenu] = useState(null);
+    const [replyRecommendation,setReplyRecommendation] = useState(null);
+    const [replyMediaBusy,setReplyMediaBusy] = useState(false);
     const [replyText, setReplyText] = useState('');
+    const activeReply = useRef(null);
+    activeReply.current = replyTarget?.id;
     const [replyPosting, setReplyPosting] = useState(false);
     const [replyError, setReplyError] = useState(null); // { postId, text }
     const [zapTarget, setZapTarget] = useState(null);
@@ -960,8 +968,9 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
 
     // Insert GIF URL into comment
     const handleCommentGif = (postId, postPubkey, url) => {
-        setReplyTarget({ id: postId, pubkey: postPubkey });
-        setReplyText(prev => prev ? prev + '\n' + url : url);
+        const samePost = activeReply.current === postId;
+        setReplyTarget(previous => previous?.id === postId ? previous : { id: postId, pubkey: postPubkey });
+        setReplyText(previous => samePost && previous ? previous + '\n' + url : url);
         setCommentGifPicker(null);
     };
 
@@ -1980,36 +1989,24 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                                                         }}
                                                         rows={1}
                                                     />
-                                                    <div className="primal-comment-picker-btns">
-                                                        <div className="picker-anchor">
-                                                            <button
-                                                                className="primal-comment-picker-btn"
-                                                                onClick={() => { setCommentEmojiPicker(commentEmojiPicker === post.id ? null : post.id); setCommentGifPicker(null); }}
-                                                            >
-                                                                <Smile size={14} />
-                                                            </button>
-                                                            {commentEmojiPicker === post.id && (
-                                                                <EmojiPicker
-                                                                    onSelect={(emoji) => handleCommentEmoji(post.id, emoji)}
-                                                                    onClose={() => setCommentEmojiPicker(null)}
-                                                                />
-                                                            )}
-                                                        </div>
-                                                        <div className="picker-anchor">
-                                                            <button
-                                                                className="primal-comment-picker-btn"
-                                                                onClick={() => { setCommentGifPicker(commentGifPicker === post.id ? null : post.id); setCommentEmojiPicker(null); }}
-                                                            >
-                                                                <span style={{ fontSize: 11, fontWeight: 700 }}>GIF</span>
-                                                            </button>
-                                                            {commentGifPicker === post.id && (
-                                                                <NostrGifPicker
-                                                                    onSelect={(url) => handleCommentGif(post.id, post.pubkey, url)}
-                                                                    onClose={() => setCommentGifPicker(null)}
-                                                                />
-                                                            )}
-                                                        </div>
-                                                    </div>
+                                                    <button className="primal-comment-picker-btn" aria-label={t('luma.addAttachment')} disabled={replyMediaBusy} onClick={()=>{if(activeReply.current!==post.id){setReplyText('');setReplyTarget({id:post.id,pubkey:post.pubkey});}setReplyMenu(post.id);}}><AddReplyMedia size={19}/></button>
+                                                    {replyMenu===post.id && <ModerationSheet title={t('luma.addAttachment')} onClose={()=>setReplyMenu(null)}>
+                                                        <label className="community-menu-item">{t('luma.photoVideo')}<input type="file" accept="image/*,video/*" onChange={async e=>{
+                                                            const file=e.target.files[0]; if(!file)return;
+                                                            setReplyMenu(null);setReplyMediaBusy(true);
+                                                            try {
+                                                                const error=mediaService.validateFile(file,0) || await mediaService.validateVideoLength(file);
+                                                                if(error)throw Error(error);
+                                                                const result=await mediaService.uploadFile(file);
+                                                                if (activeReply.current === post.id) handleCommentGif(post.id,post.pubkey,result.url);
+                                                            } catch(error){setReplyError({postId:post.id,text:error.message});}
+                                                            finally{setReplyMediaBusy(false);}
+                                                        }}/></label>
+                                                        <button className="community-menu-item" onClick={()=>{setReplyMenu(null);setCommentGifPicker(post.id);}}>{t('luma.gifSticker')}</button>
+                                                        <button className="community-menu-item" onClick={()=>{setReplyMenu(null);setReplyRecommendation(post.id);}}>{t('luma.recommend')}</button>
+                                                    </ModerationSheet>}
+                                                    {commentGifPicker===post.id && <NostrGifPicker onSelect={url=>handleCommentGif(post.id,post.pubkey,url)} onClose={()=>setCommentGifPicker(null)}/>}
+                                                    {replyRecommendation===post.id && <ListingRecommendation onClose={()=>setReplyRecommendation(null)} onChoose={value=>{handleCommentGif(post.id,post.pubkey,value);setReplyRecommendation(null);}}/>}
                                                     <button
                                                         className="primal-comment-send"
                                                         onClick={() => handleReply(post)}

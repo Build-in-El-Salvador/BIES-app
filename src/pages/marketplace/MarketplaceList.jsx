@@ -1,3 +1,5 @@
+import ListingHeader from '../../components/ListingHeader';
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +21,7 @@ const CATEGORY_SLUGS = (MARKETPLACE_CATEGORIES || [])
  * scope tabs, category chips, and a grid of MarketListingCard.
  */
 const MarketplaceList = () => {
+    const [filtersOpen,setFiltersOpen] = useState(false);
     const { t } = useTranslation();
     const { user } = useAuth();
     const myPubkey = user?.nostrPubkey || '';
@@ -86,12 +89,10 @@ const MarketplaceList = () => {
 
     return (
         <div className="market-page container">
-            {/* Desktop-only header — navbar shows the title on mobile */}
-            <h1 className="page-header" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-                {t('marketplace.title')}
-            </h1>
+
 
             <div className="mk-content">
+                <ListingHeader title={t('marketplace.title')} createPath="/market/new" createLabel={t('marketplace.post')} onFilter={() => setFiltersOpen(true)} expanded={filtersOpen}/>
                 {/* Search row */}
                 <div className="mk-search-row">
                     <div className="mk-search-bar">
@@ -104,18 +105,7 @@ const MarketplaceList = () => {
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
                     </div>
-                    <Link
-                        to="/market/new"
-                        className="market-add-btn"
-                        title={t('marketplace.post')}
-                        style={{
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            width: 44, height: 44, minWidth: 44, borderRadius: '50%',
-                            background: 'var(--color-primary)', color: 'white', textDecoration: 'none', flexShrink: 0
-                        }}
-                    >
-                        <Plus size={24} strokeWidth={2.5} />
-                    </Link>
+
                 </div>
 
                 {/* BIES / Global scope tabs */}
@@ -152,6 +142,7 @@ const MarketplaceList = () => {
                 </div>
 
                 {/* Category chips + sold toggle */}
+                {filtersOpen && <ModerationSheet title={t('common.filters')} className="luma-top-sheet" onClose={()=>setFiltersOpen(false)}>
                 <div className="mk-chips-row">
                     <button
                         type="button"
@@ -179,6 +170,7 @@ const MarketplaceList = () => {
                     />
                     {t('marketplace.showSold')}
                 </label>
+                </ModerationSheet>}
 
                 {/* Section header */}
                 <div className="mk-section-header">

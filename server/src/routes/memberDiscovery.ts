@@ -184,7 +184,7 @@ router.put(
     validate(target.extend({ field: z.enum(['followed', 'saved']), on: z.boolean() })),
     route(async (req, res) => {
         const { id, kind, field, on } = req.body;
-        if (field === 'saved' && kind !== 'talent') {
+        if (field === 'saved' && kind !== 'talent' && kind !== 'event') {
             res.status(400).json({ error: 'Use the listing bookmark.' });
             return;
         }

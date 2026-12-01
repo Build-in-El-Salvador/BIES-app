@@ -12,14 +12,14 @@ const ids = (pages) => pages.map((p) => p.id);
 const allOn = () => true;
 const offFlags = (...flags) => (p) => !p.flag || !flags.includes(p.flag);
 
-test('the default bar is Hub, Businesses, Farms, Opportunities, Feed', () => {
-    assert.deepEqual(DEFAULT_BOTTOM_NAV, ['hub', 'trusted', 'farms', 'opportunities', 'feed']);
+test('the default bar opens Directory, Events, Wallet, Marketplace and Members', () => {
+    assert.deepEqual(DEFAULT_BOTTOM_NAV, ['directory', 'events', 'wallet', 'marketplace', 'members']);
     assert.deepEqual(ids(visibleTabs(DEFAULT_BOTTOM_NAV, allOn)), DEFAULT_BOTTOM_NAV);
     assert.deepEqual(sanitizeTabs(undefined), DEFAULT_BOTTOM_NAV);
 });
 
 test("a member's own bar stays as they set it while its features are on", () => {
-    const bar = ['opportunities', 'events', 'media'];
+    const bar = ['opportunities', 'events', 'members'];
     assert.deepEqual(ids(visibleTabs(bar, allOn)), bar);
 });
 
@@ -27,16 +27,16 @@ test('switched-off pages give their slots to the default bar', () => {
     // The old default bar (its Discover is Opportunities now), in the store app (projects, events, media, dashboard off)
     const bar = sanitizeTabs(['feed', 'discover', 'events', 'media', 'dashboard']);
     const shown = ids(visibleTabs(bar, offFlags('projects', 'events', 'media', 'dashboard')));
-    assert.deepEqual(shown, ['feed', 'hub', 'trusted', 'farms', 'members']);
+    assert.deepEqual(shown, ['feed', 'directory', 'wallet', 'marketplace']);
 });
 
-test('with Opportunities switched off, the default bar shows Members in its place', () => {
-    assert.deepEqual(ids(visibleTabs(DEFAULT_BOTTOM_NAV, offFlags('projects'))), ['hub', 'trusted', 'farms', 'feed', 'members']);
+test('an unavailable marketplace tab gives its slot to Opportunities', () => {
+    assert.deepEqual(ids(visibleTabs(DEFAULT_BOTTOM_NAV, offFlags('marketplace'))), ['directory', 'events', 'wallet', 'members','opportunities']);
 });
 
 test('a deliberately short bar is not padded', () => {
     assert.deepEqual(ids(visibleTabs(['farms', 'trusted'], allOn)), ['farms', 'trusted']);
-    assert.deepEqual(ids(visibleTabs(['farms', 'events'], offFlags('events'))), ['farms', 'hub']);
+    assert.deepEqual(ids(visibleTabs(['farms', 'events'], offFlags('events'))), ['farms', 'directory']);
 });
 
 test('an old saved default bar becomes the new one; one chosen since is kept', () => {
@@ -104,5 +104,5 @@ test('the app catalog respects staff roles and feature availability', () => {
 
 test("the side menu leaves out pages whose feature is off", () => {
     const shown = ids(menuPages(MENU_PAGES, offFlags('events', 'media', 'news', 'messages', 'zaps', 'points', 'dashboard', 'courses', 'cowork', 'marketplace', 'bounties')));
-    assert.deepEqual(shown, ['profile', 'hub', 'feed', 'members', 'trusted', 'farms', 'talent', 'opportunities', 'notifications']);
+    assert.deepEqual(shown, ['profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'dining', 'farms', 'talent', 'opportunities', 'notifications']);
 });

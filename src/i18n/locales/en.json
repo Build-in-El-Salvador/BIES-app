@@ -1,7 +1,11 @@
 {
+  "luma": {
+    "confirmingTicket": "Confirming your ticket…",
+    "eventType": "Event type",
+    "sharedPreview": "Shared preview","signedOut":"You’re signed out","recommend": "Recommend a listing", "findListing": "Find a BIES listing", "noMatches": "No matches", "addAttachment": "Add attachment", "photoVideo": "Photo or video", "gifSticker": "GIF or sticker","contact": "Contact", "phone": "Call", "whatsapp": "WhatsApp", "email": "Email", "website": "Website", "social": "Socials","showHost":"Show hosted by","dining": "Dining", "darkMode": "Dark mode", "account": "Account", "edit": "Edit", "shortcuts": "Shortcuts", "powered": "Powered by Satlantis", "memberOwner": "Verified member owner", "save": "Save", "tickets": "Get tickets", "checkout": "Ticket checkout", "openEvent": "Open on Satlantis"},
   "memberDirectory": {"title": "Directory"},
   "hub": {
-    "title": "Builder’s Hub",
+    "title": "All Apps",
     "shortTitle": "Hub",
     "view": "App view",
     "grid": "Icon view",
@@ -16,12 +20,12 @@
     "unpinned": "{{page}} removed from sidebar",
     "moved": "{{page}} moved to position {{position}}",
     "descriptions": {
-      "directory": "Discover businesses, farms, talents and opportunities.",
+      "directory": "Discover services, dining, farms, talents and opportunities.",
       "community": "Join the conversation in community channels.",
       "messages": "Read and send direct messages.",
       "members": "Find people in the BIES community.",
       "events": "Explore upcoming events and meetups.",
-      "trusted": "Find local businesses and services.",
+      "trusted": "Find local services.",
       "farms": "Discover farms and regenerative producers.",
       "talent": "Find skills and services offered by members.",
       "opportunities": "Explore jobs, investments and partnerships.",
@@ -155,6 +159,7 @@
     "returning": "Already have an account?",
     "noSaved": "No BIES recovery key was selected.",
     "failure": "Could not complete sign-in. Please try again."
+  },
   "membershipConnect": {
     "openFromSite": "Open this page from your BIES membership application.",
     "title": "Connect your BIES account",
@@ -263,7 +268,7 @@
   "nav": {
     "community": "Community",
     "discover": "Discover",
-    "trusted": "Businesses",
+    "trusted": "Services",
     "members": "Members",
     "events": "Events",
     "media": "Media",
@@ -291,7 +296,7 @@
     "opportunities": "Opportunities"
   },
   "pageTitles": {
-    "biesFeed": "BIES Feed",
+    "biesFeed": "Feed",
     "discover": "Discover",
     "discoverProjects": "Discover Projects",
     "ecosystemEvents": "Events",
@@ -304,13 +309,13 @@
     "cowork": "Coworking",
     "adminPanel": "Admin Panel",
     "leaderboard": "Leaderboard",
-    "farmDirectory": "Regenerative Farms",
-    "certifiedDirectory": "Businesses",
+    "farmDirectory": "Farms",
+    "certifiedDirectory": "Services",
     "bounties": "Bounty Board",
     "wallet": "Wallet",
     "profile": "Profile",
     "notifications": "Notifications",
-    "talent": "BIES Talents",
+    "talent": "Talent Pool",
     "opportunities": "Opportunities",
     "feedback": "Report / Feedback"
   },
@@ -1121,6 +1126,7 @@
       "startsPast": "That start time has already passed. Check the date and time."
     },
     "kinds": {
+      "COWORK": "Cowork",
       "NETWORKING": "Networking",
       "CONFERENCE": "Conference",
       "WORKSHOP": "Workshop",
@@ -1128,7 +1134,7 @@
       "MEETUP": "Meetup",
       "DEMO_DAY": "Demo day",
       "HEALTH_FITNESS": "Health & Fitness",
-      "FOOD_DRINK": "Food & Drink",
+      "FOOD_DRINK": "Dining",
       "EXCURSION": "Excursion",
       "OTHER": "Other"
     },
@@ -2584,7 +2590,7 @@
   },
   "directory": {
     "farmTitle": "Farm Directory",
-    "certifiedTitle": "Businesses",
+    "certifiedTitle": "Services",
     "searchFarms": "Search farms, products, or locations",
     "searchProviders": "Search businesses, services or places",
     "directoriesSection": "Directories",
@@ -2670,6 +2676,9 @@
     "chooseCategory": "Choose a category",
     "categoryRequired": "Choose a category",
     "categories": {
+      "restaurant": "Restaurants",
+      "cafe": "Cafés",
+      "bar": "Bars",
       "food": "Food & restaurants",
       "home": "Home services",
       "construction": "Construction & renovation",
@@ -3031,6 +3040,7 @@
     "allTypes": "All",
     "typeLabel": "Kinds of opportunity",
     "types": {
+      "bounty": "Bounty", "loan": "Loan request",
       "investment": "Project",
       "business-for-sale": "Business for sale",
       "job": "Job",
@@ -3038,6 +3048,7 @@
       "program": "Grant or program"
     },
     "typesPlural": {
+        "bounty": "Bounties", "loan": "Loan requests",
       "investment": "Projects",
       "business-for-sale": "Businesses for sale",
       "job": "Jobs",
@@ -3045,6 +3056,7 @@
       "program": "Grants & programs"
     },
     "typeHints": {
+        "bounty": "Offer a reward for solving a problem.", "loan": "Find a member willing to discuss a loan.",
       "investment": "Share what you're building and who you'd like to meet: investors, a co-founder, a team.",
       "business-for-sale": "Sell a business, or a share of one.",
       "job": "Hire someone: a job, contract work, an internship or a volunteer role.",
@@ -3241,6 +3253,7 @@
       "createTitle": "Post an opportunity",
       "chooseType": "What are you posting?",
       "createTitles": {
+        "bounty": "Post a bounty", "loan": "Post a loan request",
         "investment": "Post a project",
         "business-for-sale": "Sell a business",
         "job": "Post a job",
@@ -3252,6 +3265,7 @@
       "basicsHeading": "What it is",
       "titleLabel": "Title",
       "titlePlaceholder": {
+        "bounty": "What needs solving?", "loan": "What is the loan for?",
         "investment": "e.g. Solar power for farms in La Libertad",
         "business-for-sale": "e.g. Surf hostel in El Zonte",
         "job": "e.g. Bilingual bartender",
@@ -3272,6 +3286,7 @@
       "chooseIndustry": "Choose an industry",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": {
+        "bounty": "Describe the problem, reward, and completion criteria.", "loan": "Describe the amount, purpose, and proposed terms.",
         "investment": "What you're building, the team, how far it's got, and who you'd like to meet.",
         "business-for-sale": "What the business does, how long it has run, why you're selling, and what's included: the premises, equipment, stock.",
         "job": "The work, the hours, who you're looking for, and how to apply.",
@@ -3309,6 +3324,7 @@
       "closesLabel": "Closes on (optional)",
       "closesHint": "After that day it stops showing in Opportunities. You can also close it yourself once it's taken.",
       "remoteLabel": {
+        "bounty": "Can be completed remotely",
         "job": "It can be done remotely",
         "partnership": "It can be done remotely",
         "program": "Online, or open to people anywhere"
@@ -3349,7 +3365,7 @@
   },
   "marketplace": {
     "entryLabel": "Marketplace",
-    "navLabel": "Market",
+    "navLabel": "Marketplace",
     "title": "Marketplace",
     "subtitle": "Buy and sell with the BIES community, powered by Nostr",
     "searchPlaceholder": "Search listings, categories...",
@@ -3390,6 +3406,19 @@
     "titleRequired": "Title is required",
     "priceRequired": "Enter a price",
     "categories": {
+      "vehicles": "Vehicles",
+      "furniture": "Furniture",
+      "real-estate": "Real Estate",
+      "appliances": "Appliances",
+      "auto-parts": "Auto parts & accessories",
+      "baby-kids": "Baby & kids",
+      "coffee": "Coffee",
+      "garden-outdoors": "Garden & outdoors",
+      "hobbies": "Hobbies & collectibles",
+      "instruments": "Musical instruments",
+      "pets": "Pet supplies",
+      "sports": "Sports & fitness",
+      "tools": "Tools & hardware",
       "digital": "Digital",
       "physical": "Physical",
       "services": "Services",
@@ -3420,7 +3449,7 @@
     "discover": "Discover",
     "members": "Members",
     "farms": "Farms",
-    "trusted": "Businesses",
+    "trusted": "Services",
     "events": "Events",
     "news": "News",
     "dashboard": "Dashboard",
@@ -3637,7 +3666,7 @@
   },
   "features": {
     "tab": "Features",
-    "title": "Feature Toggles",
+    "title": "Feature controls",
     "subtitle": "Turn app features on or off for everyone, instantly - no redeploy needed",
     "propagationNote": "Changes apply to you immediately. Other users pick them up within about 5 minutes (server cache) or on their next app focus. Disabled features disappear from navigation, their pages show Not Found and their APIs are blocked.",
     "appNote": "The iOS and Android apps show only Businesses, Farms, BIES Talents and Opportunities from this list (plus the Feed, Members, Profile and Settings, which have no switch). Other features reach the apps with an app update; switching them on here changes the website only.",
@@ -3646,6 +3675,16 @@
     "disabled": "Disabled",
     "saveError": "Failed to update {{name}} - change reverted.",
     "slugs": {
+      "services": {"name": "Services", "description": "Show this category in Directory and navigation."},
+      "dining": {"name": "Dining", "description": "Show this category in Directory and navigation."},
+      "farms": {"name": "Farms", "description": "Show this category in Directory and navigation."},
+      "hub": {"name": "Hub", "description": "Show Hub in the member app."},
+      "directory": {"name": "Directory home", "description": "Show Directory home in the member app."},
+      "community": {"name": "Community", "description": "Show Community in the member app."},
+      "members": {"name": "Members", "description": "Show Members in the member app."},
+      "notifications": {"name": "Notifications", "description": "Show Notifications in the member app."},
+      "wallet": {"name": "Wallet", "description": "Show Wallet in the member app."},
+      "feed": {"name": "Feed", "description": "Show Feed in the member app."},
       "directories": {
         "name": "Directories",
         "description": "Businesses and Farms: the places members recommend"
@@ -3707,7 +3746,7 @@
         "description": "Course catalog, lessons and enrolment"
       },
       "talent": {
-        "name": "BIES Talents",
+        "name": "Talent Pool",
         "description": "Members' skills and services, with their proof of work"
       }
     }
@@ -3868,6 +3907,8 @@
     },
     "report": {
       "title": {
+        "marketplace": "Report listing",
+        "group": "Report group",
         "user": "Report this profile",
         "listing": "Report this listing",
         "endorsement": "Report this recommendation",
@@ -3992,7 +4033,7 @@
         "desc": "Discover farms, producers, and regenerative projects."
       },
       "businesses": {
-        "title": "Businesses",
+        "title": "Services",
         "desc": "Find local businesses and services in El Salvador."
       },
       "opportunities": {
@@ -4000,7 +4041,7 @@
         "desc": "Projects, businesses for sale, jobs, partnerships and more."
       },
       "talent": {
-        "title": "BIES Talents",
+        "title": "Talent Pool",
         "desc": "Find members' skills and services, or offer your own."
       },
       "events": {
@@ -4357,8 +4398,8 @@
       "members": "Members and their profiles",
       "profile": "Your profile and photos",
       "farms": "Farms",
-      "trusted": "Businesses",
-      "talent": "BIES Talents",
+      "trusted": "Services",
+      "talent": "Talent Pool",
       "opportunities": "Opportunities",
       "events": "Events",
       "messages": "Messages",

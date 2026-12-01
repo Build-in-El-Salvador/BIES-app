@@ -147,17 +147,16 @@ describe('adding a business', () => {
         expect(list.body.data.map((l: any) => l.id)).toContain(res.body.id);
     });
 
-    it('waits for staff when DIRECTORY_REQUIRE_APPROVAL is on, except for staff', async () => {
+    it('publishes member and staff listings even with the retired review switch enabled', async () => {
         config.directoryRequireApproval = true;
         try {
             const held = await call('POST', '/api/directory', {
                 token: (await member()).token,
                 body: { type: 'PROVIDER', name: 'Held', category: 'home', review: 'Good people, fair prices, on time.' },
             });
-            expect(held.body.status).toBe('pending-review');
+            expect(held.body.status).toBe('active');
             const res = await vote(await member(), held.body.id, 1);
-            expect(res.status).toBe(409);
-            expect(res.body.reason).toBe('not_live');
+            expect(res.status).toBe(201);
 
             const byStaff = await call('POST', '/api/directory', {
                 token: (await member({ role: 'MOD' })).token, body: { type: 'PROVIDER', name: 'Staff pick' },
@@ -226,7 +225,7 @@ describe('vouching and downvoting', () => {
     it("can't happen once staff take the listing down", async () => {
         const fay = await member();
         const id = await liveListing(fay);
-        const voters = await Promise.all([1, 2, 3, 4].map(() => member()));
+        const voters = await Promise.all([1, 2, 3, 4, 5].map(() => member()));
         for (const v of voters) await vote(v, id, 1);
         expect((await row(id)).isCertified).toBe(true);
 
@@ -287,41 +286,41 @@ describe('vouching and downvoting', () => {
 // ─── BIES Trusted ─────────────────────────────────────────────────────────────
 
 describe('BIES Trusted', () => {
-    it(`comes at ${TRUSTED_THRESHOLD} net vouches, and goes when downvotes bring it below`, async () => {
-        expect(TRUSTED_THRESHOLD).toBe(5);
+    it(`comes at ${TRUSTED_THRESHOLD} different upvoters and stays when someone else downvotes`, async () => {
+        expect(TRUSTED_THRESHOLD).toBe(6);
         const id = await liveListing(await member()); // the poster's vouch: 1
-        const voters = await Promise.all([1, 2, 3].map(() => member()));
+        const voters = await Promise.all([1, 2, 3, 4].map(() => member()));
         for (const v of voters) await vote(v, id, 1);
-        expect(await row(id)).toMatchObject({ reputationScore: 4, isCertified: false, certifiedAt: null });
+        expect(await row(id)).toMatchObject({ reputationScore: 5, isCertified: false, certifiedAt: null });
 
         await vote(await member(), id, 1);
         const trusted = await row(id);
-        expect(trusted).toMatchObject({ reputationScore: 5, vouchCount: 5, isCertified: true });
+        expect(trusted).toMatchObject({ reputationScore: 6, vouchCount: 6, isCertified: true });
         expect(trusted.certifiedAt).toBeInstanceOf(Date);
 
         const critic = await member();
         await vote(critic, id, -1, REASON);
-        expect(await row(id)).toMatchObject({ reputationScore: 4, downvoteCount: 1, isCertified: false, certifiedAt: null });
+        expect(await row(id)).toMatchObject({ reputationScore: 5, downvoteCount: 1, isCertified: true });
 
         await call('DELETE', `/api/directory/${id}/endorse`, { token: critic.token });
-        expect(await row(id)).toMatchObject({ reputationScore: 5, isCertified: true });
+        expect(await row(id)).toMatchObject({ reputationScore: 6, isCertified: true });
     });
 
     it("doesn't count banned members' votes", async () => {
         const id = await liveListing(await member());
-        const voters = await Promise.all([1, 2, 3, 4].map(() => member()));
+        const voters = await Promise.all([1, 2, 3, 4, 5].map(() => member()));
         for (const v of voters) await vote(v, id, 1);
         expect((await row(id)).isCertified).toBe(true);
 
         await prisma.user.update({ where: { id: voters[0].id }, data: { isBanned: true } });
         await recomputeListingScore(id);
-        expect(await row(id)).toMatchObject({ vouchCount: 4, isCertified: false });
+        expect(await row(id)).toMatchObject({ vouchCount: 5, isCertified: false });
     });
 
     it('is a filter and a sort order in the directory', async () => {
         const list = await asViewer('/api/directory?type=PROVIDER&certified=true&limit=50');
         expect(list.status).toBe(200);
-        expect(list.body.trustedThreshold).toBe(5);
+        expect(list.body.trustedThreshold).toBe(6);
         expect(list.body.data.length).toBeGreaterThan(0);
         expect(list.body.data.every((l: any) => l.isCertified)).toBe(true);
 
@@ -511,7 +510,7 @@ describe('reading a listing', () => {
         await vote(critic, id, -1, REASON);
 
         const signedIn = await call('GET', `/api/directory/${id}`, { token: (await member()).token });
-        expect(signedIn.body).toMatchObject({ vouchCount: 1, downvoteCount: 1, reputationScore: 0, trustedThreshold: 5 });
+        expect(signedIn.body).toMatchObject({ vouchCount: 1, downvoteCount: 1, reputationScore: 0, trustedThreshold: 6 });
         expect(signedIn.body.endorsements.map((e: any) => e.vote).sort()).toEqual([-1, 1]);
         expect(signedIn.body.endorsements.find((e: any) => e.vote === -1).comment).toBe(REASON);
 

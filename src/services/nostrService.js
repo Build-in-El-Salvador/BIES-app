@@ -1061,7 +1061,8 @@ class NostrService {
             const listings = dedupeListings(
                 events.map(e => parseListingEvent(e, hintRelays)).filter(Boolean)
             );
-            return listings[0] || null;
+            const latest = listings[0];
+            return latest ? { ...latest, event: events.find(item => item.id === latest.id) } : null;
         } catch (error) {
             console.error('[NIP-99] Marketplace listing fetch failed:', error);
             return null;

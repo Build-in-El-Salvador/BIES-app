@@ -15,7 +15,7 @@ const EDITOR_TAG = /<\/?(?:div|p|br|b|i|u|s|strong|em|span|font|a|ul|ol|li|h[1-6
 export const plainText = (text) => (EDITOR_TAG.test(text || '') ? htmlToText(text) : text || '');
 
 /** What an opportunity is (labels: opportunities.types.*). */
-export const OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program'];
+export const OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program', 'bounty', 'loan'];
 
 /**
  * The types shown here: the phone app leaves some out
@@ -40,6 +40,7 @@ export const OPPORTUNITY_KINDS = {
     'business-for-sale': [],
     job: ['full-time', 'part-time', 'contract', 'internship', 'volunteer'],
     partnership: ['co-founder', 'partner', 'distributor', 'supplier', 'sponsor', 'other'],
+    bounty: [], loan: [],
     program: ['grant', 'accelerator', 'competition', 'other'],
 };
 
@@ -71,6 +72,7 @@ export const TYPE_FIELDS = {
     'business-for-sale': ['price', 'revenue', 'btcAccepted'],
     job: ['pay', 'remote', 'btcAccepted'],
     partnership: ['remote'],
+    bounty: ['pay','remote'], loan: [],
     program: ['price', 'remote'],
 };
 

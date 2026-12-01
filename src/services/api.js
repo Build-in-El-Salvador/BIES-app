@@ -379,6 +379,8 @@ export const directoryApi = {
 // ─── Marketplace (Shopstr / NIP-99) ──────────────────────────────────────────
 
 export const marketplaceApi = {
+    saved: naddr => get('/marketplace/bookmark',{naddr}),
+    bookmark: (naddr,saved) => put('/marketplace/bookmark',{naddr,saved}),
     // Custodial-key publish/delete — Nostr-native users sign client-side
     // via nostrService.publishMarketplaceListing / deleteMarketplaceListing.
     publish: (data) => post('/marketplace/publish', data),
@@ -620,7 +622,7 @@ export const eventsApi = {
     listMine: (params = {}) => get('/events/my', params),
     listAttending: (params = {}) => get('/events/attending', params),
 
-    get: (id) => MEMBER_TEST && !(getAccessToken() && /^c[a-z0-9]{24}$/.test(id)) ? getCalendarEvent(id) : get(`/events/${encodeURIComponent(id)}`),
+    get: (id) => (/^satlantis-[0-9]+$/.test(id) || (MEMBER_TEST && !(getAccessToken() && /^c[a-z0-9]{24}$/.test(id)))) ? getCalendarEvent(id) : get(`/events/${encodeURIComponent(id)}`),
 
     create: (data) => post('/events', data),
 

@@ -229,6 +229,7 @@ function marketplaceRelays(): string[] {
 }
 
 export interface MarketplaceListingInput {
+    contact?: Partial<Record<'phone' | 'whatsapp' | 'email' | 'website' | 'social',string>>;
     title: string;
     summary?: string;
     description?: string;
@@ -273,6 +274,10 @@ function buildMarketplaceListingTags(
         if (image) tags.push(['image', image]);
     }
     if (form.location) tags.push(['location', form.location]);
+    for (const method of ['phone','whatsapp','email','website','social'] as const) {
+        const value=form.contact?.[method]?.trim();
+        if (value) tags.push(['bies-contact',method,value]);
+    }
     tags.push(['status', form.status === 'sold' ? 'sold' : 'active']);
 
     const seen = new Set(MARKETPLACE_TOPIC_TAGS);

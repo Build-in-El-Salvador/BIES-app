@@ -1,3 +1,4 @@
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +49,7 @@ const TalentDetail = () => {
     // Its member is one this member blocked.
     const [blockedMember, setBlockedMember] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
+    const [contactOpen,setContactOpen] = useState(false);
     const [emailOpen, setEmailOpen] = useState(false); // the Email button's Copy / Open sheet
     const [linkCopied, setLinkCopied] = useState(false);
     // Focus goes back to the menu button when a Report or Block sheet closes.
@@ -134,8 +136,7 @@ const TalentDetail = () => {
     };
     // The place-page action row: only what this talent has.
     const actions = [
-        waDigits && { key: 'whatsapp', Icon: MessageCircle, label: 'WhatsApp', onClick: () => openExternal(`https://wa.me/${waDigits}`) },
-        talent.email && { key: 'email', Icon: Mail, label: t('talent.actions.email'), onClick: () => setEmailOpen(true) },
+        (waDigits || talent.email) && {key:'contact', Icon:MessageCircle,label:t('luma.contact'),onClick:()=>setContactOpen(true)},
         talent.website && { key: 'website', Icon: Globe, label: t('talent.actions.website'), onClick: () => openExternal(talent.website) },
         { key: 'profile', Icon: User, label: t('talent.actions.profile'), to: profilePath },
         { key: 'share', Icon: linkCopied ? Check : Share, label: linkCopied ? t('talent.actions.copied') : t('talent.actions.share'), onClick: share },
@@ -605,6 +606,10 @@ const TalentDetail = () => {
                     }
                 }
             `}</style>
+            {contactOpen && <ModerationSheet title={t('luma.contact')} onClose={()=>setContactOpen(false)}>
+                {waDigits && <button className="community-menu-item" onClick={()=>openExternal('https://wa.me/'+waDigits)}>WhatsApp</button>}
+                {talent.email && <button className="community-menu-item" onClick={()=>{setContactOpen(false);setEmailOpen(true);}}>{t('luma.email')}</button>}
+            </ModerationSheet>}
             {emailOpen && <EmailSheet email={talent.email} onClose={() => setEmailOpen(false)} />}
         </div>
     );

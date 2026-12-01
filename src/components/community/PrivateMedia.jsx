@@ -1,11 +1,13 @@
+import { Search } from 'lucide-react';
+import NostrGifPicker from '../NostrGifPicker';
+import ListingRecommendation from '../ListingRecommendation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, Download, File as FileIcon, Folder, Image as ImageIcon, Loader2, Mail, Mic, Plus, Send, Share2, Square, Trash2 } from 'lucide-react';
+import { Download, File as FileIcon, Folder, Image as ImageIcon, Loader2, Mail, Plus, Send, Share2, Trash2 } from 'lucide-react';
 import { useLightbox } from '../../context/LightboxContext';
 import { communityApi } from '../../services/api';
-import { describeVoice, encryptAttachment, maxAttachmentBytes, maxPhotoDescriptionLength, previewImage } from '../../services/privateAttachment';
+import { encryptAttachment, maxAttachmentBytes, maxPhotoDescriptionLength, previewImage } from '../../services/privateAttachment';
 import { receiveAttachment, storeAttachment } from '../../services/deviceAttachments';
 import ModerationSheet from '../moderation/ModerationSheet';
-import LiveVoiceWaveform from './LiveVoiceWaveform';
 import VoiceMessage from './VoiceMessage';
 import './PrivateMedia.css';
 
@@ -152,83 +154,25 @@ export function AttachmentMessage({owner, message, name, avatar, button:MessageB
 }
 
 export function PrivateComposer({owner,label='Message',draft,onChange,onText,onFile,status,sending,error,onReconnect}) {
-    const [sheet,setSheet]=useState(false), [file,setFile]=useState(null), [voice,setVoice]=useState(false);
+    const [sheet,setSheet]=useState(false), [file,setFile]=useState(null);
     const [description,setDescription]=useState('');
-    const [phase,setPhase]=useState('idle'), [seconds,setSeconds]=useState(0), [issue,setIssue]=useState('');
-    const pickers=useRef({}), recorder=useRef(null), stream=useRef(null), timer=useRef(null), prepared=useRef(null), live=useRef(false);
-    const meterContext = useRef(null);
-    const lock=useRef(false);
-    const url=useFileUrl(file,voice);
-    function releaseMic() {
-        clearInterval(timer.current);
-        stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;
-        meterContext.current?.close().catch(() => {});
-        meterContext.current = null;
-    }
-    useEffect(()=>{
-        live.current=true;
-        return ()=>{
-            live.current=false;
-            if (recorder.current?.state==='recording') recorder.current.stop();
-            recorder.current=null;
-            releaseMic();
-        };
-    },[]);
-    function select(next, isVoice=false) {
-        prepared.current=null;
-        setVoice(isVoice);setFile(null);setIssue('');setDescription('');
-        if (next && (!next.size || next.size>maxAttachmentBytes)) setIssue('Choose a file between 1 byte and 8 MB.');
+    const [phase,setPhase]=useState('idle'), [issue,setIssue]=useState('');
+    const pickers = useRef({});
+    const prepared = useRef(null);
+    const live = useRef(false);
+    const lock = useRef(false);
+    const url = useFileUrl(file, false);
+    useEffect(() => {
+        live.current = true;
+        return () => { live.current = false; };
+    }, []);
+    function select(next) {
+        prepared.current = null;
+        setFile(null);
+        setIssue('');
+        setDescription('');
+        if (next && (!next.size || next.size > maxAttachmentBytes)) setIssue('Choose a file between 1 byte and 8 MB.');
         else setFile(next);
-    }
-    async function record() {
-        if (lock.current) return;
-        lock.current=true;setIssue('');setPhase('permission');
-        try {
-            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Error('Voice recording is unavailable on this device.');
-            // Unlock Web Audio during the mic tap, before a permission prompt can consume the gesture.
-            const AudioContext = window.AudioContext || window.webkitAudioContext;
-            if (AudioContext) {
-                try {
-                    meterContext.current = new AudioContext();
-                    meterContext.current.resume().catch(() => {});
-                } catch { /* Metering is optional. */ }
-            }
-            const media=await navigator.mediaDevices.getUserMedia({audio:true});
-            if (!live.current) {media.getTracks().forEach(t=>t.stop());return;}
-            stream.current=media;
-            const mime=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t));
-            const rec=new MediaRecorder(media,mime?{mimeType:mime}:undefined);
-            recorder.current=rec;
-            const chunks=[];
-            rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-            rec.onerror=()=>{
-                if (recorder.current!==rec) return;
-                recorder.current=null;releaseMic();lock.current=false;
-                if (live.current) {setIssue('Recording stopped unexpectedly.');setPhase('idle');}
-            };
-            rec.onstop=()=>{
-                if (recorder.current!==rec) return;
-                recorder.current=null;releaseMic();lock.current=false;
-                if (!live.current) return;
-                const type=rec.mimeType.split(';')[0], ext=type==='audio/mp4'?'m4a':type==='audio/ogg'?'ogg':'webm';
-                select(new File(chunks,'Voice message.'+ext,{type}),true);
-                setPhase('idle');
-            };
-            rec.start(500);setPhase('recording');setSeconds(0);
-            const start=Date.now();
-            timer.current=setInterval(()=>{const elapsed=Math.floor((Date.now()-start)/1000);setSeconds(elapsed);
-                if (elapsed>=180 && rec.state==='recording') rec.stop();
-            },250);
-        } catch(e) {releaseMic();lock.current=false;if(live.current){setPhase('idle');setIssue(e.name==='NotAllowedError'?'Allow microphone access to record a voice message.':e.message);}}
-    }
-    function discardRecording() {
-        const rec = recorder.current;
-        if (rec?.state !== 'recording') return;
-        recorder.current = null; // Ignore the final chunk and stop event for this take.
-        rec.stop();
-        releaseMic();
-        lock.current = false;
-        setPhase('idle');
     }
     async function submit(e) {
         e.preventDefault();
@@ -237,9 +181,7 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
         lock.current=true;setPhase('sending');setIssue('');
         try {
             if (!prepared.current) {
-                const details=voice ? await describeVoice(file) : {description};
-                if (!live.current) return;
-                prepared.current=await encryptAttachment(file,voice,details);
+                prepared.current=await encryptAttachment(file,false,{description});
             }
             if (!prepared.current.url) {
                 const encrypted=prepared.current;
@@ -259,35 +201,27 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
     return <>
         {status==='offline' && <div className="pilot-status">Chat is offline. <button type="button" onClick={onReconnect}>Reconnect</button></div>}
         {(issue || error) && <p className="pilot-status" role="alert">{issue || error}</p>}
-        {file && <div className="dm-draft-file"><div>{!photo && <strong>{voice?'Voice message':file.name}</strong>}
-            <FilePreview file={file} url={url} voice={voice}/><small>{Math.max(1,Math.ceil(file.size/1024))} KB</small>
+        {file && <div className="dm-draft-file"><div>{!photo && <strong>{file.name}</strong>}
+            <FilePreview file={file} url={url} voice={false}/><small>{Math.max(1,Math.ceil(file.size/1024))} KB</small>
             {photo && <input type="text" aria-label="Photo description" placeholder="Add a description"
                 maxLength={maxPhotoDescriptionLength} disabled={busy} value={description}
                 onChange={e=>{setDescription(e.target.value);prepared.current=null;}}/>}</div>
             <button type="button" aria-label="Discard attachment" disabled={busy} onClick={()=>select(null)}><Trash2 size={18}/></button></div>}
         <form className="pilot-composer dm-media-composer" onSubmit={submit}>
-            {phase === 'recording' ? <>
-                <button type="button" className="dm-record-discard" aria-label="Discard recording" onClick={discardRecording}><Trash2 size={20}/></button>
-                <div className="dm-record-meter">
-                    <span role="status" className="sr-only">Recording voice message</span>
-                    <span className="dm-record-light" aria-hidden="true" />
-                    <span role="timer" aria-label="Recording duration" className="dm-record-time">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
-                    <LiveVoiceWaveform audioContext={meterContext.current} stream={stream.current} />
-                </div>
-                <button type="button" className="btn btn-primary" aria-label="Stop recording" title="Stop and review" onClick={()=>{if(recorder.current?.state==='recording')recorder.current.stop();}}><Square size={16} fill="currentColor"/></button>
-            </> : <>
                 <button type="button" className="pilot-icon-button" aria-label="Add attachment" disabled={busy} onClick={()=>setSheet(true)}><Plus size={21}/></button>
-                {phase==='permission' ? <span className="dm-recording" role="status">Opening microphone…</span> : file ? <span className="dm-recording">{phase==='sending'?'Sending…':'Ready to send'}</span> :
+                {file ? <span className="dm-recording">{phase==='sending'?'Sending…':'Ready to send'}</span> :
                 <input type="text" aria-label={label} maxLength={2500} placeholder={label} value={draft} onChange={e=>onChange(e.target.value)}/>}
-                {file || draft.trim() ? <button className="btn btn-primary" aria-label="Send message" disabled={busy || status!=='ready'}><Send size={18}/></button> :
-                <button className="btn btn-primary" type="button" aria-label="Record voice message" disabled={busy || status!=='ready'} onClick={record}><Mic size={19}/></button>}
-            </>}
+                <button className="btn btn-primary" aria-label="Send message" disabled={busy || status!=='ready' || (!file && !draft.trim())}><Send size={18}/></button>
         </form>
-        {['camera','photos','files'].map(kind=><input key={kind} hidden type="file" aria-label={'Choose '+kind} ref={el=>{pickers.current[kind]=el;}}
-            accept={kind==='files'?undefined:'image/*'} capture={kind==='camera'?'environment':undefined} onChange={e=>{const next=e.target.files?.[0];e.target.value='';if(next)select(next);}}/>)}
-        {sheet && <ModerationSheet title="Add attachment" className="community-context-sheet" onClose={()=>setSheet(false)}>
-            <div className="community-menu-group">{[[Camera,'Camera','camera'],[ImageIcon,'Photos','photos'],[Folder,'Files','files']].map(([Icon,label,kind])=>
-                <button className="community-menu-item" key={kind} onClick={()=>{setSheet(false);pickers.current[kind]?.click();}}><Icon size={20}/>{label}</button>)}</div>
+        {['photos','files'].map(kind=><input key={kind} hidden type="file" aria-label={'Choose '+kind} ref={el=>{pickers.current[kind]=el;}}
+            accept={kind==='files'?undefined:'image/*,video/*'} onChange={e=>{const next=e.target.files?.[0];e.target.value='';if(next)select(next);}}/>)}
+        {sheet==='gif' && <ModerationSheet className="luma-gif-sheet" title="GIF or sticker" onClose={()=>setSheet(false)}>
+            <NostrGifPicker onClose={()=>setSheet(false)} onSelect={value=>{onChange([draft,value].filter(Boolean).join('\n'));setSheet(false);}}/>
+        </ModerationSheet>}
+        {sheet==='recommend' && <ListingRecommendation onClose={()=>setSheet(false)} onChoose={value=>{onChange((draft ? draft+'\n' : '')+value);setSheet(false);}}/>}
+        {sheet===true && <ModerationSheet title="Add attachment" className="community-context-sheet" onClose={()=>setSheet(false)}>
+            <div className="community-menu-group">{[[ImageIcon,'Photo or video','photos'],[Folder,'Attach file','files'],[ImageIcon,'GIF or sticker','gif']].map(([Icon,label,kind])=>
+                <button className="community-menu-item" key={kind} onClick={()=>{if (kind==='gif') setSheet('gif'); else {setSheet(false);pickers.current[kind]?.click();}}}><Icon size={20}/>{label}</button>)}<button className="community-menu-item" onClick={()=>setSheet('recommend')}><Search size={19}/>Recommend a listing</button></div>
         </ModerationSheet>}
     </>;
 }

@@ -36,6 +36,7 @@ const appVersion: string = fs.existsSync(versionFile)
 import { startMemberTestRelay } from './services/relayWhitelist.service';
 import { memberTestServer } from './services/memberAccess';
 import { membershipRoutes, startMembershipVerification } from './routes/membership.routes';
+import { authenticate } from './middleware/auth';
 import { memberTestGate } from './middleware/memberTest';
 import communityRoutes from './routes/community.routes';
 import discoveryRoutes from './routes/memberDiscovery';
@@ -267,6 +268,9 @@ if (memberTestServer()) {
     app.use('/api', memberTestGate);
     app.use('/api/community/discovery', discoveryRoutes);
     app.use('/api/community', communityRoutes);
+} else {
+    app.get('/api/satlantis-calendar', publicSatlantisCalendar);
+    app.use('/api/community/discovery', authenticate, discoveryRoutes);
 }
 app.use('/api/flags', flagsRoutes);
 app.use('/api/auth', authRoutes);

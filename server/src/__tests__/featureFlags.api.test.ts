@@ -110,7 +110,7 @@ describe('GET /api/flags', () => {
         const flags = (await res.json()) as Record<string, boolean>;
         expect(flags.directories).toBe(true);
         expect(flags.cowork).toBe(true);
-        expect(Object.values(flags).every((v) => v === true)).toBe(true);
+        expect(Object.entries(flags).every(([slug,v]) => v === (slug !== 'hub'))).toBe(true);
     });
 
     it('reflects a disabled flag from storage', async () => {

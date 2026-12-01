@@ -1,8 +1,11 @@
+import { publicUrl } from '../../utils/publicUrl';
+import { useModerationDialogs } from '../../components/moderation/useModerationDialogs';
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    MapPin, Loader2, Package, ExternalLink, MessageCircle,
+    Globe, Bookmark, Share, MoreHorizontal, Flag, Phone, MapPin, Loader2, Package, ExternalLink, MessageCircle,
     Edit3, Trash2, Tag, CheckCircle, RefreshCw, EyeOff, Ban, ShieldOff, User,
 } from 'lucide-react';
 import { nostrService } from '../../services/nostrService';
@@ -30,6 +33,16 @@ const MarketListingDetail = () => {
     const { t } = useTranslation();
     const { user, isStaff } = useAuth();
 
+    const [menuOpen, setMenuOpen] = useState(false);
+    const { openReport, dialogs } = useModerationDialogs();
+    const [contactsOpen,setContactsOpen]=useState(false);
+    const [saved,setSaved]=useState(false);
+    const [pendingSave,setPendingSave]=useState(false);
+    useEffect(()=>{
+        let current=true;
+        if(user && naddr) marketplaceApi.saved(naddr).then(r=>{if(current)setSaved(r.saved);}).catch(()=>{});
+        return ()=>{current=false;};
+    },[user?.id,naddr]);
     const [listing, setListing] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -130,7 +143,7 @@ const MarketListingDetail = () => {
                 description: listing.content,
                 price: listing.price,
                 images,
-                location: listing.location,
+                location: listing.location, contact: listing.contact,
                 categories: listing.categories,
                 publishedAt: listing.publishedAt,
                 status: isSold ? 'active' : 'sold',
@@ -232,18 +245,19 @@ const MarketListingDetail = () => {
                 <div className="mk-detail-content">
                     <div className="mk-head-row">
                         <h1 className="mk-detail-title">{listing.title}</h1>
+                        <button type="button" className="luma-more" aria-label={t('moderation.menu.more')} onClick={() => setMenuOpen(true)}><MoreHorizontal size={21}/></button>
                         {priceLabel && <span className="mk-detail-price">{priceLabel}</span>}
                     </div>
 
                     {/* Seller */}
                     <div className="mk-seller-row">
-                        <div className="mk-seller-avatar">
+                        <Link className="mk-seller-avatar" to={'/builder/'+listing.pubkey} aria-label={listing.sellerName || listing.pubkey}>
                             {listing.sellerAvatar ? (
                                 <img src={listing.sellerAvatar} alt="" loading="lazy" />
                             ) : (
                                 <InitialAvatar name={listing.sellerName} />
                             )}
-                        </div>
+                        </Link>
                         <span className="mk-seller-name">
                             {listing.sellerName || `${(listing.pubkey || '').slice(0, 12)}…`}
                         </span>
@@ -259,6 +273,18 @@ const MarketListingDetail = () => {
 
                     {actionError && <p className="mk-action-error">{actionError}</p>}
 
+                    <div className="luma-listing-actions">
+                        {Object.keys(listing.contact || {}).some(k=>['phone','whatsapp','email'].includes(k) && listing.contact[k]) && <button onClick={()=>setContactsOpen(true)}><Phone/><small>{t('luma.contact')}</small></button>}
+                        {listing.location && <a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(listing.location)} target="_blank" rel="noopener noreferrer"><MapPin/><small>{t('directory.actions.directions')}</small></a>}
+                        {['website','social'].filter(k=>/^https?:\/\//i.test(listing.contact?.[k])).map(k=><a key={k} href={listing.contact[k]} target="_blank" rel="noopener noreferrer"><Globe/><small>{t('luma.'+k)}</small></a>)}
+                        {user && <button disabled={pendingSave} aria-pressed={saved} onClick={async()=>{setPendingSave(true);try{await marketplaceApi.bookmark(naddr,!saved);setSaved(!saved);}catch(e){setActionError(e.message);}finally{setPendingSave(false);}}}><Bookmark fill={saved?'currentColor':'none'}/><small>{t('luma.save')}</small></button>}
+                        <button onClick={async()=>{const url=publicUrl('/market/'+encodeURIComponent(naddr));try{if(navigator.share)await navigator.share({title:listing.title,url});else await navigator.clipboard.writeText(url);}catch(e){if(e.name!=='AbortError')setActionError(e.message);}}}><Share/><small>{t('directory.actions.share')}</small></button>
+                    </div>
+                    {contactsOpen && <ModerationSheet title={t('luma.contact')} onClose={()=>setContactsOpen(false)}>
+                        {listing.contact.phone && <a className="community-menu-item" href={'tel:'+listing.contact.phone.replace(/[^+0-9]/g,'')}>{t('luma.phone')}</a>}
+                        {listing.contact.whatsapp && <a className="community-menu-item" href={'https://wa.me/'+listing.contact.whatsapp.replace(/\D/g,'')} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+                        {listing.contact.email && <a className="community-menu-item" href={'mailto:'+encodeURIComponent(listing.contact.email)}>{t('luma.email')}</a>}
+                    </ModerationSheet>}
                     {/* Actions */}
                     <div className="mk-actions">
                         <a
@@ -289,18 +315,25 @@ const MarketListingDetail = () => {
                                 />
                             </>
                         )}
+                    </div>
+                    {menuOpen && <ModerationSheet className="luma-top-sheet" title={t('moderation.menu.more')} onClose={() => setMenuOpen(false)}>
+                        <a className="community-menu-item" href={shopstrUrl(listing.naddr)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />{t('luma.sharedPreview')}</a>
+                        {!isSeller && listing.event && <button className="community-menu-item" onClick={() => {
+                            setMenuOpen(false);
+                            openReport({type:'marketplace',id:listing.id,event:listing.event},{name:listing.title});
+                        }}><Flag size={16}/>{t('moderation.menu.reportListing')}</button>}
                         {isSeller && (
                             <>
                                 <Link
                                     to={`/market/${listing.naddr}/edit`}
-                                    className="mk-action-btn"
+                                    className="community-menu-item"
                                     style={{ textDecoration: 'none' }}
                                 >
                                     <Edit3 size={15} /> {t('marketplace.edit')}
                                 </Link>
                                 <button
                                     type="button"
-                                    className="mk-action-btn"
+                                    className="community-menu-item"
                                     onClick={handleToggleSold}
                                     disabled={busy}
                                 >
@@ -309,7 +342,7 @@ const MarketListingDetail = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    className="mk-action-btn danger"
+                                    className="community-menu-item danger"
                                     onClick={handleDelete}
                                     disabled={busy}
                                 >
@@ -317,9 +350,7 @@ const MarketListingDetail = () => {
                                 </button>
                             </>
                         )}
-                    </div>
-
-                    {/* Admin moderation */}
+                    {/* Staff moderation */}
                     {isStaff && !isSeller && (
                         <div className="mk-admin-row">
                             <button
@@ -341,6 +372,8 @@ const MarketListingDetail = () => {
                         </div>
                     )}
 
+                    </ModerationSheet>}
+                    {dialogs}
                     {/* Description — plain text only, never rendered as HTML */}
                     {listing.content && (
                         <section className="mk-detail-section">

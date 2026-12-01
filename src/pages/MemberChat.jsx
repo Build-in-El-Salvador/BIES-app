@@ -110,8 +110,8 @@ function MemberConversation({ user, direct, previewProfile }) {
         await reload();
         return result.id;
     }
-    async function changeMembership(group, action) {
-        await communityApi.write('groups/'+group.id+'/membership', { action });
+    async function changeMembership(group, action, data) {
+        await communityApi.write('groups/'+group.id+'/'+(data ? action : 'membership'), data || { action });
         await reload();
         window.dispatchEvent(new Event('bies:direct-message'));
         window.dispatchEvent(new Event('bies:notifications-changed'));

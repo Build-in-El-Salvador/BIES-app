@@ -21,12 +21,12 @@ export default function GuestChrome({ children }) {
         : <Link className="visitor-account" to="/login"><LogIn size={16} />{es ? 'Entrar' : 'Sign in'}</Link>;
     return <><Navbar guestActions={account} />
         <SwipeContent key={user?.id || 'guest'}>{children}</SwipeContent>
-        <MobileBottomNav guestOnly />
+        <MobileBottomNav guestOnly onAccount={user ? () => setAccountOpen(true) : undefined} />
         {accountOpen && <ModerationSheet title={es ? 'Cuenta' : 'Account'} onClose={close}>
             {isRosterOwner(user) && <MembershipCheck user={user} es={es} organizer />}
             <MembershipCheck key={user.id} user={user} es={es} />
             <Link className="mod-button secondary" to="/settings/wallet" state={{ fromWallet: true }} onClick={close}>{es ? 'Ajustes de billetera' : 'Wallet settings'}</Link>
-            <button className="mod-button secondary" onClick={() => { close(); logout(); }}>{es ? 'Salir' : 'Sign out'}</button>
+            <Link to="/logout" className="mod-button secondary" onClick={close}>{es ? 'Salir' : 'Sign out'}</Link>
             <Link className="mod-button secondary" to="/settings/delete-account" onClick={close}>{es ? 'Eliminar cuenta' : 'Delete account'}</Link>
         </ModerationSheet>}
     </>;

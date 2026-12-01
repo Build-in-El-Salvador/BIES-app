@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { flagsApi } from '../services/api';
 import { DEFAULT_FLAGS } from '../config/featureSlugs';
+import { MEMBER_TEST } from '../config/featureFlags';
 import { scopeFlags } from '../config/appScope';
 import { isNativePlatform } from '../utils/platform';
 
@@ -66,7 +67,10 @@ export const FeatureFlagsProvider = ({ children }) => {
         return () => window.removeEventListener('focus', onFocus);
     }, [refresh]);
 
-    const scoped = useMemo(() => scopeFlags(flags, isNativePlatform()), [flags]);
+    const scoped = useMemo(() => {
+        const enabled = scopeFlags(flags, isNativePlatform(), MEMBER_TEST);
+        return enabled.directories === false ? {...enabled, farms:false, dining:false, services:false} : enabled;
+    }, [flags]);
 
     return (
         <FeatureFlagsContext.Provider value={{ flags: scoped, serverFlags: flags, loading, refresh }}>

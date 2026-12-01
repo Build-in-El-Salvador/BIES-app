@@ -6,12 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { useUserMode } from '../context/UserModeContext';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
-import { Search, ChevronDown, LogIn, LogOut, Trophy, X } from 'lucide-react';
+import { Menu, ChevronLeft, Search, ChevronDown, LogIn, LogOut, Trophy, X } from 'lucide-react';
 import NostrNotifications from './NostrNotifications';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { addBackHandler } from '../utils/backHandlers';
 import { BOUNTIES_ENABLED, COWORK_ENABLED, MARKETPLACE_ENABLED, MEMBER_TEST } from '../config/featureFlags';
-import { MENU_PAGES, MENU_BOTTOM_PAGES, menuPages, pageEnabled } from '../config/navPages';
+import { canPin, MENU_PAGES, MENU_BOTTOM_PAGES, menuPages, pageEnabled } from '../config/navPages';
 import logoHorizontalWhite from '../assets/logo-horizontal-white.svg';
 import logoIconDark from '../assets/logo-icon-dark.svg';
 import useHubLayout from '../hooks/useHubLayout';
@@ -54,25 +54,14 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   const navLinks = guestActions ? [
     { label: t('nav.events'), path: '/events' }, { label: t('nav.wallet'), path: '/wallet' },
   ] : [
-    ...(isAuthenticated && !chatPreview ? [{ label: t('hub.title'), path: '/hub' }] : []),
-    { label: t('nav.members'), path: '/members', squeeze: true },
-    ...(MEMBER_TEST ? (['directories','talent','projects'].some(featureOn) ? [{ label: t('memberDirectory.title'), path: '/directory' }] : []) : [
-    { label: t('nav.opportunities'), path: '/opportunities', flag: 'projects' },
-    { label: t('mobileNav.farms'), path: '/farms', flag: 'directories' },
-    { label: t('nav.trusted'), path: '/trusted', flag: 'directories' },
-    { label: t('nav.talent'), path: '/talents', flag: 'talent' },
-    ]),
-    ...(MARKETPLACE_ENABLED ? [{ label: t('marketplace.entryLabel'), path: '/market', flag: 'marketplace' }] : []),
-    { label: t('nav.events'), path: '/events', flag: 'events', squeeze: true },
-    ...(chatPreview ? [
-      { label: t('nav.community'), path: '/community' },
-      { label: t('nav.messages'), path: '/messages' },
-      { label: t('customNav.title'), path: '/settings/navbar', more: true },
-    ] : []),
-    { label: t('nav.media'), path: '/media', flag: 'media', squeeze: true },
-    ...(BOUNTIES_ENABLED ? [{ label: t('nav.bounties'), path: '/bounties', flag: 'bounties', more: true }] : []),
-    { label: t('nav.leaderboard'), path: '/leaderboard', icon: Trophy, flag: 'points', more: true },
-    { label: t('nav.news'), path: '/news', flag: 'news', more: true },
+    { label: t('memberDirectory.title'), path: '/directory', flag: 'directory' },
+    { label: t('nav.events'), path: '/events', flag: 'events' },
+    { label: t('nav.members'), path: '/members', flag: 'members' },
+    { label: t('marketplace.navLabel'), path: '/market', flag: 'marketplace', squeeze: true },
+    { label: t('hub.shortTitle'), path: '/hub', flag: 'hub', more: true },
+    ...(MEMBER_TEST || chatPreview ? [{ label: t('nav.community'), path: '/community', flag: 'community', more: true }] : []),
+    { label: t('nav.messages'), path: '/messages', flag: 'messages', more: true },
+    { label: t('nav.leaderboard'), path: '/leaderboard', flag: 'points', more: true },
   ].filter((link) => !link.flag || featureOn(link.flag));
   const moreLinks = navLinks.filter((link) => link.more);
   const squeezeLinks = navLinks.filter((link) => link.squeeze);
@@ -80,19 +69,22 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(`${path}/`);
   // The side menu's links: pages whose feature is on, and, signed out, only
   // the ones that don't need an account.
-  const { order, pins } = useHubLayout(user?.id);
+  const [editingPins, setEditingPins] = useState(false);
+  const { order, pins, togglePin } = useHubLayout(user?.id);
   const personalMenu = isAuthenticated && !chatPreview;
   const menuLinks = ids => menuPages(ids, page => pageEnabled(page, flags, user) && (!page.auth || isAuthenticated))
     .map(page => ({ to: page.path, label: t(page.labelKey), Icon: page.icon }));
   const mainMenu = personalMenu
-    ? menuLinks(['hub', ...order.filter(id => pins.includes(id))])
+    ? menuLinks(order.filter(id => pins.includes(id)))
     : menuLinks(MENU_PAGES);
 
   // Derive mobile navbar title from route
   const getPageTitle = () => {
     const path = location.pathname;
     if (path === '/' || path === '/feed') return t('pageTitles.biesFeed');
-    if (MEMBER_TEST && path === '/directory') return t('memberDirectory.title');
+    if (path === '/hub') return t('hub.shortTitle');
+    if (path === '/dining' || path === '/dining/new') return t('luma.dining');
+    if (path === '/directory') return t('memberDirectory.title');
     if (MEMBER_TEST && path === '/events') return t('nav.events');
     if (path.startsWith('/farms')) return t('pageTitles.farmDirectory');
     if (path.startsWith('/trusted')) return t('pageTitles.certifiedDirectory');
@@ -126,7 +118,9 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
 
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <Link to={guestActions ? "/events" : isAuthenticated ? "/hub" : "/"} className="logo">
+          {!guestActions && <button className="luma-menu" onClick={() => {setEditingPins(false); setIsMenuOpen(true);}} aria-expanded={isMenuOpen} aria-label={t('nav.openMenu')}><Menu size={22}/></button>}
+          {location.state?.fromPage && <button className="luma-header-back" onClick={() => navigate(-1)} aria-label={t('common.back')}><ChevronLeft size={22}/></button>}
+          <Link to={guestActions ? "/events" : isAuthenticated ? "/directory" : "/"} className="logo">
             <img src={logoHorizontalWhite} alt="Build in El Salvador" className="logo-desktop" style={{ height: '40px' }} />
             <img src={logoIconDark} alt="BIES" className="logo-mobile-pwa" style={{ height: '36px', display: 'none' }} />
           </Link>
@@ -279,7 +273,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                     <div className="dropdown-divider"></div>
 
                     {isAuthenticated ? (
-                      <button onClick={() => { logout(); clearMode(); setIsUserMenuOpen(false); navigate('/'); }} className="dropdown-item text-error">
+                      <button onClick={() => { setIsUserMenuOpen(false); navigate('/logout'); }} className="dropdown-item text-error">
                         <LogOut size={14} style={{ marginRight: 8 }} /> {t('common.logOut')}
                       </button>
                     ) : (
@@ -301,16 +295,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           {/* Mobile Notification Bell + Menu Toggle */}
           <div className="mobile-actions">
             {isAuthenticated && phoneWidth && <NostrNotifications mobile />}
-            <button
-              className="mobile-toggle"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              aria-label={t('nav.openMenu')}
-              aria-expanded={isMenuOpen}
-            >
-              <div className="avatar" style={{ width: 32, height: 32 }}>
-                <Avatar src={memberProfile?.avatar} size={32} fallback={<InitialAvatar name={memberProfile?.name} />} />
-              </div>
-            </button>
+
           </div>
         </div>}
       </div>
@@ -333,7 +318,9 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
             <div className="mobile-drawer-scroll">
               <div className="mobile-drawer-body">
                 <div style={{ padding: '0.75rem 0', display: 'flex', flexDirection: 'column' }}>
-                  {mainMenu.map((link) => {
+                  {personalMenu && <div className="luma-pins-head"><strong>{t('luma.shortcuts')}</strong><button type="button" aria-expanded={editingPins} onClick={() => setEditingPins(!editingPins)}>{t(editingPins ? 'hub.done' : 'luma.edit')}</button></div>}
+                  {editingPins && menuPages(order.filter(canPin), page => pageEnabled(page, flags, user)).map(page => <label className="luma-pin" key={page.id}><page.icon size={19}/>{t(page.labelKey)}<input type="checkbox" checked={pins.includes(page.id)} onChange={() => togglePin(page.id)}/></label>)}
+                  {!editingPins && mainMenu.map((link) => {
                     const active = isActive(link.to);
                     const linkStyle = {
                       display: 'flex', alignItems: 'center', gap: '12px',
@@ -354,7 +341,6 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                 </div>
                 <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.15)', padding: '0.5rem 0', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}>
                   {/* Bottom Section: Feedback, Settings, Log Out */}
-                  {chatPreview && <Link to="/settings/navbar" style={{ display: 'block', padding: '0.9rem 1.5rem', color: 'white' }} onClick={() => setIsMenuOpen(false)}>{t('customNav.title')}</Link>}
                   {menuLinks(['admin', ...MENU_BOTTOM_PAGES]).map(item => (
                     <Link key={item.to} to={item.to} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
                       <item.Icon size={18} aria-hidden="true" /> {item.label}
@@ -362,7 +348,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                   ))}
               
                   {isAuthenticated ? (
-                    <button onClick={() => { logout(); clearMode(); setIsMenuOpen(false); navigate('/'); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: '#ef4444', fontSize: '1rem', fontWeight: 500, background: 'none', border: 'none', borderLeft: '3px solid transparent', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+                    <button onClick={() => { setIsMenuOpen(false); navigate('/logout'); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: '#ef4444', fontSize: '1rem', fontWeight: 500, background: 'none', border: 'none', borderLeft: '3px solid transparent', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
                       <LogOut size={16} /> {t('common.logOut')}
                     </button>
                   ) : (

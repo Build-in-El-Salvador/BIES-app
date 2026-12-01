@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    CalendarDays, CalendarPlus, CalendarCheck, MapPin, Video, Share, Check, MoreHorizontal, Edit3, Trash2,
+    CalendarDays, CalendarPlus, CalendarCheck, MapPin, Bookmark, Video, Share, Check, MoreHorizontal, Edit3, Trash2,
     Flag, UserMinus, UserPlus, ChevronRight, ExternalLink, Lock, Loader2, User, Clock, Info, CheckCircle2, XCircle, Store, Ban, Repeat, Pencil, CalendarX, RotateCcw,
 } from 'lucide-react';
-import { eventsApi } from '../services/api';
+import { discoveryApi, eventsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useSatlantisWallet } from '../context/SatlantisWalletContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { useLightbox } from '../context/LightboxContext';
 import { getAssetUrl } from '../utils/assets';
@@ -89,7 +90,8 @@ const EventDetail = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { user } = useAuth();
-    const { flags } = useFeatureFlags();
+    const { flags, serverFlags } = useFeatureFlags();
+    const memberWallet = useSatlantisWallet();
     const lightbox = useLightbox();
     const preview = location.state?.preview?.id === id ? location.state.preview : null;
     const [event, setEvent] = useState(preview);
@@ -110,6 +112,25 @@ const EventDetail = () => {
     }, [rsvpError]);
     const [ticket, setTicket] = useState(null);
     const [buying, setBuying] = useState(false);
+    const [bookmark, setBookmark] = useState(null);
+    const [savingBookmark, setSavingBookmark] = useState(false);
+    useEffect(() => {
+        if (!user?.communityAccess || !event?.id) return;
+        let current = true;
+        discoveryApi.state([{kind:'event',id:event.id}]).then(({items}) => {
+            if (current) setBookmark(!!items?.['event:' + event.id]?.saved);
+        }).catch(() => {});
+        return () => { current = false; };
+    }, [user?.communityAccess, event?.id]);
+    async function saveEvent() {
+        if (savingBookmark || bookmark === null) return;
+        setSavingBookmark(true);
+        try {
+            await discoveryApi.mark('event', event.id, 'saved', !bookmark);
+            setBookmark(!bookmark);
+        } catch { setNotice(t('common.error')); }
+        finally { setSavingBookmark(false); }
+    }
     const menuButton = useRef(null);
     const { dialogs, openReport, openBlock } = useModerationDialogs({ onBlocked: () => navigate('/events') });
 
@@ -127,7 +148,7 @@ const EventDetail = () => {
     useEffect(() => { load(); }, [load]);
 
     // Sats tickets only while the wallet is on (the zaps switch).
-    const satsTickets = !!flags?.zaps && event?.priceSats > 0;
+    const satsTickets = event?.priceSats > 0 && serverFlags.zaps !== false && (flags.zaps || (memberWallet && flags.wallet !== false));
     useEffect(() => {
         if (!satsTickets || !event?.id) return;
         eventsApi.myEventTickets(event.id)
@@ -316,6 +337,10 @@ const EventDetail = () => {
         ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([event.locationName, event.locationAddress].filter(Boolean).join(', '))}`
         : '');
 
+    const eventActions = <>
+                            {bookmark !== null && <button type="button" className="luma-event-icon" aria-label={t('luma.save')} aria-pressed={bookmark} disabled={savingBookmark} onClick={saveEvent}><Bookmark size={19} fill={bookmark ? 'currentColor' : 'none'}/></button>}
+                            <button type="button" className="luma-event-icon" onClick={share} aria-label={t('events.detail.share')}>{copied ? <Check size={19}/> : <Share size={19}/>}</button>
+    </>;
     return (
         <div className="event-page">
             {dialogs}
@@ -331,9 +356,7 @@ const EventDetail = () => {
                     {proposed && <span className="ev-hero-tag"><span className="ev-proposed-tag">{t('events.proposals.tagNeeds', { count: needs })}</span></span>}
                 </div>
                 <div className="ev-hero-tools">
-                    <button type="button" className="ev-tool" onClick={share} aria-label={copied ? t('events.detail.copied') : t('events.detail.share')}>
-                        {copied ? <Check size={18} /> : <Share size={18} />}
-                    </button>
+
                     {hasMenu && (
                         <button ref={menuButton} type="button" className="ev-tool" aria-label={t('events.detail.more')} aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
                             <MoreHorizontal size={20} />
@@ -516,7 +539,7 @@ const EventDetail = () => {
                     </section>
                 )}
 
-                <section className="ev-people" aria-labelledby="ev-hosts">
+                {event.showHostedBy !== false && <section className="ev-people" aria-labelledby="ev-hosts">
                     <h2 id="ev-hosts" className="ev-h">{stage ? t('events.proposals.proposedBy') : t('events.detail.hostedBy')}</h2>
                     <div className="ev-person-list">
                         <PersonRow
@@ -538,7 +561,7 @@ const EventDetail = () => {
                             />
                         ))}
                     </div>
-                </section>
+                </section>}
 
                 {sponsors.length > 0 && (
                     <section aria-labelledby="ev-sponsors">
@@ -560,6 +583,7 @@ const EventDetail = () => {
                     />
                 )}
 
+                {Array.isArray(event.galleryPhotos) && event.galleryPhotos.length > 0 && <section><h2 className="ev-h">{t('opportunities.photos')}</h2><div className="luma-gallery">{event.galleryPhotos.map((url,i) => <button key={url+i} aria-label={t('opportunities.photos') + ' ' + (i+1)} onClick={() => lightbox.open(getAssetUrl(url))}><img alt="" src={getAssetUrl(url)}/></button>)}</div></section>}
                 {sections.map((s, i) => (
                     <section key={i} className="ev-section">
                         {s.title && <h2 className="ev-h">{s.title}</h2>}
@@ -633,6 +657,7 @@ const EventDetail = () => {
                                 )}
                             </span>
                         </span>
+                        <div className="luma-ticket-actions">
                         {mine ? (
                             // Whoever proposed it is in already: they bring people, by
                             // invite while it can still take them, else a shared link.
@@ -650,13 +675,15 @@ const EventDetail = () => {
                                 {isGoing && <Check size={16} aria-hidden="true" />} {isGoing ? t('events.proposals.in') : t('events.proposals.imIn')}
                             </button>
                         )}
+                            {!(mine && !invitesOpen(event)) && eventActions}
+                        </div>
                     </>
                 ) : satsTickets ? (
                     <>
                         <PriceLine event={{ ...event, priceLabel: `${Number(event.priceSats).toLocaleString()} sats`, ticketUrl: '', bitcoinUrl: '' }} />
-                        {ticket
+                        <div className="luma-ticket-actions">{ticket
                             ? <span className="ev-have"><Check size={16} /> {t('events.detail.ticketBought')}</span>
-                            : <button type="button" className="ev-buy" onClick={() => setBuying(true)}>{t('events.detail.buySats', { sats: Number(event.priceSats).toLocaleString() })}</button>}
+                            : <button type="button" className="ev-buy" onClick={() => setBuying(true)}>{t('events.detail.buySats', { sats: Number(event.priceSats).toLocaleString() })}</button>}{eventActions}</div>
                     </>
                 ) : (
                     <>
@@ -665,12 +692,23 @@ const EventDetail = () => {
                             event={event}
                             note={nextDay && !hasTickets ? (isGoing ? t('events.detail.youreGoingOn', { date: nextDay }) : t('events.detail.rsvpAskOn', { date: nextDay })) : ''}
                         />
-                        <TicketButton event={event} size="lg" going={isGoing} onGoing={rsvp} busy={busy} />
+                        <div className="luma-ticket-actions">
+                            {event.source === 'satlantis'
+                                ? <button type="button" className="luma-buy" onClick={() => setSheet('providerTickets')}>{t('luma.tickets')}</button>
+                                : <TicketButton event={event} size="lg" going={isGoing} onGoing={rsvp} busy={busy} />}
+                            {eventActions}
+                        </div>
                     </>
                 )}
             </div>
             )}
 
+            {(stage === 'calledOff' || seriesOver || oneOffOver) && <button className="luma-event-icon" type="button" onClick={share} aria-label={t('events.detail.share')}><Share size={18}/></button>}
+                {event.source === 'satlantis' && <a className="luma-powered" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">{t('luma.powered')} <ExternalLink size={12}/></a>}
+            {sheet === 'providerTickets' && event.source === 'satlantis' && /^satlantis-[1-9]\d*$/.test(event.id) && <ModerationSheet title={t('luma.checkout')} onClose={() => setSheet(null)}>
+                <iframe className="luma-ticket-frame" title={t('luma.checkout')} src={'https://www.satlantis.io/embed/events/' + event.id.slice('satlantis-'.length) + '/tickets'} allow="payment" referrerPolicy="strict-origin-when-cross-origin"/>
+                <a className="luma-powered" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">{t('luma.openEvent')} <ExternalLink size={14}/></a>
+            </ModerationSheet>}
             {buying && (
                 <TicketPurchaseModal
                     open

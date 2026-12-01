@@ -11,6 +11,7 @@ const REASONS = {
     listing: ['inaccurate_listing', 'scam_spam', 'impersonation', 'sexual', 'harassment', 'violence_illegal', 'private_info', 'other'],
     endorsement: ['fake_recommendation', 'harassment', 'sexual', 'scam_spam', 'private_info', 'other'],
     event: ['scam_spam', 'sexual', 'violence_illegal', 'harassment', 'other'],
+    marketplace: ['inaccurate_listing', 'scam_spam', 'harassment', 'other'],
     note: ['harassment', 'sexual', 'violence_illegal', 'scam_spam', 'impersonation', 'private_info', 'other'],
     album: ['sexual', 'harassment', 'violence_illegal', 'private_info', 'scam_spam', 'impersonation', 'other'],
     photo: ['sexual', 'harassment', 'violence_illegal', 'private_info', 'scam_spam', 'impersonation', 'other'],

@@ -41,7 +41,7 @@ describe('parseStoredFlags (pure)', () => {
         for (const raw of [null, undefined, '', '{}']) {
             const flags = parseStoredFlags(raw as string | null | undefined);
             expect(flags).toEqual(defaultFlags());
-            for (const slug of FEATURE_SLUGS) expect(flags[slug]).toBe(true);
+            for (const slug of FEATURE_SLUGS) expect(flags[slug]).toBe(slug !== 'hub');
         }
     });
 

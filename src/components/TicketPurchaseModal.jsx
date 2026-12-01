@@ -6,6 +6,7 @@ import { X, Zap, Loader2, Check, Copy, AlertCircle, ChevronRight, Wallet, Ticket
 import { QRCodeSVG } from 'qrcode.react';
 import { eventsApi } from '../services/api';
 import { payWithWebLN } from '../services/lightningService';
+import { useSatlantisWallet } from '../context/SatlantisWalletContext';
 import { useWallet } from '../hooks/useWallet';
 
 const PREIMAGE_RE = /^[0-9a-fA-F]{64}$/;
@@ -38,7 +39,11 @@ const PREIMAGE_RE = /^[0-9a-fA-F]{64}$/;
  */
 const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
     const { t } = useTranslation();
-    const { connected: walletConnected, walletType, payInvoice: walletPayInvoice, balance, refreshBalance } = useWallet();
+    const personalWallet = useWallet();
+    const memberWallet = useSatlantisWallet();
+    const { connected, walletType, payInvoice: walletPayInvoice, balance, refreshBalance } = memberWallet?.wallet ?? personalWallet;
+    const walletConnected = connected || memberWallet?.status === 'authorize';
+    const [submittedInvoice, setSubmittedInvoice] = useState(null);
     const [phase, setPhase] = useState('creating'); // creating | pending | paid | expired | error
     const [ticket, setTicket] = useState(null);
     const [errorMsg, setErrorMsg] = useState('');
@@ -176,7 +181,8 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
     // itself, so it needs neither a preimage nor LUD-21 verify support.
     const serverWallet = walletType === 'coinos';
     const balanceSats = balance != null ? Math.floor(balance / 1000) : null; // store is msats
-    const insufficient = serverWallet && balance != null && amountSats * 1000 > balance;
+    const balanceWallet = serverWallet || walletType === 'satlantis';
+    const insufficient = balanceWallet && balance != null && amountSats * 1000 > balance;
 
     const claimWithPreimage = async (preimage) => {
         try {
@@ -218,6 +224,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
         setWalletError('');
         try {
             const result = await walletPayInvoice(ticket.bolt11);
+            if (walletType === 'satlantis') setSubmittedInvoice(ticket.bolt11);
             const preimage = typeof result?.preimage === 'string' && PREIMAGE_RE.test(result.preimage)
                 ? result.preimage
                 : null;
@@ -231,6 +238,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
             }
             // No preimage (e.g. Coinos pays server-side) — polling confirms it
         } catch (err) {
+            if (walletType === 'satlantis' && err?.code === 'TIMEOUT') setSubmittedInvoice(ticket.bolt11);
             setWalletError(err?.message || (verifySupported
                 ? 'Wallet payment failed — you can still pay via the QR code below.'
                 : 'Wallet payment failed. Please try again.'));
@@ -365,15 +373,15 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                                     className="tp-wallet-btn"
                                     data-testid="tp-pay-wallet-btn"
                                     onClick={serverWallet ? handleServerWalletPay : handleWalletPay}
-                                    disabled={serverWallet ? (walletPaying || insufficient) : walletPaying}
+                                    disabled={walletPaying || insufficient || submittedInvoice === ticket.bolt11}
                                 >
                                     {walletPaying
                                         ? <Loader2 size={16} className="tp-spin-inline" />
                                         : <Wallet size={16} />}
-                                    {serverWallet ? (
+                                    {balanceWallet ? (
                                         <span className="tp-wallet-btn-col">
                                             <span>
-                                                {walletPaying
+                                                {submittedInvoice === ticket.bolt11 ? t('luma.confirmingTicket') : walletPaying
                                                     ? t('ticketModal.paying', 'Paying…')
                                                     : insufficient
                                                         ? t('ticketModal.insufficientBalance', 'Insufficient balance — top up')
@@ -393,7 +401,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                                 </button>
                             )}
 
-                            {serverWallet && insufficient && (
+                            {balanceWallet && insufficient && (
                                 <Link to="/wallet" onClick={onClose} className="tp-topup-link" data-testid="tp-topup-link">
                                     {t('ticketModal.topUpLink', 'Top up in Wallet')}
                                 </Link>

@@ -7,11 +7,10 @@ export function memberTestGate(req:Request,res:Response,next:NextFunction):void 
     const path = req.path.toLowerCase().replace(/\/+$/, '');
     if (path.startsWith('/auth/') || path.startsWith('/account/') ||
         path === '/flags' || path === '/health' || path === '/invites/status' || (req.method === 'POST' && path === '/invites/check')) { next(); return; }
-    // Members can browse copied BIES events in the normal event screens. Calendar
-    // publishing and ticket checkout still follow the member preview workflow.
-    const memberEventRead = req.method === 'GET' && (path === '/events' || /^\/events\/c[a-z0-9]{24}$/.test(path));
-    if (!memberEventRead && /^\/(?:events|admin\/events|preview\/events)(?:\/|$)/.test(path)) {
-        res.status(410).json({error:'Open this event in the BIES Satlantis calendar.'}); return;
+    // The shared Satlantis calendar is a provider-owned catalog. Local events
+    // continue through the normal event router and its per-action permissions.
+    if (/^\/events\/satlantis-\d+(?:\/|$)/.test(path) && req.method !== 'GET') {
+        res.status(410).json({error:'Manage this event on Satlantis.'}); return;
     }
     if (path === '/messages' && req.method === 'POST') {
         res.status(410).json({error:'Use the BIES Messages tab to send a direct message.'}); return;

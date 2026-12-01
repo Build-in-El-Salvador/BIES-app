@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Archive, ArchiveRestore, ChevronRight, Eye, EyeOff, Mail, MailOpen, MoreHorizontal, Pin, PinOff, Star, UserPlus, Users } from 'lucide-react';
+import { Plus, Archive, ArchiveRestore, ChevronRight, Eye, EyeOff, Mail, MailOpen, MoreHorizontal, Pin, PinOff, Star, UserPlus, Users } from 'lucide-react';
 import ModerationSheet from '../moderation/ModerationSheet';
 import Avatar from './ChatAvatar';
 import SearchField from '../SearchField';
@@ -37,6 +37,7 @@ const emptyText = {All:'No conversations yet.',Unread:'No unread conversations.'
 
 export default function Inbox({active, messages, onChoose, onFollow, privateRooms, ownPubkey, prefs, onPatch, onRead, onNewGroup, summary={}}) {
     const [search,setSearch] = useState('');
+    const [picking,setPicking]=useState(false);
     const [focused,setFocused] = useState(false);
     const [filter,setFilter] = useState('All');
     const [tray,setTray] = useState(null);
@@ -64,7 +65,7 @@ export default function Inbox({active, messages, onChoose, onFollow, privateRoom
     }).sort((a,b)=> Number(!!prefs[b.id]?.pinned)-Number(!!prefs[a.id]?.pinned)
         || (last.get(b.id)?.time ?? summary[b.id]?.time ?? 0)-(last.get(a.id)?.time ?? summary[a.id]?.time ?? 0) || a.name.localeCompare(b.name));
     function choose(contact) {
-        setSearch(''); setFocused(false); setTray(null); onChoose(contact.id);
+        setSearch(''); setPicking(false); setFocused(false); setTray(null); onChoose(contact.id);
     }
     function actions(contact) {
         const id = contact.id, p = prefs[id] || {};
@@ -88,8 +89,18 @@ export default function Inbox({active, messages, onChoose, onFollow, privateRoom
         ];
     }
     const selected=privateRooms.find(p=>p.id===menu);
+    if (picking) {
+        const friends=privateRooms.filter(p => !p.group && canMessage(p,ownPubkey,!!onFollow) && p.name.toLowerCase().includes(search.toLowerCase()));
+        const frequent = friends.filter(p=>last.has(p.id) || summary[p.id]?.time).sort((a,b)=>(last.get(b.id)?.time || summary[b.id]?.time || 0)-(last.get(a.id)?.time || summary[a.id]?.time || 0)).slice(0,5);
+        const contactRow = p => <button className="community-menu-item" key={p.id} onClick={()=>choose(p)}><Avatar name={p.name} src={p.avatar}/>{p.name}</button>;
+        return <aside className="pilot-inbox"><header><button data-swipe-back="" onClick={()=>{setPicking(false);setSearch('');}}>Back</button><h1>New message</h1></header>
+            <input autoFocus type="search" className="luma-contact-search" aria-label="Find a friend" placeholder="Find a friend" value={search} onChange={e=>setSearch(e.target.value)}/>
+            {onNewGroup && <button className="community-menu-item" onClick={()=>{setPicking(false);setSearch('');onNewGroup();}}><Users size={18}/>New group</button>}
+            <div className="pilot-inbox-list">{!!frequent.length && <><h3>Frequently contacted</h3>{frequent.map(contactRow)}</>}
+            <h3>Contacts</h3>{friends.sort((a,b)=>a.name.localeCompare(b.name)).map(contactRow)}</div></aside>;
+    }
     return <aside className="pilot-inbox" aria-label="Conversations">
-        <header><h1>Messages</h1></header>
+        <header className="luma-page-head"><h1>Messages</h1><button className="luma-create" aria-label="New message" onClick={()=>{setPicking(true);setSearch('');}}><Plus size={23}/></button></header>
         <SearchField
             placeholder="Search members by name"
             value={search}
@@ -102,7 +113,6 @@ export default function Inbox({active, messages, onChoose, onFollow, privateRoom
                 setFilter(f);setTray(null);setFocused(false);setError('');
             }}>{f}</button>)}
         </div>
-        {filter==='Groups' && onNewGroup && <button type="button" className="dm-new-group" onClick={onNewGroup}><Users size={17}/>New group</button>}
         {error && <p className="pilot-status" role="alert">{error}</p>}
         <div className="pilot-inbox-list" onScroll={()=>{if(tray)setTray(null);}}>
             {contacts.map(contact=>{

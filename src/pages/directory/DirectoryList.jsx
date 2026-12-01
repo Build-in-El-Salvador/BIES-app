@@ -1,3 +1,5 @@
+import ListingHeader from '../../components/ListingHeader';
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect, useRef } from 'react';
 import { cachedList, rememberList } from '../../utils/listCache';
 import { directoryKey, directoryPage, directoryRequest, joinPages, listOf, morePages } from '../../utils/listRequests';
@@ -9,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Search, SlidersHorizontal, Plus, Loader2, Bookmark } from 'lucide-react';
 import { directoryApi } from '../../services/api';
 import DirectoryListingCard from '../../components/directory/DirectoryListingCard';
-import { DIRECTORY_CATEGORIES } from '../../components/directory/categories';
+import { sectionCategories } from '../../components/directory/categories';
 import { PRODUCE_KINDS, produceKind } from './produceIcons';
 
 const FARM_PRACTICES = [
@@ -27,7 +29,7 @@ const FARM_PRACTICES = [
  *
  * @param {'FARM'|'PROVIDER'} type
  */
-const DirectoryList = ({ type = 'FARM' }) => {
+const DirectoryList = ({ type = 'FARM', section }) => {
     const { t } = useTranslation();
     const isFarm = type === 'FARM';
 
@@ -53,7 +55,7 @@ const DirectoryList = ({ type = 'FARM' }) => {
     // The list for these filters, 50 at a time: more as its end comes near.
     // A list shown before (or fetched ahead by the bottom bar) is there from
     // the first frame, as far as it was scrolled, not a frame of spinner first.
-    const request = directoryRequest({ type, search: searchQuery, category, saved: savedOnly, sort });
+    const request = directoryRequest({ type, section, search: searchQuery, category, saved: savedOnly, sort });
     const key = directoryKey(request);
     const firstSeen = () => cachedList(key);
     const [listings, setListings] = useState(() => firstSeen()?.listings || []);
@@ -177,12 +179,10 @@ const DirectoryList = ({ type = 'FARM' }) => {
 
     return (
         <div className="directory-page container">
-            {/* Desktop-only header — navbar shows the title on mobile */}
-            <h1 className="page-header" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-                {isFarm ? t('pageTitles.farmDirectory') : t('pageTitles.certifiedDirectory')}
-            </h1>
+
 
             <div className="dir-content">
+                <ListingHeader title={section === 'dining' ? t('luma.dining') : isFarm ? t('pageTitles.farmDirectory') : t('pageTitles.certifiedDirectory')} createPath={section === 'dining' ? '/dining/new' : isFarm ? '/farms/new' : '/trusted/new'} createLabel={isFarm ? t('directory.createTitleFarm') : t('directory.createTitleProvider')} onFilter={() => setFiltersOpen(true)} expanded={filtersOpen}/>
                 {/* Search row */}
                 <div className="dir-search-row">
                     <div className="dir-search-bar">
@@ -194,32 +194,13 @@ const DirectoryList = ({ type = 'FARM' }) => {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
-                        <button
-                            className="dir-filter-toggle"
-                            onClick={() => setFiltersOpen(!filtersOpen)}
-                            aria-label={t('common.filters')}
-                        >
-                            <SlidersHorizontal size={20} />
-                            {activeFilterCount > 0 && <span className="dir-filter-badge">{activeFilterCount}</span>}
-                        </button>
                     </div>
-                    <Link
-                        to={isFarm ? '/farms/new' : '/trusted/new'}
-                        className="directory-add-btn"
-                        title={isFarm ? t('directory.createTitleFarm') : t('directory.createTitleProvider')}
-                        aria-label={isFarm ? t('directory.createTitleFarm') : t('directory.createTitleProvider')}
-                        style={{
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            width: 44, height: 44, minWidth: 44, borderRadius: '50%',
-                            background: 'var(--color-primary)', color: 'white', textDecoration: 'none', flexShrink: 0
-                        }}
-                    >
-                        <Plus size={24} strokeWidth={2.5} />
-                    </Link>
+
                 </div>
 
                 {/* Filter drawer (minimal for now) */}
                 {filtersOpen && (
+                    <ModerationSheet title={t('common.filters')} className="luma-top-sheet" onClose={()=>setFiltersOpen(false)}>
                     <div className="dir-filters">
                         <SortBy
                             id="dir-sort"
@@ -278,6 +259,7 @@ const DirectoryList = ({ type = 'FARM' }) => {
                             </>
                         )}
                     </div>
+                    </ModerationSheet>
                 )}
 
                 {/* Farms by what they sell; BIES Trusted by category */}
@@ -302,7 +284,7 @@ const DirectoryList = ({ type = 'FARM' }) => {
                                 {k ? t(`directory.produce.${k}`) : t('directory.allProduce')}
                             </button>
                         ))
-                        : ['', ...DIRECTORY_CATEGORIES].map((c) => (
+                        : ['', ...sectionCategories(section)].map((c) => (
                             <button
                                 key={c || 'all'}
                                 type="button"
@@ -339,7 +321,7 @@ const DirectoryList = ({ type = 'FARM' }) => {
                             : savedOnly ? t('directory.noSaved')
                                 : isFarm ? t('directory.noFarms') : t('directory.noProviders')}
                         {!searchQuery && !savedOnly && (
-                            <Link to={isFarm ? '/farms/new' : '/trusted/new'} className="dir-empty-cta">
+                            <Link to={section === 'dining' ? '/dining/new' : isFarm ? '/farms/new' : '/trusted/new'} className="dir-empty-cta">
                                 <Plus size={16} /> {isFarm ? t('directory.createTitleFarm') : t('directory.createTitleProvider')}
                             </Link>
                         )}

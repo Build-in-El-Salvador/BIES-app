@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import prisma from '../lib/prisma';
+import { route } from './chatValidation';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { authenticate, requireRole } from '../middleware/auth';
@@ -23,6 +26,20 @@ const publishLimiter = rateLimit({
     max: 30,
     message: { error: 'Too many publish requests, please try again later' },
 });
+
+const address = z.string().max(2048).regex(/^naddr1[023456789acdefghjklmnpqrstuvwxyz]+$/);
+router.get('/bookmark',authenticate,route(async(req,res)=>{
+    const key=address.safeParse(req.query.naddr);
+    if (!key.success) {res.sendStatus(400);return;}
+    const saved=await prisma.discoveryMark.findFirst({where:{userId:req.user!.id,kind:'marketplace',target:key.data,field:'saved'},select:{target:true}});
+    res.json({saved:!!saved});
+}));
+router.put('/bookmark',authenticate,validate(z.object({naddr:address,saved:z.boolean()})),route(async(req,res)=>{
+    const key={userId:req.user!.id,kind:'marketplace',target:req.body.naddr,field:'saved'};
+    if(req.body.saved) await prisma.discoveryMark.upsert({where:{userId_kind_target_field:key},create:key,update:{}});
+    else await prisma.discoveryMark.deleteMany({where:key});
+    res.json({saved:req.body.saved});
+}));
 
 // Public routes
 router.get('/blocklist', getBlocklist);

@@ -8,7 +8,7 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ViewProvider, useViewPreference } from './context/ViewContext';
 import { LightboxProvider } from './context/LightboxContext';
 import { BottomNavProvider, useBottomNav } from './context/BottomNavContext';
-import { FeatureFlagsProvider, useFeature } from './context/FeatureFlagsContext';
+import { FeatureFlagsProvider, useFeature, useFeatureFlags } from './context/FeatureFlagsContext';
 import { createPoll } from './utils/recoveringPoll';
 import AudioCall from './components/community/AudioCall';
 import { BOUNTIES_ENABLED, COWORK_ENABLED, CUSTOM_BOTTOM_NAV_ENABLED, COURSES_ENABLED, MARKETPLACE_ENABLED, MEMBER_TEST, hasCommunityAccess } from './config/featureFlags';
@@ -28,7 +28,6 @@ import SystemBarsSync from './components/SystemBarsSync';
 import BootSplash from './components/BootSplash';
 import { hideLaunchScreen } from './utils/launchScreen';
 import { isNativePlatform } from './utils/platform';
-import { useInviteOnly } from './hooks/useInviteOnly';
 import { lazyPage } from './utils/lazyPage';
 import { rememberPage } from './utils/lastPage';
 import { Loader2 } from 'lucide-react';
@@ -42,10 +41,6 @@ const Feed = lazyPage(() => import('./pages/Feed'));
 import BuildersHub from './pages/BuildersHub';
 const Discover = lazyPage(() => import('./pages/Discover'));
 const Members = lazyPage(() => import('./pages/Members'));
-const Builders = lazyPage(() => import('./pages/Builders'));
-const Investors = lazyPage(() => import('./pages/Investors'));
-const Media = lazyPage(() => import('./pages/Media'));
-const News = lazyPage(() => import('./pages/News'));
 const Events = lazyPage(() => import('./pages/Events'));
 const ProposeForm = lazyPage(() => import('./pages/ProposeForm'));
 const EventDetail = lazyPage(() => import('./pages/EventDetail'));
@@ -75,20 +70,12 @@ const NostrSettings = lazyPage(() => import('./pages/settings/NostrSettings'));
 const PrivacySettings = lazyPage(() => import('./pages/settings/PrivacySettings'));
 const AlbumPage = lazyPage(() => import('./pages/AlbumPage'));
 const CustomizeNavbar = lazyPage(() => import('./pages/CustomizeNavbar'));
-const Cowork = lazyPage(() => import('./pages/Cowork'));
 const Wallet = lazyPage(() => import('./pages/Wallet'));
-const Bounties = lazyPage(() => import('./pages/Bounties'));
-const BountyDetail = lazyPage(() => import('./pages/BountyDetail'));
-const CreateBounty = lazyPage(() => import('./pages/CreateBounty'));
 const Notifications = lazyPage(() => import('./pages/Notifications'));
-const ArticleDetail = lazyPage(() => import('./pages/ArticleDetail'));
 import Login from './pages/Login';
 const MembershipConnect = lazyPage(() => import('./pages/MembershipConnect'));
 const Signup = lazyPage(() => import('./pages/Signup'));
 const AmberCallback = lazyPage(() => import('./pages/AmberCallback'));
-const VoucherRedeem = lazyPage(() => import('./pages/VoucherRedeem'));
-const Join = lazyPage(() => import('./pages/Join'));
-const Invite = lazyPage(() => import('./pages/Invite'));
 const Dashboard = lazyPage(() => import('./pages/Dashboard'));
 const Leaderboard = lazyPage(() => import('./pages/Leaderboard'));
 const Overview = lazyPage(() => import('./pages/Overview'));
@@ -127,18 +114,12 @@ const AdminBuildy = lazyPage(() => import('./pages/admin/AdminBuildy'));
 const AdminOverview = lazyPage(() => import('./pages/admin/AdminOverview'));
 const AdminProjects = lazyPage(() => import('./pages/admin/AdminProjects'));
 const AdminEvents = lazyPage(() => import('./pages/admin/AdminEvents'));
-const AdminDirectory = lazyPage(() => import('./pages/admin/AdminDirectory'));
 const AdminUsers = lazyPage(() => import('./pages/admin/AdminUsers'));
 const AdminPoints = lazyPage(() => import('./pages/admin/AdminPoints'));
 const AdminAuditLog = lazyPage(() => import('./pages/admin/AdminAuditLog'));
-const AdminNewsSettings = lazyPage(() => import('./pages/admin/AdminNewsSettings'));
-const AdminInvestorVetting = lazyPage(() => import('./pages/admin/AdminInvestorVetting'));
-const AdminVouchers = lazyPage(() => import('./pages/admin/AdminVouchers'));
-const AdminInvites = lazyPage(() => import('./pages/admin/AdminInvites'));
 const AdminFeedback = lazyPage(() => import('./pages/admin/AdminFeedback'));
 const AdminReports = lazyPage(() => import('./pages/admin/AdminReports'));
 const AdminCourses = lazyPage(() => import('./pages/admin/AdminCourses'));
-const AdminBounties = lazyPage(() => import('./pages/admin/AdminBounties'));
 const AdminFeatures = lazyPage(() => import('./pages/admin/AdminFeatures'));
 const Feedback = lazyPage(() => import('./pages/Feedback'));
 
@@ -198,7 +179,7 @@ const MemberOrPreview = ({ section, children }) => {
 const PublicRoute = ({ children }) => {
     const { user, loading } = useAuth();
     if (loading) return null;
-    if (user) return <Navigate to="/hub" replace />;
+    if (user) return <Navigate to="/directory" replace />;
     return children;
 };
 
@@ -209,7 +190,7 @@ const AdminRoute = ({ children }) => {
 
     if (loading) return <div className="p-10 text-center">Loading...</div>;
     if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
-    if (!isStaff) return <Navigate to="/hub" replace />;
+    if (!isStaff) return <Navigate to="/directory" replace />;
 
     return children;
 };
@@ -226,31 +207,6 @@ const FeatureRoute = ({ flag, children }) => {
     return children;
 };
 
-/**
- * A page the store app leaves out whatever the flags say: the 404 there, as
- * FeatureRoute shows it. Relay-access vouchers are sold for bitcoin, and the
- * invite page offers zaps and wallets; the website keeps both.
- */
-const NotInStoreApp = ({ children }) => {
-    if (isNativePlatform()) {
-        return <ProtectedRoute><NotFound /></ProtectedRoute>;
-    }
-    return children;
-};
-
-/**
- * Where a signed-out visit starts: the invite screen while sign-up is
- * invite-only (Admin Panel → Invites), the sign-in screen otherwise.
- */
-const SignedOutStart = () => {
-    const inviteOnly = useInviteOnly();
-    if (inviteOnly === null) return <PageLoading />;
-    return <Navigate to={inviteOnly ? '/invite' : '/login'} replace />;
-};
-
-/** Invites are made in the phone app's Admin Panel only (Mike, 2026-11-03). */
-const AdminInvitesInApp = () => (isNativePlatform() ? <AdminInvites /> : <Navigate to="/admin" replace />);
-
 /** An event's page, started afresh for each event (a link from one event to another). */
 function walletSettingsRoutes(signedIn) {
     const guard = page => signedIn ? page : <Navigate to="/login" replace />;
@@ -266,7 +222,10 @@ function walletSettingsRoutes(signedIn) {
 function calendarRoutes(member, fallback) {
     return <>
         <Route path="/events" element={member ? <MemberDiscovery events /> : <Events />} />
-        {['create', 'propose'].map(action => <Route key={action} path={'/events/' + action} element={<CalendarAction member={member} />} />)}
+        <Route path="/events/create" element={member ? <EventForm key="new" /> : <CalendarAction member={false} />} />
+        <Route path="/events/propose" element={member ? <ProposeForm key="new" /> : <CalendarAction member={false} />} />
+        {member && <Route path="/events/edit/:id" element={<EventForm key="edit" />} />}
+        {member && <Route path="/events/propose/:id" element={<ProposeFormById />} />}
         <Route path="/events/my" element={<Navigate to="/events" replace />} />
         <Route path="/events/:id" element={<EventDetailById />} />
         <Route path="*" element={fallback ?? <Navigate to="/events" replace />} />
@@ -312,9 +271,20 @@ const LegacyNewProject = () => {
     return <Navigate to={edit ? `/opportunities/${edit}/edit` : '/opportunities/new?type=investment'} replace />;
 };
 
+function DirectoryHome() {
+    const { flags } = useFeatureFlags();
+    if (flags.directory === false) {
+        const next = [['events','/events'], ['members','/members'], ['hub','/hub']].find(([flag]) => flags[flag]);
+        return <Navigate to={next?.[1] || '/settings'} replace />;
+    }
+    return <ProtectedRoute><MemberDiscovery /></ProtectedRoute>;
+}
+
 function MemberWallet() {
+    const enabled = useFeature('wallet');
     const { user } = useAuth();
     const serverWallet = useFeature('zaps');
+    if (!enabled) return <NotFound />;
     if (user?.websiteApplicant && !isNativePlatform()) return <Wallet personalOnly={!serverWallet} />;
     return <FeatureRoute flag="zaps"><ProtectedRoute><Wallet /></ProtectedRoute></FeatureRoute>;
 }
@@ -493,7 +463,7 @@ const AppContent = () => {
             {calendarRoutes(false, access?.pending ? <Events /> : undefined)}
             {walletSettingsRoutes(!!user)}
             <Route path="/wallet" element={<AttendeeWallet key={user?.id || 'visitor'} />} />
-            <Route path="/membership-connect" element={<MembershipConnect />} /><Route path="/invite" element={<Invite />} /><Route path="/login" element={<Login />} /><Route path="/login/nostr" element={<Login nostr />} />
+            <Route path="/membership-connect" element={<MembershipConnect />} /><Route path="/invite" element={<Navigate to="/login" replace />} /><Route path="/login" element={<Login />} /><Route path="/login/nostr" element={<Login nostr />} />
             <Route path="/login/private" element={<PrivateAccount />} />
             <Route path="/signup" element={<Signup />} /><Route path="/amber-callback" element={<AmberCallback />} />
         </Routes></GuestChrome></Suspense><SignerToast />
@@ -511,14 +481,14 @@ const AppContent = () => {
             <SwipeContent key={user?.id || 'guest'}>
                 <Suspense fallback={<PageLoading />}>
                 {MEMBER_TEST && (/^\/events(?:\/|$)/.test(location.pathname) || ['/dashboard/events','/admin/events','/wallet','/community','/messages'].includes(location.pathname)) ?
-                    (location.pathname === '/wallet' ? <AttendeeWallet key={user.id}/> : ['/community','/messages'].includes(location.pathname) ? <MemberChat/> : <Routes>{calendarRoutes(true)}</Routes>) :
+                    (location.pathname === '/wallet' ? <FeatureRoute flag="wallet"><AttendeeWallet key={user.id}/></FeatureRoute> : ['/community','/messages'].includes(location.pathname) ? <FeatureRoute flag={location.pathname.slice(1)}><MemberChat/></FeatureRoute> : <FeatureRoute flag="events"><Routes>{calendarRoutes(true)}</Routes></FeatureRoute>) :
                 <Routes>
                     {/* Public Routes */}
-                    <Route path="/" element={user ? <Navigate to="/hub" replace /> : <SignedOutStart />} />
-                    <Route path="/hub" element={<ProtectedRoute><BuildersHub /></ProtectedRoute>} />
-                    <Route path="/home" element={<Navigate to="/hub" replace />} />
+                    <Route path="/" element={user ? <Navigate to="/directory" replace /> : <Navigate to="/login" replace />} />
+                    <Route path="/hub" element={<FeatureRoute flag="hub"><ProtectedRoute><BuildersHub /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/home" element={<Navigate to="/directory" replace />} />
                     <Route path="/feed" element={
-                        <ProtectedRoute><Feed /></ProtectedRoute>
+                        <FeatureRoute flag="feed"><ProtectedRoute><Feed /></ProtectedRoute></FeatureRoute>
                     } />
                     <Route path="/login" element={<Login />} />
                     <Route path="/login/nostr" element={<Login nostr />} />
@@ -526,30 +496,32 @@ const AppContent = () => {
                     <Route path="/membership-connect" element={<MembershipConnect />} />
                     <Route path="/signup" element={<Signup />} />
                     {/* Invite-only sign-up: enter a code, or land from an invite link (the code after #) */}
-                    <Route path="/invite" element={<Invite />} />
+                    <Route path="/invite" element={<Navigate to="/login" replace />} />
                     {/* NIP-55 Amber intent callback (public — used mid-login) */}
                     <Route path="/amber-callback" element={<AmberCallback />} />
                     {/* Relay-access voucher redemption + onboarding invite landing (public) */}
-                    <Route path="/access/:code" element={<NotInStoreApp><VoucherRedeem /></NotInStoreApp>} />
-                    <Route path="/join/:code" element={<NotInStoreApp><Join /></NotInStoreApp>} />
+                    <Route path="/access/:code" element={<Navigate to="/membership-connect" replace />} />
+                    <Route path="/join/:code" element={<Navigate to="/membership-connect" replace />} />
 
                     {/* Farm Directory and BIES Trusted: pages of their own, so members can put them in their bottom bar */}
-                    {MEMBER_TEST && <Route path="/directory" element={<ProtectedRoute><MemberDiscovery /></ProtectedRoute>} />}
-                    <Route path="/farms" element={<FeatureRoute flag="directories"><ProtectedRoute>{MEMBER_TEST ? <Navigate to="/directory?category=farm" replace /> : <DirectoryList type="FARM" />}</ProtectedRoute></FeatureRoute>} />
-                    <Route path="/farms/new" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing key="new-farm" type="FARM" /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/farms/:id" element={<FeatureRoute flag="directories"><MemberOrPreview section="farms"><ListingDetail /></MemberOrPreview></FeatureRoute>} />
-                    <Route path="/farms/:id/edit" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing editMode /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/trusted" element={<FeatureRoute flag="directories"><ProtectedRoute>{MEMBER_TEST ? <Navigate to="/directory?category=business" replace /> : <DirectoryList type="PROVIDER" />}</ProtectedRoute></FeatureRoute>} />
-                    <Route path="/trusted/new" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing key="new-business" type="PROVIDER" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/directory" element={<DirectoryHome />} />
+                    <Route path="/dining" element={<FeatureRoute flag="dining"><ProtectedRoute><DirectoryList key="dining" type="PROVIDER" section="dining" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/dining/new" element={<FeatureRoute flag="dining"><ProtectedRoute><CreateListing key="new-dining" type="PROVIDER" section="dining" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/farms" element={<FeatureRoute flag="farms"><ProtectedRoute><DirectoryList type="FARM" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/farms/new" element={<FeatureRoute flag="farms"><ProtectedRoute><CreateListing key="new-farm" type="FARM" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/farms/:id" element={<FeatureRoute flag="farms"><MemberOrPreview section="farms"><ListingDetail /></MemberOrPreview></FeatureRoute>} />
+                    <Route path="/farms/:id/edit" element={<FeatureRoute flag="farms"><ProtectedRoute><CreateListing editMode /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/trusted" element={<FeatureRoute flag="services"><ProtectedRoute><DirectoryList key="services" type="PROVIDER" section="services" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/trusted/new" element={<FeatureRoute flag="services"><ProtectedRoute><CreateListing key="new-business" type="PROVIDER" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/trusted/:id" element={<FeatureRoute flag="directories"><MemberOrPreview section="trusted"><ListingDetail /></MemberOrPreview></FeatureRoute>} />
                     <Route path="/trusted/:id/edit" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing editMode /></ProtectedRoute></FeatureRoute>} />
                     {/* BIES Talents: members' skills and services, with their proof of work */}
-                    <Route path="/talents" element={<FeatureRoute flag="talent"><ProtectedRoute>{MEMBER_TEST ? <Navigate to="/directory?category=talent" replace /> : <TalentList />}</ProtectedRoute></FeatureRoute>} />
+                    <Route path="/talents" element={<FeatureRoute flag="talent"><ProtectedRoute><TalentList /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/talents/new" element={<FeatureRoute flag="talent"><ProtectedRoute><TalentForm key="new-talent" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/talents/:id" element={<FeatureRoute flag="talent"><MemberOrPreview section="talents"><TalentDetail /></MemberOrPreview></FeatureRoute>} />
                     <Route path="/talents/:id/edit" element={<FeatureRoute flag="talent"><ProtectedRoute><TalentForm editMode /></ProtectedRoute></FeatureRoute>} />
                     {/* Opportunities: investments, businesses for sale, jobs, partnerships, programs (the projects flag) */}
-                    <Route path="/opportunities" element={<FeatureRoute flag="projects"><ProtectedRoute>{MEMBER_TEST && !location.search ? <Navigate to="/directory?category=opportunity" replace /> : <OpportunityList />}</ProtectedRoute></FeatureRoute>} />
+                    <Route path="/opportunities" element={<FeatureRoute flag="projects"><ProtectedRoute><OpportunityList /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/opportunities/new" element={<FeatureRoute flag="projects"><ProtectedRoute><OpportunityForm key="new-opportunity" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/opportunities/:id" element={<FeatureRoute flag="projects"><MemberOrPreview section="opportunities"><OpportunityDetail /></MemberOrPreview></FeatureRoute>} />
                     <Route path="/opportunities/:id/edit" element={<FeatureRoute flag="projects"><ProtectedRoute><OpportunityForm editMode /></ProtectedRoute></FeatureRoute>} />
@@ -571,7 +543,7 @@ const AppContent = () => {
                     <Route path="/discover/directory/:id/edit" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing editMode /></ProtectedRoute></FeatureRoute>} />
                     {/* Discover was projects and members: now Opportunities and Members (a search goes along) */}
                     <Route path="/discover" element={<Moved to="/members" />} />
-                    <Route path="/events" element={<FeatureRoute flag="events"><ProtectedRoute><Events /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/events" element={<FeatureRoute flag="events"><ProtectedRoute><MemberDiscovery events /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/events/create" element={
                         <FeatureRoute flag="events"><ProtectedRoute><EventForm key="new" /></ProtectedRoute></FeatureRoute>
                     } />
@@ -588,7 +560,7 @@ const AppContent = () => {
                         <FeatureRoute flag="events"><ProtectedRoute><EventForm key="edit" /></ProtectedRoute></FeatureRoute>
                     } />
                     <Route path="/events/:id" element={<FeatureRoute flag="events"><MemberOrPreview section="events"><EventDetailById /></MemberOrPreview></FeatureRoute>} />
-                    <Route path="/members" element={<ProtectedRoute><Discover key="members" /></ProtectedRoute>} />
+                    <Route path="/members" element={<FeatureRoute flag="members"><ProtectedRoute><Discover key="members" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/members/:userId/followers" element={<ProtectedRoute><FollowList key="followers" kind="followers" /></ProtectedRoute>} />
                     <Route path="/members/:userId/following" element={<ProtectedRoute><FollowList key="following" kind="following" /></ProtectedRoute>} />
                     <Route path="/members/:userId/network" element={<ProtectedRoute><FollowList key="network" kind="network" /></ProtectedRoute>} />
@@ -597,14 +569,12 @@ const AppContent = () => {
                     <Route path="/investors" element={<Navigate to="/members" replace />} />
                     <Route path="/investor/:id" element={<ProtectedRoute><PublicProfile type="investor" /></ProtectedRoute>} />
                     <Route path="/leaderboard" element={<FeatureRoute flag="points"><ProtectedRoute><Leaderboard /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/media" element={<FeatureRoute flag="media"><ProtectedRoute><Media /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/news" element={<FeatureRoute flag="news"><ProtectedRoute><News /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/news/:slug" element={<FeatureRoute flag="news"><ProtectedRoute><ArticleDetail /></ProtectedRoute></FeatureRoute>} />
-                    <Route path="/about" element={<Navigate to="/hub" replace />} />
+                    <Route path="/media" element={<Navigate to="/feed" replace />} />
+                    <Route path="/news" element={<Navigate to="/feed" replace />} />
+                    <Route path="/news/:slug" element={<Navigate to="/feed" replace />} />
+                    <Route path="/about" element={<Navigate to="/directory" replace />} />
                     <Route path="/feedback" element={<FeatureRoute flag="feedback"><ProtectedRoute><Feedback /></ProtectedRoute></FeatureRoute>} />
-                    {COWORK_ENABLED && (
-                        <Route path="/cowork" element={<FeatureRoute flag="cowork"><ProtectedRoute><Cowork /></ProtectedRoute></FeatureRoute>} />
-                    )}
+                    <Route path="/cowork" element={<Navigate to="/events" replace />} />
                     {/* No build-time gate: the wallet page must stay reachable for
                         NWC-only users even if Coinos were re-disabled. Runtime-gated
                         by the 'zaps' slug only. */}
@@ -618,17 +588,17 @@ const AppContent = () => {
                     )}
                     {BOUNTIES_ENABLED && (
                         <>
-                            <Route path="/bounties" element={<FeatureRoute flag="bounties"><ProtectedRoute><Bounties /></ProtectedRoute></FeatureRoute>} />
+                            <Route path="/bounties" element={<Navigate to="/opportunities" replace />} />
                             {/* /new must be declared before /:id */}
-                            <Route path="/bounties/new" element={<FeatureRoute flag="bounties"><ProtectedRoute><CreateBounty /></ProtectedRoute></FeatureRoute>} />
-                            <Route path="/bounties/:id" element={<FeatureRoute flag="bounties"><ProtectedRoute><BountyDetail /></ProtectedRoute></FeatureRoute>} />
+                            <Route path="/bounties/new" element={<Navigate to="/opportunities/new?type=bounty" replace />} />
+                            <Route path="/bounties/:id" element={<Navigate to="/opportunities" replace />} />
                         </>
                     )}
 
                     {/* Protected Routes */}
                     {/* Specific Dashboard Routes */}
                     <Route path="/dashboard" element={
-                        <FeatureRoute flag="dashboard">
+                        <FeatureRoute flag={/^\/dashboard\/(?:builder\/(?:new-course|course\/)|courses(?:\/|$))/.test(location.pathname) ? "courses" : "dashboard"}>
                             <ProtectedRoute>
                                 <Dashboard />
                             </ProtectedRoute>
@@ -664,25 +634,19 @@ const AppContent = () => {
                         {MEMBER_TEST && <Route path="buildy" element={<AdminBuildy />} />}
                         <Route path="projects" element={<AdminProjects />} />
                         <Route path="events" element={<AdminEvents />} />
-                        <Route path="directory" element={<AdminDirectory />} />
                         <Route path="users" element={<AdminUsers />} />
                         <Route path="points" element={<AdminPoints />} />
                         <Route path="audit-log" element={<AdminAuditLog />} />
-                        <Route path="news-settings" element={<AdminNewsSettings />} />
-                        <Route path="investor-vetting" element={<AdminInvestorVetting />} />
-                        <Route path="vouchers" element={<AdminVouchers />} />
-                        <Route path="invites" element={<AdminInvitesInApp />} />
                         <Route path="reports" element={<AdminReports />} />
                         <Route path="feedback" element={<AdminFeedback />} />
                         <Route path="features" element={<AdminFeatures />} />
                         {COURSES_ENABLED && <Route path="courses" element={<AdminCourses />} />}
-                        <Route path="bounties" element={<AdminBounties />} />
                     </Route>
 
                     <Route path="/project/:id" element={<ProjectMoved />} />
 
                     {/* Old link: the name-and-photo step now opens over the app (ProfileGate). */}
-                    <Route path="/profile-setup" element={<Navigate to="/hub" replace />} />
+                    <Route path="/profile-setup" element={<Navigate to="/directory" replace />} />
                     <Route path="/profile" element={
                         <ProtectedRoute>
                             <Profile />
@@ -746,9 +710,7 @@ const AppContent = () => {
                         } />
                     )}
                     <Route path="/notifications" element={
-                        <ProtectedRoute>
-                            <Notifications />
-                        </ProtectedRoute>
+                        <FeatureRoute flag="notifications"><ProtectedRoute><Notifications /></ProtectedRoute></FeatureRoute>
                     } />
 
                     {/* 404 Catch-all */}
@@ -785,8 +747,11 @@ function AccountDeletionScreen() {
     </>;
 }
 
+const SessionExit = lazyPage(() => import('./pages/SessionExit'));
+
 function AppScreens() {
     return <Routes>
+        <Route path="/logout" element={<Suspense fallback={<PageLoading />}><SessionExit /></Suspense>} />
         <Route path="/settings/delete-account" element={<AccountDeletionScreen />} />
         <Route path="*" element={MEMBER_TEST ? <SatlantisWalletProvider><AppContent /></SatlantisWalletProvider> : <AppContent />} />
     </Routes>;

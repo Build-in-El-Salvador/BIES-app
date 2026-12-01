@@ -4,14 +4,14 @@ import {
   MessageSquare,
   Lightbulb,
   Calendar,
-  Play,
+  Utensils,
   User,
-  Newspaper,
+
   Mail,
   Bell,
-  Coffee,
+
   Store,
-  Target,
+
   Trophy,
   GraduationCap,
   Settings,
@@ -25,27 +25,27 @@ import {
   LayoutGrid,
   Shield,
 } from 'lucide-react';
-import { MARKETPLACE_ENABLED, BOUNTIES_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST, COWORK_ENABLED, COURSES_ENABLED } from './featureFlags.js';
+import { MARKETPLACE_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST, COURSES_ENABLED } from './featureFlags.js';
 
 // `flag:` marks a page as belonging to a runtime feature toggle (see
 // FeatureFlagsContext). Consumers (MobileBottomNav, CustomizeNavbar) must
 // exclude pages whose flag is disabled — even from user-customized tab sets.
 // The stored preference keeps the id, so re-enabling the feature restores
 // the user's tab untouched.
-const directoryIds = ['trusted', 'farms', 'talent', 'opportunities'];
-const currentPage = id => MEMBER_TEST && (directoryIds.includes(id) || id === 'discover') ? 'directory' : id;
+const currentPage = id => ({ cowork: 'events', bounties: 'opportunities', news: 'feed', media: 'feed' })[id] || id;
 export const NAV_PAGES = [
-  ...(MEMBER_TEST ? [{ id: 'directory', path: '/directory', icon: Building2, labelKey: 'memberDirectory.title', auth: true }] : []),
-  { id: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.shortTitle', auth: true },
-  { id: 'feed', path: '/feed', icon: MessageSquare, labelKey: 'mobileNav.home' },
+  { id: 'directory', path: '/directory', flag: 'directory', icon: Building2, labelKey: 'memberDirectory.title', auth: true },
+  { id: 'dining', path: '/dining', icon: Utensils, labelKey: 'luma.dining', auth: true, flag: 'dining' },
+  { id: 'hub', flag: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.shortTitle', auth: true },
+  { id: 'feed', flag: 'feed', path: '/feed', icon: MessageSquare, labelKey: 'mobileNav.home' },
   // Opportunities: investments, businesses for sale, jobs, partnerships, programs.
   { id: 'opportunities', path: '/opportunities', icon: Lightbulb, labelKey: 'mobileNav.opportunities', auth: true, flag: 'projects' },
-  { id: 'members', path: '/members', icon: Users, labelKey: 'mobileNav.members', auth: true },
+  { id: 'members', flag: 'members', path: '/members', icon: Users, labelKey: 'mobileNav.members', auth: true },
   // Your own profile: in the side menu, and a tab members can add.
   { id: 'profile', path: '/profile', icon: CircleUser, labelKey: 'nav.profile', auth: true },
-  { id: 'farms', path: '/farms', icon: Leaf, labelKey: 'mobileNav.farms', auth: true, flag: 'directories' },
+  { id: 'farms', path: '/farms', icon: Leaf, labelKey: 'mobileNav.farms', auth: true, flag: 'farms' },
   // Businesses (route /trusted): "BIES Trusted" is the badge a listing earns there.
-  { id: 'trusted', path: '/trusted', icon: Building2, labelKey: 'mobileNav.trusted', auth: true, flag: 'directories' },
+  { id: 'trusted', path: '/trusted', icon: Building2, labelKey: 'mobileNav.trusted', auth: true, flag: 'services' },
   // BIES Talents: members' skills and services, with their proof of work.
   { id: 'talent', path: '/talents', icon: Briefcase, labelKey: 'mobileNav.talent', auth: true, flag: 'talent' },
   // Spread conditionally so the entry is absent (not just hidden) when the
@@ -54,38 +54,34 @@ export const NAV_PAGES = [
     ? [{ id: 'marketplace', path: '/market', icon: Store, labelKey: 'marketplace.navLabel', auth: true, flag: 'marketplace' }]
     : []),
   { id: 'events', path: '/events', icon: Calendar, labelKey: 'mobileNav.events', flag: 'events' },
-  { id: 'media', path: '/media', icon: Play, labelKey: 'nav.media', flag: 'media' },
   { id: 'courses', path: '/courses', icon: GraduationCap, labelKey: 'courses.catalogTitle', auth: true, flag: 'courses' },
   { id: 'dashboard', path: '/dashboard', icon: User, labelKey: 'mobileNav.dashboard', auth: true, flag: 'dashboard' },
-  { id: 'news', path: '/news', icon: Newspaper, labelKey: 'mobileNav.news', flag: 'news' },
-  ...(CHAT_PILOT_ENABLED || MEMBER_TEST ? [{ id: 'community', path: '/community', icon: Users, labelKey: 'nav.community' }] : []),
-  { id: 'messages', path: '/messages', icon: Mail, labelKey: 'nav.messages', ...(CHAT_PILOT_ENABLED || MEMBER_TEST ? {} : { auth: true, flag: 'messages' }) },
-  { id: 'notifications', path: '/notifications', icon: Bell, labelKey: 'customNav.pages.notifications', auth: true },
-  { id: 'cowork', path: '/cowork', icon: Coffee, labelKey: 'mobileNav.cowork', auth: true, flag: 'cowork' },
-  { id: 'wallet', path: '/wallet', icon: Wallet, labelKey: 'nav.wallet', auth: true, ...(MEMBER_TEST ? {} : { flag: 'zaps' }) },
-  ...(BOUNTIES_ENABLED
-    ? [{ id: 'bounties', path: '/bounties', icon: Target, labelKey: 'nav.bounties', auth: true, flag: 'bounties' }]
-    : []),
+  ...(CHAT_PILOT_ENABLED || MEMBER_TEST ? [{ id: 'community', flag: 'community', path: '/community', icon: Users, labelKey: 'nav.community' }] : []),
+  { id: 'messages', path: '/messages', icon: Mail, labelKey: 'nav.messages', auth: true, flag: 'messages' },
+  { id: 'notifications', flag: 'notifications', path: '/notifications', icon: Bell, labelKey: 'customNav.pages.notifications', auth: true },
+  { id: 'wallet', path: '/wallet', icon: Wallet, labelKey: 'nav.wallet', auth: true, flag: MEMBER_TEST ? 'wallet' : 'zaps' },
   { id: 'leaderboard', path: '/leaderboard', icon: Trophy, labelKey: 'nav.leaderboard', auth: true, flag: 'points' },
   { id: 'admin', path: '/admin', icon: Shield, labelKey: 'nav.adminPanel', auth: true, staffOnly: true },
   { id: 'settings', path: '/settings', icon: Settings, labelKey: 'nav.settings', auth: true },
   { id: 'feedback', path: '/feedback', icon: MessageCircle, labelKey: 'customNav.pages.feedback', flag: 'feedback' },
-].filter(page => !MEMBER_TEST || !directoryIds.includes(page.id));
+];
 
 export const NAV_PAGES_BY_ID = Object.fromEntries(NAV_PAGES.map((p) => [p.id, p]));
 
 // Legacy public navigation used by signed-out and pilot previews.
 export const MENU_PAGES = [
-  'profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'farms', 'talent', 'opportunities', 'marketplace',
+  'profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'dining', 'farms', 'talent', 'opportunities', 'marketplace',
   'events', 'media', 'courses', 'news', 'community', 'messages', 'notifications', 'cowork', 'wallet', 'bounties',
   'leaderboard', 'dashboard',
 ];
-export const MENU_BOTTOM_PAGES = ['feedback', 'settings'];
+export const MENU_BOTTOM_PAGES = ['settings', 'feedback'];
 
 export function pageEnabled(page, flags, user) {
-  if (page.id === 'directory') return ['directories', 'talent', 'projects'].some(flag => flags[flag] !== false);
+  if (!page) return false;
+  if (['farms','trusted','dining'].includes(page.id) && flags.directories === false) return false;
+  if (page.id === 'wallet' && flags.wallet === false) return false;
   if (page.staffOnly && !(user?.isAdmin || user?.role === 'MOD')) return false;
-  if (page.id === 'cowork' && !COWORK_ENABLED || page.id === 'courses' && !COURSES_ENABLED) return false;
+  if (page.id === 'courses' && !COURSES_ENABLED) return false;
   return !page.flag || flags[page.flag] !== false;
 }
 
@@ -119,13 +115,11 @@ export function menuPages(ids, isOn) {
 
 // A new member's bar (Mike, 2026-10-19); members change theirs in Settings.
 // Profile is in the side menu, not the default bar; members can add it.
-export const DEFAULT_BOTTOM_NAV = CHAT_PILOT_ENABLED || MEMBER_TEST
-  ? ['hub', 'community', 'messages', 'events']
-  : ['hub', 'trusted', 'farms', 'opportunities', 'feed'];
+export const DEFAULT_BOTTOM_NAV = ['directory', 'events', 'wallet', 'marketplace', 'members'];
 
 // What fills a slot a switched-off page leaves (Opportunities, before its
 // switch is on): the default bar's pages, then these.
-const SPARE_TABS = [...DEFAULT_BOTTOM_NAV, 'members', currentPage('talent')];
+const SPARE_TABS = [...DEFAULT_BOTTOM_NAV, 'opportunities', 'talent', 'farms', 'profile', 'settings'];
 
 // Bars saved before Home: the old default becomes the new one. A bar saved
 // since ends with SAVED_MARK (savedTabs), so a member who picks those same
@@ -164,7 +158,7 @@ export function sanitizeTabs(ids) {
 
 /** A bar read back from this device or the server: an old saved default becomes today's. */
 export function restoreTabs(stored) {
-  if (Array.isArray(stored) && stored.join() === PREVIOUS_DEFAULT.join()) return [...DEFAULT_BOTTOM_NAV];
+  if (Array.isArray(stored) && [PREVIOUS_DEFAULT, ['hub','community','messages','events'], ['hub','trusted','farms','opportunities','feed']].some(old => old.join() === stored.join())) return [...DEFAULT_BOTTOM_NAV];
   return sanitizeTabs(stored);
 }
 

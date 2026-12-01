@@ -40,7 +40,7 @@ export async function loadCatalog() {
 export function calendarEvent(row) {
     if (!row.title || !Number.isFinite(Date.parse(row.start))) return null;
     const host = row.host || 'Build in El Salvador';
-    const isOfficial = /^(build in el salvador|bies)$/i.test(host.trim());
+    const isOfficial = /^(build in el salvador|bies)$/i.test((row.host || '').trim());
     return {
         id: 'satlantis-' + row.id, source: 'satlantis', slug: row.slug,
         title: row.title, startDate: row.start, endDate: Number.isFinite(Date.parse(row.end)) ? row.end : null,

@@ -19,28 +19,36 @@ import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { addBackHandler } from '../../utils/backHandlers';
 import { cachedList, rememberList } from '../../utils/listCache';
 import { whenShort, EVENT_TIME_ZONE } from '../../utils/eventFormat';
+import { eventsApi } from '../../services/api';
 import Avatar from '../../components/Avatar';
 import { dayKey, directoryCategories, getSocial, loadCatalog, mark, normalize } from './memberCatalog';
 import './MemberDiscovery.css';
 
 const labels = {
+    talentPool: ['Talent Pool','Banco de talentos'], market: ['Marketplace','Mercado'],
+    browseBy: ['Browse by category','Explorar por categoría'], eventHighlights: ['Event highlights','Eventos destacados'],
+    filterSort: ['Filter and sort','Filtrar y ordenar'], location: ['Location','Ubicación'], sort: ['Sort by','Ordenar por'],
+    placeSearch: ['Search city, area or venue','Buscar ciudad, zona o lugar'], searchDirectory: ['Find a place, skill or project','Buscar un lugar, talento o proyecto'],
+    searchEvents: ['Search events','Buscar eventos'], defaultSort: ['Directory order','Orden del directorio'], eventOrder: ['Event date','Fecha del evento'],
+    alphabetical: ['Name (A–Z)','Nombre (A–Z)'], popular: ['Most popular','Más populares'], apply: ['Show results','Ver resultados'], reset: ['Reset','Restablecer'],
     overview: ['Overview', 'Resumen'],
     calendar: ['Calendar', 'Calendario'],
     places: ['Places', 'Lugares'],
     network: ['Network', 'Red'],
     all: ['All', 'Todos'],
-    business: ['Businesses', 'Negocios'],
-    food: ['Food & Drinks', 'Comida y bebidas'],
+    business: ['Services', 'Servicios'],
+    food: ['Dining', 'Dónde comer'],
     farm: ['Farms', 'Fincas'],
     talent: ['Talents', 'Talentos'],
     opportunity: ['Opportunities', 'Oportunidades'],
-    businessTag: ['Business', 'Negocio'],
+    businessTag: ['Service', 'Servicio'],
     farmTag: ['Farm', 'Finca'],
     talentTag: ['Talent', 'Talento'],
     opportunityTag: ['Opportunity', 'Oportunidad'],
+    COWORK: ['Cowork','Cowork'],
     WORKSHOP: ['Workshops', 'Talleres'],
     MEETUP: ['Meetups', 'Encuentros'],
-    FOOD_DRINK: ['Food & Drinks', 'Comida y bebidas'],
+    FOOD_DRINK: ['Dining', 'Dónde comer'],
     EXCURSION: ['Outdoors', 'Excursiones'],
     NETWORKING: ['Networking', 'Contactos'],
     COMMUNITY: ['Community', 'Comunidad'],
@@ -100,6 +108,11 @@ const labels = {
     top: ['Featured listing', 'Listado destacado'],
     savedListings: ['Saved listings', 'Listados guardados'],
 };
+const categoryTiles = [
+    ['business','services','/trusted','services'], ['farm','farms','/farms','farms'],
+    ['opportunity','opportunities','/opportunities','projects'], ['talentPool','talents','/talents','talent'],
+    ['market','marketplace','/market','marketplace'], ['food','dining','/dining','dining'],
+];
 const blankState = {
     view: 'overview',
     period: 'upcoming',
@@ -209,6 +222,16 @@ export default function MemberDiscovery({ events = false }) {
         ...(events && new URLSearchParams(loc.search).get('past') === '1' ? { period: 'past' } : {}),
         ...old?.ui,
     }));
+    const [filter, setFilter] = useState({ place: '', sort: '' });
+    const [spotlight, setSpotlight] = useState(null);
+    useEffect(() => {
+        if (events || flags.events === false) return;
+        let active = true;
+        eventsApi.discoveryList({past: false, active: () => active}).then(({data}) => {
+            if (active) setSpotlight(data.find(e => e.isOfficial) || [...data].sort((a,b) => (b.goingCount || 0) - (a.goingCount || 0))[0]);
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [events, flags.events]);
     const update = (changes) => setUi((v) => ({ ...v, ...changes }));
     const past = events && ui.period === 'past';
     const cacheKey = [
@@ -216,7 +239,7 @@ export default function MemberDiscovery({ events = false }) {
         user.id,
         events ? 'events' : 'directory',
         past,
-        flags.directories,
+        flags.directories, flags.services, flags.dining, flags.farms,
         flags.talent,
         flags.projects,
     ].join(':');
@@ -313,7 +336,9 @@ export default function MemberDiscovery({ events = false }) {
             events
                 ? ['all', ...new Set((items || []).flatMap((x) => x.tags))]
                 : [
-                      ...(flags.directories !== false ? directoryCategories.slice(0, 3) : []),
+                      ...(flags.services !== false ? ['business'] : []),
+                      ...(flags.dining !== false ? ['food'] : []),
+                      ...(flags.farms !== false ? ['farm'] : []),
                       ...(flags.talent !== false ? ['talent'] : []),
                       ...(flags.projects !== false ? ['opportunity'] : []),
                       'all',
@@ -323,7 +348,10 @@ export default function MemberDiscovery({ events = false }) {
     const all = items || [],
         savedOnly = !events && ui.collection === 'saved';
     const collection = savedOnly ? all.filter((item) => meta(item).saved) : all;
-    const pool = ui.place ? collection.filter((item) => item.place === ui.place) : collection;
+    const pool = collection.filter(x => (!ui.place || normalize(x.place).includes(normalize(ui.place))) &&
+        (!ui.query || ui.sheet === 'search' || normalize([x.words, ...x.tags.map(text)].join(' ')).includes(normalize(ui.query))));
+    if (ui.sort === 'alphabetical') pool.sort((a,b) => a.title.localeCompare(b.title, lang));
+    if (ui.sort === 'popular') pool.sort((a,b) => (b.count || b.score || 0) - (a.count || a.score || 0));
     const shown = pool.filter((x) => ui.category === 'all' || x.tags.includes(ui.category));
     const days = [...new Set(shown.map((x) => x.day).filter(Boolean))],
         places = [...new Set(collection.map((x) => x.place).filter(Boolean))].sort();
@@ -430,7 +458,7 @@ export default function MemberDiscovery({ events = false }) {
                 {!options.search && (
                     <div className="md-row-actions">
                         {!options.highlight && button(x, 'followed', events)}
-                        {x.kind !== 'event' && button(x, 'saved')}
+                        {button(x, 'saved')}
                     </div>
                 )}
             </article>
@@ -532,48 +560,26 @@ export default function MemberDiscovery({ events = false }) {
     }
     return (
         <div ref={area} className="md-view container">
-            <div className="md-context">
-                {events && (
-                    <button className="md-today" onClick={() => update({ view: 'calendar' })}>
-                        <CalendarDays size={13} />
-                        {dayLabel(dayKey(new Date()))}
-                    </button>
-                )}
-                <button onClick={() => update({ sheet: 'place' })}>
-                    <MapPin size={13} />
-                    {ui.place || 'El Salvador'}
-                    <ChevronDown size={13} />
-                </button>
-            </div>
-            <nav className="md-views" aria-label={text(events ? 'events' : 'directory')}>
-                {views.map((v) => (
-                    <button
-                        key={v}
-                        aria-current={v === ui.view ? 'page' : undefined}
-                        onClick={() => update({ view: v })}
-                    >
-                        {text(v)}
-                    </button>
-                ))}
-            </nav>
-            {heading(
-                text(
-                    ui.view === 'overview'
-                        ? events
-                            ? 'yourEvents'
-                            : savedOnly
-                              ? 'savedListings'
-                              : 'highlights'
-                        : ui.view === 'network'
-                          ? events
-                              ? 'networkEvents'
-                              : 'networkPicks'
-                          : ui.view === 'places'
-                            ? 'explore'
-                            : ui.view,
-                ),
-                controls,
-            )}
+            <header className="luma-page-head">
+                <h1>{text(events ? 'events' : 'directory')}</h1>
+                <button aria-label={text('filterSort')} aria-pressed={!!(ui.place || ui.sort)} onClick={() => {
+                    setFilter({place: ui.place || '', sort: ui.sort || ''}); update({sheet: 'place'});
+                }}><SlidersHorizontal size={17}/></button>
+                <button className="luma-create" aria-label={text('add')} onClick={() => update({sheet: 'add'})}><Plus size={23}/></button>
+            </header>
+            <label className="luma-search"><Search size={18}/><input type="search" value={ui.query} aria-label={text('search')} placeholder={text(events ? 'searchEvents' : 'searchDirectory')} onChange={e => update({query:e.target.value})}/></label>
+            {!events && !ui.query && ui.view === 'overview' && <>
+                <h2 className="luma-section-title">{text('browseBy')}</h2>
+                <div className="luma-category-grid">{categoryTiles.filter(([, , ,flag]) => flags[flag] !== false).map(([label,photo,to]) =>
+                    <Link key={to} to={to} state={{fromPage: '/directory'}} onClick={remember}><img alt="" src={'/directory-categories/' + photo + '.webp'} /><strong>{text(label)}</strong></Link>)}</div>
+                {flags.events !== false && spotlight && !ui.place && <><h2 className="luma-section-title">{text('eventHighlights')}</h2>
+                    <Link className="luma-event-pick" to={'/events/' + encodeURIComponent(spotlight.id)} onClick={remember}>
+                        {(spotlight.cardImage || spotlight.thumbnail) && <img src={spotlight.cardImage || spotlight.thumbnail} alt=""/>}
+                        <span>{spotlight.isOfficial && <small>{es ? 'Evento oficial de BIES' : 'Official BIES event'}</small>}<strong>{spotlight.title}</strong><small>{whenShort(spotlight.startDate, lang)} · {spotlight.locationName || spotlight.location}</small></span>
+                    </Link></>}
+            </>}
+            {events && <nav className="md-views" aria-label={text('events')}>{views.map(v => <button key={v} aria-current={v === ui.view ? 'page' : undefined} onClick={() => update({view:v})}>{text(v)}</button>)}</nav>}
+            {(!ui.query && (events || ui.view !== 'overview' || highlights.length > 0)) && heading(text(ui.view === 'overview' ? events ? 'yourEvents' : 'highlights' : ui.view))}
             {(data.error || data.partial || data.socialError) && (
                 <p className="md-error" role="status">
                     {text(data.error ? 'failed' : 'partial')}{' '}
@@ -603,7 +609,7 @@ export default function MemberDiscovery({ events = false }) {
                                 </div>
                             )}
                             {!savedOnly && heading(text(events ? 'discover' : 'listings'))}
-                            {categoryStrip}
+                            {(events || ui.view !== 'overview') && categoryStrip}
                             {(events
                                 ? shown.filter((x) => x !== lead || ui.category !== 'all')
                                 : [
@@ -616,7 +622,7 @@ export default function MemberDiscovery({ events = false }) {
                     )}
                     {ui.view === 'calendar' && (
                         <>
-                            {categoryStrip}
+                            {(events || ui.view !== 'overview') && categoryStrip}
                             <Group
                                 rail="dates"
                                 items={['', ...days]}
@@ -660,14 +666,14 @@ export default function MemberDiscovery({ events = false }) {
                                 })}
                             </div>
                             {heading(ui.place || text('across'))}
-                            {categoryStrip}
+                            {(events || ui.view !== 'overview') && categoryStrip}
                             <div className="md-place-items">{shown.map((x) => row(x))}</div>
                             {!shown.length && empty}
                         </>
                     )}
                     {ui.view === 'network' && (
                         <>
-                            {categoryStrip}
+                            {(events || ui.view !== 'overview') && categoryStrip}
                             {network.map((x) =>
                                 events ? (
                                     cover(x, true)
@@ -717,10 +723,6 @@ export default function MemberDiscovery({ events = false }) {
                     )}
                 </>
             )}
-            <button className="md-add" onClick={() => update({ sheet: 'add' })}>
-                <Plus size={16} />
-                {text('add')}
-            </button>
             {ui.sheet === 'search' && (
                 <Sheet title={text('search') + ' · ' + text(events ? 'events' : 'directory')} close={close}>
                     <input
@@ -744,17 +746,17 @@ export default function MemberDiscovery({ events = false }) {
                 </Sheet>
             )}
             {ui.sheet === 'place' && (
-                <Sheet title={text('browse')} close={close}>
-                    {['', ...places].map((p) => (
-                        <button
-                            className="md-option"
-                            key={p}
-                            aria-pressed={ui.place === p}
-                            onClick={() => update({ place: p === ui.place ? '' : p, day: '', sheet: '' })}
-                        >
-                            {p || text('everywhere')}
-                        </button>
-                    ))}
+                <Sheet title={text('filterSort')} close={close}>
+                    <form className="luma-filters" onSubmit={e => { e.preventDefault(); update({...filter, day:'', sheet:''}); }}>
+                        <label>{text('location')}<input type="search" value={filter.place} placeholder={text('placeSearch')} onChange={e => setFilter({...filter,place:e.target.value})}/></label>
+                        <div className="luma-places">{places.filter(p => normalize(p).includes(normalize(filter.place))).slice(0,6).map(p => <button type="button" key={p} onClick={() => setFilter({...filter,place:p})}><MapPin size={13}/>{p}</button>)}</div>
+                        <label>{text('sort')}<select value={filter.sort} onChange={e => setFilter({...filter,sort:e.target.value})}>
+                            <option value="">{text(events ? 'eventOrder' : 'defaultSort')}</option><option value="alphabetical">{text('alphabetical')}</option><option value="popular">{text('popular')}</option>
+                        </select></label>
+                        <div className="luma-filter-buttons"><button type="button" onClick={() => setFilter({place:'',sort:''})}>{text('reset')}</button><button type="submit">{text('apply')}</button></div>
+                    </form>
+                    {controls}
+                    {!events && <Group items={views} value={ui.view} text={text} label={text('directory')} select={view => update({view,sheet:''})}/>}
                 </Sheet>
             )}
             {ui.sheet === 'interests' && (
@@ -793,12 +795,10 @@ export default function MemberDiscovery({ events = false }) {
                               ['propose', '/events/propose'],
                           ]
                         : [
-                              ...(flags.directories !== false
-                                  ? [
-                                        ['businessTag', '/trusted/new'],
-                                        ['farmTag', '/farms/new'],
-                                    ]
-                                  : []),
+                              ...(flags.services !== false ? [['businessTag','/trusted/new']] : []),
+                              ...(flags.farms !== false ? [['farmTag','/farms/new']] : []),
+                              ...(flags.dining !== false ? [['food','/dining/new']] : []),
+                              ...(flags.marketplace !== false ? [['market','/market/new']] : []),
                               ...(flags.talent !== false ? [['talentTag', '/talents/new']] : []),
                               ...(flags.projects !== false ? [['opportunityTag', '/opportunities/new']] : []),
                           ]

@@ -13,6 +13,8 @@ import { MEMBER_TEST } from '../config/featureFlags.js';
 // The section, and the feature it needs. A page under several (the
 // dashboard's messages) needs them all.
 const SECTIONS = [
+    ['/directory','directory'], ['/dining','directories'], ['/hub','hub'], ['/feed','feed'],
+    ['/members','members'], ['/community','community'], ['/notifications','notifications'],
     ['/farms', 'directories'],
     ['/trusted', 'directories'],
     ['/discover/directory', 'directories'],
@@ -46,14 +48,14 @@ export const isAppPath = (path) => typeof path === 'string' && /^\/(?![/\\])/.te
 // registration. Every other successful sign-in goes through the member gate.
 export function afterSignInPath(from) {
     const path = from?.pathname;
-    if (!isAppPath(path) || path.startsWith('/login')) return '/hub';
-    const destination = (path === '/home' ? '/hub' : path) + (from.search || '') + (from.hash || '');
+    if (!isAppPath(path) || path.startsWith('/login')) return '/directory';
+    const destination = (path === '/home' ? '/directory' : path) + (from.search || '') + (from.hash || '');
     try {
         const origin = 'https://bies.invalid';
         const url = new URL(destination, origin);
-        if (url.origin !== origin || !isAppPath(url.pathname) || url.pathname.startsWith('/login')) return '/hub';
+        if (url.origin !== origin || !isAppPath(url.pathname) || url.pathname.startsWith('/login')) return '/directory';
         return url.pathname + url.search + url.hash;
-    } catch { return '/hub'; }
+    } catch { return '/directory'; }
 }
 
 /**
@@ -64,7 +66,7 @@ export function afterSignInPath(from) {
 export function pathAvailable(path, flags = {}, memberTest = MEMBER_TEST) {
     if (!isAppPath(path)) return false;
     const pathname = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
-    if (memberTest && pathname === '/messages') return true;
+    if (memberTest && pathname === '/wallet') return flags.wallet !== false;
     return SECTIONS.every(([prefix, slug]) =>
         !(pathname === prefix || pathname.startsWith(`${prefix}/`)) || flags[slug] !== false);
 }

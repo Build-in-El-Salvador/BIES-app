@@ -44,7 +44,7 @@ export const createEventSchema = z.object({
     title: z.string().min(1).max(200),
     // Required, except on a proposed meetup (createEvent checks).
     description: z.string().max(20_000),
-    category: z.enum(['NETWORKING', 'CONFERENCE', 'WORKSHOP', 'HACKATHON', 'MEETUP', 'DEMO_DAY', 'HEALTH_FITNESS', 'FOOD_DRINK', 'EXCURSION', 'OTHER']).default('NETWORKING'),
+    category: z.enum(['COWORK', 'NETWORKING', 'CONFERENCE', 'WORKSHOP', 'HACKATHON', 'MEETUP', 'DEMO_DAY', 'HEALTH_FITNESS', 'FOOD_DRINK', 'EXCURSION', 'OTHER']).default('NETWORKING'),
     visibility: z.enum(['PUBLIC', 'LIMITED_SPACES', 'INVITE_ONLY', 'PRIVATE', 'DRAFT']).default('PUBLIC'),
     location: z.string().max(800).optional(), // "name, address": both fields fit
     isOnline: z.boolean().default(false),
@@ -71,6 +71,8 @@ export const createEventSchema = z.object({
     locationName: z.string().max(200).optional(),
     locationAddress: z.string().max(500).optional(),
     locationMapUrl: webLink.optional(),
+    galleryPhotos: z.array(z.string().max(2000).regex(/^(?:https:\/\/|\/uploads\/)/)).max(6).optional(),
+    showHostedBy: z.boolean().optional(),
     customSections: z.array(z.object({
         title: z.string().max(200).default(''),
         type: z.enum(['TEXT', 'PHOTO', 'CAROUSEL', 'GRAPH']).default('TEXT'),
@@ -147,7 +149,11 @@ const stillOn = (now: Date) => ({ OR: [{ endDate: { gte: now } }, { endDate: nul
 const over = (now: Date) => ({ OR: [{ endDate: { lt: now } }, { endDate: null, startDate: { lt: new Date(now.getTime() - SIX_HOURS) } }] });
 const GOING_COUNT = { _count: { select: { attendees: { where: { status: 'GOING' } } } } };
 /** Hosted as BIES's own page, while it's up: a BIES event. */
-const OFFICIAL_HOST = { hostListing: { is: { isOfficial: true, status: 'active', isPublished: true } } };
+const officialListing = { isOfficial: true, status: 'active', isPublished: true };
+const officialEvent = { OR: [
+    { hostListing: { is: officialListing } },
+    { partners: { some: { role: 'COHOST', listing: { is: officialListing } } } },
+] };
 /**
  * Who's behind an event, the business or farm where it is, and a repeating
  * one's dates that are different: those from SERIES_REACH ago on, which is
@@ -166,6 +172,7 @@ export const MAX_DATE_CHANGES = 60;
  * it, where people join online, and a BIES event's highlight card (BIES's team).
  */
 const HOST_ONLY = [
+    'showHostedBy',
     'ticketUrl', 'bitcoinUrl', 'priceLabel', 'payoutLightningAddress', 'priceSats', 'ticketCapacity',
     'visibility', 'guestList', 'hostListingId', 'isOnline', 'onlineUrl', 'cardImage', 'cardFrame',
     'minAttendees', 'decideBy',
@@ -188,7 +195,7 @@ const EVENT_FIELDS = [
     'isOnline', 'onlineUrl', 'startDate', 'endDate',
     'thumbnail', 'coverFrame', 'shareFrame', 'cardImage', 'cardFrame', 'ticketUrl', 'bitcoinUrl', 'priceLabel', 'maxAttendees', 'tags',
     'priceSats', 'ticketCapacity', 'payoutLightningAddress',
-    'endorsementRequested', 'guestList', 'customSections', 'nostrPublish',
+    'endorsementRequested', 'guestList', 'galleryPhotos', 'showHostedBy', 'customSections', 'nostrPublish',
     'minAttendees', 'decideBy', 'repeat', 'repeatUntil',
 ] as const;
 
@@ -198,6 +205,7 @@ function eventData(body: Record<string, any>): Record<string, any> {
     for (const field of EVENT_FIELDS) if (body[field] !== undefined) data[field] = body[field];
     if (data.tags !== undefined) data.tags = JSON.stringify(data.tags);
     if (data.guestList !== undefined) data.guestList = JSON.stringify(data.guestList);
+    if (data.galleryPhotos !== undefined) data.galleryPhotos = JSON.stringify(data.galleryPhotos);
     if (data.customSections !== undefined) data.customSections = JSON.stringify(data.customSections);
     if (data.startDate) data.startDate = new Date(data.startDate);
     if (data.endDate !== undefined) data.endDate = data.endDate ? new Date(data.endDate) : null;
@@ -283,7 +291,7 @@ function eventCard(e: any, hidden: Set<string>, now = new Date(), at: Date | nul
         // The highlight card, for BIES events (the list shows them as cards).
         ...(hostListing?.isOfficial ? { cardImage: e.cardImage, cardFrame: e.cardFrame } : {}),
         ticketUrl: e.ticketUrl, bitcoinUrl: e.bitcoinUrl, priceLabel: e.priceLabel, priceSats: e.priceSats,
-        isOfficial: !!hostListing?.isOfficial, isEndorsed: e.isEndorsed, hostId: e.hostId,
+        isOfficial: !!hostListing?.isOfficial || !!e.partners?.some((partner: any) => partner.role === 'COHOST' && partner.listing?.isOfficial && isLiveListing(partner.listing)), isEndorsed: e.isEndorsed, hostId: e.hostId,
         host: e.host, hostListing,
         partners: partnersFor(e.partners || [], hidden),
         goingCount: e._count?.attendees ?? 0,
@@ -518,12 +526,13 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
         if (hidden.length) and.push({ hostId: { notIn: hidden } });
         // A business or farm's page: what it hosts, and what's on there.
         if (q.atListingId) and.push({ OR: [{ hostListingId: q.atListingId }, { venueListingId: q.atListingId }] });
+        if (q.isOfficial === 'true') and.push(officialEvent);
+        if (q.isOfficial === 'false') and.push({ NOT: officialEvent });
         const where: any = {
             ...LISTED,
             calledOffAt: null, // a proposed meetup that didn't happen
             host: ACTIVE,
             ...(q.category ? { category: q.category.toUpperCase() } : {}),
-            ...(q.isOfficial === 'true' ? OFFICIAL_HOST : q.isOfficial === 'false' ? { NOT: OFFICIAL_HOST } : {}),
             ...(q.hostId ? { hostId: q.hostId } : {}),
             ...(q.hostListingId ? { hostListingId: q.hostListingId } : {}),
         };
@@ -793,6 +802,8 @@ export async function getEvent(req: Request, res: Response): Promise<void> {
             locationMapUrl: day.locationMapUrl,
             onlineUrl: day.onlineUrl,
             tags: parseJson(event.tags),
+            galleryPhotos: parseJson(event.galleryPhotos),
+            showHostedBy: event.showHostedBy,
             customSections: parseJson(event.customSections),
             maxAttendees: event.maxAttendees,
             ticketCapacity: event.ticketCapacity,

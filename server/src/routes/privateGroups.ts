@@ -40,13 +40,14 @@ export async function groupDirectory(me:Me, people:{id:string;following?:boolean
     });
     const roster = new Map(people.map(p=>[p.id,p]));
     return rooms.flatMap(g=>{
-        const state = g.members.find(m=>m.userId===me.id)!.state;
+        const mine = g.members.find(m=>m.userId===me.id)!;
+        const state = mine.state;
         const visible = g.members.filter(m=>roster.has(m.user.nostrPubkey));
-        const founder = roster.get(g.founder);
-        if (state==='invited' && (!founder?.following || !founder?.followsYou || visible.length!==g.members.length)) return [];
+        const inviter = roster.get(mine.invitedBy || g.founder);
+        if (state==='invited' && (!inviter?.following || !inviter?.followsYou || visible.length!==g.members.length)) return [];
         const audience = joined(g);
         const keys = audience.filter(m=>roster.has(m.user.nostrPubkey)).map(m=>m.user.nostrPubkey).sort();
-        return [{id:g.id,name:g.name,group:true,state,founder:founder ? g.founder : undefined,participants:visible.map(m=>({id:m.user.nostrPubkey,state:m.state})),
+        return [{id:g.id,name:g.name,group:true,state,founder:roster.has(g.founder) ? g.founder : undefined,role:mine.role,participants:visible.map(m=>({id:m.user.nostrPubkey,state:m.state,role:m.role})),
             recipients:keys,canSend:state==='joined' && keys.length===audience.length && keys.length>=2}];
     });
 }
@@ -70,7 +71,7 @@ router.post('/', validate(create), route(async(req,res)=>{
         const invited=await tx.user.findMany({where:{nostrPubkey:{in:friends},...mutualFriend(me.id)},select:selectUser});
         if (invited.length!==friends.length || !invited.every(eligible) || await blocked(tx,[me.id,...invited.map(u=>u.id)])) return null;
         await tx.privateChatGroup.create({data:{id,founder:me.nostrPubkey,name,members:{create:[
-            {userId:me.id,state:'joined'},...invited.map(u=>({userId:u.id,state:'invited'})),
+            {userId:me.id,state:'joined',role:'owner'},...invited.map(u=>({userId:u.id,state:'invited',invitedBy:me.nostrPubkey})),
         ]}}});
         return Promise.all(invited.map(u=>tx.notification.create({data:groupNotice(inviteId(id,u.nostrPubkey),u.id,me.id,id,true)})));
     });
@@ -86,28 +87,73 @@ router.post('/:id/membership', validate(z.object({action:z.enum(['join','leave']
         if (!group) return {status:404,updated:[]};
         const mine=group.members.find(m=>m.userId===me.id)!;
         const joining=req.body.action==='join';
+        if (!joining && mine.role==='owner' && group.members.some(m=>m.userId!==me.id && m.state==='joined') &&
+            !group.members.some(m=>m.userId!==me.id && m.state==='joined' && m.role==='owner')) {
+            return {status:409,updated:[]};
+        }
         if (joining && mine.state==='joined') return {status:200,updated:[]};
         if (joining) {
-            const inviter=await tx.user.findFirst({where:{nostrPubkey:group.founder,...mutualFriend(me.id)},select:selectUser});
+            const inviter=await tx.user.findFirst({where:{nostrPubkey:mine.invitedBy || group.founder,...mutualFriend(me.id)},select:selectUser});
             const ids=group.members.map(m=>m.userId);
             if (!inviter || !eligible(inviter) || !group.members.some(m=>m.userId===inviter.id && m.state==='joined')
                 || await blocked(tx,ids)) return {status:403,updated:[]};
         }
         await tx.privateChatMember.update({where:{groupId_userId:{groupId:id,userId:me.id}},data:{state:joining?'joined':'left'}});
         const updated=[me.id];
-        if (!joining && group.founder===me.nostrPubkey) {
-            await tx.privateChatMember.updateMany({where:{groupId:id,state:'invited'},data:{state:'left'}});
-            updated.push(...group.members.filter(m=>m.state==='invited').map(m=>m.userId));
-            const pending=group.members.filter(m=>m.state==='invited').map(m=>'dm-'+inviteId(id,m.user.nostrPubkey));
-            await tx.notification.updateMany({where:{id:{in:pending},isRead:false},data:{isRead:true,readAt:new Date()}});
+        if (!joining) {
+            const invited = group.members.filter(m => m.state === 'invited' && (m.invitedBy || group.founder) === me.nostrPubkey);
+            if (invited.length) {
+                await tx.privateChatMember.updateMany({where:{groupId:id,userId:{in:invited.map(m=>m.userId)}},data:{state:'left'}});
+                updated.push(...invited.map(m=>m.userId));
+                await tx.notification.updateMany({where:{id:{in:invited.map(m=>'dm-'+inviteId(id,m.user.nostrPubkey))},isRead:false},data:{isRead:true,readAt:new Date()}});
+            }
         }
         const where=joining ? {id:'dm-'+inviteId(id,me.nostrPubkey)} : {data:{contains:JSON.stringify('/messages?group='+id)}};
         await tx.notification.updateMany({where:{userId:me.id,type:'NEW_MESSAGE',isRead:false,...where},data:{isRead:true,readAt:new Date()}});
         return {status:200,updated};
     });
-    if (result.status!==200) {res.status(result.status).json({error:'This invitation is no longer available.'});return;}
+    if (result.status!==200) {res.status(result.status).json({error:result.status===409?'Choose another owner before leaving.':'This invitation is no longer available.'});return;}
     await Promise.all(result.updated.map(notificationsRead));
     res.json({saved:true});
+}));
+
+const roles = z.enum(['owner','admin','member']);
+router.post('/:id/role', validate(z.object({person:hex,role:roles})), route(async(req,res)=>{
+    const id = req.params.id;
+    const result = await prisma.$transaction(async tx => {
+        const group = await viewGroup(tx,id,req.user!.id);
+        const actor = group?.members.find(m=>m.userId === req.user!.id);
+        if (!group || actor?.state !== 'joined' || actor.role !== 'owner') return 403;
+        const target = group.members.find(m=>m.user.nostrPubkey===req.body.person && m.state==='joined');
+        if (!target) return 404;
+        if (target.role==='owner' && req.body.role!=='owner' && !group.members.some(m=>m.userId!==target.userId && m.role==='owner' && m.state==='joined')) return 409;
+        await tx.privateChatMember.update({where:{groupId_userId:{groupId:id,userId:target.userId}},data:{role:req.body.role}});
+        return 200;
+    });
+    if (result!==200) {res.status(result).json({error:result===409?'Choose another owner first.':'Role change unavailable.'});return;}
+    res.json({saved:true});
+}));
+router.post('/:id/invite', validate(z.object({friends:z.array(hex).min(1).max(maxMembers-1)})), route(async(req,res)=>{
+    const id=req.params.id, me=req.user!, friends=[...new Set<string>(req.body.friends)];
+    const notices=await prisma.$transaction(async tx=>{
+        const group=await viewGroup(tx,id,me.id);
+        const actor=group?.members.find(m=>m.userId===me.id);
+        if (!group || actor?.state!=='joined' || !['owner','admin'].includes(actor.role)) return null;
+        const keys=friends.filter(k=>!group.members.some(m=>m.user.nostrPubkey===k));
+        if (keys.length+group.members.length > maxMembers) return null;
+        const invited=await tx.user.findMany({where:{nostrPubkey:{in:keys},...mutualFriend(me.id)},select:selectUser});
+        if(invited.length!==keys.length || !invited.every(eligible) || await blocked(tx,[...group.members.map(m=>m.userId),...invited.map(u=>u.id)])) return null;
+        for (const user of invited) {
+            const data={state:'invited',role:'member',invitedBy:me.nostrPubkey};
+            await tx.privateChatMember.upsert({where:{groupId_userId:{groupId:id,userId:user.id}},create:{groupId:id,userId:user.id,...data},update:data});
+        }
+        return Promise.all(invited.map(u=>{
+            const data=groupNotice(inviteId(id,u.nostrPubkey),u.id,me.id,id,true);
+            return tx.notification.upsert({where:{id:data.id},create:data,update:{...data,isRead:false,readAt:null}});
+        }));
+    });
+    if (!notices) {res.status(403).json({error:'These members cannot be invited to this group.'});return;}
+    await deliver(notices);res.json({saved:true});
 }));
 
 const groupPost=z.object({...base,...fileFields,recipients:z.array(hex).min(2).max(maxMembers),

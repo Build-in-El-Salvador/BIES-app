@@ -145,18 +145,7 @@ const Settings = () => {
             <SettingsGroup title={t('settings.app')}>
                 <SettingsRow icon={Bell} label={t('settings.notifications')} to="/settings/notifications" testId="settings-notifications" />
                 {MEMBER_TEST && user?.communityAccess && <SettingsRow icon={MessageCircle} label={t('communityAlerts.title')} to="/settings/community-notifications" />}
-                <SettingsRow icon={Moon} label={t('settings.appearance')}>
-                    <SettingsSelect
-                        label={t('settings.appearance')}
-                        value={theme}
-                        onChange={changeTheme}
-                        options={[
-                            { value: 'light', label: t('settings.light') },
-                            { value: 'dark', label: t('settings.dark') },
-                            { value: 'system', label: t('settings.system') },
-                        ]}
-                    />
-                </SettingsRow>
+
                 <SettingsRow icon={Globe} label={t('settings.language')}>
                     <SettingsSelect
                         label={t('settings.language')}
@@ -213,6 +202,11 @@ const Settings = () => {
             </SettingsGroup>
 
             <p className="set-version">BIES v{version}</p>
+            <SettingsGroup><SettingsRow icon={Moon} label={t('luma.darkMode')}>
+                <input className="luma-switch" type="checkbox" role="switch" aria-label={t('luma.darkMode')}
+                    checked={theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)}
+                    onChange={e => changeTheme(e.target.checked ? 'dark' : 'light')} />
+            </SettingsRow></SettingsGroup>
         </SettingsPage>
     );
 };

@@ -30,7 +30,7 @@ const HOUR = 3600_000;
 const MAX_INVITES = 50; // as the server takes
 
 const EMPTY = {
-    title: '', about: '', startDate: '', startTime: '13:00', endTime: '',
+    category: 'MEETUP', title: '', about: '', startDate: '', startTime: '13:00', endTime: '',
     placeName: '', mapUrl: '', thumbnail: '', coverFrame: '', shareFrame: '',
     minAttendees: 3, decideDate: '', decideTime: '12:00', maxAttendees: '', priceLabel: '',
 };
@@ -102,7 +102,7 @@ export default function ProposeForm() {
                 const end = toFormFields(e.endDate);
                 const decide = toFormFields(e.decideBy);
                 setForm({
-                    title: e.title || '', about: e.description || '',
+                    category: e.category || 'MEETUP', title: e.title || '', about: e.description || '',
                     startDate: start.date, startTime: start.time, endTime: end.time,
                     placeName: e.venueListing?.name || e.locationName || '', mapUrl: e.locationMapUrl || '',
                     thumbnail: e.thumbnail || '', coverFrame: e.coverFrame || '', shareFrame: e.shareFrame || '',
@@ -188,7 +188,7 @@ export default function ProposeForm() {
         const payload = {
             title: form.title.trim(),
             description: form.about.trim(),
-            category: 'MEETUP',
+            category: form.category,
             startDate,
             // No end time: none (an edit clears the one there was).
             ...(endDate ? { endDate } : editing ? { endDate: null } : {}),
@@ -302,6 +302,11 @@ export default function ProposeForm() {
             {!editing && <p className="pf-intro">{t('events.propose.intro')}</p>}
 
             <section className="pf-group">
+                <label className="pf-label" htmlFor="pf-category">{t('luma.eventType')}</label>
+                <select id="pf-category" className="pf-input" value={form.category} onChange={set('category')}>
+                    <option value="MEETUP">{t('events.categories.MEETUP', 'Meetup')}</option>
+                    <option value="COWORK">{t('events.categories.COWORK', 'Cowork')}</option>
+                </select>
                 <label className="pf-label" htmlFor="pf-title">{t('events.propose.title')}</label>
                 <input id="pf-title" className="pf-input" maxLength={200} placeholder={t('events.propose.titlePlaceholder')} value={form.title} onChange={set('title')} />
             </section>

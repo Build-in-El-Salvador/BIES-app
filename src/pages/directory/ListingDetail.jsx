@@ -1,3 +1,4 @@
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useLocation, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -69,6 +70,7 @@ const ListingDetail = () => {
     // The member who runs it is one this member blocked.
     const [blockedOwner, setBlockedOwner] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
+    const [contactOpen,setContactOpen] = useState(false);
     const [emailOpen, setEmailOpen] = useState(false); // the Email button's Copy / Open sheet
     const [reviewRequest, setReviewRequest] = useState(null); // { vote, n }: open the review form
     const [linkCopied, setLinkCopied] = useState(false);
@@ -329,8 +331,7 @@ const ListingDetail = () => {
         }
     };
     const actions = [
-        telNumber && { key: 'call', Icon: Phone, label: t('directory.actions.call'), href: `tel:${telNumber}` },
-        waDigits && { key: 'whatsapp', Icon: MessageCircle, label: 'WhatsApp', onClick: () => openExternal(`https://wa.me/${waDigits}`) },
+        (telNumber || waDigits || emailValue) && {key:'contact', Icon:MessageCircle,label:t('luma.contact'),onClick:()=>setContactOpen(true)},
         (listing.mapUrl || listing.location) && {
             key: 'directions', Icon: Navigation, label: t('directory.actions.directions'),
             // The exact place when the listing has a map link; else a search
@@ -536,13 +537,13 @@ const ListingDetail = () => {
                         ))}
                     </div>
 
+                    {listing.verifiedOwner && <p className="luma-verified">{t('luma.memberOwner')}</p>}
                     <TrustPanel
                         listing={listing}
                         onRecommend={canReview && !myReview ? (vote) => setReviewRequest((r) => ({ vote, n: (r?.n || 0) + 1 })) : undefined}
                     />
 
                     <RecommendedBy listing={listing} titleStyle={sectionTitleStyle} />
-                    <ListingTeam listing={listing} user={user} isAdmin={isAdmin} titleStyle={sectionTitleStyle} onChanged={() => fetchListing({ silent: true })} />
                     <ListingEvents listing={listing} titleStyle={sectionTitleStyle} />
 
                     {photos.length > 0 && (
@@ -732,6 +733,7 @@ const ListingDetail = () => {
                             </div>
                         </section>
                     )}
+                    <ListingTeam listing={listing} user={user} isAdmin={isAdmin} titleStyle={sectionTitleStyle} onChanged={() => fetchListing({ silent: true })} />
                 </div>
             </div>
 
@@ -1141,6 +1143,11 @@ const ListingDetail = () => {
                     }
                 }
             `}</style>
+            {contactOpen && <ModerationSheet title={t('luma.contact')} onClose={()=>setContactOpen(false)}>
+                {telNumber && <a className="community-menu-item" href={'tel:'+telNumber}>{t('luma.phone')}</a>}
+                {waDigits && <button className="community-menu-item" onClick={()=>openExternal('https://wa.me/'+waDigits)}>WhatsApp</button>}
+                {emailValue && <button className="community-menu-item" onClick={()=>{setContactOpen(false);setEmailOpen(true);}}>{t('luma.email')}</button>}
+            </ModerationSheet>}
             {emailOpen && <EmailSheet email={emailValue} onClose={() => setEmailOpen(false)} />}
         </div>
     );

@@ -3,6 +3,8 @@
 // docs/feature-toggles.md). Distinct from src/config/featureFlags.js, which
 // holds BUILD-TIME dev flags — these are flipped by admins at runtime.
 export const FEATURE_SLUGS = [
+    'directory', 'hub', 'community', 'feed', 'members', 'notifications', 'wallet',
+    'services', 'dining', 'farms',
     'directories', // farm + certified provider directories
     'talent',      // BIES Talents: members' skills and services, with proof of work
     'points',      // leaderboard, profile points UI, gamification toasts
@@ -24,5 +26,5 @@ export const FEATURE_SLUGS = [
 // Fail-open default: every feature enabled. Used while the flags fetch is in
 // flight and whenever it errors, so a flaky API can never hide the app.
 export const DEFAULT_FLAGS = Object.freeze(
-    Object.fromEntries(FEATURE_SLUGS.map((slug) => [slug, true]))
+    Object.fromEntries(FEATURE_SLUGS.map((slug) => [slug, slug !== 'hub']))
 );

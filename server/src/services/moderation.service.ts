@@ -27,7 +27,7 @@ import { nip19 } from 'nostr-tools';
 import { verifyEvent, type Event as NostrEvent } from 'nostr-tools/pure';
 import { linksIn, uploadNameOf } from './uploads.service';
 
-export const REPORT_TARGETS = ['user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
+export const REPORT_TARGETS = ['marketplace', 'group', 'user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
 export const REPORT_REASONS = [
     'harassment',
     'sexual',
@@ -72,10 +72,12 @@ const CLOSED_REPORT_RETENTION_MS = 365 * DAY_MS;
  * a BIES member (a note from elsewhere on Nostr), undefined when there is no
  * such thing.
  */
-async function responsibleMember(type: ReportTarget, id: string, pubkey?: string | null): Promise<string | null | undefined> {
+async function responsibleMember(type: ReportTarget, id: string, pubkey: string | null | undefined, reporterId:string): Promise<string | null | undefined> {
     switch (type) {
         case 'user':
             return (await prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true } }))?.id;
+        case 'group':
+            return await prisma.privateChatMember.count({where:{groupId:id,userId:reporterId,state:{not:'left'}}}) ? null : undefined;
         case 'listing': {
             // Its linked member when staff entered it for them (directory.controller.ts listingMember).
             const listing = await prisma.directoryListing.findUnique({ where: { id }, select: { ownerId: true, memberUserId: true } });
@@ -89,6 +91,7 @@ async function responsibleMember(type: ReportTarget, id: string, pubkey?: string
             return (await prisma.project.findUnique({ where: { id }, select: { ownerId: true } }))?.ownerId;
         case 'event':
             return (await prisma.event.findUnique({ where: { id }, select: { hostId: true } }))?.hostId;
+        case 'marketplace':
         case 'note': {
             if (!pubkey) return null;
             const author = await prisma.user.findUnique({ where: { nostrPubkey: pubkey }, select: { id: true } });
@@ -127,9 +130,9 @@ export type ReportResult =
 export async function createReport(reporterId: string, input: ReportInput): Promise<ReportResult> {
     let author: string | null = null;
     let snapshot = '';
-    if (input.targetType === 'note') {
+    if (input.targetType === 'note' || input.targetType === 'marketplace') {
         const event = input.event;
-        if (!event || event.id !== input.targetId || event.kind !== 1 || !verifyEvent(event)) {
+        if (!event || event.id !== input.targetId || event.kind !== (input.targetType === 'marketplace' ? 30402 : 1) || !verifyEvent(event)) {
             return { ok: false, reason: 'bad_event' };
         }
         author = event.pubkey;
@@ -144,7 +147,7 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
         if (media.length) snapshot = `${snapshot}\n${[...new Set(media)].join('\n')}`;
     }
 
-    const targetUserId = await responsibleMember(input.targetType, input.targetId, author);
+    const targetUserId = await responsibleMember(input.targetType, input.targetId, author, reporterId);
     if (targetUserId === undefined) return { ok: false, reason: 'not_found' };
     if (targetUserId === reporterId) return { ok: false, reason: 'own_content' };
 
@@ -184,6 +187,8 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
 
 /** What was reported, in a notification: "A post was reported." */
 const TARGET_NOUNS: Record<ReportTarget, string> = {
+    marketplace: 'marketplace listing',
+    group: 'private group',
     user: 'profile',
     listing: 'listing',
     endorsement: 'recommendation',

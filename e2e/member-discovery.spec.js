@@ -4,7 +4,7 @@ const cafe = {
     id: 'cafe-qa',
     type: 'PROVIDER',
     name: 'Calma Café',
-    category: 'food',
+    category: 'cafe',
     location: 'Santa Ana',
     status: 'active',
     isPublished: true,
@@ -47,6 +47,7 @@ test.beforeEach(async ({ page, baseURL }) => {
         if (!u.pathname.startsWith('/api/')) return route.continue();
         const path = u.pathname.slice(4);
         let json = { data: [], count: 0, flags: {}, notifications: [] };
+        if (path === '/flags') json = { hub: true };
         if (path === '/auth/me')
             json = {
                 id: 'discovery-qa',
@@ -100,43 +101,39 @@ test('one directory from the Hub, toggle filters, save, search, and return from 
 }) => {
     await page.goto('/hub');
     await page.getByRole('button', { name: 'Directory', exact: true }).click();
-    const view = page.locator('.md-view'),
-        categories = view.locator('[data-rail="categories"]');
-    await expect(view.getByRole('heading', { name: 'Directory Highlights' })).toBeVisible();
-    await expect(view.getByRole('button', { name: 'Index', exact: true })).toHaveCount(0);
-    await expect(categories.getByRole('button')).toHaveText([
-        'Businesses',
-        'Food & Drinks',
-        'Farms',
-        'Talents',
-        'Opportunities',
-        'All',
+    const view = page.locator('.md-view');
+    const browse = view.locator('.luma-category-grid');
+    await expect(browse.getByRole('link')).toHaveText([
+        'Services', 'Farms', 'Opportunities', 'Talent Pool', 'Marketplace', 'Dining',
     ]);
-    const food = categories.getByRole('button', { name: 'Food & Drinks' });
-    await food.click();
-    await expect(food).toHaveAttribute('aria-pressed', 'true');
-    await food.click();
-    await expect(categories.getByRole('button', { name: 'All', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-    );
-    await expect(view.getByRole('heading', { name: 'Listings your friends follow' })).toBeVisible();
-    await view.getByRole('button', { name: 'Network', exact: true }).click();
+    const filters = view.getByRole('button', { name: 'Filter and sort' });
+    await filters.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('searchbox').fill('Santa Ana');
+    await dialog.getByRole('combobox').selectOption('alphabetical');
+    await dialog.getByRole('button', { name: 'Show results' }).click();
+    await expect(view.getByRole('link', { name: /Carpenter/ })).toHaveCount(0);
+    await filters.click();
+    await dialog.getByRole('button', { name: 'Reset', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Show results' }).click();
+    await filters.click();
+    await dialog.getByRole('button', { name: 'Network', exact: true }).click();
     await view.getByRole('button', { name: /Recommended by Lucía/ }).click();
-    await expect(page.getByRole('dialog').getByText('Lucía')).toBeVisible();
+    await expect(dialog.getByText('Lucía')).toBeVisible();
     await page.keyboard.press('Escape');
-    await view.getByRole('button', { name: 'Overview', exact: true }).click();
+    await filters.click();
+    await dialog.getByRole('button', { name: 'Overview', exact: true }).click();
     await view.getByRole('button', { name: 'Save · Calma Café', exact: true }).first().click();
-    await view.getByRole('button', { name: 'Saved', exact: true }).click();
+    await filters.click();
+    await dialog.getByRole('button', { name: 'Saved', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Show results' }).click();
     await expect(view.getByRole('link', { name: /Calma Café/ }).first()).toBeVisible();
-    await view.getByRole('button', { name: 'Search', exact: true }).click();
-    const search = page.getByRole('dialog');
-    await search.getByRole('searchbox').fill('calma cafe');
-    await search.getByRole('link', { name: /Calma Café/ }).click();
+    await view.getByRole('searchbox').fill('calma cafe');
+    await view.getByRole('link', { name: /Calma Café/ }).first().click();
     await expect(page).toHaveURL(/\/trusted\/cafe-qa$/);
     await expect(page.locator('h1.dir-detail-name')).toHaveText('Calma Café');
     await page.goBack();
-    await expect(page.getByRole('dialog').getByRole('searchbox')).toHaveValue('calma cafe');
+    await expect(view.getByRole('searchbox')).toHaveValue('calma cafe');
 });
 test('event calendar and network preserve app chrome, attending members and full event navigation', async ({
     page,
@@ -144,7 +141,7 @@ test('event calendar and network preserve app chrome, attending members and full
     await page.goto('/events');
     const view = page.locator('.md-view');
     await expect(view.getByRole('heading', { name: 'Your events' })).toBeVisible();
-    await expect(view.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+    await expect(view.getByRole('searchbox', { name: 'Search' })).toBeVisible();
     await view.getByRole('button', { name: 'Calendar', exact: true }).click();
     const dates = view.locator('[data-rail="dates"]');
     await expect(dates.locator('button')).toHaveCount(13);
@@ -169,7 +166,49 @@ test('event calendar and network preserve app chrome, attending members and full
     await expect(page).toHaveURL(new RegExp('/events/' + upcoming[0].id + '$'));
     await expect(page.getByRole('heading', { name: 'Community night 0' }).first()).toBeVisible();
     await page.goBack();
-    await expect(view.getByRole('heading', { name: 'Network events' })).toBeVisible();
-    await view.getByRole('button', { name: 'Past', exact: true }).click();
+    await expect(view.getByRole('heading', { name: 'Network', exact: true })).toBeVisible();
+    await view.getByRole('button', { name: 'Filter and sort' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Past', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Show results' }).click();
     await expect(view.getByRole('link', { name: 'Past gathering', exact: true }).first()).toBeVisible();
+});
+
+test('provider events open the matching Satlantis ticket chooser', async ({ page }) => {
+    await page.route(/(?:bies-public-calendar|satlantis-calendar)(?:\?.*)?$/, route => route.fulfill({json: {
+        satlantis_synced: true, past: [], upcoming: [{
+            provider: 'satlantis', provider_id: 42, title: 'Provider workshop',
+            start: upcoming[0].startDate, tickets_url: 'https://www.satlantis.io/events/42/workshop',
+        }],
+    }}));
+    await page.goto('/events/satlantis-42');
+    const actions = page.locator('.luma-ticket-actions');
+    await expect(actions.getByRole('button', {name: 'Share'})).toBeVisible();
+    await actions.getByRole('button', {name: 'Get tickets'}).click();
+    await expect(page.locator('iframe.luma-ticket-frame')).toHaveAttribute('src', 'https://www.satlantis.io/embed/events/42/tickets');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('link', {name:'Powered by Satlantis'})).toHaveAttribute('href','https://www.satlantis.io/events/42/workshop');
+});
+
+test('a BIES-issued ticket can use the signed-in wallet balance once', async ({ page }) => {
+    const event = {...upcoming[0], priceSats: 120, hostId: 'fixture-host'};
+    const ticket = {id:'fixture-ticket',eventId:event.id,amountSats:120,bolt11:'fixture-invoice',status:'PENDING',verifySupported:true,
+        expiresAt: new Date(Date.now()+600000).toISOString()};
+    let sends = 0;
+    await page.route('**/api/satlantis-wallet/*/session',route => route.fulfill({json:{balance:500}}));
+    await page.route('**/api/events/'+event.id,route => route.fulfill({json:event}));
+    await page.route('**/api/events/'+event.id+'/tickets',route => route.fulfill({json:{ticket}}));
+    await page.route('**/api/events/'+event.id+'/tickets/'+ticket.id,route => route.fulfill({json:{ticket}}));
+    await page.route('**/api/satlantis-wallet/*/pay',route => {
+        expect(route.request().postDataJSON()).toEqual({invoice:ticket.bolt11});
+        sends++;
+        return route.fulfill({json:{paid:true}});
+    });
+    await page.goto('/events/'+event.id);
+    await page.locator('.luma-ticket-actions .ev-buy').click();
+    const pay = page.getByTestId('tp-pay-wallet-btn');
+    await expect(pay).toContainText('500');
+    await pay.click();
+    await expect(pay).toBeDisabled();
+    await expect.poll(() => sends).toBe(1);
+    await expect(pay).toBeDisabled();
 });

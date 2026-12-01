@@ -1,3 +1,4 @@
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useLocation, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -60,6 +61,7 @@ const OpportunityDetail = () => {
     const [error, setError] = useState(null);
     const [blockedMember, setBlockedMember] = useState(false);
     const [showMenu, setShowMenu] = useState(false);
+    const [contactOpen,setContactOpen] = useState(false);
     const [emailOpen, setEmailOpen] = useState(false); // the Email button's Copy / Open sheet
     const [linkCopied, setLinkCopied] = useState(false);
     const [saved, setSaved] = useState(() => !!shownAtOnce()?.saved);
@@ -235,9 +237,8 @@ const OpportunityDetail = () => {
     const applies = o.type === 'job' || o.type === 'program';
     // The place-page action row: only what this one has.
     const actions = [
+        (waDigits || o.email) && {key:'contact', Icon:MessageCircle,label:t('luma.contact'),onClick:()=>setContactOpen(true)},
         o.websiteUrl && { key: 'website', Icon: Globe, label: applies ? t('opportunities.actions.apply') : t('opportunities.actions.website'), onClick: () => openExternal(o.websiteUrl) },
-        waDigits && { key: 'whatsapp', Icon: MessageCircle, label: 'WhatsApp', onClick: () => openExternal(`https://wa.me/${waDigits}`) },
-        o.email && { key: 'email', Icon: Mail, label: t('opportunities.actions.email'), onClick: () => setEmailOpen(true) },
         { key: 'profile', Icon: User, label: t('opportunities.actions.profile'), to: profilePath },
         !isOwn && { key: 'save', Icon: saved ? BookmarkCheck : Bookmark, label: saved ? t('opportunities.actions.saved') : t('opportunities.actions.save'), onClick: toggleSave, pressed: saved },
         { key: 'share', Icon: linkCopied ? Check : Share, label: linkCopied ? t('opportunities.actions.copied') : t('opportunities.actions.share'), onClick: share },
@@ -779,6 +780,10 @@ const OpportunityDetail = () => {
                     }
                 }
             `}</style>
+            {contactOpen && <ModerationSheet title={t('luma.contact')} onClose={()=>setContactOpen(false)}>
+                {waDigits && <button className="community-menu-item" onClick={()=>openExternal('https://wa.me/'+waDigits)}>WhatsApp</button>}
+                {o.email && <button className="community-menu-item" onClick={()=>{setContactOpen(false);setEmailOpen(true);}}>{t('luma.email')}</button>}
+            </ModerationSheet>}
             {emailOpen && <EmailSheet email={o.email} subject={o.title} onClose={() => setEmailOpen(false)} />}
         </div>
     );

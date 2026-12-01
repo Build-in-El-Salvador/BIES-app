@@ -29,7 +29,7 @@ import { coverFrameSchema, frameNewCover } from '../utils/coverFrame';
 // ─── Lists ────────────────────────────────────────────────────────────────────
 
 /** What an opportunity is (labels: opportunities.types.* in the app). */
-export const OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program'] as const;
+export const OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program', 'bounty', 'loan'] as const;
 export type OpportunityType = (typeof OPPORTUNITY_TYPES)[number];
 
 /**
@@ -44,6 +44,7 @@ export const OPPORTUNITY_KINDS: Record<OpportunityType, readonly string[]> = {
     'business-for-sale': [],
     job: ['full-time', 'part-time', 'contract', 'internship', 'volunteer'],
     partnership: ['co-founder', 'partner', 'distributor', 'supplier', 'sponsor', 'other'],
+    bounty: [], loan: [],
     program: ['grant', 'accelerator', 'competition', 'other'],
 };
 
@@ -75,6 +76,7 @@ const TYPE_FIELDS: Record<OpportunityType, readonly string[]> = {
     'business-for-sale': ['price', 'revenue', 'btcAccepted'],
     job: ['pay', 'remote', 'btcAccepted'],
     partnership: ['remote'],
+    bounty: ['pay','remote'], loan: [],
     program: ['price', 'remote'],
 };
 

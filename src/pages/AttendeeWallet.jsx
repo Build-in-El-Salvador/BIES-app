@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { secureGet, secureSet } from '../services/secureStore';
+import { QRCodeSVG } from 'qrcode.react';
+import { eventsApi } from '../services/api';
 import { openExternal } from '../utils/openExternal';
 import { Bitcoin, ChevronRight, Plus, Ticket, Trash2, Wallet as WalletIcon } from 'lucide-react';
 import ModerationSheet from '../components/moderation/ModerationSheet';
@@ -16,7 +18,18 @@ function readSaved() {
     } catch { return {}; }
 }
 
-function SavedPasses({ id, es }) {
+function SavedPasses({ id, es, member }) {
+    const [issued, setIssued] = useState([]);
+    const [selected, setSelected] = useState(null);
+    const [ticketsError, setTicketsError] = useState(false);
+    useEffect(() => {
+        if (!member) return;
+        let active = true;
+        eventsApi.myTickets().then(({data}) => {
+            if (active) setIssued(data.filter(ticket => ticket.status === 'PAID'));
+        }).catch(() => { if (active) setTicketsError(true); });
+        return () => { active = false; };
+    }, [id, member]);
     const [links, setLinks] = useState(() => readSaved()[id] || []);
     const [url, setUrl] = useState('');
     const [title, setTitle] = useState('');
@@ -42,12 +55,20 @@ function SavedPasses({ id, es }) {
             <h2 id="passes-title">{es ? 'Mis entradas' : 'My tickets'}</h2>
             {!!links.length && <button className="pass-add" onClick={() => setAdding(true)}><Plus size={16} />{addLabel}</button>}
         </div>
+        {issued.length > 0 && <ul className="pass-list">{issued.map(ticket => <li key={ticket.id}>
+            <button onClick={() => setSelected(ticket)}><Ticket size={19}/><span><strong>{ticket.event?.title}</strong><small>{es ? 'Mostrar código QR' : 'Show ticket QR'}</small></span><ChevronRight size={18}/></button>
+        </li>)}</ul>}
+        {ticketsError && <p role="status">{es ? 'No se pudieron cargar las entradas de BIES.' : 'BIES tickets could not be loaded.'}</p>}
+        {selected && <ModerationSheet title={selected.event?.title} onClose={() => setSelected(null)}>
+            <QRCodeSVG value={selected.id} size={200} level="M" marginSize={2}/>
+            <p>{selected.checkedInAt ? (es ? 'Entrada utilizada' : 'Checked in') : (es ? 'Muestra este código en la entrada.' : 'Show this code at the door.')}</p>
+        </ModerationSheet>}
         {links.length ? <ul className="pass-list">{links.map(item => <li className="pass-row" key={item.url}>
             <button className="pass-open" onClick={() => openExternal(item.url)}>
                 <span className="pass-stub"><Ticket size={27} /></span><span><strong>{item.title}</strong><small>{es ? 'Abrir entrada' : 'Open ticket'}</small></span><ChevronRight size={18} />
             </button>
             <button className="pass-remove" aria-label={(es ? 'Quitar ' : 'Remove ') + item.title} onClick={() => save(links.filter(l => l.url !== item.url))}><Trash2 size={17}/></button>
-        </li>)}</ul> : <div className="pass-empty">
+        </li>)}</ul> : !issued.length && <div className="pass-empty">
             <span className="pass-icon"><Ticket size={30} /></span>
             <h3>{es ? 'Aún no tienes entradas guardadas' : 'No saved tickets yet'}</h3>
             <p>{es ? 'Guarda el enlace de tu confirmación de Satlantis para abrirlo en la puerta.' : 'Save the ticket link from your Satlantis confirmation to open it at the door.'}</p>
@@ -79,6 +100,6 @@ export default function AttendeeWallet() {
             <p>{bitcoin ? (es ? 'Inicia sesión para abrir tu billetera Lightning.' : 'Sign in to open your Lightning wallet.')
                 : (es ? 'Inicia sesión para guardar tus entradas de Satlantis en este dispositivo.' : 'Sign in to keep your Satlantis tickets on this device.')}</p>
             <Link className="btn btn-primary" state={{ from: { pathname: '/wallet' } }} to="/login">{es ? 'Iniciar sesión' : 'Sign in'}</Link>
-        </section> : bitcoin ? <SatlantisBitcoin /> : <SavedPasses key={user.id} id={user.id} es={es} />}
+        </section> : bitcoin ? <SatlantisBitcoin /> : <SavedPasses key={user.id} id={user.id} es={es} member={!!user.communityAccess} />}
     </main>;
 }

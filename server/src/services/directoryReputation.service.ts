@@ -14,7 +14,7 @@
 
 import prisma from '../lib/prisma';
 
-export const TRUSTED_THRESHOLD = 5;
+export const TRUSTED_THRESHOLD = 6;
 
 /** Recompute one listing's counts, score and BIES Trusted status. Missing listings are ignored. */
 export async function recomputeListingScore(listingId: string): Promise<void> {
@@ -40,7 +40,7 @@ export async function recomputeListingScore(listingId: string): Promise<void> {
     const downvoteCount = listing.endorsements.filter((e) => e.vote < 0).length;
     const score = vouchCount - downvoteCount;
 
-    const isCertified = listing.status === 'active' && score >= TRUSTED_THRESHOLD;
+    const isCertified = listing.status === 'active' && vouchCount >= TRUSTED_THRESHOLD;
     const data: {
         reputationScore: number; vouchCount: number; downvoteCount: number;
         isCertified: boolean; certifiedAt?: Date | null;

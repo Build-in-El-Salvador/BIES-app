@@ -1,3 +1,4 @@
+import { getAssetUrl } from '../utils/assets';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -33,13 +34,13 @@ import { CARD_SHADE, COVER_ASPECT, focusOf, parseFrame } from '../utils/coverFra
  * will look, and its cover can be positioned for it.
  */
 
-const KINDS = ['NETWORKING', 'MEETUP', 'WORKSHOP', 'CONFERENCE', 'HACKATHON', 'DEMO_DAY', 'HEALTH_FITNESS', 'FOOD_DRINK', 'EXCURSION', 'OTHER'];
+const KINDS = ['COWORK', 'NETWORKING', 'MEETUP', 'WORKSHOP', 'CONFERENCE', 'HACKATHON', 'DEMO_DAY', 'HEALTH_FITNESS', 'FOOD_DRINK', 'EXCURSION', 'OTHER'];
 const VISIBILITIES = ['PUBLIC', 'PRIVATE', 'DRAFT'];
 // What only the host side changes (a co-host edits the rest): the server says the same.
-const HOST_ONLY = ['ticketUrl', 'bitcoinUrl', 'priceLabel', 'hostListingId', 'partners', 'guestList', 'visibility', 'isOnline', 'onlineUrl', 'cardImage', 'cardFrame'];
+const HOST_ONLY = ['showHostedBy', 'ticketUrl', 'bitcoinUrl', 'priceLabel', 'hostListingId', 'partners', 'guestList', 'visibility', 'isOnline', 'onlineUrl', 'cardImage', 'cardFrame'];
 
 const EMPTY = {
-    hostListingId: '', thumbnail: '', coverFrame: '', shareFrame: '', cardImage: '', cardFrame: '', title: '', category: 'NETWORKING', description: '',
+    galleryPhotos: [], showHostedBy: true, hostListingId: '', thumbnail: '', coverFrame: '', shareFrame: '', cardImage: '', cardFrame: '', title: '', category: 'NETWORKING', description: '',
     startDate: '', startTime: '19:00', endDate: '', endTime: '', repeat: '', repeatUntil: '',
     online: false, locationName: '', locationAddress: '', locationMapUrl: '', onlineUrl: '',
     ticketUrl: '', bitcoinUrl: '', priceLabel: '', visibility: 'PUBLIC',
@@ -73,6 +74,18 @@ export default function EventForm() {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [uploading, setUploading] = useState(false);
+    async function addGallery(files) {
+        if (!files.length || uploading) return;
+        setUploading(true);
+        try {
+            for (const file of files.slice(0, 6 - form.galleryPhotos.length)) {
+                const {url} = await uploadApi.media(file);
+                setForm(old => ({...old, galleryPhotos: [...old.galleryPhotos, url]}));
+            }
+        } catch (err) { setError(err.message || t('opportunities.form.uploadFailed')); }
+        finally { setUploading(false); }
+    }
+
     const [importUrl, setImportUrl] = useState('');
     const [importing, setImporting] = useState(false);
     const [imported, setImported] = useState(false);
@@ -123,6 +136,7 @@ export default function EventForm() {
             const start = toFormFields(next || !('firstStartDate' in e) ? e.startDate : e.firstStartDate);
             const end = toFormFields(next || !('firstStartDate' in e) ? e.endDate : e.firstEndDate);
             const loaded = {
+                galleryPhotos: Array.isArray(e.galleryPhotos) ? e.galleryPhotos : [], showHostedBy: e.showHostedBy !== false,
                 hostListingId: e.hostListing?.id || '', thumbnail: e.thumbnail || '', coverFrame: e.coverFrame || '', shareFrame: e.shareFrame || '',
                 cardImage: e.cardImage || '', cardFrame: e.cardFrame || '', title: e.title || '',
                 category: e.category || 'NETWORKING', description: e.description || '',
@@ -259,7 +273,7 @@ export default function EventForm() {
             locationName: form.online ? '' : form.locationName.trim(),
             locationAddress: form.online ? '' : form.locationAddress.trim(),
             locationMapUrl: form.online ? '' : withHttps(form.locationMapUrl),
-            thumbnail: form.thumbnail,
+            thumbnail: form.thumbnail, galleryPhotos: form.galleryPhotos, showHostedBy: form.showHostedBy,
             coverFrame: form.thumbnail ? form.coverFrame : '',
             shareFrame: form.thumbnail ? form.shareFrame : '',
             ...(official ? { cardImage: form.cardImage, cardFrame: form.cardImage || form.thumbnail ? form.cardFrame : '' } : {}),
@@ -373,6 +387,11 @@ export default function EventForm() {
                 {cover.framer}
                 <label className="ef-label" htmlFor="ef-title">{t('events.form.title')}</label>
                 <input id="ef-title" className="ef-input" maxLength={200} placeholder={t('events.form.titlePlaceholder')} value={form.title} onChange={set('title')} />
+                <fieldset className="luma-gallery-field"><legend>{t('opportunities.photos')}</legend>
+                    <div className="luma-gallery">{form.galleryPhotos.map((url,index) => <button type="button" key={url+index} aria-label={t('common.remove') + ' ' + (index+1)} onClick={() => setForm(old => ({...old,galleryPhotos:old.galleryPhotos.filter((_,i)=>i!==index)}))}><img alt="" src={getAssetUrl(url)}/><span aria-hidden="true">×</span></button>)}</div>
+                    {form.galleryPhotos.length < 6 && <input type="file" accept="image/*" multiple disabled={uploading} onChange={e => { const files=Array.from(e.target.files); e.target.value=''; addGallery(files); }}/>}
+                </fieldset>
+                {hostSide && <label className="luma-host-switch"><input type="checkbox" checked={form.showHostedBy} onChange={e=>setForm(old=>({...old,showHostedBy:e.target.checked}))}/>{t('luma.showHost')}</label>}
                 <label className="ef-label" htmlFor="ef-kind">{t('events.form.category')}</label>
                 <select id="ef-kind" className="ef-input" value={form.category} onChange={set('category')}>
                     {KINDS.map((k) => <option key={k} value={k}>{t(`events.kinds.${k}`)}</option>)}

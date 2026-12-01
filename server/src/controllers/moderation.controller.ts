@@ -45,7 +45,7 @@ export const reportSchema = z.object({
     reason: z.enum(REPORT_REASONS),
     // Never filtered: a report may need to quote what it reports.
     details: z.string().max(4000).optional(),
-}).refine((r) => r.targetType !== 'note' || !!r.event, {
+}).refine((r) => !['note','marketplace'].includes(r.targetType) || !!r.event, {
     message: 'A reported note must come with the note itself',
     path: ['event'],
 });

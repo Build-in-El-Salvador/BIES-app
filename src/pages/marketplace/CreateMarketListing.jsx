@@ -48,6 +48,7 @@ const CreateMarketListing = ({ editMode = false }) => {
     const [amount, setAmount] = useState('');
     const [currency, setCurrency] = useState('SATS');
     const [categories, setCategories] = useState([]);
+    const [contact,setContact] = useState({});
     const [location, setLocation] = useState('');
     const [images, setImages] = useState([]);
 
@@ -78,6 +79,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                 setCurrency(String(listing.price?.currency || 'SATS').toUpperCase());
                 setCategories(Array.isArray(listing.categories) ? listing.categories : []);
                 setLocation(listing.location || '');
+                setContact(listing.contact || {});
                 setImages(Array.isArray(listing.images) ? listing.images.filter(Boolean).slice(0, MAX_IMAGES) : []);
                 setDTag(listing.dTag || '');
                 setPublishedAt(listing.publishedAt || null);
@@ -147,6 +149,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                 price: { amount: amountNum, currency },
                 images,
                 location: location.trim(),
+                contact: Object.fromEntries(Object.entries(contact).map(([k,v])=>[k,v.trim()]).filter(([,v])=>v)),
                 categories,
                 status,
                 ...(editMode && dTag ? { dTag } : {}),
@@ -305,6 +308,11 @@ const CreateMarketListing = ({ editMode = false }) => {
                             </div>
                         </div>
 
+                        <fieldset className="luma-market-fields"><legend>{t('luma.contact')}</legend>
+                            {['phone','whatsapp','email','website','social'].map(key=><label key={key}>{t('luma.'+key)}
+                                <input className="mk-input" type={key==='email'?'email':['website','social'].includes(key)?'url':'tel'} value={contact[key] || ''} maxLength={['phone','whatsapp'].includes(key)?64:key==='email'?200:500} onChange={e=>setContact({...contact,[key]:e.target.value})}/>
+                            </label>)}
+                        </fieldset>
                         <div className="mk-form-group">
                             <label className="mk-label">{t('marketplace.formCategory')}</label>
                             <div className="mk-category-select">

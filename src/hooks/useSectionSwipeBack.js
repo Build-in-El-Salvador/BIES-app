@@ -33,7 +33,7 @@ export default function useSectionSwipeBack() {
         if (!Number.isInteger(state?.idx)) return;
         const root = isSectionHome(location.pathname);
         const filtered = location.search && previous.current?.path === location.pathname;
-        const boundary = location.state?.sectionEntry || (root && !filtered);
+        const boundary = location.state?.sectionEntry || (root && !filtered && !location.state?.fromPage);
         let floor = previous.current?.floor ?? state.idx;
         if (action === 'POP') floor = state.biesSectionStart ?? state.idx;
         else if (boundary) floor = state.idx;

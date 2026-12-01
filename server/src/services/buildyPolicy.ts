@@ -31,7 +31,7 @@ export async function buildyDirectory(tx: Prisma.TransactionClient) {
         const inherited = base;
         const rules = localRules(policy.scope);
         const effective = inherit(policy, inherited,rules);
-        const destination = policy.destination ?? (cat.id === 'general' ? 'introductions' : '');
+        const destination = policy.destination ?? (cat.channels.some(channel => channel.id === 'introductions') ? 'introductions' : '');
         const rooms = cat.channels.map(channel => {
             const room = scope(roomKey(channel.id));
             const rules = localRules(room.scope,channel.staffOnly);

@@ -250,6 +250,18 @@ const CourseDetail = () => {
 
                 <div className="detail-grid">
                     <div className="main-content">
+                            <Link className="instructor-row" to={'/builder/'+course.authorId}>
+                                <div className="instructor-avatar">
+                                    {course.author?.profile?.avatar ? (
+                                        <img src={getAssetUrl(course.author.profile.avatar)} alt="" />
+                                    ) : (
+                                        <InitialAvatar name={course.author?.profile?.name} />
+                                    )}
+                                </div>
+                                <div className="instructor-name">
+                                    {course.author?.profile?.name || ''}
+                                </div>
+                            </Link>
                         <div className="title-row">
                             <h1>{course.title}</h1>
                             <span className={`price-badge ${isPaid ? 'paid' : 'free'}`}>
@@ -335,19 +347,6 @@ const CourseDetail = () => {
                     <div className="detail-sidebar">
                         {/* Instructor card */}
                         <div className="info-card">
-                            <h3>{t('courses.instructor')}</h3>
-                            <div className="instructor-row">
-                                <div className="instructor-avatar">
-                                    {course.author?.profile?.avatar ? (
-                                        <img src={getAssetUrl(course.author.profile.avatar)} alt="" />
-                                    ) : (
-                                        <InitialAvatar name={course.author?.profile?.name} />
-                                    )}
-                                </div>
-                                <div className="instructor-name">
-                                    {course.author?.profile?.name || ''}
-                                </div>
-                            </div>
                             <div className="info-row">
                                 <Users size={16} />
                                 <span>{t('courses.studentsCount', { n: course.studentCount ?? 0 })}</span>

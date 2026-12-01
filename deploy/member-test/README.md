@@ -1,6 +1,6 @@
 # Private BIES member test
 
-The private TestFlight configuration targets `https://staging.buildinelsalvador.com/member-preview/api`. The separate Compose project `bies-member-test` owns its database, server keys, sessions, uploads, relay, and relay access list. Only the API and authenticated relay are exposed on the staging hostname. Signed-in members see the copied BIES events and the Satlantis public calendar on the existing Events screen. Visitors see the Satlantis calendar. A purchase opens the selected event’s hosted checkout.
+The private TestFlight configuration targets `https://staging.buildinelsalvador.com/member-preview/api`. The separate Compose project `bies-member-test` owns its database, server keys, sessions, uploads, relay, and relay access list. Only the API and authenticated relay are exposed on the staging hostname. Members can create BIES events and meetup proposals. Events also shows the Satlantis public calendar. Visitors see the public calendar. Satlantis events open the provider’s ticket chooser. For BIES-issued Lightning tickets, members can pay from Wallet when the host’s payment provider supports settlement verification.
 
 ## Access
 

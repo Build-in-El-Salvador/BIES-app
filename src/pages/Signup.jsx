@@ -3,15 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { getPublicKey, nip19 } from 'nostr-tools';
 import { generateSeedWords, privateKeyFromSeedWords } from 'nostr-tools/nip06';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate, Link, Navigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Copy, CheckCircle, ShieldAlert, ArrowRight, AlertCircle, KeyRound, Loader2, ChevronUp, ChevronDown, AtSign, X } from 'lucide-react';
 import { COINOS_SIGNUP_WALLET } from '../config/featureFlags';
 import { walletApi, profilesApi } from '../services/api';
 import EmailSignIn from '../components/EmailSignIn';
 import { saveKey, savedKeyAvailable } from '../services/savedKey';
 import { copyText } from '../utils/clipboard';
-import { useInviteOnly } from '../hooks/useInviteOnly';
-import { inviteStorage, rememberedInvite } from '../utils/inviteCode';
 
 const Signup = () => {
     const { t } = useTranslation();
@@ -19,9 +17,6 @@ const Signup = () => {
     const navigate = useNavigate();
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    // Invite-only sign-up: the code checked on /invite, sent with sign-up (services/api.js).
-    const inviteOnly = useInviteOnly();
-    const [invite] = useState(() => rememberedInvite(inviteStorage()));
 
     // Steps: 0 = Intro, 1 = Key Gen, 2 = Backup, 3 = Profile
     const [step, setStep] = useState(0);
@@ -140,7 +135,7 @@ const Signup = () => {
                     }
                 }
 
-                navigate('/hub');
+                navigate('/directory');
             } else {
                 setError(result.error || t('signup.own.errorRegister'));
             }
@@ -152,10 +147,6 @@ const Signup = () => {
         }
     };
 
-    // While sign-up is invite-only, the invite code comes first.
-    if (step === 0 && !invite && inviteOnly !== false) {
-        return inviteOnly ? <Navigate to="/invite" replace /> : null;
-    }
 
     return (
         <div className="signup-container">
@@ -173,16 +164,9 @@ const Signup = () => {
 
                 {step === 0 && (
                     <div className="text-center w-full">
-                        {invite && (
-                            <div className="signup-invite" role="status">
-                                <CheckCircle size={16} />
-                                <span>{t('invite.added')}</span>
-                                <code>{invite.code}</code>
-                            </div>
-                        )}
                         <h2 className="text-2xl font-bold mb-2">{t('emailSignIn.joinHeading')}</h2>
                         <p className="text-gray-500 mb-6">{t('emailSignIn.joinSubtext')}</p>
-                        <EmailSignIn onSuccess={() => navigate('/hub')} />
+                        <EmailSignIn onSuccess={() => navigate('/directory')} />
                         <div className="signup-divider"><span>{t('common.or')}</span></div>
                         <button type="button" className="btn-outline w-full py-3 rounded-full mb-4" onClick={() => navigate('/login/private')}>{t('privateAccount.continue')}</button>
                         <p className="text-gray-500 text-sm mb-4">{t('emailSignIn.ownKeyIntro')}</p>

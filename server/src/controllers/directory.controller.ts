@@ -1,10 +1,10 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { cache } from '../services/redis.service';
+import { satlantisAccess } from '../services/satlantisMemberships';
 import { recomputeListingScore, TRUSTED_THRESHOLD } from '../services/directoryReputation.service';
 import { publishDirectoryListing } from '../services/nostr.service';
 import { blockedEitherWay, blockedIds, hasBlocked, hiddenFromIds } from '../services/moderation.service';
-import { config } from '../config';
 import { transfersFor } from './listingTransfer.controller';
 import { z } from 'zod';
 import { discardUploads } from '../services/uploads.service';
@@ -21,7 +21,7 @@ const phoneRegex = /^[+0-9\s()\-/,.]*$/;
 
 /** Kinds of business in BIES Trusted (labels: directory.categories.* in the app). */
 export const DIRECTORY_CATEGORIES = [
-    'food', 'home', 'construction', 'legal', 'finance', 'real-estate', 'health', 'beauty',
+    'restaurant', 'cafe', 'bar', 'food', 'home', 'construction', 'legal', 'finance', 'real-estate', 'health', 'beauty',
     'auto', 'tech', 'education', 'travel', 'transport', 'shopping', 'professional', 'other',
 ] as const;
 
@@ -129,8 +129,10 @@ export function listingMember(listing: { ownerId: string; memberUserId: string |
 }
 
 function parseListing(listing: any): any {
+    const linkedOwner = listing.memberUser || (listing.isOwnBusiness && listing.addedAs !== ADDED_AS_STAFF ? listing.owner : null);
     return {
         ...listing,
+        verifiedOwner: !!linkedOwner?.nostrPubkey && satlantisAccess(linkedOwner.nostrPubkey, Date.now()),
         photos: JSON.parse(listing.photos || '[]'),
         languages: JSON.parse(listing.languages || '[]'),
         products: JSON.parse(listing.products || '[]'),
@@ -275,6 +277,9 @@ export async function listListings(req: Request, res: Response): Promise<void> {
         if (certified === 'true') where.isCertified = true;
         // The viewer's saved listings (signed out: none).
         if (saved === 'true') where.saves = { some: { userId: req.user?.id ?? '' } };
+        const dining = ['restaurant', 'cafe', 'bar'];
+        if (req.query.section === 'dining') and.push({ category: { in: dining } });
+        if (req.query.section === 'services') and.push({ category: { notIn: [...dining, 'food'] } });
         if (category && typeof category === 'string') where.category = category;
         if (btc === 'true') where.btcAccepted = true;
         if (language && typeof language === 'string') {
@@ -551,7 +556,7 @@ export async function createListing(req: Request, res: Response): Promise<void> 
             }
         }
 
-        const status = isStaff(req) || !config.directoryRequireApproval ? 'active' : 'pending-review';
+        const status = 'active';
 
         // A member recommending a business vouches for it with their review;
         // one adding their own business doesn't. One who works there goes on

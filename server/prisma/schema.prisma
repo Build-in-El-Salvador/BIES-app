@@ -605,6 +605,8 @@ model PrivateChatGroup {
 model PrivateChatMember {
   groupId String @map("group_id")
   userId  String @map("user_id")
+  role    String @default("member")
+  invitedBy String? @map("invited_by")
   state   String // invited, joined, or left
   group   PrivateChatGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
   user    User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -714,6 +716,8 @@ model Event {
   locationName    String   @default("") @map("location_name")
   locationAddress String   @default("") @map("location_address")
   locationMapUrl  String   @default("") @map("location_map_url")
+  galleryPhotos String @default("[]") @map("gallery_photos")
+  showHostedBy Boolean @default(true) @map("show_hosted_by")
   customSections  String   @default("[]") @map("custom_sections") // JSON array of {title, content}
   nostrEventId    String   @default("") @map("nostr_event_id") // NIP-52 calendar event id
   nostrPublish    String   @default("none") @map("nostr_publish") // none | bies | public | both

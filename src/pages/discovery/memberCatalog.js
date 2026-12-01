@@ -25,8 +25,7 @@ async function pages(read, params, active) {
 }
 function listing(row, kind) {
     const category = kind === 'listing' ? (row.type === 'FARM' ? 'farm' : 'business') : kind;
-    const tags = [category];
-    if (category === 'business' && row.category === 'food') tags.push('food');
+    const tags = category === 'business' && ['restaurant','cafe','bar'].includes(row.category) ? ['food'] : category === 'business' && row.category === 'food' ? [] : [category];
     const photo =
         kind === 'listing' ? row.photo : kind === 'talent' ? coverOf(row) : row.thumbnail || row.photos?.[0];
     const title = row.name || row.title;
@@ -96,7 +95,10 @@ export async function loadCatalog({ events, past, flags, active }) {
     }
     const sources = [];
     if (flags.directories !== false)
-        sources.push(pages(directoryApi.list, {}, active).then((rows) => rows.map((r) => listing(r, 'listing'))));
+        sources.push(pages(directoryApi.list, {}, active).then((rows) => rows.map((r) => listing(r, 'listing')).filter(item => {
+            const [category] = item.tags;
+            return flags[category === 'farm' ? 'farms' : category === 'food' ? 'dining' : 'services'] !== false;
+        })));
     if (flags.talent !== false)
         sources.push(pages(talentApi.list, {}, active).then((rows) => rows.map((r) => listing(r, 'talent'))));
     if (flags.projects !== false)

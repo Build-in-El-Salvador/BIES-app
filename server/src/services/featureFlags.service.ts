@@ -24,6 +24,8 @@ import { cache, TTL, cacheKey } from './redis.service';
 // ─── Canonical slugs ─────────────────────────────────────────────────────────
 
 export const FEATURE_SLUGS = [
+    'directory', 'hub', 'community', 'feed', 'members', 'notifications', 'wallet',
+    'services', 'dining', 'farms',
     'directories', // farm + certified provider directories
     'talent',      // BIES Talents: members' skills and services, with proof of work
     'points',      // leaderboard, profile points UI, scorer, NIP-58 badges
@@ -52,7 +54,7 @@ const SLUG_SET: ReadonlySet<string> = new Set(FEATURE_SLUGS);
 /** All known slugs, every one enabled. */
 export function defaultFlags(): FeatureFlags {
     const flags = {} as FeatureFlags;
-    for (const slug of FEATURE_SLUGS) flags[slug] = true;
+    for (const slug of FEATURE_SLUGS) flags[slug] = slug !== 'hub';
     return flags;
 }
 

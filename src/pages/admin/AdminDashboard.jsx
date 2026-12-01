@@ -30,25 +30,19 @@ const AdminDashboard = () => {
     { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
     ...(MEMBER_TEST ? [{ to: '/admin/buildy', label: 'Buildy', icon: Bot }] : []),
     // Invite-only sign-up: made in the phone app only (Mike, 2026-11-03).
-    ...(isNativePlatform() ? [{ to: '/admin/invites', label: t('admin.invites.nav'), icon: UserPlus }] : []),
     { to: '/admin/reports', label: 'Reports', icon: Flag },
     // Testers' reports and members' feedback (Report / Feedback), near the
     // front so it shows without scrolling the tabs on a phone.
     { to: '/admin/feedback', label: 'Feedback', icon: MessageSquare },
     { to: '/admin/projects', label: 'Opportunities', icon: Folder },
     { to: '/admin/events', label: 'Events', icon: Calendar },
-    { to: '/admin/directory', label: 'Directory', icon: Store },
     { to: '/admin/courses', label: 'Courses', icon: GraduationCap },
-    { to: '/admin/bounties', label: 'Bounties', icon: Target },
     { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/points', label: 'Points', icon: Trophy },
     { to: '/admin/audit-log', label: 'Audit', icon: FileText },
-    { to: '/admin/news-settings', label: 'News', icon: Newspaper },
-    { to: '/admin/investor-vetting', label: 'Vetting', icon: ShieldCheck },
-    { to: '/admin/vouchers', label: t('admin.vouchers.nav'), icon: Ticket },
     { to: '/admin/features', label: t('features.tab'), icon: SlidersHorizontal },
   ];
-  const MODERATOR_TABS = ['/admin/reports', '/admin/directory'];
+  const MODERATOR_TABS = ['/admin/reports'];
   const tabs = isAdmin ? allTabs : allTabs.filter((tab) => MODERATOR_TABS.includes(tab.to));
 
   const isTabActive = (path, end) => end ? location.pathname === path : location.pathname.startsWith(path);

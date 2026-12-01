@@ -12,7 +12,7 @@
 // events; paying in sats needs `zaps`, which the app leaves out.
 import { FEATURE_SLUGS } from './featureSlugs.js';
 
-export const APP_FEATURES = ['directories', 'talent', 'projects', 'feedback', 'events'];
+export const APP_FEATURES = ['directory', 'hub', 'members', 'notifications', 'feed', 'directories', 'services', 'dining', 'farms', 'talent', 'projects', 'feedback', 'events'];
 
 // Opportunities the app leaves out (the website shows them; the app never asks
 // for them, links to one show "not found", and it can't post one). None since
@@ -36,11 +36,11 @@ export const APP_HIDDEN_OPPORTUNITY_KINDS = { investment: ['investors'] };
  * @param {Record<string, boolean>} flags - runtime flags (missing ⇒ on)
  * @param {boolean} native - running inside the iOS/Android app
  */
-export function scopeFlags(flags, native) {
+export function scopeFlags(flags, native, memberBuild = false) {
     if (!native) return flags;
     const scoped = { ...flags };
     for (const slug of FEATURE_SLUGS) {
-        if (!APP_FEATURES.includes(slug)) scoped[slug] = false;
+        if (!APP_FEATURES.includes(slug) && !(memberBuild && ['wallet','marketplace','community','messages','courses','points','dashboard'].includes(slug))) scoped[slug] = false;
     }
     return scoped;
 }

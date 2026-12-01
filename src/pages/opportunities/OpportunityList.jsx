@@ -1,3 +1,5 @@
+import ListingHeader from '../../components/ListingHeader';
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect, useRef } from 'react';
 import { cachedList, rememberList } from '../../utils/listCache';
 import { opportunitiesKey, opportunitiesRequest } from '../../utils/listRequests';
@@ -184,13 +186,10 @@ const OpportunityList = () => {
 
     return (
         <div className="opportunities-page container">
-            {/* Desktop-only header — navbar shows the title on mobile */}
-            <h1 className="page-header" style={{ textAlign: 'center', marginBottom: '0.5rem' }}>
-                {t('pageTitles.opportunities')}
-            </h1>
-            <p className="opp-intro">{t('opportunities.intro')}</p>
+
 
             <div className="opp-content">
+                <ListingHeader title={t('pageTitles.opportunities')} createPath={newLink} createLabel={t('opportunities.add')} onFilter={() => setFiltersOpen(true)} expanded={filtersOpen}/>
                 {/* Search row */}
                 <div className="opp-search-row">
                     <div className="opp-search-bar">
@@ -203,31 +202,12 @@ const OpportunityList = () => {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
-                        <button
-                            className="opp-filter-toggle"
-                            onClick={() => setFiltersOpen(!filtersOpen)}
-                            aria-label={t('common.filters')}
-                            aria-expanded={filtersOpen}
-                        >
-                            <SlidersHorizontal size={20} />
-                            {activeFilterCount > 0 && <span className="opp-filter-badge">{activeFilterCount}</span>}
-                        </button>
                     </div>
-                    <Link
-                        to={newLink}
-                        title={t('opportunities.add')}
-                        aria-label={t('opportunities.add')}
-                        style={{
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            width: 44, height: 44, minWidth: 44, borderRadius: '50%',
-                            background: 'var(--color-primary)', color: 'white', textDecoration: 'none', flexShrink: 0,
-                        }}
-                    >
-                        <Plus size={24} strokeWidth={2.5} />
-                    </Link>
+
                 </div>
 
                 {filtersOpen && (
+                    <ModerationSheet title={t('common.filters')} className="luma-top-sheet" onClose={()=>setFiltersOpen(false)}>
                     <div className="opp-filters">
                         <SortBy
                             id="opp-sort"
@@ -311,6 +291,7 @@ const OpportunityList = () => {
                             <button type="button" className="opp-clear" onClick={clearFilters}>{t('opportunities.filters.clear')}</button>
                         )}
                     </div>
+                    </ModerationSheet>
                 )}
 
                 {/* Your own, the ones you saved, then the types */}

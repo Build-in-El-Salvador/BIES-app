@@ -1,7 +1,11 @@
 {
+  "luma": {
+    "confirmingTicket": "Confirmando tu entrada…",
+    "eventType": "Tipo de evento",
+    "sharedPreview": "Vista previa compartida","signedOut":"Sesión cerrada","recommend": "Recomendar un listado", "findListing": "Buscar en BIES", "noMatches": "Sin resultados", "addAttachment": "Adjuntar", "photoVideo": "Foto o video", "gifSticker": "GIF o sticker","contact": "Contacto", "phone": "Llamar", "whatsapp": "WhatsApp", "email": "Correo", "website": "Sitio web", "social": "Redes sociales","showHost":"Mostrar anfitrión","dining": "Dónde comer", "darkMode": "Modo oscuro", "account": "Cuenta", "edit": "Editar", "shortcuts": "Accesos directos", "powered": "Con tecnología de Satlantis", "memberOwner": "Propietario miembro verificado", "save": "Guardar", "tickets": "Obtener entradas", "checkout": "Compra de entradas", "openEvent": "Abrir en Satlantis"},
   "memberDirectory": {"title": "Directorio"},
   "hub": {
-    "title": "Centro del constructor",
+    "title": "Todas las apps",
     "shortTitle": "Hub",
     "view": "Vista de apps",
     "grid": "Vista de iconos",
@@ -167,6 +171,7 @@
       "changed": "Esta dirección ya no está disponible. Elige un contacto de nuevo.",
       "remove": "Quitar"
     }
+  },
   "membershipConnect": {
     "openFromSite": "Abra esta página desde su solicitud de membresía de BIES.",
     "title": "Conecte su cuenta BIES",
@@ -275,7 +280,7 @@
   "nav": {
     "community": "Comunidad",
     "discover": "Descubrir",
-    "trusted": "Negocios",
+    "trusted": "Servicios",
     "members": "Miembros",
     "events": "Eventos",
     "media": "Medios",
@@ -303,7 +308,7 @@
     "opportunities": "Oportunidades"
   },
   "pageTitles": {
-    "biesFeed": "BIES Feed",
+    "biesFeed": "Feed",
     "discover": "Descubrir",
     "discoverProjects": "Descubrir Proyectos",
     "ecosystemEvents": "Eventos",
@@ -316,13 +321,13 @@
     "cowork": "Coworking",
     "adminPanel": "Panel de Admin",
     "leaderboard": "Clasificacion",
-    "farmDirectory": "Fincas regenerativas",
-    "certifiedDirectory": "Negocios",
+    "farmDirectory": "Fincas",
+    "certifiedDirectory": "Servicios",
     "bounties": "Tablero de recompensas",
     "wallet": "Billetera",
     "profile": "Perfil",
     "notifications": "Notificaciones",
-    "talent": "Talentos BIES",
+    "talent": "Banco de talentos",
     "opportunities": "Oportunidades",
     "feedback": "Reportar / Comentarios"
   },
@@ -1132,6 +1137,7 @@
       "startsPast": "Esa hora de inicio ya pasó. Revisa la fecha y la hora."
     },
     "kinds": {
+      "COWORK": "Cowork",
       "NETWORKING": "Networking",
       "CONFERENCE": "Conferencia",
       "WORKSHOP": "Taller",
@@ -1139,7 +1145,7 @@
       "MEETUP": "Encuentro",
       "DEMO_DAY": "Demo day",
       "HEALTH_FITNESS": "Salud y deporte",
-      "FOOD_DRINK": "Comida y bebida",
+      "FOOD_DRINK": "Restaurantes y bares",
       "EXCURSION": "Excursión",
       "OTHER": "Otro"
     },
@@ -2456,7 +2462,7 @@
   },
   "directory": {
     "farmTitle": "Directorio de Fincas",
-    "certifiedTitle": "Negocios",
+    "certifiedTitle": "Servicios",
     "searchFarms": "Buscar fincas, productos o ubicaciones",
     "searchProviders": "Busca negocios, servicios o lugares",
     "directoriesSection": "Directorios",
@@ -2542,6 +2548,9 @@
     "chooseCategory": "Elige una categoría",
     "categoryRequired": "Elige una categoría",
     "categories": {
+      "restaurant": "Restaurantes",
+      "cafe": "Cafeterías",
+      "bar": "Bares",
       "food": "Comida y restaurantes",
       "home": "Servicios para el hogar",
       "construction": "Construcción y remodelación",
@@ -2902,6 +2911,7 @@
     "allTypes": "Todas",
     "typeLabel": "Tipos de oportunidad",
     "types": {
+      "bounty": "Recompensa", "loan": "Solicitud de préstamo",
       "investment": "Proyecto",
       "business-for-sale": "Negocio en venta",
       "job": "Empleo",
@@ -2909,6 +2919,7 @@
       "program": "Fondo o programa"
     },
     "typesPlural": {
+        "bounty": "Recompensas", "loan": "Solicitudes de préstamo",
       "investment": "Proyectos",
       "business-for-sale": "Negocios en venta",
       "job": "Empleos",
@@ -2916,6 +2927,7 @@
       "program": "Fondos y programas"
     },
     "typeHints": {
+        "bounty": "Ofrece una recompensa por resolver un problema.", "loan": "Encuentra un miembro interesado en hablar de un préstamo.",
       "investment": "Comparta lo que está construyendo y a quién le gustaría conocer: inversionistas, un cofundador, un equipo.",
       "business-for-sale": "Venda un negocio, o una parte de uno.",
       "job": "Contrate a alguien: un empleo, un trabajo por contrato, una pasantía o un voluntariado.",
@@ -3112,6 +3124,7 @@
       "createTitle": "Publicar una oportunidad",
       "chooseType": "¿Qué va a publicar?",
       "createTitles": {
+        "bounty": "Publicar una recompensa", "loan": "Solicitar un préstamo",
         "investment": "Publicar un proyecto",
         "business-for-sale": "Vender un negocio",
         "job": "Publicar un empleo",
@@ -3123,6 +3136,7 @@
       "basicsHeading": "Lo que es",
       "titleLabel": "Título",
       "titlePlaceholder": {
+        "bounty": "¿Qué necesitas resolver?", "loan": "¿Para qué es el préstamo?",
         "investment": "p. ej. Energía solar para fincas en La Libertad",
         "business-for-sale": "p. ej. Hostal de surf en El Zonte",
         "job": "p. ej. Bartender bilingüe",
@@ -3143,6 +3157,7 @@
       "chooseIndustry": "Elija una industria",
       "descriptionLabel": "Descripción",
       "descriptionPlaceholder": {
+        "bounty": "Describe el problema, la recompensa y los criterios.", "loan": "Describe el importe, el propósito y las condiciones propuestas.",
         "investment": "Qué está construyendo, el equipo, cuánto ha avanzado, y a quién le gustaría conocer.",
         "business-for-sale": "Qué hace el negocio, cuánto tiempo lleva, por qué lo vende, y qué incluye: el local, el equipo, el inventario.",
         "job": "El trabajo, el horario, a quién busca, y cómo postularse.",
@@ -3180,6 +3195,7 @@
       "closesLabel": "Cierra el (opcional)",
       "closesHint": "Después de ese día deja de aparecer en Oportunidades. También puede cerrarla usted cuando se tome.",
       "remoteLabel": {
+        "bounty": "Se puede resolver a distancia",
         "job": "Se puede hacer a distancia",
         "partnership": "Se puede hacer a distancia",
         "program": "En línea, o abierto a personas de cualquier lugar"
@@ -3261,6 +3277,19 @@
     "titleRequired": "El titulo es obligatorio",
     "priceRequired": "Ingresa un precio",
     "categories": {
+      "vehicles": "Vehículos",
+      "furniture": "Muebles",
+      "real-estate": "Bienes raíces",
+      "appliances": "Electrodomésticos",
+      "auto-parts": "Repuestos y accesorios",
+      "baby-kids": "Bebés y niños",
+      "coffee": "Café",
+      "garden-outdoors": "Jardín y exterior",
+      "hobbies": "Pasatiempos y coleccionables",
+      "instruments": "Instrumentos musicales",
+      "pets": "Mascotas",
+      "sports": "Deportes",
+      "tools": "Herramientas",
       "digital": "Digital",
       "physical": "Fisico",
       "services": "Servicios",
@@ -3291,7 +3320,7 @@
     "discover": "Descubrir",
     "members": "Miembros",
     "farms": "Fincas",
-    "trusted": "Negocios",
+    "trusted": "Servicios",
     "events": "Eventos",
     "news": "Noticias",
     "dashboard": "Panel",
@@ -3508,7 +3537,7 @@
   },
   "features": {
     "tab": "Funciones",
-    "title": "Funciones de la App",
+    "title": "Controles de funciones",
     "subtitle": "Activa o desactiva funciones para todos al instante, sin redesplegar",
     "propagationNote": "Los cambios se aplican de inmediato para ti. Los demas usuarios los reciben en unos 5 minutos (cache del servidor) o al volver a la app. Las funciones desactivadas desaparecen de la navegacion, sus paginas muestran No Encontrado y sus APIs quedan bloqueadas.",
     "appNote": "Las apps de iOS y Android muestran solo Negocios, Fincas, Talentos BIES y Oportunidades de esta lista (además del Feed, Miembros, Perfil y Configuración, que no tienen interruptor). Las demás funciones llegan a las apps con una actualización; activarlas aquí solo cambia el sitio web.",
@@ -3517,6 +3546,16 @@
     "disabled": "Desactivada",
     "saveError": "No se pudo actualizar {{name}} - cambio revertido.",
     "slugs": {
+      "services": {"name": "Servicios", "description": "Mostrar esta categoría en el directorio y la navegación."},
+      "dining": {"name": "Restaurantes y bares", "description": "Mostrar esta categoría en el directorio y la navegación."},
+      "farms": {"name": "Fincas", "description": "Mostrar esta categoría en el directorio y la navegación."},
+      "hub": {"name": "Hub", "description": "Mostrar Hub en la app."},
+      "directory": {"name": "Inicio del directorio", "description": "Mostrar Inicio del directorio en la app."},
+      "community": {"name": "Comunidad", "description": "Mostrar Comunidad en la app."},
+      "members": {"name": "Miembros", "description": "Mostrar Miembros en la app."},
+      "notifications": {"name": "Notificaciones", "description": "Mostrar Notificaciones en la app."},
+      "wallet": {"name": "Billetera", "description": "Mostrar Billetera en la app."},
+      "feed": {"name": "Feed", "description": "Mostrar Feed en la app."},
       "directories": {
         "name": "Directorios",
         "description": "Negocios y Fincas: los lugares que recomiendan los miembros"
@@ -3739,6 +3778,8 @@
     },
     "report": {
       "title": {
+        "marketplace": "Denunciar anuncio",
+        "group": "Reportar grupo",
         "user": "Reportar este perfil",
         "listing": "Reportar este listado",
         "endorsement": "Reportar esta recomendación",

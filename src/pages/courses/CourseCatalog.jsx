@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -63,10 +64,10 @@ const CourseCatalog = () => {
 
     return (
         <div className="courses-catalog container">
-            <div className="catalog-header">
+            <header className="luma-page-head">
                 <h1>{t('courses.catalogTitle')}</h1>
-                <p>{t('courses.catalogSubtitle')}</p>
-            </div>
+                <Link className="luma-add-link" to="/dashboard/builder/new-course" aria-label={t('dashboard.createCourse')}><Plus size={24}/></Link>
+            </header>
 
             {/* Search */}
             <div className="catalog-search-bar">

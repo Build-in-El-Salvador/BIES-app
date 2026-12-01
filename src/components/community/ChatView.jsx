@@ -82,46 +82,70 @@ function ChannelList({active,onChoose,communityRooms,ownName,ownAvatar,categorie
     </aside>;
 }
 
-function Timeline({ label, messages, onThread, replies, direct, status, empty, ownPubkey, ownName, ownAvatar, onModerate, people, onMessageMenu, onMarkUnread, group }) {
+function ReplyText({content}) {
+    const match = /^> ([^\n]+)\n\n([\s\S]+)$/.exec(content || '');
+    return match ? <><blockquote>{match[1]}</blockquote><span>{match[2]}</span></> : content;
+}
+function MessagePost({open, children, id}) {
+    const hold = useLongPressMenu(open);
+    return <article id={'post-'+id} className="pilot-post" {...hold} tabIndex={0} aria-haspopup={open ? 'dialog' : undefined}>{children}</article>;
+}
+function Timeline({ label, messages, onThread, replies, direct, status, empty, ownPubkey, ownName, ownAvatar, onModerate, people, onMessageMenu, onMarkUnread, onReply, group }) {
     const ref = useRef(null);
     useEffect(() => {
         const element = ref.current;
         if (element) element.scrollTop = element.scrollHeight;
     }, [label, messages.length]);
-    return <div className={`pilot-timeline${direct ? ' pilot-timeline-dm' : ''}`} ref={ref} role="log" aria-label={label}>
-        {messages.map((message) => {
+    const gesture = useRef(null);
+    function startReply(e) {
+        if (!onReply || e.touches.length !== 1) return;
+        const id = e.target.closest('[data-message]')?.dataset.message;
+        gesture.current = id ? {id,x:e.touches[0].clientX,y:e.touches[0].clientY} : null;
+    }
+    function finishReply(e) {
+        const start = gesture.current; gesture.current = null;
+        if (start && e.changedTouches[0].clientX - start.x >= 60 && Math.abs(e.changedTouches[0].clientY - start.y) < 30) {
+            const message = messages.find(m=>m.id===start.id);
+            if (message) onReply(message);
+        }
+    }
+    return <div onTouchStart={startReply} onTouchEnd={finishReply} onTouchCancel={()=>{gesture.current=null;}} className={`pilot-timeline${direct ? ' pilot-timeline-dm' : ''}`} ref={ref} role="log" aria-label={label}>
+        {messages.map((message,index) => {
+            const date = new Date(message.time);
+            const day = !index || date.toDateString() !== new Date(messages[index-1].time).toDateString()
+                ? <div className="luma-chat-day"><time dateTime={date.toISOString()}>{date.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</time></div> : null;
+            const wrap = element => <React.Fragment key={message.id}>{day}{element}</React.Fragment>;
             const own = message.author === ownPubkey;
             const sender = people?.find(person => person.id === message.author);
             const name = (own && ownName) || sender?.name || message.name;
             const avatar = (own && ownAvatar) || sender?.avatar;
             const photo = message.attachment && previewImage(message.attachment.type);
-            const time = <time>{timeOf(message.time)}</time>;
+            const time = <time dateTime={date.toISOString()}>{timeOf(message.time)}</time>;
             const media = message.attachment && <div className={`pilot-bubble dm-media-bubble${photo ? ' dm-photo-bubble' : ''}`}>
-                {direct && group && !own && !photo && <span className="dm-sender">{name}</span>}
+
                 <AttachmentMessage owner={ownPubkey} key={ownPubkey+message.attachment.id} message={message} name={name} avatar={avatar}
                     button={ChannelButton} onMarkUnread={onMarkUnread}/>
                 {photo ? <div className="dm-photo-footer">
-                    {group && !own && <span className="dm-sender">{name}</span>}{time}
+                    {time}
                 </div> : direct && time}
             </div>;
-            if (direct && media) return <div className={'pilot-dm-row'+(own?' pilot-dm-own':'')} key={message.id}>{media}</div>;
-            if (direct) return <div className={`pilot-dm-row${own ? ' pilot-dm-own' : ''}`} key={message.id}>
-                <ChannelButton className="pilot-bubble" aria-haspopup="dialog" onSettings={()=>onMessageMenu(message)} onClick={e=>{if(e.detail===0)onMessageMenu(message);}}>
-                    <span className={group && !own ? 'dm-sender' : 'sr-only'}>{message.name}: </span><span className="dm-text">{message.content}</span>{time}
-                </ChannelButton>
-            </div>;
+            if (direct) return wrap(<div data-message={message.id} className={'pilot-dm-row dm-swipe'+(own?' pilot-dm-own':'')}>
+                {group && !own && <Avatar name={name} src={avatar}/>}
+                {media || <ChannelButton className="pilot-bubble" aria-haspopup="dialog" onSettings={()=>onMessageMenu(message)} onClick={e=>{if(e.detail===0)onMessageMenu(message);}}>
+                    <span className="sr-only">{name}: </span><span className="dm-text"><ReplyText content={message.content}/></span>{time}
+                </ChannelButton>}
+            </div>);
             const count = replies?.get(message.id) ?? 0;
-            return <article className="pilot-post" key={message.id}>
+            return wrap(<MessagePost id={message.id} open={onMessageMenu ? ()=>onMessageMenu(message) : undefined}>
                 <Avatar name={name} src={avatar} />
                 <div className="pilot-post-text">
-                    <div className="pilot-post-meta"><strong>{name}{sender?.bot ? ' · Bot' : ''}</strong>{!photo && time}
+                    <div className="pilot-post-meta"><strong>{name}{sender?.bot ? ' · Bot' : ''}</strong>{time}
                         {message.pinned && <Pin size={13} aria-label="Pinned"/>}
-                        {onModerate && <button type="button" className="chat-post-actions" aria-label="Message actions" onClick={()=>onModerate(message.id)}><MoreHorizontal size={18}/></button>}
                     </div>
                     {media || <p className="pilot-bubble">{message.content}</p>}
                     {onThread && <button type="button" className="pilot-thread-link" onClick={() => onThread(message)}><MessageCircle size={15} />{count ? `${count} ${count === 1 ? 'reply' : 'replies'}` : 'Reply'}</button>}
                 </div>
-            </article>;
+            </MessagePost>);
         })}
         {status === 'ready' && messages.length === 0 && empty && <p className="pilot-empty">{empty}</p>}
         {status === 'connecting' && messages.length === 0 && <p className="pilot-empty" role="status">Connecting to chat…</p>}
@@ -153,6 +177,9 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
     const creationMenu=permissions.manage && menu?.kind==='create';
     const menuKey=selectedRoom ? roomKey(selectedRoom.id) : selectedCategory && categoryKey(selectedCategory.id);
     const [pins, setPins] = useState(null);
+    const [channelActions,setChannelActions] = useState(null);
+    const [privateInfo,setPrivateInfo] = useState(null);
+    const [replyTo,setReplyTo] = useState(null);
     const [actionId, setActionId] = useState(null);
     const [contactId, setContact] = useState(null);
     const contact = privateRooms.find(person => person.id === contactId);
@@ -273,7 +300,13 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         setSending(true);
         setErrors((prior) => ({ ...prior, [key]: '' }));
         try {
-            if (direct) await transport.current.sendPrivate(room, content);
+            if (direct) {
+                const quote = replyTo?.room === room.id ? replyTo.text : '';
+                const body = quote ? '> ' + quote + '\n\n' + content : content;
+                if (body.length > 2500) throw new Error('Message too long');
+                await transport.current.sendPrivate(room, body);
+                setReplyTo(null);
+            }
             else await transport.current.sendCommunity(room, content, parent);
             setDrafts((prior) => prior[key] === original ? { ...prior, [key]: '' } : prior);
         } catch (error) {
@@ -297,6 +330,11 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
             onReconnect={() => { setStatus('connecting'); setAttempt((value) => value + 1); }} />;
     }
 
+    function replyToMessage(message) {
+        setReplyTo({room:contact.id,text:((message.name || contact.name)+': '+(message.content || 'Attachment')).replace(/\s+/g,' ').slice(0,170)});
+        setBubble(null);
+        requestAnimationFrame(()=>document.querySelector('.pilot-dm-room .pilot-composer input[type=text]')?.focus());
+    }
     function markConversationUnread() {
         patchInbox(contact.id,{unread:true});
         setBubble(null);
@@ -313,23 +351,29 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                     return true;
                 } catch { return false; }
             }} privateRooms={privateRooms} ownPubkey={ownPubkey} active={contact} messages={sorted} onChoose={setContact} onFollow={onFollow} />
-            {(groupSheet==='new' || sheetGroup) && <PrivateGroupSheet group={sheetGroup} people={privateRooms} ownPubkey={ownPubkey}
-                onClose={()=>setGroupSheet(null)} onCreate={async body=>setContact(await onCreateGroup(body))}
-                onMembership={async (g,action)=>{await onMembership(g,action);if(action==='leave')setContact(null);}}/>}
+            {(groupSheet==='new' || sheetGroup) && <PrivateGroupSheet messageButton={ChannelButton} group={sheetGroup} people={privateRooms} ownPubkey={ownPubkey}
+                messages={sheetGroup ? sorted.filter(m=>m.room===sheetGroup.id && m.attachment) : []} onClose={()=>setGroupSheet(null)} onCreate={async body=>setContact(await onCreateGroup(body))}
+                onMembership={async (g,action,data)=>{await onMembership(g,action,data);if(action==='leave')setContact(null);}}/>}
             {contact ? <section className="pilot-room pilot-dm-room" aria-label={`Conversation with ${contact.name}`}>
                 <header className="pilot-room-header">
                     <button type="button" className="pilot-icon-button" data-swipe-back="" aria-label="Back to conversations" onClick={() => setContact(null)}><ArrowLeft size={22} /></button>
-                    {contact.group ? <Users size={20}/> : <Avatar name={contact.name} src={contact.avatar} />}<h2>{contact.name}</h2>
+                    <button className="luma-room-name" onClick={()=>contact.group ? setGroupSheet(contact.id) : setPrivateInfo(contact.id)}>{contact.group ? <Users size={20}/> : <Avatar name={contact.name} src={contact.avatar} />}<h2>{contact.name}</h2></button>
                     {onCreateGroup && !contact.group && contact.id!==ownPubkey && canMessage(contact,ownPubkey,true) &&
                         <button type="button" className="pilot-icon-button dm-call-trigger" aria-label={'Audio call with '+contact.name}
                             onClick={()=>window.dispatchEvent(new CustomEvent('bies:start-audio-call',{detail:{peer:contact.id,name:contact.name,avatar:contact.avatar}}))}><Phone size={19}/></button>}
-                    {contact.group && <button className="pilot-icon-button dm-group-info" type="button" aria-label="Group members" onClick={()=>setGroupSheet(contact.id)}><Users size={19}/></button>}
+                    <button className="pilot-icon-button" aria-label="Conversation settings" onClick={()=>contact.group ? setGroupSheet(contact.id) : setPrivateInfo(contact.id)}><MoreHorizontal size={20}/></button>
                 </header>
-                <Timeline group={contact.group} onMessageMenu={m=>{setCopyFailed(false); setBubble(m.id);}}
+                <Timeline onReply={replyToMessage} group={contact.group} onMessageMenu={m=>{setCopyFailed(false); setBubble(m.id);}}
                     onMarkUnread={markConversationUnread} people={privateRooms} {...{ownPubkey,ownName,ownAvatar}}
                     label={`Messages with ${contact.name}`} direct messages={conversation} status={status} empty={canMessage(contact, ownPubkey, Boolean(onFollow)) ? `Say hello to ${contact.name}.` : ''} />
-                {bubble && conversation.some(m => m.id===bubble) && <ModerationSheet title="Message actions" className="community-context-sheet" onClose={()=>setBubble(null)}>
+                {replyTo?.room===contact.id && <div className="luma-chat-quote"><span>{replyTo.text}</span><button type="button" aria-label="Cancel reply" onClick={()=>setReplyTo(null)}><X size={15}/></button></div>}
+                {privateInfo===contact.id && <ModerationSheet className="luma-top-sheet" title={contact.name} onClose={()=>setPrivateInfo(null)}>
+                    {contact.userId && <button className="community-menu-item" onClick={()=>navigate('/builder/'+contact.userId)}>View profile</button>}
+                    <h3>Shared media and files</h3>{conversation.some(m=>m.attachment) ? conversation.filter(m=>m.attachment).map(m=><AttachmentMessage key={m.id} owner={ownPubkey} message={m} name={m.name} button={ChannelButton} onMarkUnread={markConversationUnread}/>) : <p>No shared files yet.</p>}
+                </ModerationSheet>}
+                {bubble && conversation.some(m => m.id===bubble) && <ModerationSheet title="Message actions" className="luma-message-sheet" onClose={()=>setBubble(null)}>
                     <div className="community-menu-group">
+                        <button className="community-menu-item" onClick={()=>replyToMessage(conversation.find(m=>m.id===bubble))}><MessageCircle size={18}/>Reply</button>
                         {!conversation.find(m=>m.id===bubble)?.attachment && <button className="community-menu-item" onClick={async()=>{
                             if (await copyText(conversation.find(m=>m.id===bubble).content)) setBubble(null);
                             else setCopyFailed(true);
@@ -368,8 +412,8 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                         : channel.name}</h2>
                     {categories && <div className="chat-room-tools"><button className="pilot-icon-button" aria-label="Pinned messages" onClick={()=>setPins(channel.id)}><Pin size={18}/></button></div>}
                 </header>
-                {channel.topic && <p className="chat-channel-topic">{channel.topic}</p>}
-                <Timeline people={privateRooms} onModerate={permissions.moderate ? setActionId : undefined} {...{ownPubkey,ownName,ownAvatar}} label={`#${channel.name}`} messages={roots} status={status} empty={`Start the conversation in #${channel.name}.`} onThread={setThread} replies={replies} />
+                {roots.some(m=>m.pinned) && <button className="luma-pin-preview" onClick={()=>document.getElementById('post-'+roots.find(m=>m.pinned).id)?.scrollIntoView({block:'center'})}><Pin size={15}/><span>{roots.find(m=>m.pinned).content}</span></button>}
+                <Timeline onMessageMenu={setChannelActions} people={privateRooms} onModerate={permissions.moderate ? setActionId : undefined} {...{ownPubkey,ownName,ownAvatar}} label={`#${channel.name}`} messages={roots} status={status} empty={`Start the conversation in #${channel.name}.`} onThread={setThread} replies={replies} />
                 {composer(`Message #${channel.name}`)}
             </section>
             {thread && <section className="pilot-room pilot-thread" aria-label={`Thread in #${channel.name}`}>
@@ -378,13 +422,18 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                     <MessageCircle size={19} /><h2>Thread <span>#{channel.name}</span></h2>
                     <button type="button" className="pilot-icon-button pilot-close-thread" data-swipe-back="" aria-label="Close thread" onClick={() => setThread(null)}><X size={21} /></button>
                 </header>
-                <Timeline people={privateRooms} onModerate={permissions.moderate ? setActionId : undefined} {...{ownPubkey,ownName,ownAvatar}} label="Thread replies" messages={[thread, ...conversation.filter((message) => message.parent === thread.id)]} status={status} />
+                <Timeline onMessageMenu={setChannelActions} people={privateRooms} onModerate={permissions.moderate ? setActionId : undefined} {...{ownPubkey,ownName,ownAvatar}} label="Thread replies" messages={[thread, ...conversation.filter((message) => message.parent === thread.id)]} status={status} />
                 {composer('Reply in thread', thread)}
             </section>}
             <aside className="pilot-members" aria-label="Community members">
                 <h2>Members</h2>
                 {(channel.staffOnly || channel.id === 'staff' ? privateRooms.filter(p => p.staff) : privateRooms).map(p => <div key={p.id}><Avatar name={p.name} src={p.avatar} />{p.name}</div>)}
             </aside>
+            {channelActions && <ModerationSheet title="Message actions" className="luma-message-sheet" onClose={()=>setChannelActions(null)}>
+                <button className="community-menu-item" onClick={()=>{setThread(roots.find(m=>m.id===channelActions.parent) || channelActions); setChannelActions(null);}}>Reply in thread</button>
+                <button className="community-menu-item" onClick={()=>{copyText(channelActions.content);setChannelActions(null);}}>Copy text</button>
+                {permissions.moderate && <button className="community-menu-item" onClick={()=>{setActionId(channelActions.id);setChannelActions(null);}}>Moderate message</button>}
+            </ModerationSheet>}
             {pins===channel.id && <PinnedMessages room={channel} onClose={()=>setPins(null)} />}
             {permissions.moderate && actionMessage && <ModerateMessage key={actionMessage.id} room={channel} message={actionMessage} onSaved={()=>transport.current.refresh()} onClose={()=>setActionId(null)}/>}
             </> : <p className="pilot-empty">No channels are available yet.</p>}

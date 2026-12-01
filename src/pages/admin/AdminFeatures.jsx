@@ -91,7 +91,7 @@ const AdminFeatures = () => {
             )}
 
             <div className="settings-card">
-                {FEATURE_SLUGS.map((slug) => {
+                {FEATURE_SLUGS.filter(slug => !['cowork', 'media', 'news', 'investors', 'bounties'].includes(slug)).map((slug) => {
                     const enabled = flags[slug] !== false;
                     return (
                         <div key={slug} className="feature-row" data-testid={`feature-row-${slug}`}>

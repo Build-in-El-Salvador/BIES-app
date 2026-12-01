@@ -13,10 +13,11 @@ import { DEFAULT_FLAGS } from '../../src/config/featureSlugs.js';
 
 const app = scopeFlags({ ...DEFAULT_FLAGS }, true);
 const web = { ...DEFAULT_FLAGS };
+const member = scopeFlags({...DEFAULT_FLAGS}, true, true);
 
 test('in the store app, its own pages open', () => {
     for (const path of ['/feed?post=abc', '/builder/123', '/farms/x', '/trusted/y', '/talents/z', '/opportunities/p',
-        '/events/e', '/events', '/notifications', '/settings/notifications', '/admin/reports', '/albums/a', '/home', '/hub']) {
+        '/events/e', '/events', '/notifications', '/settings/notifications', '/admin/reports', '/albums/a', '/home', '/directory']) {
         assert.equal(pathAvailable(path, app), true, path);
         assert.equal(pathOrNotifications(path, app), path);
     }
@@ -55,14 +56,14 @@ test('only in-app paths', () => {
 });
 
 test('a private member build opens the conversation named in a message alert', () => {
-    assert.equal(pathAvailable('/messages?contact=friend', app, true), true);
+    assert.equal(pathAvailable('/messages?contact=friend', member, true), true);
     assert.equal(pathAvailable('/dashboard/messages', app, true), false);
 });
 
-test('sign-in returns to a local shared page or the Hub', () => {
-    assert.equal(afterSignInPath(), '/hub');
-    assert.equal(afterSignInPath({pathname:'/home'}), '/hub');
-    assert.equal(afterSignInPath({pathname:'/login/nostr'}), '/hub');
-    assert.equal(afterSignInPath({pathname:'//example.com'}), '/hub');
+test('sign-in returns to a local shared page or Directory', () => {
+    assert.equal(afterSignInPath(), '/directory');
+    assert.equal(afterSignInPath({pathname:'/home'}), '/directory');
+    assert.equal(afterSignInPath({pathname:'/login/nostr'}), '/directory');
+    assert.equal(afterSignInPath({pathname:'//example.com'}), '/directory');
     assert.equal(afterSignInPath({pathname:'/events/e', search:'?register=1', hash:'#tickets'}), '/events/e?register=1#tickets');
 });

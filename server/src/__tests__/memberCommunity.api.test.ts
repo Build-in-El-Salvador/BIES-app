@@ -29,6 +29,7 @@ vi.mock('../services/apns.service', () => ({isApnsEnabled: () => true, sendApnsT
 import prisma from '../lib/prisma';
 import { followUser } from '../controllers/follow.controller';
 import { listNotifications } from '../controllers/notification.controller';
+import eventRoutes from '../routes/events.routes';
 import { memberTestGate } from '../middleware/memberTest';
 import { membershipRoutes } from '../routes/membership.routes';
 import satlantisWallet from '../routes/satlantisWallet.routes';
@@ -74,6 +75,7 @@ beforeAll(async () => {
     app.use('/satlantis-wallet', satlantisWallet);
     app.use('/membership', membershipRoutes);
     app.use(memberTestGate);
+    app.use('/events',eventRoutes);
     app.post('/profiles/:id/follow', followUser);
     app.get('/notifications', listNotifications);
     app.use('/community/discovery', discovery);
@@ -135,7 +137,7 @@ describe('isolated community', () => {
         grant(alice,bob,carol);
         const posts=new Set<string>();
         const send=async(body:object)=>{
-            const result=await call('/community/rooms/events/send',alice,body);
+            const result=await call('/community/rooms/general-chat/send',alice,body);
             if(result.data.id)posts.add(result.data.id);
             return result;
         };
@@ -146,21 +148,21 @@ describe('isolated community', () => {
         expect((await send(body)).status).toBe(200);
         expect(await count()).toBe(before+1);
         const alert=await prisma.notification.findFirstOrThrow({where:{type:'COMMUNITY_MESSAGE',userId:bob.id}});
-        expect(alert.data).toContain('/community?channel=events');
+        expect(alert.data).toContain('/community?channel=general-chat');
         expect(alert.body).not.toContain(bob.name);
-        expect(push.mock.calls.some(([id,payload])=>id===bob.id && 'url' in payload && payload.url==='/community?channel=events')).toBe(true);
+        expect(push.mock.calls.some(([id,payload])=>id===bob.id && 'url' in payload && payload.url==='/community?channel=general-chat')).toBe(true);
         await send(message('Hello @'+bob.name+'son'));expect(await count()).toBe(before+1);
         expect((await call('/community/alerts',bob,{scope:'room:staff',alerts:'all'})).status).toBe(404);
         await call('/community/alerts',bob,{scope:'default',alerts:'all'});
         await send(message('New discussion'));expect(await count()).toBe(before+2);
-        await call('/community/alerts',bob,{scope:'category:general',muted:true});
+        await call('/community/alerts',bob,{scope:'category:community-chats',muted:true});
         await send(message('Hello @'+bob.name));expect(await count()).toBe(before+2);
-        await call('/community/alerts',bob,{scope:'category:general',muted:false});
-        await call('/community/alerts',bob,{scope:'room:events',alerts:'none'});
-        await call('/community/alerts/import',bob,{entries:[{scope:'room:events',alerts:'all'}]});
+        await call('/community/alerts',bob,{scope:'category:community-chats',muted:false});
+        await call('/community/alerts',bob,{scope:'room:general-chat',alerts:'none'});
+        await call('/community/alerts/import',bob,{entries:[{scope:'room:general-chat',alerts:'all'}]});
         await send(message('Hello @'+bob.name));expect(await count()).toBe(before+2);
         const stored=await call('/community/alerts',bob);
-        expect(stored.data.prefs['room:events'].alerts).toBe('none');
+        expect(stored.data.prefs['room:general-chat'].alerts).toBe('none');
         expect((await call('/community/alerts',guest)).status).toBe(403);
         await prisma.communityAlertPreference.deleteMany({where:{userId:bob.id}});
         await prisma.notification.deleteMany({where:{userId:bob.id,type:'COMMUNITY_MESSAGE'}});
@@ -221,14 +223,14 @@ describe('isolated community', () => {
             expect((await call(configPath)).status).toBe(401);
             expect((await save('default',{instructions:'Flag spam.'})).status).toBe(200);
             expect((await save('default',{instructions:'Stale edit.'})).status).toBe(409);
-            expect((await save('category:general',{destination:'business'})).status).toBe(400);
+            expect((await save('category:start',{destination:'business'})).status).toBe(400);
             expect((await save('category:team',{destination:'staff'})).status).toBe(400);
-            expect((await save('room:events',{destination:'events'})).status).toBe(400);
+            expect((await save('room:introductions',{destination:'introductions'})).status).toBe(400);
             expect((await save('room:missing',{})).status).toBe(404);
-            expect((await save('category:general',{destination:'events',welcomeEs:'Hola {member}',instructions:'Flag sales.'})).status).toBe(200);
+            expect((await save('category:start',{destination:'introductions',welcomeEs:'Hola {member}',instructions:'Flag sales.'})).status).toBe(200);
             expect((await save('category:topics',{destination:'business',welcomeEs:'¿Qué estás construyendo?'})).status).toBe(200);
-            const saved = await save('room:events',{welcomeEs:'¡Bienvenida, {member}!',instructions:'Review event pitches.'});
-            const events = saved.data.categories.find((g:any)=>g.id==='general').rooms.find((r:any)=>r.id==='events');
+            const saved = await save('room:introductions',{welcomeEs:'¡Bienvenida, {member}!',instructions:'Review event pitches.'});
+            const events = saved.data.categories.find((g:any)=>g.id==='start').rooms.find((r:any)=>r.id==='introductions');
             expect(events.effective.instructions).toBe('Flag spam.\n\nFlag sales.\n\nReview event pitches.');
             expect(events.inherited.welcomeEs).toBe('Hola {member}');
             expect(await prisma.auditLog.count({where:{userId:owner.id,action:'BUILDY_POLICY_UPDATE'}})).toBe(4);
@@ -237,9 +239,9 @@ describe('isolated community', () => {
             await Promise.all([welcomeMember(join),welcomeMember(join)]);
             const posts = () => prisma.communityMessage.findMany({where:{author:communityBot()!.id},orderBy:{channel:'asc'}});
             expect((await posts()).map(p=>[p.channel,readRoom(p.channel,p.envelope)?.content])).toEqual([
-                ['business','@Rosa ¿Qué estás construyendo?'],['events','¡Bienvenida, @Rosa!'],
+                ['business','@Rosa ¿Qué estás construyendo?'],['introductions','¡Bienvenida, @Rosa!'],
             ]);
-            await save('category:general',{revision:1,destination:''});
+            await save('category:start',{revision:1,destination:''});
             await prisma.communityChannel.update({where:{id:'business'},data:{readOnly:true}});
             await welcomeMember(await member(quiet.id));
             expect((await prisma.buildyWelcome.findUniqueOrThrow({where:{userId:quiet.id}})).messageId).toBeNull();
@@ -259,7 +261,7 @@ describe('isolated community', () => {
         await prisma.user.update({where:{id:owner.id},data:{isAdmin:true}});
         await prisma.user.update({where:{id:mod.id},data:{role:'MOD'}});
         const path='/admin/buildy/jobs';
-        const scheduled={kind:'scheduled',name:'Friday update',scope:'room:events',cron:'0 9 * * 5',body:'Share a project update.',enabled:true};
+        const scheduled={kind:'scheduled',name:'Friday update',scope:'room:general-chat',cron:'0 9 * * 5',body:'Share a project update.',enabled:true};
         const id=randomUUID(), replyId=randomUUID(), ruleId=randomUUID();
         const key=env.dir+'/buildy-jobs.key';fs.writeFileSync(key,generateSecretKey(),{mode:0o600});vi.stubEnv('BUILDY_SIGNING_KEY_FILE',key);
         const save=(id:string, revision:number, job:object)=>call(path+'/save',owner,{id,revision,job});
@@ -272,7 +274,7 @@ describe('isolated community', () => {
                 expect((await call(path+'/'+id+'/delete',who,{revision:1})).status).toBe(403);
             }
             expect((await save(id,0,{...scheduled,cron:'broken'})).status).toBe(400);
-            expect((await save(id,0,{...scheduled,scope:'category:general'})).status).toBe(422);
+            expect((await save(id,0,{...scheduled,scope:'category:community-chats'})).status).toBe(422);
             expect((await save(id,0,scheduled)).status).toBe(200);
             expect((await save(id,0,scheduled)).status).toBe(200);
             expect((await call(path,owner)).data.jobs).toHaveLength(1);
@@ -283,35 +285,35 @@ describe('isolated community', () => {
             const late=new Date(due.getTime()+14*86400000);
             await Promise.all([runBuildyJobs(late),runBuildyJobs(late)]);
             const posts=await botMessages();expect(posts).toHaveLength(1);
-            expect(readRoom('events',posts[0].envelope).content).toBe(scheduled.body);
+            expect(readRoom('general-chat',posts[0].envelope).content).toBe(scheduled.body);
             expect((await loadJob()).nextRunAt!.getTime()).toBeGreaterThan(late.getTime());
             expect((await save(id,1,{...scheduled,enabled:false})).status).toBe(200);
             expect((await loadJob()).nextRunAt).toBeNull();
             expect((await save(id,1,scheduled)).status).toBe(409);
             expect((await save(id,2,{...scheduled,name:'New name'})).status).toBe(200);
-            await prisma.communityChannel.update({where:{id:'events'},data:{staffOnly:true}});
+            await prisma.communityChannel.update({where:{id:'general-chat'},data:{staffOnly:true}});
             await runBuildyJobs((await loadJob()).nextRunAt!);
             expect(await loadJob()).toMatchObject({enabled:false,pausedReason:'destination'});
             expect(await botMessages()).toHaveLength(1);
-            await prisma.communityChannel.update({where:{id:'events'},data:{staffOnly:false}});
-            const rule={kind:'moderation',name:'Job pitches',scope:'category:general',body:'Flag repeated job pitches.',enabled:true};
+            await prisma.communityChannel.update({where:{id:'general-chat'},data:{staffOnly:false}});
+            const rule={kind:'moderation',name:'Job pitches',scope:'category:community-chats',body:'Flag repeated job pitches.',enabled:true};
             expect((await save(ruleId,0,rule)).status).toBe(200);
-            const inherited=async()=>(await call('/admin/buildy',owner)).data.categories.find((c:any)=>c.id==='general').rooms[0].effective.instructions;
+            const inherited=async()=>(await call('/admin/buildy',owner)).data.categories.find((c:any)=>c.id==='community-chats').rooms[0].effective.instructions;
             expect(await inherited()).toContain(rule.body);
             await save(ruleId,1,{...rule,enabled:false});expect(await inherited()).not.toContain(rule.body);
-            const reply={kind:'reply',name:'Help desk',scope:'room:events',phrase:'office hours',body:'Office hours are on Friday.',enabled:true};
+            const reply={kind:'reply',name:'Help desk',scope:'room:general-chat',phrase:'office hours',body:'Office hours are on Friday.',enabled:true};
             expect((await save(replyId,0,reply)).status).toBe(200);
-            const send=(text:string,room='events')=>call('/community/rooms/'+room+'/send',owner,message(text));
+            const send=(text:string,room='general-chat')=>call('/community/rooms/'+room+'/send',owner,message(text));
             await send('OFFICE HOURS','introductions');await send('Office hourslong');
             expect(await prisma.buildyReply.count()).toBe(0);
             const body=message('When are OFFICE hours?');
-            const source=await call('/community/rooms/events/send',owner,body);
-            await call('/community/rooms/events/send',owner,body);
+            const source=await call('/community/rooms/general-chat/send',owner,body);
+            await call('/community/rooms/general-chat/send',owner,body);
             expect(await prisma.buildyReply.count()).toBe(1);
             await Promise.all([runBuildyJobs(),runBuildyJobs()]);
             const response=await prisma.communityMessage.findMany({where:{parent:source.data.id}});
             expect(response).toHaveLength(1);
-            expect(readRoom('events',response[0].envelope)).toMatchObject({pubkey:communityBot()!.id,content:reply.body});
+            expect(readRoom('general-chat',response[0].envelope)).toMatchObject({pubkey:communityBot()!.id,content:reply.body});
             const removed=await send('office hours');await prisma.communityMessage.update({where:{id:removed.data.id},data:{removedAt:new Date()}});
             await runBuildyJobs();expect(await botMessages()).toHaveLength(2);
             await send('office hours');expect(await prisma.buildyReply.count()).toBe(1);
@@ -321,7 +323,7 @@ describe('isolated community', () => {
             expect((await call(path+'/'+id+'/delete',owner,{revision:(await loadJob()).revision})).status).toBe(200);
             expect(await botMessages()).toHaveLength(2);
         } finally {
-            await prisma.communityChannel.update({where:{id:'events'},data:{staffOnly:false}});
+            await prisma.communityChannel.update({where:{id:'general-chat'},data:{staffOnly:false}});
             await prisma.buildyJob.deleteMany({});
             await prisma.communityMessage.deleteMany({where:{author:{in:[owner.nostrPubkey,communityBot()!.id]}}});
             vi.unstubAllEnvs();grant(alice,bob,carol);push.mockClear();
@@ -538,14 +540,20 @@ describe('isolated community', () => {
             expect((await call(path+'/current',peer)).data.call).toBeNull();
         } finally {grant(alice,bob,carol);}
     });
-    it('limits the roster and staff room, and retires local event creation', async () => {
+    it('limits the roster and staff room, and allows members to create local events', async () => {
         expect((await call('/community/rooms')).status).toBe(401);
         expect((await call('/community/rooms',guest)).status).toBe(403);
         const {data}=await call('/community/rooms',alice);
         expect(data.people.map((p:{name:string})=>p.name).sort()).toEqual(['Alice','Bob','Carol']);
         expect(data.rooms.map((r:{id:string})=>r.id)).not.toContain('staff');
         expect((await call('/community/rooms/staff/send',alice,message('team'))).status).toBe(404);
-        expect((await call('/events',alice,{})).status).toBe(410);
+        expect((await call('/events',guest,{})).status).toBe(403);
+        expect((await call('/events/satlantis-42/rsvp',alice,{})).status).toBe(410);
+        const created=await call('/events',alice,{title:'Community work day',description:'A shared workspace for members.',visibility:'DRAFT',nostrPublish:'none',category:'COWORK',
+            startDate:'2029-04-17T18:00:00.000Z',location:'Santa Ana',galleryPhotos:['/uploads/workshop.jpg'],showHostedBy:false});
+        expect(created.status,JSON.stringify(created.data)).toBe(201);
+        const event=await call('/events/'+created.data.id,alice);
+        expect(event.data).toMatchObject({category:'COWORK',galleryPhotos:['/uploads/workshop.jpg'],showHostedBy:false});
     });
     it('resolves an unfinished member to their public BIES name and photo without replacing saved fields', async () => {
         await prisma.profile.update({where:{userId:carol.id},data:{name:'nostr:'+carol.nostrPubkey.slice(0,8),avatar:'/uploads/public/saved-photo.png'}});
@@ -576,13 +584,13 @@ describe('isolated community', () => {
     });
     it('saves a hosted post and a personal-signer reply and deduplicates a retry',async()=>{
         const body=message('See you on Wednesday');
-        const first=await call('/community/rooms/events/send',alice,body);
+        const first=await call('/community/rooms/general-chat/send',alice,body);
         expect(first.status).toBe(200);
-        expect((await call('/community/rooms/events/send',alice,body)).data.id).toBe(first.data.id);
+        expect((await call('/community/rooms/general-chat/send',alice,body)).data.id).toBe(first.data.id);
         const reply={...message('I will be there'),parent:first.data.id};
-        const prepare=await call('/community/rooms/events/prepare',carol,reply);
+        const prepare=await call('/community/rooms/general-chat/prepare',carol,reply);
         expect(prepare.status).toBe(200);
-        expect((await call('/community/rooms/events/send',carol,{...reply,seal:finalizeEvent(prepare.data,carol.sk)})).status).toBe(200);
+        expect((await call('/community/rooms/general-chat/send',carol,{...reply,seal:finalizeEvent(prepare.data,carol.sk)})).status).toBe(200);
         const history=await call('/community/history?view=channels',bob);
         expect(history.data.messages).toHaveLength(2);
         expect(history.data.messages).toContainEqual(expect.objectContaining({content:reply.content,parent:first.data.id}));
@@ -699,6 +707,12 @@ describe('isolated community', () => {
             expect((await call(rooms,outsider)).data.groups).toHaveLength(0);
             expect((await call(endpoint+'/membership',outsider,{action:'join'})).status).toBe(404);
             expect((await call(endpoint+'/membership',first,{action:'join'})).status).toBe(200);
+            const promote={person:first.nostrPubkey,role:'owner'};
+            expect((await call(endpoint+'/role',first,promote)).status).toBe(403);
+            expect((await call(endpoint+'/role',owner,{person:owner.nostrPubkey,role:'member'})).status).toBe(409);
+            expect((await call(endpoint+'/invite',first,{friends:[outsider.nostrPubkey]})).status).toBe(403);
+            expect((await call(endpoint+'/role',owner,promote)).status).toBe(200);
+            expect(await prisma.privateChatMember.count({where:{groupId:id,role:'owner'}})).toBe(2);
             const keys=[owner.nostrPubkey,first.nostrPubkey].sort();
             const body={...message('Before the third person joins'),recipients:keys};
             expect((await call(endpoint+'/send',later,body)).status).toBe(403);
@@ -772,7 +786,7 @@ describe('isolated community', () => {
             const directory=(await call('/community/rooms',bob)).data;
             expect(directory.rooms.filter((r:{categoryId:string})=>r.categoryId==='topics').map((r:{id:string})=>r.id)).toEqual(['farms','business','building-projects']);
             expect((await call(manage+'categories/'+categoryId,alice,{...group,name:'Chapters',revision:0})).status).toBe(200);
-            const fields={categoryId,position:1,name:'announcements',topic:'Chapter news',staffOnly:false,readOnly:true};
+            const fields={categoryId,position:1,name:'chapter-news',topic:'Chapter news',staffOnly:false,readOnly:true};
             expect((await call(manage+'channels',alice,{...fields,icon:'unknown'})).status).toBe(400);
             const created=await call(manage+'channels',alice,{...fields,icon:'book-club'});
             expect(created.data.icon).toBe('book-club');
@@ -835,7 +849,7 @@ describe('isolated community', () => {
             expect((await call(edit,alice,{...changed,revision:1,archived:true})).status).toBe(200);
             expect((await download(alice)).status).toBe(404);
             expect((await call(path+'/pins',alice)).status).toBe(404);
-            expect((await call('/community/rooms',alice)).data.archivedRooms[0].id).toBe(room);
+            expect((await call('/community/rooms',alice)).data.archivedRooms).toEqual(expect.arrayContaining([expect.objectContaining({id:room}), expect.objectContaining({id:'events'})]));
             expect((await call(edit,alice,{...changed,revision:2})).status).toBe(200);
             expect((await call(path+'/pins',alice)).data.messages[0].content).toBe('Meet at the entrance');
             expect((await call(moderate,carol,{action:'remove'})).status).toBe(200);

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { directoryApi, eventsApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { DIRECTORY_CATEGORIES } from '../../components/directory/categories';
+import { sectionCategories } from '../../components/directory/categories';
 import { connectionFields, connectionOf } from '../../components/directory/listingRoles';
 import { nostrService } from '../../services/nostrService';
 import { nostrSigner } from '../../services/nostrSigner';
@@ -68,7 +68,7 @@ const emptyForm = {
  * @param {'FARM'|'PROVIDER'} [type] - the directory a new listing goes in (/farms/new, /trusted/new)
  * @param {boolean} editMode - true when mounted at /farms/:id/edit or /trusted/:id/edit
  */
-const CreateListing = ({ type: typeProp, editMode = false }) => {
+const CreateListing = ({ type: typeProp, section = 'services', editMode = false }) => {
     const { t } = useTranslation();
     const { user, isStaff, isAdmin } = useAuth();
     const navigate = useNavigate();
@@ -626,7 +626,7 @@ const CreateListing = ({ type: typeProp, editMode = false }) => {
                                     aria-describedby={fieldError?.id === 'dir-category' ? 'dir-category-error' : undefined}
                                 >
                                     <option value="">{t('directory.chooseCategory')}</option>
-                                    {DIRECTORY_CATEGORIES.map((c) => (
+                                    {sectionCategories(editMode ? null : section).map((c) => (
                                         <option key={c} value={c}>{t(`directory.categories.${c}`)}</option>
                                     ))}
                                 </select>

@@ -1,3 +1,5 @@
+import ListingHeader from '../../components/ListingHeader';
+import ModerationSheet from '../../components/moderation/ModerationSheet';
 import React, { useState, useEffect } from 'react';
 import { cachedList, rememberList } from '../../utils/listCache';
 import useVisitState from '../../hooks/useVisitState';
@@ -91,12 +93,10 @@ const TalentList = () => {
 
     return (
         <div className="talent-page container">
-            {/* Desktop-only header — navbar shows the title on mobile */}
-            <h1 className="page-header" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-                {t('pageTitles.talent')}
-            </h1>
+
 
             <div className="tal-content">
+                <ListingHeader title={t('pageTitles.talent')} createPath="/talents/new" createLabel={t('talent.add')} onFilter={() => setFiltersOpen(true)} expanded={filtersOpen}/>
                 {/* Search row */}
                 <div className="tal-search-row">
                     <div className="tal-search-bar">
@@ -109,31 +109,12 @@ const TalentList = () => {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                         />
-                        <button
-                            className="tal-filter-toggle"
-                            onClick={() => setFiltersOpen(!filtersOpen)}
-                            aria-label={t('common.filters')}
-                            aria-expanded={filtersOpen}
-                        >
-                            <SlidersHorizontal size={20} />
-                            {activeFilterCount > 0 && <span className="tal-filter-badge">{activeFilterCount}</span>}
-                        </button>
                     </div>
-                    <Link
-                        to="/talents/new"
-                        title={t('talent.add')}
-                        aria-label={t('talent.add')}
-                        style={{
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            width: 44, height: 44, minWidth: 44, borderRadius: '50%',
-                            background: 'var(--color-primary)', color: 'white', textDecoration: 'none', flexShrink: 0,
-                        }}
-                    >
-                        <Plus size={24} strokeWidth={2.5} />
-                    </Link>
+
                 </div>
 
                 {filtersOpen && (
+                    <ModerationSheet title={t('common.filters')} className="luma-top-sheet" onClose={()=>setFiltersOpen(false)}>
                     <div className="tal-filters">
                         <SortBy
                             id="tal-sort"
@@ -173,6 +154,7 @@ const TalentList = () => {
                             </div>
                         </div>
                     </div>
+                    </ModerationSheet>
                 )}
 
                 {/* Your own, then the kinds of talent */}
