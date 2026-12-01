@@ -574,7 +574,8 @@ const Discover = () => {
         }
 
         @media (max-width: 768px) {
-          .page-header { display: none !important; }
+          /* Not in the member app, whose pages keep their titles (design study F21). */
+          :global(html:not(.lk-app)) .page-header { display: none !important; }
           .search-row { flex-direction: column; align-items: stretch; gap: 1rem; }
           .content-layout { flex-direction: column; align-items: stretch; }
           .mobile-filter-toggle { display: flex; }

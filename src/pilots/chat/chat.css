@@ -178,7 +178,8 @@
 .member-chat .pilot-inbox-list strong { font-size: 1rem; }
 .member-chat .pilot-inbox .pilot-empty { color: var(--color-gray-600); text-align: center; padding: 24px; }
 @media (max-width: 768px) {
-    .member-chat .pilot-channel-list > h1, .member-chat .pilot-inbox > header { position: absolute; width: 1px; height: 1px; min-height: 0; clip-path: inset(50%); padding: 0; overflow: hidden; }
+    /* The member app keeps the title and the New message key (design study F21). */
+    :root:not(.lk-app) .member-chat .pilot-channel-list > h1, :root:not(.lk-app) .member-chat .pilot-inbox > header { position: absolute; width: 1px; height: 1px; min-height: 0; clip-path: inset(50%); padding: 0; overflow: hidden; }
     .member-chat .pilot-channel-groups section > button[aria-current=true] { box-shadow: none; }
 }
 

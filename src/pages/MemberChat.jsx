@@ -37,11 +37,14 @@ function ChatViewport({ children }) {
     const ref = useRef(null);
     useLayoutEffect(() => {
         const el = ref.current;
-        const header = document.querySelector('.navbar');
+        // The member app bar (design/AppChrome.jsx) is see-through: the chat
+        // starts where its pages do, 13px under it (--lk-page-top).
+        const appBar = document.querySelector('.lk-appbar');
+        const header = appBar || document.querySelector('.navbar');
         const nav = document.querySelector('.mobile-bottom-nav');
         const viewport = window.visualViewport;
         function resize() {
-            const top = Math.max(header?.getBoundingClientRect().bottom || 0, viewport?.offsetTop || 0);
+            const top = Math.max((header?.getBoundingClientRect().bottom || 0) + (appBar ? 13 : 0), viewport?.offsetTop || 0);
             const bottom = Math.min((viewport?.offsetTop || 0) + (viewport?.height || window.innerHeight),
                 nav?.getClientRects().length ? nav.getBoundingClientRect().top : Infinity);
             el.style.setProperty('--chat-top', top + 'px');

@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import BackButton from './BackButton';
 import SwipeContent from './SwipeContent';
 import MobileBottomNav from './MobileBottomNav';
+import useMediaQuery from '../hooks/useMediaQuery';
+import AppBar from '../design/AppChrome';
 import '../pages/VisitorPages.css';
 import '../pages/GuestLayout.css';
 
@@ -16,10 +18,15 @@ export default function GuestChrome({ children }) {
     const root = events ? '/events' : wallet ? '/wallet' : '/account';
     const subpage = pathname !== '/' && pathname !== root;
     const parent = pathname.startsWith('/login/') ? '/login' : root;
+    const title = t(events ? 'events.page.title' : wallet ? 'nav.wallet' : 'luma.account');
+    // On a phone, the design study's app bar, without the member keys; its
+    // back key presses the back button here (hidden with this header).
+    const phone = useMediaQuery('(max-width: 768px)');
     return <div className="guest-shell">
+        {phone && <AppBar guest crumb={title} />}
         <header className="guest-header"><div>
             {subpage && <BackButton fallback={parent} />}
-            <strong>{t(events ? 'events.page.title' : wallet ? 'nav.wallet' : 'luma.account')}</strong>
+            <strong>{title}</strong>
         </div></header>
         <SwipeContent key={user?.id || 'guest'}>{children}</SwipeContent>
         <MobileBottomNav guestOnly />

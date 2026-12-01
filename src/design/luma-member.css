@@ -66,6 +66,8 @@
     }
     :root.lk-app .md-view.container { padding-top: 0; }
 
+    :root.lk-app.lk-has-appbar .guest-header { display: none; }
+
     /* F22: while the app bar is up, its back key stands in for a page's own. */
     :root.lk-app.lk-has-appbar .bies-back { display: none !important; }
 

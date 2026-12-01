@@ -32,7 +32,7 @@
 .visitor-pass-form label { font-size: .85rem; font-weight: 650; }
 .visitor-pass-form input { border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-gray-900); padding: 12px; font: 400 16px var(--font-sans); }
 @media (max-width: 768px) {
-    .wallet-heading { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+    :root:not(.lk-app) .wallet-heading { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
     .attendee-wallet { padding-top: 16px; }
 }
 
