@@ -16,7 +16,8 @@ import { deleteAccount } from '../services/account.service';
 import { moderatorsOwn } from '../services/moderation.service';
 import { isAdminPubkey } from '../middleware/auth';
 import { config } from '../config';
-import { hasMembershipException, memberTestServer } from '../services/memberAccess';
+import { hasMembershipException, memberTestServer, refreshAccessExceptions } from '../services/memberAccess';
+import { grantMemberPrivileges } from '../services/memberPrivileges';
 import { adminMembership } from '../services/satlantisMemberships';
 import { recomputeListingScore, recomputeAllScores as recomputeAllDirectoryScores } from '../services/directoryReputation.service';
 import {
@@ -69,7 +70,7 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
                 orderBy: { createdAt: 'desc' },
                 select: {
                     id: true, email: true, nostrPubkey: true, role: true, isAdmin: true,
-                    isVerified: true, isBanned: true, createdAt: true,
+                    isVerified: true, isBanned: true, createdAt: true, appAccessGrantedAt: true,
                     profile: { select: { name: true, avatar: true, company: true, nip05Name: true } },
                     _count: { select: { projects: true, investments: true } },
                 },
@@ -78,7 +79,8 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
         ]);
 
         res.json({
-            data: memberTestServer() ? users.map(u => ({...u, satlantis:{...adminMembership(u.nostrPubkey), exception:hasMembershipException(u)}})) : users,
+            data: memberTestServer() ? users.map(u => ({...u, satlantis:{...adminMembership(u.nostrPubkey),
+                exception:u.isAdmin ? 'admin' : u.appAccessGrantedAt ? 'granted' : hasMembershipException(u)}})) : users,
             pagination: { page: parseInt(page as string, 10), limit: take, total, totalPages: Math.ceil(total / take) },
         });
     } catch (error) {
@@ -142,6 +144,7 @@ export async function banUser(req: Request, res: Response): Promise<void> {
             },
         });
 
+        await refreshAccessExceptions().catch(() => {});
         res.json(user);
     } catch (error) {
         console.error('Ban user error:', error);
@@ -230,10 +233,43 @@ export async function setUserAdmin(req: Request, res: Response): Promise<void> {
             },
         });
 
+        // Admins have app access without a membership (member app).
+        await refreshAccessExceptions().catch(() => {});
+        if (isAdmin) await grantMemberPrivileges(user.id).catch(() => {});
         res.json(user);
     } catch (error) {
         console.error('Set admin error:', error);
         res.status(500).json({ error: 'Failed to update admin status' });
+    }
+}
+
+/**
+ * PUT /admin/users/:id/app-access  { granted: boolean }
+ * Give someone the member app without a Satlantis membership, or take that
+ * back. Admins have it already. Admin only, audit-logged.
+ */
+export async function setAppAccess(req: Request, res: Response): Promise<void> {
+    try {
+        if (!req.user!.isAdmin) { res.status(403).json({ error: 'Only admins can grant app access' }); return; }
+        const { granted } = req.body;
+        if (typeof granted !== 'boolean') { res.status(400).json({ error: '"granted" must be a boolean' }); return; }
+        const target = await prisma.user.findUnique({ where: { id: req.params.id, deletedAt: null }, select: { id: true } });
+        if (!target) { res.status(404).json({ error: 'User not found' }); return; }
+        const user = await prisma.user.update({
+            where: { id: target.id },
+            data: granted ? { appAccessGrantedAt: new Date(), appAccessGrantedById: req.user!.id } : { appAccessGrantedAt: null, appAccessGrantedById: null },
+            select: { id: true, appAccessGrantedAt: true },
+        });
+        await prisma.auditLog.create({ data: {
+            userId: req.user!.id, action: granted ? 'APP_ACCESS_GRANTED' : 'APP_ACCESS_REVOKED',
+            resource: `user:${user.id}`, metadata: JSON.stringify({ granted }),
+        } });
+        await refreshAccessExceptions();
+        if (granted) await grantMemberPrivileges(user.id).catch(() => {});
+        res.json({ id: user.id, appAccessGranted: !!user.appAccessGrantedAt });
+    } catch (error) {
+        console.error('Set app access error:', error);
+        res.status(500).json({ error: 'Failed to update app access' });
     }
 }
 
@@ -538,6 +574,7 @@ export async function deleteUser(req: Request, res: Response): Promise<void> {
             },
         });
 
+        await refreshAccessExceptions().catch(() => {});
         res.json({ message: 'User moved to trash' });
     } catch (error) {
         console.error('Delete user error:', error);

@@ -7,11 +7,19 @@ export { communityId, paidUntil } from './satlantisMembershipPolicy';
 const origin = 'https://api.satlantis.io';
 const refreshMs = 60_000;
 const maxAge = 3 * refreshMs;
+// When Satlantis can't be read, decisions keep using the last complete roster
+// for this long, so a short outage doesn't lock every member out.
+const staleMs = 6 * 60 * refreshMs;
 const positive = z.number().int().positive();
 const account = z.object({ id: positive, pubKey: z.string().regex(/^[0-9a-f]{64}$/i) });
 export class ProviderError extends Error {
     constructor(readonly status: number) { super('Satlantis membership request failed'); }
 }
+/** The BIES reader is no longer an organizer of the community: its roster can't be trusted any more. */
+export class NotOrganizerError extends ProviderError {
+    constructor() { super(403); }
+}
+class RosterReadError extends Error {}
 export async function membershipRequest(path: string, token?: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<unknown> {
     const res = await fetch(origin + path, {
         method, redirect: 'error', signal: AbortSignal.timeout(8000),
@@ -91,7 +99,15 @@ async function readOrganizers(token:string, get:typeof membershipRequest, keys:M
     return organizers;
 }
 
-export async function fetchRoster(token: string, get = membershipRequest, now = Date.now()): Promise<Roster> {
+// A member joining or leaving while the pages are read changes the total;
+// read again at once rather than wait a minute.
+export async function fetchRoster(token: string, get = membershipRequest, now = Date.now(), attempts = 3): Promise<Roster> {
+    for (let attempt = 1; ; attempt++) {
+        try { return await fetchRosterOnce(token, get, now); }
+        catch (error) { if (!(error instanceof RosterReadError) || attempt >= attempts) throw error; }
+    }
+}
+async function fetchRosterOnce(token: string, get: typeof membershipRequest, now: number): Promise<Roster> {
     const keys = new Map<string, number>(), accounts = new Map<number, Membership>(), seen = new Set<number>();
     let total: number | undefined;
     for (let page = 1; page <= 1000; page++) {
@@ -99,12 +115,12 @@ export async function fetchRoster(token: string, get = membershipRequest, now = 
         const p = data.pagination;
         if (p.page !== page || (total !== undefined && p.total !== total) || p.limit > 100 ||
             p.totalPages !== Math.ceil(p.total / p.limit) ||
-            data.records.length !== Math.min(p.limit, Math.max(0, p.total - (page - 1) * p.limit))) throw new Error('Incomplete Satlantis roster');
+            data.records.length !== Math.min(p.limit, Math.max(0, p.total - (page - 1) * p.limit))) throw new RosterReadError('Incomplete Satlantis roster');
         total = p.total;
         for (let offset=0; offset<data.records.length; offset+=8) {
             const batch = await Promise.all(data.records.slice(offset,offset+8).map(row => rosterMember(row,token,get,now)));
             for (const {row:record,info} of batch) {
-                if (record.communityId !== communityId || seen.has(record.accountId)) throw new Error('Inconsistent Satlantis roster');
+                if (record.communityId !== communityId || seen.has(record.accountId)) throw new RosterReadError('Inconsistent Satlantis roster');
                 seen.add(record.accountId);
                 if (!info) continue;
                 accounts.set(record.accountId, info);
@@ -118,7 +134,7 @@ export async function fetchRoster(token: string, get = membershipRequest, now = 
         }
         if (seen.size === total) return { keys, accounts, organizers:await readOrganizers(token,get,keys), freshUntil:now+maxAge };
     }
-    throw new Error('Incomplete Satlantis roster');
+    throw new RosterReadError('Incomplete Satlantis roster');
 }
 
 type SelfSession = {token: string; accountId: number; expires: number; checked: number; info?: Membership};
@@ -143,8 +159,12 @@ export async function verifyPersonalMembership(key: string, accountId: number, t
     return satlantisAccess(key, Date.now());
 }
 
+function rosterUsable(now:number): Roster | undefined {
+    return roster && roster.freshUntil - maxAge + staleMs > now ? roster : undefined;
+}
 export function membershipForKey(key:string, now:number): Membership | undefined {
-    if (roster && roster.freshUntil > now) {
+    const roster = rosterUsable(now);
+    if (roster) {
         const direct = roster.accounts.get(roster.keys.get(key) ?? 0);
         const linked = roster.accounts.get(linkedKeys.get(key) ?? 0);
         return accessDeadline(direct,now) ? direct : linked ?? direct;
@@ -153,7 +173,8 @@ export function membershipForKey(key:string, now:number): Membership | undefined
     if (s && s.expires > now && s.checked + maxAge > now) return s.info;
 }
 export function organizerForKey(key:string, now:number) {
-    if (!roster || roster.freshUntil <= now) return;
+    const roster = rosterUsable(now);
+    if (!roster) return;
     for (const id of [linkedKeys.get(key),roster.keys.get(key)]) {
         if (id !== undefined && roster.organizers.has(id) && roster.accounts.get(id)?.status !== 'suspended')
             return roster.organizers.get(id);
@@ -161,7 +182,7 @@ export function organizerForKey(key:string, now:number) {
 }
 // A failed organizer refresh gives no evidence that a member left the community.
 export function membershipSourceUnavailable(key: string, now: number) {
-    if (roster && roster.freshUntil > now) return false;
+    if (rosterUsable(now)) return false;
     const personal = self.get(key);
     if (personal && personal.expires > now && personal.checked + maxAge > now) return false;
     return Boolean(roster || process.env.SATLANTIS_ROSTER_KEY_FILE || process.env.SATLANTIS_MEMBERS_TOKEN || organizer);
@@ -172,7 +193,7 @@ export function satlantisAccess(key:string, now:number) {
 export function adminMembership(key:string, now=Date.now()) {
     const m = membershipForKey(key,now);
     const organizer = organizerForKey(key,now);
-    if (!m) return {organizer,status:organizer ? 'organizer' : roster && roster.freshUntil > now ? 'unmatched' : 'unavailable'};
+    if (!m) return {organizer,status:organizer ? 'organizer' : rosterUsable(now) ? 'unmatched' : 'unavailable'};
     return {tier:m.tier, organizer,status:membershipStatus(m,now), joinedAt:m.joinedAt,period:m.period,
         expiresAt:m.expiresAt, graceEndsAt:m.graceEndsAt};
 }
@@ -205,7 +226,7 @@ export function createRosterReader(keyFile: string, get = membershipRequest, loa
         if (!session || session.expires <= Date.now()) session = await login();
         try {
             if (!await isListed(session.pubkey)) {
-                if (!acceptInvitation) throw new ProviderError(403);
+                if (!acceptInvitation) throw new NotOrganizerError();
                 const inbox = z.object({notifications:z.array(z.object({
                     type:z.string(), payload:z.record(z.string(), z.unknown()).nullish(),
                 })).nullish()}).parse(await get('/secure/getNotifications?page=1&limit=100', session.token));
@@ -263,7 +284,10 @@ export function startMembershipChecks(onRoster?: (accounts:Map<number,Membership
                     return;
                 } catch (error) {
                     if (revision !== version) return;
-                    if (error instanceof ProviderError && [401, 403, 404].includes(error.status) && source === 'service') {
+                    // Only losing the organizer role discards the roster. A 401 (expired
+                    // session, signed in again next time), a 404 for one member, or a
+                    // timeout keeps the last complete roster (rosterUsable).
+                    if (error instanceof NotOrganizerError && source === 'service') {
                         roster = undefined; source = null;
                     }
                     console.warn('[Membership] Automatic Satlantis roster unavailable');

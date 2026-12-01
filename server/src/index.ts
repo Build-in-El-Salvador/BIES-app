@@ -83,6 +83,15 @@ import moderationRoutes from './routes/moderation.routes';
 import { servableUploadsOnly } from './middleware/uploads';
 
 const app = express();
+const DINING = new Set(['restaurant', 'cafe', 'bar']);
+function legacyListingCategories(value: unknown, depth = 0): unknown {
+    if (depth > 8 || !value || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return value.map(item => legacyListingCategories(item, depth + 1));
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = legacyListingCategories(item, depth + 1);
+    if (out.type === 'PROVIDER' && typeof out.category === 'string' && DINING.has(out.category)) out.category = 'food';
+    return out;
+}
 // Keep build 19 and website integrations on their existing API contract. The
 // new native release uses the same database and authenticated relay through
 // a membership-gated entry point. Only the server sets this request marker.
@@ -91,6 +100,16 @@ app.use((req, res, next) => {
         res.locals.liveMemberApp = true;
         req.url = '/api/' + req.url.slice('/api/member/'.length);
     }
+    next();
+});
+// Restaurants, cafés and bars were split out of "food" on 1 Dec 2026. Clients
+// from before then (build 19, the old website) have no names for the new
+// categories, so they keep seeing and filtering one "food" category.
+app.use('/api', (req, res, next) => {
+    if (res.locals.liveMemberApp === true || req.get('X-BIES-Client') === 'luma' || process.env.BIES_MEMBER_TEST === '1') return next();
+    res.locals.legacyCategories = true;
+    const json = res.json.bind(res);
+    res.json = (body: unknown) => json(legacyListingCategories(body));
     next();
 });
 
@@ -163,7 +182,7 @@ app.use(cors({
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-BIES-Client'],
     // The phone app (capacitor://localhost) is cross-origin, so each API call
     // first sends an OPTIONS check. Let the app reuse that answer for 10
     // minutes (WebKit's ceiling) instead of 5 seconds: one round trip fewer

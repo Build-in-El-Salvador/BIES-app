@@ -752,6 +752,10 @@ describe('remote Nostr sign-in', () => {
             { ...event, kind: 1 }, { ...event, created_at: now() - 600 },
             { ...event, pubkey: getPublicKey(generateSecretKey()) },
             { ...event, kind: 27235, tags: [['u','https://client.example/delete-account'], ['method','POST']] },
+            // Never BIES itself: that would hand whoever showed the QR code a session for this account.
+            { ...event, kind: 27235, tags: [['u','https://app.buildinelsalvador.com/api/member/auth/nostr-login'], ['method','POST']] },
+            { ...event, kind: 27235, tags: [['u','https://BUILDINELSALVADOR.COM./api/auth/nostr-login'], ['method','POST']] },
+            { ...event, kind: 27235, tags: [['u',(process.env.APP_PUBLIC_URL || 'https://app.buildinelsalvador.com') + '/api/auth/nostr-login'], ['method','POST']] },
         ]) expect((await sign(invalid, code)).status).toBe(400);
 
         const substitute = {...event, created_at:event.created_at-1};
@@ -763,6 +767,9 @@ describe('remote Nostr sign-in', () => {
         expect(result.body.event).toMatchObject({ ...event, pubkey: user.nostrPubkey });
         expect(verifyEvent(result.body.event)).toBe(true);
         expect((await sign(event, code)).status).toBe(400);
+        // The member is told, and staff have a record.
+        expect(await prisma.notification.count({ where: { userId: user.id, title: 'Sign-in approved' } })).toBe(1);
+        expect(await prisma.auditLog.count({ where: { userId: user.id, action: 'REMOTE_LOGIN_APPROVED' } })).toBe(1);
     });
 });
 

@@ -21,6 +21,8 @@ import {
 } from '../services/account.service';
 import { clearRefreshCookie, clientKind } from '../services/session.service';
 import { remoteLoginTarget } from '../shared/remoteLogin';
+import { config } from '../config';
+import { createNotification } from '../services/notification.service';
 import { signAsHostedUser } from '../services/hostedSigner.service';
 import { publicUser } from './auth.controller';
 
@@ -278,6 +280,14 @@ export async function releaseKeyHandler(req: Request, res: Response): Promise<vo
     }
 }
 
+function ownHosts(): string[] {
+    const hosts = new Set<string>();
+    for (const origin of [config.appPublicUrl, ...String(config.corsOrigin).split(',')]) {
+        try { hosts.add(new URL(origin.trim()).hostname.toLowerCase()); } catch { /* not a URL */ }
+    }
+    return [...hosts];
+}
+
 // Remote logins use their own one-use email proof. An ordinary app session
 // retains the existing restrictions on /signer/sign.
 export async function remoteLogin(req: Request, res: Response): Promise<void> {
@@ -293,13 +303,21 @@ export async function remoteLogin(req: Request, res: Response): Promise<void> {
             return;
         }
         const { code: value, event } = req.body as z.infer<typeof remoteLoginSchema>;
-        if (!remoteLoginTarget(event,user.nostrPubkey)) {
+        const target = remoteLoginTarget(event,user.nostrPubkey,undefined,ownHosts());
+        if (!target) {
             res.status(400).json({ error: 'The sign-in request is invalid or expired.' });
             return;
         }
         if (!(await checkCode(res,user.email,'remote_login',value,req.sessionId+':'+getEventHash({...event,pubkey:user.nostrPubkey})))) return;
         const signed = await signAsHostedUser(user.id,event,'app');
         if (!signed) { res.status(403).json({ error: 'Signing is unavailable for this account.' }); return; }
+        // A record for staff, and a notice for the member: if they didn't
+        // mean to approve this, they can see it and act.
+        const site = target.destination === 'Satlantis' ? 'Satlantis' : new URL(target.destination).host;
+        await prisma.auditLog.create({ data: { userId: user.id, action: 'REMOTE_LOGIN_APPROVED', resource: `user:${user.id}`,
+            metadata: JSON.stringify({ site }) } }).catch(() => {});
+        await createNotification({ userId: user.id, type: 'SYSTEM', title: 'Sign-in approved',
+            body: `Your BIES account approved a sign-in to ${site}. If this wasn't you, sign out of other devices in Settings and tell BIES.` });
         res.json({event:signed});
     } catch {
         res.status(500).json({ error: 'Could not approve the remote sign-in.' });

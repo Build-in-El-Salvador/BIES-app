@@ -197,6 +197,17 @@ const MEMBER_ORDERS_IN_CODE: Record<string, (a: MemberSortKeys, b: MemberSortKey
     followers: inOrder((a, b) => b.user._count.followers - a.user._count.followers, byName),
 };
 
+const EMAIL_LOOKUPS_PER_HOUR = 20;
+const emailLookups = new Map<string, { count: number; resetAt: number }>();
+function takeEmailLookup(userId: string, now = Date.now()): boolean {
+    for (const [id, entry] of emailLookups) if (entry.resetAt <= now) emailLookups.delete(id);
+    const entry = emailLookups.get(userId) ?? { count: 0, resetAt: now + 60 * 60 * 1000 };
+    if (entry.count >= EMAIL_LOOKUPS_PER_HOUR) return false;
+    entry.count++;
+    emailLookups.set(userId, entry);
+    return true;
+}
+
 /**
  * GET /profiles
  * List profiles (cached), filterable by role, location, search; the most
@@ -208,7 +219,19 @@ const MEMBER_ORDERS_IN_CODE: Record<string, (a: MemberSortKeys, b: MemberSortKey
 export async function listProfiles(req: Request, res: Response): Promise<void> {
     const input = req.method === 'POST' ? req.body?.search : req.query.search;
     const term = typeof input === 'string' ? input.trim() : '';
-    const email = term.length <= 254 && z.string().email().safeParse(term).success ? term.toLowerCase() : '';
+    const looksLikeEmail = term.length <= 254 && z.string().email().safeParse(term).success;
+    // An email address is looked up only from a request body (POST
+    // /profiles/search), so addresses stay out of URLs and logs, and only a
+    // limited number of times an hour per account.
+    if (looksLikeEmail && (req.method !== 'POST' || !req.user)) {
+        res.json({ data: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } });
+        return;
+    }
+    if (looksLikeEmail && !takeEmailLookup(req.user!.id)) {
+        res.status(429).json({ error: 'Too many email searches. Try again later.' });
+        return;
+    }
+    const email = looksLikeEmail ? term.toLowerCase() : '';
     const search = email || term.slice(0,100);
     const candidate = search.replace(/^nostr:/i, '');
     const pubkey = /^npub1/i.test(candidate) ? await normalizePubkey(candidate) : null;
@@ -613,9 +636,12 @@ export async function updateMyProfile(req: Request, res: Response): Promise<void
                 name: true, bio: true, avatar: true, banner: true, website: true, nip05Name: true, nip05ClaimedAt: true,
                 lightningAddress: true, bolt12Offer: true,
                 firstName: true, lastName: true, roles: true, title: true, company: true, hiddenSections: true,
+                isPublic: true,
             },
         });
         applyEditFields(data, oldProfile);
+        // Showing or hiding yourself in Members is a choice that sticks.
+        if (typeof data.isPublic === 'boolean' && oldProfile && data.isPublic !== oldProfile.isPublic) data.visibilityChosen = true;
         // The name as it's saved (first and last joined) is checked like the
         // name field.
         if (typeof data.name === 'string' && objectionableField({ name: data.name })) {

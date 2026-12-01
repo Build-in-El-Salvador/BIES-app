@@ -55,7 +55,8 @@ async function sendAuthorized(path, init) {
     const send = async (token) => {
         const options = {
             ...init,
-            headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            // X-BIES-Client: this client knows the dining categories (server index.ts).
+            headers: { 'X-BIES-Client': 'luma', ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         };
         if (isNativePlatform()) {
             const { canSendNatively, nativeFetch } = await loadNativeHttp();
@@ -746,30 +747,18 @@ export const searchApi = {
 
 // ─── Admin ────────────────────────────────────────────────────────────────────
 
-// Invite-only sign-up. Codes go in request bodies, never in a path.
-export const inviteApi = {
-    // { inviteOnly }: whether new accounts need a code.
-    status: () => get('/invites/status'),
-    // { valid, expiresAt }; a code that doesn't work rejects (400, or 429 after too many).
-    check: (code) => post('/invites/check', { code }),
-};
-
 export const adminApi = {
     buildyJobs: () => get('/admin/buildy/jobs'),
     saveBuildyJob: (id, revision, job) => post('/admin/buildy/jobs/save',{id,revision,job}),
     deleteBuildyJob: (id, revision) => post('/admin/buildy/jobs/'+encodeURIComponent(id)+'/delete',{revision}),
     buildy: () => get('/admin/buildy'),
     saveBuildy: (policy) => post('/admin/buildy', policy),
-    // Admin Panel → Invites (admins only)
-    listInvites: () => get('/admin/invites'),
-    createInvite: (note) => post('/admin/invites', note ? { note } : {}),
-    revokeInvite: (id) => post(`/admin/invites/${id}/revoke`, {}),
-    setInviteNote: (id, note) => put(`/admin/invites/${id}/note`, { note }),
-    setInviteOnly: (inviteOnly) => put('/admin/invites/settings', { inviteOnly }),
     users: (params = {}) => get('/admin/users', params),
     banUser: (id, banned) => put(`/admin/users/${id}/ban`, { banned }),
     setRole: (id, role) => put(`/admin/users/${id}/role`, { role }),
     setAdmin: (id, isAdmin) => put(`/admin/users/${id}/admin`, { isAdmin }),
+    // Member app access without a Satlantis membership.
+    setAppAccess: (id, granted) => put(`/admin/users/${id}/app-access`, { granted }),
     verifyUser: (id) => put(`/admin/users/${id}/verify`, {}),
     removeNip05: (id) => del(`/admin/users/${id}/nip05`),
     featureProject: (id, featured) => put(`/admin/projects/${id}/feature`, { featured }),

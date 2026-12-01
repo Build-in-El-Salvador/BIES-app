@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, Ban, ExternalLink, Loader2, Search, Trash2, RefreshCw, X, RotateCcw, AlertTriangle, UserX } from 'lucide-react';
+import { BadgeCheck, Ban, ExternalLink, KeyRound, Loader2, Search, Trash2, RefreshCw, X, RotateCcw, AlertTriangle, UserX } from 'lucide-react';
 import { MEMBER_TEST } from '../../config/featureFlags';
 import MembershipDetails from '../../components/MembershipDetails';
 import { adminApi } from '../../services/api';
@@ -421,6 +421,23 @@ const AdminUsers = () => {
         }
     };
 
+    // Member app access without a Satlantis membership (admins have it already).
+    const handleAppAccess = async (id, granted, name) => {
+        const who = name || 'this member';
+        if (!window.confirm(granted
+            ? `Give ${who} access to the member app without a BIES membership?`
+            : `Remove the access you gave ${who}? They keep access if they have a BIES membership.`)) return;
+        setActionLoading(id);
+        try {
+            await adminApi.setAppAccess(id, granted);
+            fetchUsers(pagination.page);
+        } catch (err) {
+            alert('Failed to change app access');
+        } finally {
+            setActionLoading(null);
+        }
+    };
+
     const handleRemoveNip05 = async (id, address, name) => {
         if (!window.confirm(`Remove ${address}@buildinelsalvador.com from ${name || 'this member'}?\n\nThey lose the verified tick, other Nostr apps stop showing the address, and the name becomes free to claim. They can claim another.`)) return;
         setActionLoading(id);
@@ -646,6 +663,19 @@ const AdminUsers = () => {
                                             <td data-label="Joined" className="mobile-hide">{new Date(u.createdAt).toLocaleDateString()}</td>
                                             <td>
                                                 <div className="action-group">
+                                                    {/* App access without a membership — admin only, member app */}
+                                                    {isAdmin && MEMBER_TEST && !u.isAdmin && (
+                                                        <button
+                                                            className={`icon-btn ${u.satlantis?.exception === 'granted' ? 'approve' : ''}`}
+                                                            onClick={() => handleAppAccess(u.id, u.satlantis?.exception !== 'granted', u.profile?.name)}
+                                                            title={u.satlantis?.exception === 'granted' ? 'Remove app access you gave' : 'Give app access without a membership'}
+                                                            aria-label={u.satlantis?.exception === 'granted' ? 'Remove app access' : 'Give app access'}
+                                                            aria-pressed={u.satlantis?.exception === 'granted'}
+                                                            disabled={actionLoading === u.id}
+                                                        >
+                                                            <KeyRound size={16} />
+                                                        </button>
+                                                    )}
                                                     {/* Ban / Unban — admin only */}
                                                     {isAdmin && (
                                                     <button

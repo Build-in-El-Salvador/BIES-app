@@ -1,0 +1,164 @@
+/**
+ * Production's mode (BIES_MEMBER_LIVE=1), through the whole app as it is
+ * deployed: the member app comes in on /api/member, older apps and the
+ * website on /api. App access is a paid BIES membership, or admin status, or
+ * an admin's grant (memberAccess.ts). Here the Satlantis roster can't be read,
+ * so for everyone else membership is unknown.
+ */
+
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
+const env = vi.hoisted(() => {
+    const dir = `${process.env.TMPDIR || '/tmp'}/bies-live-member-test-${process.pid}-${Date.now()}`;
+    process.env.DATABASE_URL = `file:${dir}/test.db`;
+    process.env.BIES_MEMBER_LIVE = '1';
+    delete process.env.BIES_MEMBER_TEST;
+    // A roster source is configured but can't be read: membership is unknown.
+    process.env.SATLANTIS_ROSTER_KEY_FILE = `${dir}/missing-roster-key`;
+    delete process.env.SATLANTIS_MEMBERS_TOKEN;
+    process.env.PORT = '0';
+    process.env.RELAY_WHITELIST_PATH = `${dir}/relay/whitelist.txt`;
+    process.env.BIES_CHAT_DELIVERY_DIR = `${dir}/spool`;
+    process.env.CORS_ORIGIN = 'https://app.example.test';
+    process.env.TERMS_VERSION = '2026-10';
+    process.env.NOSTR_RELAYS = 'ws://127.0.0.1:9';
+    process.env.NOSTR_PUBLIC_RELAY = 'ws://127.0.0.1:9';
+    return { dir };
+});
+
+vi.mock('nostr-tools/pool', () => ({
+    SimplePool: class {
+        publish(urls: string[]) { return urls.map(() => Promise.resolve('')); }
+        async querySync() { return []; }
+        async get() { return null; }
+        subscribeMany() { return { close() {} }; }
+        close() {}
+    },
+}));
+vi.mock('../services/nostr.service', async (original) => ({ ...(await original<object>()), publishRelayList: vi.fn(async () => null) }));
+
+import { execSync } from 'child_process';
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
+import prisma from '../lib/prisma';
+import { createSession, signAccessToken } from '../services/session.service';
+import { refreshAccessExceptions } from '../services/memberAccess';
+
+let server: http.Server;
+let base: string;
+
+beforeAll(async () => {
+    fs.mkdirSync(env.dir, { recursive: true });
+    execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
+    const { default: app } = await import('../index');
+    server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+}, 120_000);
+
+afterAll(async () => {
+    server?.closeAllConnections(); server?.close();
+    await prisma.$disconnect();
+    fs.rmSync(env.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+async function call(method: string, url: string, { token, body, headers = {} }: { token?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+    const res = await fetch(`${base}${url}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
+}
+
+let counter = 0;
+async function person({ admin = false, isPublic = true } = {}) {
+    const nostrPubkey = getPublicKey(generateSecretKey());
+    const user = await prisma.user.create({ data: {
+        nostrPubkey, email: `live${++counter}@example.test`, isAdmin: admin, role: admin ? 'ADMIN' : 'MEMBER',
+        termsVersion: '2026-10', termsAcceptedAt: new Date(),
+        profile: { create: { name: `Live Person ${counter}`, isPublic } },
+    } });
+    const session = await createSession(user.id, 'native');
+    return { id: user.id, nostrPubkey, token: signAccessToken({ id: user.id, role: user.role, isAdmin: admin }, session.sessionId) };
+}
+const listed = (pubkey: string) => {
+    try { return fs.readFileSync(process.env.RELAY_WHITELIST_PATH!, 'utf8').split('\n').includes(pubkey); } catch { return false; }
+};
+
+describe('live member mode', () => {
+    it('older apps keep getting their account while membership is unknown; the member app is asked to wait', async () => {
+        const someone = await person();
+        const old = await call('GET', '/api/auth/me', { token: someone.token });
+        expect(old.status).toBe(200);
+        expect(old.body.id).toBe(someone.id);
+        const app = await call('GET', '/api/member/auth/me', { token: someone.token });
+        expect(app.status).toBe(503);
+        expect(app.body.reason).toBe('membership_unavailable');
+    });
+
+    it('BIES admins have app access without a membership', async () => {
+        const admin = await person({ admin: true });
+        await refreshAccessExceptions();
+        const me = await call('GET', '/api/member/auth/me', { token: admin.token });
+        expect(me.status).toBe(200);
+        expect(me.body.communityAccess).toBe(true);
+        expect((await call('GET', '/api/member/admin/users', { token: admin.token })).status).toBe(200);
+    });
+
+    it('an admin can give and take back app access; it brings relay access and a visible profile', async () => {
+        const admin = await person({ admin: true });
+        const newcomer = await person({ isPublic: false });
+        await refreshAccessExceptions();
+        expect((await call('GET', '/api/member/community/history', { token: newcomer.token })).status).toBe(503);
+
+        const grant = await call('PUT', `/api/member/admin/users/${newcomer.id}/app-access`, { token: admin.token, body: { granted: true } });
+        expect(grant.status).toBe(200);
+        expect(grant.body.appAccessGranted).toBe(true);
+        const me = await call('GET', '/api/member/auth/me', { token: newcomer.token });
+        expect(me.body.communityAccess).toBe(true);
+        expect(listed(newcomer.nostrPubkey)).toBe(true);
+        expect((await prisma.profile.findUnique({ where: { userId: newcomer.id } }))?.isPublic).toBe(true);
+        const users = await call('GET', '/api/member/admin/users', { token: admin.token });
+        expect(users.body.data.find((u: any) => u.id === newcomer.id).satlantis.exception).toBe('granted');
+        expect(await prisma.auditLog.count({ where: { action: 'APP_ACCESS_GRANTED', resource: `user:${newcomer.id}` } })).toBe(1);
+
+        expect((await call('PUT', `/api/member/admin/users/${newcomer.id}/app-access`, { token: admin.token, body: { granted: false } })).status).toBe(200);
+        expect((await call('GET', '/api/member/auth/me', { token: newcomer.token })).status).toBe(503);
+    });
+
+    it('only admins can give app access', async () => {
+        const member = await person();
+        const other = await person();
+        expect((await call('PUT', `/api/admin/users/${other.id}/app-access`, { token: member.token, body: { granted: true } })).status).toBe(403);
+    });
+
+    it('someone who hid themselves stays hidden when they gain access', async () => {
+        const admin = await person({ admin: true });
+        const shy = await person({ isPublic: false });
+        await prisma.profile.update({ where: { userId: shy.id }, data: { visibilityChosen: true } });
+        await call('PUT', `/api/member/admin/users/${shy.id}/app-access`, { token: admin.token, body: { granted: true } });
+        expect((await prisma.profile.findUnique({ where: { userId: shy.id } }))?.isPublic).toBe(false);
+    });
+
+    it('invite-only is gone: older apps are told sign-up is open', async () => {
+        expect((await call('GET', '/api/invites/status')).body).toEqual({ inviteOnly: false });
+    });
+
+    it('older apps see restaurants, cafés and bars as "food"; the new app sees them as they are', async () => {
+        const owner = await person({ admin: true });
+        const listing = await prisma.directoryListing.create({ data: {
+            type: 'PROVIDER', name: 'Café Prueba', category: 'cafe', ownerId: owner.id, isPublished: true, status: 'active',
+        } });
+        const old = await call('GET', `/api/directory/${listing.id}`, { token: owner.token });
+        expect(old.body.category).toBe('food');
+        const filtered = await call('GET', '/api/directory?type=PROVIDER&category=food', { token: owner.token });
+        expect(filtered.body.data.map((l: any) => l.id)).toContain(listing.id);
+        const fresh = await call('GET', `/api/directory/${listing.id}`, { token: owner.token, headers: { 'X-BIES-Client': 'luma' } });
+        expect(fresh.body.category).toBe('cafe');
+        const app = await call('GET', `/api/member/directory/${listing.id}`, { token: owner.token });
+        expect(app.body.category).toBe('cafe');
+    });
+});

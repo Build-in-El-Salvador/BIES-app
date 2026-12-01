@@ -280,7 +280,10 @@ export async function listListings(req: Request, res: Response): Promise<void> {
         const dining = ['restaurant', 'cafe', 'bar'];
         if (req.query.section === 'dining') and.push({ category: { in: dining } });
         if (req.query.section === 'services') and.push({ category: { notIn: dining } });
-        if (category && typeof category === 'string') where.category = category;
+        if (category && typeof category === 'string') {
+            // Older clients' "food" still means every place to eat (index.ts).
+            where.category = category === 'food' && res.locals.legacyCategories ? { in: ['food', ...dining] } : category;
+        }
         if (btc === 'true') where.btcAccepted = true;
         if (language && typeof language === 'string') {
             where.languages = { contains: language };

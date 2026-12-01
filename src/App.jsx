@@ -729,7 +729,8 @@ const AppContent = () => {
             {user && pointsEnabled && <GamificationToast />}
             {/* Unconditional: NIP-46 auth-url toasts must show during login, pre-auth */}
             <SignerToast />
-            <VersionIndicator />
+            {/* Which build is running: for admins checking a deploy, not for members. */}
+            {user?.isAdmin && <VersionIndicator />}
         </>
     );
 };

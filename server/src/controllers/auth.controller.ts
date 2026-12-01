@@ -5,7 +5,7 @@ import prisma from '../lib/prisma';
 import { config } from '../config';
 import { welcomeMember } from '../services/buildyWelcome';
 import { isAdminPubkey } from '../middleware/auth';
-import { hasMembership, memberTestServer, verifiedCommunityAccess } from '../services/memberAccess';
+import { hasMembership, liveMemberServer, memberTestServer, verifiedCommunityAccess } from '../services/memberAccess';
 import { claimReservedIdentity, newHostedIdentity } from '../services/membershipProspect.service';
 import { publishRelayList } from '../services/nostr.service';
 import { HEX_PUBKEY_RE, addToRelayWhitelist } from '../services/relayWhitelist.service';
@@ -598,7 +598,10 @@ export async function getMe(req: Request, res: Response): Promise<void> {
         // First eligible app visit, including when a signed-in guest gains membership.
         void welcomeMember(user).catch(() => console.warn('[Community] Buildy welcome will retry on the next visit'));
         const account = publicUser(user);
-        if (account.communityAccess === null) {
+        // Only the member app waits for a membership answer. Older apps, the
+        // website and nginx's translation check (/_translate_signed_in) just
+        // need the account.
+        if (account.communityAccess === null && (res.locals.liveMemberApp === true || !liveMemberServer())) {
             res.set('Retry-After', '10').status(503).json({ reason: 'membership_unavailable', error: 'Membership verification is temporarily unavailable' });
             return;
         }

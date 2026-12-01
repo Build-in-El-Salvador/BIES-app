@@ -1,36 +1,29 @@
 import { afterSignInPath } from '../utils/appPaths';
 import { useRef, useState } from 'react';
 import { generateSecretKey, nip19 } from 'nostr-tools';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import BackButton from '../components/BackButton';
-import { useInviteOnly } from '../hooks/useInviteOnly';
-import { inviteStorage, rememberedInvite } from '../utils/inviteCode';
 import { savedKeyAvailable, getSavedKey, saveKey } from '../services/savedKey';
 import './settings/AccountFlows.css';
 
 export default function PrivateAccount() {
     const { t } = useTranslation();
     const { user, loginWithNsec } = useAuth();
-    const navigate = useNavigate();
     const { state } = useLocation();
-    const inviteOnly = useInviteOnly();
     const [generated, setGenerated] = useState('');
     const [typed, setTyped] = useState('');
     const [revealed, setRevealed] = useState(false);
     const [saved, setSaved] = useState(false);
     const [error, setError] = useState('');
-    const [needsInvite, setNeedsInvite] = useState(false);
     const [busy, setBusy] = useState(false);
     const pending = useRef(false);
     const from = state?.from;
     const destination = afterSignInPath(from);
     if (user) return <Navigate to={destination} replace />;
 
-    const invite = () => navigate('/invite', { state: { privateAccount: true, from } });
     const create = () => {
-        if (inviteOnly && !rememberedInvite(inviteStorage())) { invite(); return; }
         const secret = generateSecretKey();
         setGenerated(nip19.nsecEncode(secret));
         secret.fill(0);
@@ -42,17 +35,13 @@ export default function PrivateAccount() {
         pending.current = true;
         setBusy(true);
         setError('');
-        setNeedsInvite(false);
         try { await action(); }
         catch { setError(t('privateAccount.failure')); }
         finally { pending.current = false; setBusy(false); }
     };
     const signIn = async (key) => {
         const result = await loginWithNsec(key, { privateAccount: true });
-        if (!result.success) {
-            setNeedsInvite(['invite_required', 'invite_invalid'].includes(result.reason));
-            setError(result.error || t('privateAccount.failure'));
-        }
+        if (!result.success) setError(result.error || t('privateAccount.failure'));
     };
     const restoreSaved = async () => {
         const result = await getSavedKey();
@@ -77,7 +66,7 @@ export default function PrivateAccount() {
                 <button type="button" className="acct-button" disabled={busy || !saved} onClick={() => run(() => signIn(generated))}>{t('privateAccount.create')}</button>
             </> : <>
                 <p className="acct-muted">{t('privateAccount.body')}</p>
-                <button type="button" className="acct-button" disabled={busy || inviteOnly === null} onClick={create}>{t('privateAccount.create')}</button>
+                <button type="button" className="acct-button" disabled={busy} onClick={create}>{t('privateAccount.create')}</button>
                 <h2>{t('privateAccount.returning')}</h2>
                 {savedKeyAvailable() && <button type="button" className="acct-button secondary" disabled={busy} onClick={() => run(restoreSaved)}>{t('savedKey.useSaved')}</button>}
                 <form className="private-account-form" onSubmit={e => { e.preventDefault(); run(() => signIn(typed.trim())); }}>
@@ -87,7 +76,6 @@ export default function PrivateAccount() {
                 </form>
             </>}
             {error && <p role="alert" className="acct-error">{error}</p>}
-            {needsInvite && <Link to="/invite" state={{ privateAccount: true, from }} className="acct-link">{t('invite.enterCode')}</Link>}
         </section>
     </main>;
 }

@@ -440,7 +440,7 @@ async function savePrivacy(req: Request, res: Response): Promise<void> {
     const profile = await prisma.profile.findUnique({
         where: { userId },
         select: {
-            id: true, privacy: true, name: true, bio: true, avatar: true, banner: true,
+            id: true, privacy: true, name: true, bio: true, avatar: true, banner: true, isPublic: true,
             website: true, nip05Name: true, lightningAddress: true, bolt12Offer: true, publicNostr: true, hiddenSections: true,
         },
     });
@@ -452,7 +452,10 @@ async function savePrivacy(req: Request, res: Response): Promise<void> {
         if (body[key] !== undefined) (privacy as Record<string, string>)[key] = body[key]!;
     }
     const data: Prisma.ProfileUpdateInput = { privacy: JSON.stringify(privacy) };
-    if (body.showInDirectory !== undefined) data.isPublic = body.showInDirectory;
+    if (body.showInDirectory !== undefined) {
+        data.isPublic = body.showInDirectory;
+        if (body.showInDirectory !== profile.isPublic) data.visibilityChosen = true;
+    }
     if (body.postsOnProfile !== undefined) data.nostrFeedMode = body.postsOnProfile ? 'private' : 'off';
     await prisma.profile.update({ where: { userId }, data });
 

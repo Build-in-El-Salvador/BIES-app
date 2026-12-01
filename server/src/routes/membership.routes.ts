@@ -6,7 +6,8 @@ import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireKnownOrigin } from '../services/session.service';
-import { hasMembershipException } from '../services/memberAccess';
+import { hasMembershipException, startAccessExceptionRefresh } from '../services/memberAccess';
+import { grantMemberPrivileges, startMemberPrivilegeSync } from '../services/memberPrivileges';
 import { checkRenewals, loadRenewalTerms } from '../services/satlantisRenewals';
 import { adminMembership, communityId, connectOrganizer, disconnectOrganizer, rosterStatus, membershipRequest, ProviderError, rememberMembershipLink, setMembershipLinks, startMembershipChecks, verifyPersonalMembership } from '../services/satlantisMemberships';
 
@@ -27,8 +28,9 @@ export function startMembershipVerification() {
             `SELECT u.nostr_pubkey as pubkey, l.account_id as accountId FROM satlantis_membership_links l JOIN users u ON u.id = l.user_id WHERE u.deleted_at IS NULL`;
         setMembershipLinks(rows.map(row => ({pubkey: row.pubkey, accountId: Number(row.accountId)})));
     };
+    startAccessExceptionRefresh();
     void Promise.all([load(), loadRenewalTerms()]).catch(() => console.error('[Membership] Could not load membership links or prior terms'))
-        .finally(() => startMembershipChecks(checkRenewals));
+        .finally(() => { startMembershipChecks(checkRenewals); startMemberPrivilegeSync(); });
 }
 
 membershipRoutes.use(requireKnownOrigin, authenticate, rateLimit({windowMs: 600_000, max: 25, keyGenerator: req => req.user!.id}));
@@ -73,6 +75,8 @@ async function link(req: Request, res: Response, auth: z.infer<typeof authResult
     if (!row || Number(row.account_id) !== id) { res.status(409).json({reason:'already_linked'}); return; }
     rememberMembershipLink(user.nostrPubkey, id);
     const paid = await verifyPersonalMembership(user.nostrPubkey, id, auth.token);
+    // Relay access and a visible profile now, not at the next sign-in.
+    if (paid) await grantMemberPrivileges(user.id).catch(() => console.warn('[Membership] Member privileges will follow on the next sync'));
     res.json({paid});
 }
 membershipRoutes.post(['/email', '/organizer/email'], rateLimit({windowMs: 3600_000, max: 4, keyGenerator: req => req.user!.id}), route(async (req, res) => {

@@ -211,6 +211,9 @@ describe('who sees what on a profile', () => {
         for (const value of [npub, ' nostr:' + npub + ' ', npub.toUpperCase(), 'Mara Sol']) {
             expect((await byKey(value)).body.data.map((p: any) => p.userId)).toEqual([owner.id]);
         }
+        // Off until the member turns it on.
+        expect((await byEmail(email)).body.data).toEqual([]);
+        await setPrivacy(owner, { emailLookup: 'MEMBERS' });
         const found = await byEmail('  ' + email.toUpperCase() + '  ');
         expect(found.body.data.map((p: any) => p.userId)).toEqual([owner.id]);
         expect(JSON.stringify(found.body)).not.toContain(email);
@@ -230,11 +233,24 @@ describe('who sees what on a profile', () => {
         expect((await byKey(npub)).body.pagination.total).toBe(0);
     });
 
+    it('email lookups are limited per account, and an address in a URL is never looked up', async () => {
+        const owner = await member('Lia Limit');
+        const viewer = await member('Max Many');
+        const email = 'lia.limit@example.test';
+        await prisma.user.update({ where: { id: owner.id }, data: { email } });
+        await setPrivacy(owner, { emailLookup: 'MEMBERS' });
+        expect((await call('GET', '/api/profiles?search=' + encodeURIComponent(email), { token: viewer.token })).body.data).toEqual([]);
+        const statuses: number[] = [];
+        for (let i = 0; i < 21; i++) statuses.push((await call('POST', '/api/profiles/search', { token: viewer.token, body: { search: email } })).status);
+        expect(statuses.slice(0, 20).every(status => status === 200)).toBe(true);
+        expect(statuses[20]).toBe(429);
+    });
+
     it('the settings: defaults, saving, and only the allowed choices', async () => {
         const eva = await member('Eva');
         expect((await call('GET', '/api/settings/privacy', { token: eva.token })).body).toEqual({
             showInDirectory: true, browsePrivately: false, postsOnProfile: true,
-            bio: 'PUBLIC', location: 'MEMBERS', links: 'MEMBERS', details: 'MEMBERS', network: 'MEMBERS', emailLookup: 'MEMBERS',
+            bio: 'PUBLIC', location: 'MEMBERS', links: 'MEMBERS', details: 'MEMBERS', network: 'MEMBERS', emailLookup: 'ONLY_ME',
         });
         expect((await setPrivacy(eva, { location: 'PUBLIC' })).status).toBe(400);
         expect((await setPrivacy(eva, { bio: 'ONLY_ME' })).status).toBe(400);

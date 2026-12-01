@@ -1,10 +1,33 @@
 import type { Prisma } from '@prisma/client';
 import fs from 'node:fs';
+import prisma from '../lib/prisma';
 import { membershipSourceUnavailable, satlantisAccess } from './satlantisMemberships';
 export function liveMemberServer(): boolean { return process.env.BIES_MEMBER_LIVE === '1'; }
 export function memberTestServer(): boolean { return liveMemberServer() || process.env.BIES_MEMBER_TEST === '1'; }
 
-type Identity = { nostrPubkey: string; email?: string | null };
+type Identity = { nostrPubkey: string; email?: string | null; isAdmin?: boolean };
+
+// App access without a Satlantis membership: BIES admins, and anyone an admin
+// grants by hand (Admin → Users). Kept in memory so the many synchronous
+// checks stay cheap; refreshed every minute and right after an admin change.
+let accessExceptions = new Map<string, 'admin' | 'granted'>();
+export async function refreshAccessExceptions(): Promise<void> {
+    const rows = await prisma.user.findMany({
+        where: { deletedAt: null, isBanned: false, OR: [{ isAdmin: true }, { appAccessGrantedAt: { not: null } }] },
+        select: { nostrPubkey: true, isAdmin: true },
+    });
+    accessExceptions = new Map(rows.map(row => [row.nostrPubkey, row.isAdmin ? 'admin' : 'granted']));
+}
+export function startAccessExceptionRefresh(): void {
+    const load = () => refreshAccessExceptions().catch(() => console.error('[Membership] Could not load app access exceptions'));
+    void load();
+    setInterval(load, 60_000).unref();
+}
+/** Why this person has app access without a membership, if they do. */
+export function accessException(user: Identity): 'admin' | 'granted' | undefined {
+    if (user.isAdmin === true) return 'admin';
+    return accessExceptions.get(user.nostrPubkey);
+}
 type Grant = { email?: string; pubkey?: string; kind: string; until?: string; communityAdmin?: boolean; displayName?: string };
 
 // The staging operator supplies a roster, separate from app roles and login credentials.
@@ -31,6 +54,7 @@ function membershipGrant(user: Identity, now: number, communityAdmin = false, gr
 
 export function hasMembership(user: Identity, now = Date.now(), communityAdmin = false): boolean {
     if (!memberTestServer()) return !communityAdmin;
+    if (!communityAdmin && accessException(user)) return true;
     return Boolean(membershipGrant(user, now, communityAdmin)) || (!communityAdmin && satlantisAccess(user.nostrPubkey, now));
 }
 
@@ -48,14 +72,18 @@ export function visibleChannels(user: CommunityMember) {
 // null means the roster cannot currently confirm or deny access.
 export function verifiedCommunityAccess(user: Identity, now = Date.now()): boolean | null {
     if (!memberTestServer()) return true;
+    if (accessException(user)) return true;
     const grants = readGrants();
     if (membershipGrant(user, now, false, grants) || satlantisAccess(user.nostrPubkey, now)) return true;
     return !grants || membershipSourceUnavailable(user.nostrPubkey, now) ? null : false;
 }
 
-export function hasMembershipException(user: Identity) {
+/** 'admin' or 'granted' when access does not come from a paid membership; false otherwise. */
+export function hasMembershipException(user: Identity): 'admin' | 'granted' | false {
+    const exception = accessException(user);
+    if (exception) return exception;
     const grant = membershipGrant(user, Date.now());
-    return grant?.kind === 'granted' || grant?.kind === 'grandfathered';
+    return grant?.kind === 'granted' || grant?.kind === 'grandfathered' ? 'granted' : false;
 }
 
 export function grantedDisplayName(user: Identity): string {

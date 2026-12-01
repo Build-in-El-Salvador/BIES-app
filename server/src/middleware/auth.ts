@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { hasMembership, memberTestServer } from '../services/memberAccess';
+import { memberTestServer, verifiedCommunityAccess } from '../services/memberAccess';
 import { attendeeRoute } from './attendeeAccess';
 import { config } from '../config';
 import { SESSION_END_MESSAGES, checkSession, verifyAccessToken } from '../services/session.service';
@@ -24,7 +24,9 @@ declare global {
 function canUseRoute(req: Request, res: Response, user: NonNullable<Request['user']>): boolean {
     if (user.role !== 'ATTENDEE' || attendeeRoute(req.method, req.originalUrl)) return true;
     const memberClient = res.locals.liveMemberApp === true || process.env.BIES_MEMBER_TEST === '1';
-    return memberClient && memberTestServer() && hasMembership(user);
+    // An unknown roster (null) is not a "no": the membership gate answers 503
+    // for that, so a paying member isn't refused here during a roster gap.
+    return memberClient && memberTestServer() && verifiedCommunityAccess(user) !== false;
 }
 
 /**

@@ -2,7 +2,15 @@
 // authentication templates we can describe accurately to the account owner.
 type Template = { kind: number; created_at: number; content: string; tags: string[][]; pubkey?: string };
 
-export function remoteLoginTarget(event: Template, owner: string, now = Math.floor(Date.now() / 1000)) {
+// A remote login can never sign in to BIES itself: approving one would hand
+// whoever showed the QR code a session for this account. Any buildinelsalvador.com
+// host, plus the server's own configured origins (ownHosts).
+function biesHost(host: string, ownHosts: readonly string[]) {
+    const name = host.toLowerCase().replace(/\.$/, '');
+    return name === 'buildinelsalvador.com' || name.endsWith('.buildinelsalvador.com') || ownHosts.includes(name);
+}
+
+export function remoteLoginTarget(event: Template, owner: string, now = Math.floor(Date.now() / 1000), ownHosts: readonly string[] = []) {
     if (!event || (event.pubkey !== undefined && event.pubkey !== owner) ||
         !Number.isSafeInteger(event.created_at) || Math.abs(now - event.created_at) > 300 ||
         typeof event.content !== 'string' || event.content.length > 4096 || !Array.isArray(event.tags)) return null;
@@ -29,7 +37,7 @@ export function remoteLoginTarget(event: Template, owner: string, now = Math.flo
     try {
         const url = new URL(destination);
         // NIP-98 can authorize any HTTP action. Only offer recognizable login endpoints.
-        if (url.protocol !== 'https:' || url.username || url.password || url.hash ||
+        if (url.protocol !== 'https:' || url.username || url.password || url.hash || biesHost(url.hostname, ownHosts) ||
             /[\s\\]/.test(destination) ||
             !/\/(?:auth|login|sign-?in|nostr-login|authenticate|auth\/nostr|login\/nostr)\/?$/i.test(url.pathname)) return null;
         return { destination: url.href, method, payload: tags.get('payload') || '' };

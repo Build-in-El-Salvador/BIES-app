@@ -57,6 +57,9 @@ model User {
   isVerified       Boolean  @default(false) @map("is_verified")
   isBanned         Boolean  @default(false) @map("is_banned")
   deletedAt        DateTime? @map("deleted_at")
+  // App access granted by an admin without a Satlantis membership (member app).
+  appAccessGrantedAt   DateTime? @map("app_access_granted_at")
+  appAccessGrantedById String?   @map("app_access_granted_by_id")
   // The terms of use (with their zero-tolerance rule) the member accepted,
   // and when. A missing or older version shows the app's terms gate.
   termsVersion     String?   @map("terms_version")
@@ -255,6 +258,9 @@ model Profile {
   coinosToken      String?  @map("coinos_token") // Encrypted JWT for Coinos API
   // Misc
   isPublic     Boolean  @default(true) @map("is_public")
+  // Set once the member changes isPublic themselves. Until then, a profile
+  // created hidden (no app access yet) is shown when they gain access.
+  visibilityChosen Boolean @default(false) @map("visibility_chosen")
   // Who sees what (Settings → Privacy), JSON: { bio, location, links, details, network }.
   // Missing keys take the defaults in services/profilePrivacy.ts.
   privacy      String   @default("{}")

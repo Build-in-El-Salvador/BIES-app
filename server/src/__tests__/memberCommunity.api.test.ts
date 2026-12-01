@@ -564,7 +564,9 @@ describe('isolated community', () => {
         expect((await call('/community/rooms')).status).toBe(401);
         expect((await call('/community/rooms',guest)).status).toBe(403);
         const {data}=await call('/community/rooms',alice);
-        expect(data.people.map((p:{name:string})=>p.name).sort()).toEqual(['Alice','Bob','Carol']);
+        // Members, plus BIES admins (who have app access without a membership); never Guest.
+        const admins=(await prisma.user.findMany({where:{isAdmin:true,deletedAt:null},select:{profile:{select:{name:true}}}})).map(u=>u.profile?.name);
+        expect(data.people.map((p:{name:string})=>p.name).sort()).toEqual(['Alice','Bob','Carol',...admins].sort());
         expect(data.rooms.map((r:{id:string})=>r.id)).not.toContain('staff');
         expect((await call('/community/rooms/staff/send',alice,message('team'))).status).toBe(404);
         expect((await call('/events',guest,{})).status).toBe(403);

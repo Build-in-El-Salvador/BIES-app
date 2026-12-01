@@ -17,7 +17,9 @@ export default function MembershipDetails({membership}) {
     return <div className="membership-details">
         <strong>{[m.tier, status].filter(Boolean).join(' · ')}</strong>
         {m.organizer && <div>{m.organizer === 'owner' ? (es ? 'Creador de la comunidad' : 'Community creator') : (es ? 'Coadministrador de la comunidad' : 'Community co-admin')}</div>}
-        {m.exception && <div>{es ? 'Excepción de acceso de BIES' : 'BIES access exception'}</div>}
+        {m.exception && <div>{m.exception === 'admin'
+            ? (es ? 'Acceso a la app: administrador de BIES' : 'App access: BIES admin')
+            : (es ? 'Acceso a la app dado por un administrador' : 'App access given by an admin')}</div>}
         {m.tier && <>
             {m.period && <div>{periods[m.period]?.[Number(es)] || m.period}</div>}
             <div>{es ? 'Inicio de membresía' : 'Membership start'} · {m.joinedAt ? fmt(m.joinedAt) : (es ? 'Sin informar' : 'Not provided')}</div>
