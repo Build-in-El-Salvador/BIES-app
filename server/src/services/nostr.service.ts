@@ -217,12 +217,23 @@ const MAX_CATEGORY_TAGS = 8;
  * relays (external Shopstr visibility is the point) — same selection as the
  * calendar 'both' target, extended with Shopstr's default relay set.
  */
-function marketplaceRelays(): string[] {
+const LOOPBACK_RELAY = /^wss?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i;
+
+/**
+ * Whether this server publishes to public relays at all: not under tests,
+ * and not a local or demo server whose NOSTR_RELAYS are all on this machine
+ * (so trying a listing out there never puts it on Shopstr's public relays).
+ */
+export function publishesPublicly(): boolean {
+    return process.env.NODE_ENV !== 'test' && config.nostrRelays.some((relay) => !LOOPBACK_RELAY.test(relay.trim()));
+}
+
+export function marketplaceRelays(): string[] {
     const relays: string[] = [];
     if (config.nostrPrivateRelay) {
         relays.push(config.nostrPrivateRelay);
     }
-    for (const relay of [...config.nostrRelays, ...SHOPSTR_RELAYS]) {
+    for (const relay of [...config.nostrRelays, ...(publishesPublicly() ? SHOPSTR_RELAYS : [])]) {
         if (!relays.includes(relay)) relays.push(relay);
     }
     return relays;
