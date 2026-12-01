@@ -590,18 +590,19 @@ describe('isolated community', () => {
         });
         try {
             const result = await call('/community/rooms',alice);
-            expect(result.data.people).toContainEqual({id:carol.nostrPubkey,name:'Carol Reyes',avatar:'/uploads/public/saved-photo.png',staff:false});
+            expect(result.data.people).toContainEqual({id:carol.nostrPubkey,userId:carol.id,name:'Carol Reyes',avatar:'/uploads/public/saved-photo.png',staff:false});
             const mine = (await call('/community/profile',carol)).data.profile;
             expect(mine).toMatchObject({name:'Carol Reyes',avatar:'https://app.buildinelsalvador.com/uploads/public/example.jpg',bio:'Her public bio'});
             expect(mine).not.toHaveProperty('email');
             expect(requested).toEqual([carol.nostrPubkey]);
             expect((await call('/community/profile',guest)).status).toBe(403);
             await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol on BIES',avatar:''}});
-            expect((await call('/community/rooms',alice)).data.people).toContainEqual({id:carol.nostrPubkey,name:'Carol on BIES',avatar:'',staff:false});
+            await prisma.profile.update({where:{userId:carol.id},data:{title:' Coffee grower ',location:'Santa Ana'}});
+            expect((await call('/community/rooms',alice)).data.people).toContainEqual({id:carol.nostrPubkey,userId:carol.id,name:'Carol on BIES',avatar:'',staff:false,role:'Coffee grower',place:'Santa Ana'});
             expect((await call('/community/profile',carol)).data.profile).toBeNull();
         } finally {
             mocked.mockRestore();
-            await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol',avatar:''}});
+            await prisma.profile.update({where:{userId:carol.id},data:{name:'Carol',avatar:'',title:'',location:''}});
         }
     });
     it('saves a hosted post and a personal-signer reply and deduplicates a retry',async()=>{
