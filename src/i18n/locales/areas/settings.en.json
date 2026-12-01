@@ -113,6 +113,20 @@
             "questionLabel": "Your question",
             "questionPlaceholder": "What would you like to know?",
             "send": "Send feedback"
+        },
+        "access": {
+            "notPaid": "This account has no active Builder or Pioneer membership.",
+            "notPaidOpen": "This account has no active Builder or Pioneer membership. You can still use {{pages}}.",
+            "and": " and "
+        },
+        "push": {
+            "title": "Turn on notifications",
+            "body": "Hear about what matters to you on BIES, even when it isn't open.",
+            "working": "Turning them on…",
+            "done": "Notifications are on",
+            "failed": "Couldn't turn on notifications",
+            "enable": "Turn on",
+            "dismiss": "Not now"
         }
     },
     "moderation": {
@@ -124,5 +138,9 @@
         "blocked": {
             "mutedIntro": "Accounts outside BIES, hidden on this device."
         }
+    },
+    "membershipConnection": "You’re signed in. Member features come back as soon as we reconnect.",
+    "login": {
+        "amberHint": "Best for quick sign-in. For anything encrypted, connect Amber as a remote signer instead."
     }
 }

@@ -113,6 +113,20 @@
             "questionLabel": "Su pregunta",
             "questionPlaceholder": "¿Qué le gustaría saber?",
             "send": "Enviar comentarios"
+        },
+        "access": {
+            "notPaid": "Esta cuenta no tiene una membresía Builder o Pioneer activa.",
+            "notPaidOpen": "Esta cuenta no tiene una membresía Builder o Pioneer activa. Puede seguir usando {{pages}}.",
+            "and": " y "
+        },
+        "push": {
+            "title": "Active las notificaciones",
+            "body": "Entérese de lo que le importa en BIES, aunque no esté abierto.",
+            "working": "Activándolas…",
+            "done": "Notificaciones activadas",
+            "failed": "No se pudieron activar las notificaciones",
+            "enable": "Activar",
+            "dismiss": "Ahora no"
         }
     },
     "moderation": {
@@ -124,5 +138,9 @@
         "blocked": {
             "mutedIntro": "Cuentas fuera de BIES, ocultas en este dispositivo."
         }
+    },
+    "membershipConnection": "Ha iniciado sesión. Las funciones para miembros vuelven en cuanto reconectemos.",
+    "login": {
+        "amberHint": "Ideal para iniciar sesión rápido. Para todo lo cifrado, conecte Amber como firmante remoto."
     }
 }
