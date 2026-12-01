@@ -145,6 +145,25 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     overflow: hidden;
 }
 
+/* A member's points in their sheet, and their badges. */
+.lks-stats-sheet { margin: 4px 0 6px; }
+.lks-badge { gap: 4px; font-size: 11px; }
+.lks-badge img { width: 16px; height: 16px; }
+.lks-badge small { color: var(--lk-muted); }
+.lks-badge button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+.lks-badge button svg { width: 12px; height: 12px; }
+
 /* A member at the top of their sheet. */
 .lks-person { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
 .lks-person .lk-avatar { width: 48px; height: 48px; }
