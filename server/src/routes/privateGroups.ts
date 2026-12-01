@@ -7,6 +7,7 @@ import { hasMembership, mutualFriend } from '../services/memberAccess';
 import { hash, hostedDM, hostedKey, validWrap } from '../services/communityChat';
 import { deliverNotification, notificationsRead } from '../services/notification.service';
 import { validate } from '../middleware/validate';
+import { objectionableField, objectionableResponse } from '../services/contentFilter';
 import { base, hex, route, wrapSchema } from './chatValidation';
 
 import { fileFields, fileUrl, hostedFileTags, requireOwnedAttachment } from './chatAttachments';
@@ -66,6 +67,9 @@ router.post('/', validate(create), route(async(req,res)=>{
     const me=req.user!, {nonce,name,friends}=req.body as z.infer<typeof create>;
     const id='g-'+hash(me.nostrPubkey+':group:'+nonce);
     if (new Set(friends).size!==friends.length || friends.includes(me.nostrPubkey)) {res.sendStatus(400);return;}
+    // The group's name shows in members' invitations and lists: the same word rules as everything else.
+    const rejected=objectionableField({name});
+    if (rejected) {res.status(422).json(objectionableResponse(rejected));return;}
     const notices=await prisma.$transaction(async tx=>{
         if (await tx.privateChatGroup.findUnique({where:{id}})) return [];
         const invited=await tx.user.findMany({where:{nostrPubkey:{in:friends},...mutualFriend(me.id)},select:selectUser});

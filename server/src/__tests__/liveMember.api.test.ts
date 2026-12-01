@@ -178,6 +178,20 @@ describe('live member mode', () => {
         expect(await prisma.message.count({ where: { senderId: sender.id } })).toBe(0);
     });
 
+    it('a block hides channel posts both ways, so nobody sees a post they could not report', async () => {
+        const admin = await person({ admin: true });
+        const [ana, ben] = [await person(), await person()];
+        for (const who of [ana, ben]) await call('PUT', `/api/member/admin/users/${who.id}/app-access`, { token: admin.token, body: { granted: true } });
+        const rooms = await call('GET', '/api/member/community/rooms', { token: ana.token });
+        const room = rooms.body.rooms.find((r: any) => !r.readOnly && !r.staffOnly);
+        const sent = await call('POST', `/api/member/community/rooms/${room.id}/send`, { token: ana.token, body: { nonce: crypto.randomUUID(), ms: Date.now(), content: 'about Ben' } });
+        expect(sent.status).toBe(200);
+        await prisma.block.create({ data: { blockerId: ana.id, blockedId: ben.id } });
+        const seen = async (who: { token: string }) => (await call('GET', `/api/member/community/history?view=channels&room=${room.id}`, { token: who.token })).body.messages.some((m: any) => m.id === sent.body.id);
+        expect(await seen(ben)).toBe(false);
+        expect(await seen(admin)).toBe(true);
+    });
+
     it('invite-only is gone: older apps are told sign-up is open', async () => {
         expect((await call('GET', '/api/invites/status')).body).toEqual({ inviteOnly: false });
     });

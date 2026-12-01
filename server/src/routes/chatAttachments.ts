@@ -23,7 +23,12 @@ router.use(async (_req, res, next) => {
         next();
     } catch (error) { next(error); }
 });
-const limit = 8 * 1024 * 1024 + 16; // AES-GCM's authentication tag follows the encrypted file.
+const limit = 8 * 1024 * 1024 + 16;
+// Space for files waiting to be picked up (30 days at most), per member and in
+// all. Settings, sized for the server: CHAT_ATTACHMENT_MEMBER_MB, CHAT_ATTACHMENT_TOTAL_MB.
+const mib = (name: string, fallback: number) => Math.max(16, Number(process.env[name]) || fallback) * 1024 * 1024;
+const memberQuota = mib('CHAT_ATTACHMENT_MEMBER_MB', 256);
+const totalQuota = mib('CHAT_ATTACHMENT_TOTAL_MB', 4096); // AES-GCM's authentication tag follows the encrypted file.
 
 
 // Keep simultaneous raw bodies within the staging container's memory budget.
@@ -81,8 +86,9 @@ router.post('/', requireTerms, rateLimit({windowMs:60000,max:15,keyGenerator:req
             }
             const used = await tx.chatAttachment.aggregate({where:{ownerId},_sum:{size:true}});
             const total = await tx.chatAttachment.aggregate({_sum:{size:true}});
-            if ((used._sum.size || 0)+bytes.length>128*1024*1024 || (total._sum.size || 0)+bytes.length>512*1024*1024)
+            if ((used._sum.size || 0)+bytes.length>memberQuota || (total._sum.size || 0)+bytes.length>totalQuota)
                 throw Object.assign(Error('Temporary attachment storage is full.'), {statusCode:507});
+            if ((total._sum.size || 0)+bytes.length>totalQuota*0.8) console.warn('[Attachments] Chat attachment storage is over 80% full');
             await tx.chatAttachment.create({data:{id,ownerId,size:bytes.length,bytes:Buffer.alloc(0),
                 spoolKey:key,expiresAt:new Date(Date.now()+pickupWindow)},select:{id:true}});
             return true;

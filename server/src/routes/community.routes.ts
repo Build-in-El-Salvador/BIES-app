@@ -9,7 +9,8 @@ import management, { channelDirectory, visibleChannels, permissions } from './co
 import { hash, roomRumor, roomSeal, roomWrap, readRoom, validRoomSeal, validWrap, hostedKey, hostedDM, openHostedDM } from '../services/communityChat';
 import { signAsHostedUser } from '../services/hostedSigner.service';
 import { deliverNotification, notificationsRead } from '../services/notification.service';
-import { blockedIds } from '../services/moderation.service';
+import { hiddenFromIds } from '../services/moderation.service';
+import { releaseRetired, retireDelivered } from '../services/chatDelivery';
 import { requireTerms, screenContent } from '../middleware/contentRules';
 import { objectionableField, objectionableResponse } from '../services/contentFilter';
 import { validate } from '../middleware/validate';
@@ -51,7 +52,9 @@ async function directRecipient(db: Prisma.TransactionClient, senderId: string, p
 }
 
 const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false, direct = false) => {
-    const hidden = direct ? [] : await blockedIds(me.id);
+    // A block hides both ways in channels too (moderation.service.ts), so a
+    // member never sees posts they couldn't report. Staff still see everyone.
+    const hidden = direct ? [] : await hiddenFromIds(me.id, { staff: permissions(me).moderate });
     const people = await prisma.user.findMany({
         where: { isBanned: false, deletedAt: null, ...(direct ? directVisibility(me.id) : { id: { notIn: hidden } }) },
         select: {
@@ -180,12 +183,16 @@ router.post('/moderation/:room/:id', postingLimit, requireTerms, route(async(req
     if (!permissions(me).moderate) {res.sendStatus(403);return;}
     const action=z.enum(['pin','unpin','remove']).safeParse(req.body?.action);
     if (!action.success || !hex.safeParse(id).success) {res.sendStatus(400);return;}
+    const files:string[]=[];
     const result=await prisma.$transaction(async tx=>{
         if (!await tx.communityChannel.count({where:{id:room,...visibleChannels(me)}})) return 404;
         const post=await tx.communityMessage.findFirst({where:{id,channel:room,removedAt:null}});
         if (!post) return 404;
         if (action.data==='remove') {
+            const removed=await tx.communityMessage.findMany({where:{channel:room,OR:[{id},{parent:id}],removedAt:null,attachmentId:{not:null}},select:{attachmentId:true}});
             await tx.communityMessage.updateMany({where:{channel:room,OR:[{id},{parent:id}],removedAt:null},data:{removedAt:new Date(),pinnedAt:null}});
+            // A removed post's file stops taking space now, not after 30 days.
+            for (const {attachmentId} of removed) if (attachmentId) { await retireDelivered(tx,attachmentId); files.push(attachmentId); }
         } else {
             if (post.parent) return 400;
             if (action.data==='pin' && !post.pinnedAt && await tx.communityMessage.count({where:{channel:room,pinnedAt:{not:null},removedAt:null}})>=50) return 409;
@@ -195,6 +202,9 @@ router.post('/moderation/:room/:id', postingLimit, requireTerms, route(async(req
     });
     if (result===409) {res.status(409).json({error:'This channel already has 50 pinned messages.'});return;}
     if (result!==200) {res.sendStatus(result);return;}
+    for (const file of files) await releaseRetired(file).catch(()=>console.warn('[Community] Removed attachment will be released by the sweep'));
+    await prisma.auditLog.create({data:{userId:me.id,action:'CHANNEL_POST_'+action.data.toUpperCase(),resource:'channel:'+room,
+        metadata:JSON.stringify({messageId:id})}}).catch(()=>console.warn('[Community] Moderation audit entry failed'));
     res.json({saved:true});
 }));
 router.post('/direct',postingLimit,requireTerms,validate(dmPost),route(async(req,res)=>{
