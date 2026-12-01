@@ -41,7 +41,7 @@
 
 /* ---------- Listing pages: hero, credit, header ---------- */
 
-.lkd-detail { padding-top: 0; }
+@media (max-width: 768px) { .lkd-detail { padding-top: 0; } }
 .lkd-hero {
     position: relative;
     display: block;

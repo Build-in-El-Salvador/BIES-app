@@ -436,7 +436,9 @@ export default function MemberDiscovery({ events = false }) {
         .sort((a, b) => meta(b).friends.length - meta(a).friends.length)
         .slice(0, 3);
     const network = shown.filter((x) => people(x).length || (events && x.count > 0));
-    const networkPick = !events && (friendItems[0] || network.find((x) => people(x).some((p) => p.id !== user.id)));
+    // The overview's network pick: a friend's, else one another member upvoted (one with a photo first).
+    const networkPick = !events && (friendItems[0] || network.filter((x) => people(x).some((p) => p.id !== user.id))
+        .sort((a, b) => Number(!!b.photo) - Number(!!a.photo))[0]);
     const searching = Boolean(ui.query || ui.place || ui.sort);
     const subView = events ? ui.view !== 'overview' : !!dir.page;
     // A part of the events page (places, network): the app bar's back key returns to the overview.
