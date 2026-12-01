@@ -89,6 +89,19 @@
             "gatewayFailed": "No se pudo añadir una pasarela de respaldo.",
             "removeFailed": "No se pudo quitar la passkey.",
             "passkeyFooter": "Su clave se cifra con su passkey (NIP-K1) y la copia cifrada se guarda en relays de Nostr. Una passkey nueva necesita un dispositivo o navegador con soporte PRF, que no tienen la mayoría de las extensiones de gestores de contraseñas. Conserve también su respaldo de nsec o frase semilla."
+        },
+        "delete": {
+            "title": "Eliminar cuenta",
+            "lede": "Revise lo que pasará antes de confirmar.",
+            "profile": "Perfil y cuenta",
+            "profileMeta": "Su perfil y los datos de su cuenta",
+            "profileMetaListings": "Su perfil, fichas y recomendaciones",
+            "shared": "Lo que compartió",
+            "sharedMeta": "Sus publicaciones y mensajes en BIES",
+            "access": "Su acceso",
+            "accessMeta": "Se cierra su sesión en todos sus dispositivos",
+            "keyMeta": "La clave que BIES guarda por usted, y con ella su identidad Nostr",
+            "review": "Revisar la eliminación"
         }
     },
     "moderation": {

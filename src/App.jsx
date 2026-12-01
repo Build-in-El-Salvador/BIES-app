@@ -760,7 +760,10 @@ const AppContent = () => {
 // The wallet and navigation reset when the signed-in identity changes.
 // The deletion page must live beyond that reset to display the server's result.
 function AccountDeletionScreen() {
-    const { loading } = useAuth();
+    const { loading, user } = useAuth();
+    // A member deletes from Settings in the app's own chrome (the design
+    // study's deleteAccount); the page hides it once deleting starts.
+    const chrome = MEMBER_TEST && hasCommunityAccess(user);
     useSectionSwipeBack();
     useScrollMemory();
     useEffect(() => {
@@ -770,7 +773,9 @@ function AccountDeletionScreen() {
     }, [loading]);
     return <>
         <BackButtonListener /><SystemBarsSync />
-        <main className="account-deletion-screen"><Suspense fallback={<PageLoading />}><DeleteAccount /></Suspense></main>
+        {chrome && <Navbar />}
+        <main className={'account-deletion-screen' + (chrome ? ' app-content' : '')}><Suspense fallback={<PageLoading />}><DeleteAccount /></Suspense></main>
+        {chrome && <MobileBottomNav />}
     </>;
 }
 

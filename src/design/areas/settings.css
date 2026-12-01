@@ -345,3 +345,11 @@
 .st-mono textarea { font: 500 12px/1.45 Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 .st-focus:focus { outline: none; }
 .lk-page.st-page:focus { outline: none; }
+
+/* ---------- Delete account ---------- */
+
+/* While the account is being deleted, and after: no way out of the page. */
+:root.st-chrome-off :is(.lk-appbar-wrap, .lk-topmist, nav.mobile-bottom-nav, .lk-bottommist, nav.navbar) { display: none !important; }
+.st-check { align-items: flex-start; }
+.st-check input { margin-top: 1px; accent-color: #a84132; }
+.st-check span { font-weight: 550; line-height: 1.45; }

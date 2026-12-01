@@ -89,6 +89,19 @@
             "gatewayFailed": "Couldn't add a backup gateway.",
             "removeFailed": "Couldn't remove the passkey.",
             "passkeyFooter": "Your key is encrypted with your passkey (NIP-K1) and the encrypted copy is kept on Nostr relays. A new passkey needs a device or browser with passkey PRF support, which most password manager extensions lack. Keep your nsec or seed phrase backup too."
+        },
+        "delete": {
+            "title": "Delete account",
+            "lede": "Review what happens before you confirm.",
+            "profile": "Profile and account",
+            "profileMeta": "Your profile and your account data",
+            "profileMetaListings": "Your profile, listings and recommendations",
+            "shared": "What you shared",
+            "sharedMeta": "Your posts and messages on BIES",
+            "access": "Your access",
+            "accessMeta": "You're signed out on every device",
+            "keyMeta": "The key BIES keeps for you, and the Nostr identity with it",
+            "review": "Review deletion"
         }
     },
     "moderation": {
