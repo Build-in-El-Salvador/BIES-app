@@ -2,7 +2,7 @@ import NostrGifPicker from '../NostrGifPicker';
 import ListingRecommendation from '../ListingRecommendation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowUp, ChevronRight, Download, FileText, Folder, Image as ImageIcon, Loader2, Mail, Mic, Paperclip, Plus, Share2, Smile, Store, Trash2, X } from 'lucide-react';
+import { ArrowUp, ChevronRight, Download, FileText, Folder, Image as ImageIcon, Loader2, Mail, Mic, Paperclip, Plus, Share2, Smile, Store, Trash2 } from 'lucide-react';
 import { MoreSheet } from '../../design/AppChrome';
 import { BottomSheet } from '../../design/sheets';
 import { STROKE } from '../../design/kit';
