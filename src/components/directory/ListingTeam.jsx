@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Loader2, Plus, X } from 'lucide-react';
 import { directoryApi, profilesApi } from '../../services/api';
@@ -10,6 +9,7 @@ import { runnerIdOf, runnerOf, runsListing } from './listingRoles';
 import '../moderation/Moderation.css';
 import './ListingOwnership.css';
 import InitialAvatar from '../InitialAvatar';
+import { Row, SectionHead } from '../../design/kit';
 
 /**
  * A business's team on its page: the member who runs it (Owner), then the
@@ -29,7 +29,7 @@ const errorText = (err, t) => err?.message || t('directory.team.error');
  * @param {object} props.listing  from GET /directory/:id (with `team`)
  * @param {() => void} props.onChanged  refetch the listing
  */
-export default function ListingTeam({ listing, user, isAdmin, titleStyle, onChanged }) {
+export default function ListingTeam({ listing, user, isAdmin, onChanged }) {
     const { t } = useTranslation();
     const [sheet, setSheet] = useState(null); // 'manage' | 'leave'
     const team = listing.team || [];
@@ -45,101 +45,24 @@ export default function ListingTeam({ listing, user, isAdmin, titleStyle, onChan
     const done = () => { setSheet(null); onChanged(); };
 
     return (
-        <section className="dir-team" aria-labelledby="dir-team-title">
-            <div className="dir-team-head">
-                <h2 id="dir-team-title" style={titleStyle}>
-                    {t('directory.team.title')}
-                    {people.length > 0 && <span className="dir-team-count">{people.length}</span>}
-                </h2>
-                {canManage ? (
-                    <button type="button" className="dir-team-action" onClick={() => setSheet('manage')}>{t('directory.team.manage')}</button>
-                ) : onTeam && (
-                    <button type="button" className="dir-team-action" onClick={() => setSheet('leave')}>{t('directory.team.leave')}</button>
-                )}
-            </div>
-            {people.length > 0 && (
-                <ul className="dir-team-row">
-                    {people.map((p) => {
-                        const name = nameOf(p.user, t);
-                        return (
-                            <li key={p.id}>
-                                <Link to={`/builder/${p.user.nostrPubkey || p.user.id}`} className="dir-team-person">
-                                    <span className="dir-team-photo">
-                                        <Avatar src={p.user.profile?.avatar} size={64} fallback={<InitialAvatar name={p.user.profile?.name} />} />
-                                    </span>
-                                    <span className="dir-team-name">{name}</span>
-                                    <span className={`dir-team-role${p.owner ? ' is-owner' : ''}`}>{p.role}</span>
-                                </Link>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-            {canManage && team.length === 0 && (
-                <button type="button" className="dir-team-empty" onClick={() => setSheet('manage')}>
-                    <span className="dir-team-plus"><Plus size={20} /></span>
-                    <span>{t('directory.team.empty', { name: listing.name })}</span>
-                </button>
-            )}
+        <section className="lkd-team" aria-labelledby="dir-team-title">
+            <SectionHead id="dir-team-title" title={t('directory.team.title')}
+                action={canManage ? { label: t(team.length ? 'lkd.team.edit' : 'lkd.team.add'), onClick: () => setSheet('manage') }
+                    : onTeam ? { label: t('directory.team.leave'), onClick: () => setSheet('leave') } : undefined} />
+            {people.map((p) => (
+                <Row key={p.id} to={`/builder/${p.user.nostrPubkey || p.user.id}`} title={nameOf(p.user, t)} meta={p.role}
+                    lead={<span className="lk-avatar" aria-hidden="true"><Avatar src={p.user.profile?.avatar} fallback={<InitialAvatar name={p.user.profile?.name} />} /></span>} />
+            ))}
+            {canManage && team.length === 0 && <p className="lkd-quiet">{t('directory.team.empty', { name: listing.name })}</p>}
 
             {sheet === 'manage' && <TeamSheet listing={listing} user={user} onClose={() => setSheet(null)} onChanged={onChanged} />}
             {sheet === 'leave' && <LeaveSheet listing={listing} user={user} onClose={() => setSheet(null)} onDone={done} />}
-
-            <style jsx>{`
-                .dir-team { margin-top: 1.75rem; }
-                .dir-team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-                .dir-team-count { margin-left: 8px; font-weight: 500; color: var(--color-gray-500); }
-                .dir-team-action {
-                    border: 0; background: none; padding: 4px 0; cursor: pointer;
-                    font-size: 0.9rem; font-weight: 600; color: var(--color-primary);
-                }
-                .dir-team-empty {
-                    width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer;
-                    border: 1px dashed var(--color-gray-300); border-radius: var(--radius-lg); background: var(--color-surface);
-                    text-align: left; font-size: 0.9rem; color: var(--color-gray-500);
-                }
-                .dir-team-row + .dir-team-empty { margin-top: 12px; }
-                .dir-team-plus {
-                    width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
-                    display: flex; align-items: center; justify-content: center;
-                    background: var(--color-gray-100); color: var(--color-primary);
-                }
-                .dir-team-row {
-                    list-style: none; margin: 0; padding: 0 0 4px;
-                    display: flex; gap: 12px; overflow-x: auto;
-                    scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-                }
-                .dir-team-row::-webkit-scrollbar { display: none; }
-                .dir-team-row li { flex: 0 0 76px; scroll-snap-align: start; }
-                .dir-team-row :global(.dir-team-person) {
-                    display: flex; flex-direction: column; align-items: center; gap: 4px;
-                    text-decoration: none; color: var(--color-gray-900); text-align: center;
-                }
-                .dir-team-photo {
-                    width: 64px; height: 64px; border-radius: 50%; overflow: hidden;
-                    display: flex; align-items: center; justify-content: center;
-                    background: var(--color-gray-100); color: var(--color-gray-400);
-                }
-                .dir-team-photo :global(img) { width: 100%; height: 100%; object-fit: cover; }
-                .dir-team-name {
-                    max-width: 100%; margin-top: 2px;
-                    font-size: 0.82rem; font-weight: 600; line-height: 1.25;
-                    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-                    overflow-wrap: anywhere;
-                }
-                .dir-team-role {
-                    margin-top: 1px; padding: 1px 8px; border-radius: 999px;
-                    font-size: 0.72rem; font-weight: 600; line-height: 1.5;
-                    background: var(--color-gray-100); color: var(--color-gray-600);
-                }
-                .dir-team-role.is-owner { background: var(--color-blue-tint); color: var(--color-primary); }
-            `}</style>
         </section>
     );
 }
 
 /** Add members to the team, or take them off. */
-function TeamSheet({ listing, user, onClose, onChanged }) {
+export function TeamSheet({ listing, user, onClose, onChanged }) {
     const { t } = useTranslation();
     const [team, setTeam] = useState(listing.team || []);
     const [query, setQuery] = useState('');
