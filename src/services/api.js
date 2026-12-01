@@ -381,6 +381,7 @@ export const directoryApi = {
 
 export const marketplaceApi = {
     saved: naddr => get('/marketplace/bookmark',{naddr}),
+    savedList: () => get('/marketplace/bookmarks'), // { saved: [naddr…] }: the Saved tab
     bookmark: (naddr,saved) => put('/marketplace/bookmark',{naddr,saved}),
     // Custodial-key publish/delete — Nostr-native users sign client-side
     // via nostrService.publishMarketplaceListing / deleteMarketplaceListing.

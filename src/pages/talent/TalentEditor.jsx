@@ -1,0 +1,215 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { AlertCircle, Trash2 } from 'lucide-react';
+import { talentApi, uploadApi } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { objectionableMessage } from '../../components/moderation/objectionable';
+import { fieldErrorText } from '../../utils/fieldErrors';
+import { TALENT_CATEGORIES, WORK_TYPES, MAX_TALENTS, MAX_SKILLS, MAX_SKILL_LENGTH, asWebLink } from '../../components/talent/talentOptions';
+import { Btn, Empty, Field, STROKE } from '../../design/kit';
+import { BottomSheet } from '../../design/sheets';
+import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
+import '../../design/areas/directory.css';
+
+const ACTION_FIELDS = ['whatsapp', 'email', 'location', 'website'];
+const GROUP_OF = { whatsapp: 'contact', email: 'contact', location: 'location', website: 'links' };
+
+/**
+ * Add or edit a talent: the design study's listing form (Mike's choice,
+ * 1 Dec 2026): the name, its category and the kinds of work (both needed by
+ * the server), skills, the description, the Listing actions (WhatsApp,
+ * email, where, website) and the cover photo, then Save. Rate,
+ * availability, languages, bitcoin and proof of work aren't on this form;
+ * an edit leaves them as they are. Talents have no team.
+ */
+export default function TalentEditor({ editMode = false }) {
+    const { t } = useTranslation();
+    const { user } = useAuth();
+    const navigate = useNavigate();
+    const { id } = useParams();
+    const [form, setForm] = useState({ title: '', category: '', skills: '', about: '', whatsapp: '', email: '', location: '', website: '' });
+    const [workTypes, setWorkTypes] = useState([]);
+    const [photo, setPhoto] = useState([]);
+    const [coverFrame, setCoverFrame] = useState('');
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
+    const [atLimit, setAtLimit] = useState(false);
+    const [open, setOpen] = useState(() => new Set());
+    const [errors, setErrors] = useState({});
+    const [submitError, setSubmitError] = useState('');
+    const [busy, setBusy] = useState('');
+    const [confirmDelete, setConfirmDelete] = useState(false);
+
+    useEffect(() => {
+        if (!user?.id) return undefined;
+        let cancelled = false;
+        (async () => {
+            try {
+                if (editMode) {
+                    const talent = await talentApi.get(id);
+                    if (cancelled) return;
+                    if (talent.userId !== user.id) { setLoadError(t('talent.form.notYours')); return; }
+                    setForm({
+                        title: talent.title || '', category: talent.category || '', skills: (talent.skills || []).join(', '),
+                        about: talent.about || '', whatsapp: talent.whatsapp || '', email: talent.email || '',
+                        location: talent.location || '', website: talent.website || '',
+                    });
+                    setWorkTypes(Array.isArray(talent.workTypes) ? talent.workTypes : []);
+                    setPhoto(talent.photo ? [talent.photo] : []);
+                    setCoverFrame(talent.coverFrame || '');
+                } else {
+                    const mine = await talentApi.list({ userId: user.id, limit: 1 });
+                    if (!cancelled) setAtLimit((mine?.pagination?.total ?? 0) >= MAX_TALENTS);
+                }
+            } catch (err) {
+                if (!cancelled && editMode) setLoadError(err.message || t('talent.notFound'));
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [editMode, id, user?.id]);
+
+    const set = (key, value) => {
+        setForm((f) => ({ ...f, [key]: value }));
+        if (errors[key]) setErrors((e) => ({ ...e, [key]: '' }));
+    };
+    const toggleGroup = (key, isOpen) => setOpen((s) => {
+        const next = new Set(s);
+        if (isOpen) next.add(key); else next.delete(key);
+        return next;
+    });
+    const toggleWork = (w) => {
+        setWorkTypes((list) => (list.includes(w) ? list.filter((x) => x !== w) : [...list, w]));
+        if (errors.workTypes) setErrors((e) => ({ ...e, workTypes: '' }));
+    };
+    const addPhoto = async ([file]) => {
+        setBusy('photos');
+        setSubmitError('');
+        try {
+            const result = await uploadApi.media(file);
+            setPhoto([result.url]);
+            setCoverFrame('');
+        } catch (err) {
+            setSubmitError(err.message || t('talent.form.uploadFailed'));
+        } finally {
+            setBusy('');
+        }
+    };
+    const focus = (fieldId) => requestAnimationFrame(() => {
+        const el = document.getElementById(fieldId);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el?.focus({ preventScroll: true });
+    });
+
+    const submit = async (e) => {
+        e.preventDefault();
+        setSubmitError('');
+        const problems = {};
+        if (!form.title.trim()) problems.title = t('talent.form.titleRequired');
+        else if (!form.category) problems.category = t('talent.form.categoryRequired');
+        else if (!workTypes.length) problems.workTypes = t('talent.form.workTypesRequired');
+        setErrors(problems);
+        const first = Object.keys(problems)[0];
+        if (first) { focus('lkd-' + first); return; }
+        const payload = {
+            title: form.title.trim(),
+            category: form.category,
+            skills: [...new Set(form.skills.split(',').map((s) => s.trim().slice(0, MAX_SKILL_LENGTH)).filter(Boolean))].slice(0, MAX_SKILLS),
+            about: form.about.trim(),
+            workTypes,
+            location: form.location.trim(),
+            whatsapp: form.whatsapp.trim(),
+            email: form.email.trim(),
+            website: asWebLink(form.website),
+            photo: photo[0] || '',
+            coverFrame: photo[0] ? coverFrame : '',
+        };
+        setBusy('saving');
+        try {
+            const talent = editMode ? await talentApi.update(id, payload) : await talentApi.create(payload);
+            if (editMode && window.history.state?.idx > 0) navigate(-1);
+            else navigate(`/talents/${talent.id}`, { replace: true });
+        } catch (err) {
+            const reason = err?.data?.reason;
+            const details = Array.isArray(err.data?.details) ? err.data.details : [];
+            const fieldProblems = {};
+            for (const d of details) {
+                const key = String(d?.field || '').split('.')[0];
+                if (ACTION_FIELDS.includes(key)) fieldProblems[key] = d.message || t('common.checkTheForm');
+            }
+            if (Object.keys(fieldProblems).length) {
+                setErrors(fieldProblems);
+                setOpen((s) => new Set([...s, ...Object.keys(fieldProblems).map((k) => GROUP_OF[k])]));
+                focus('lkd-' + Object.keys(fieldProblems)[0]);
+            }
+            setSubmitError(objectionableMessage(t, err)
+                || (reason === 'too_many' ? t('talent.form.tooMany', { max: err.data.max || MAX_TALENTS })
+                    : reason === 'not_your_photo' ? t('talent.form.notYourPhoto')
+                        : details.length ? fieldErrorText(t, details) : err.message || t('talent.form.saveFailed')));
+        } finally {
+            setBusy('');
+        }
+    };
+    const remove = async () => {
+        setBusy('deleting');
+        try {
+            await talentApi.delete(id);
+            navigate('/talents', { replace: true });
+        } catch (err) {
+            setBusy('');
+            setConfirmDelete(false);
+            setSubmitError(err.message || t('talent.form.deleteFailed'));
+        }
+    };
+
+    if (loading) return <div className="lk-page lkd-form"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;
+    if (loadError || atLimit) return <div className="lk-page lkd-form">
+        <Empty icon={AlertCircle} title={atLimit ? t('talent.form.atLimitTitle') : t('lkd.form.cantEdit')}>
+            {atLimit ? t('talent.form.tooMany', { max: MAX_TALENTS }) : loadError}</Empty>
+        <Btn block to="/talents">{t('talent.back')}</Btn>
+    </div>;
+
+    const fieldProps = (key) => ({
+        id: 'lkd-' + key, value: form[key], onChange: (e) => set(key, e.target.value),
+        'aria-invalid': errors[key] ? true : undefined, 'aria-describedby': errors[key] ? 'lkd-' + key + '-error' : undefined,
+    });
+    return <div className="lk-page lkd-form">
+        <h1 className="lk-title">{t(editMode ? 'lkd.talent.edit' : 'lkd.talent.add')}</h1>
+        <form className="lkd-editor" onSubmit={submit} noValidate>
+            <Field label={t('lkd.form.serviceName')} maxLength={80} autoComplete="off" required placeholder={t('talent.form.titlePlaceholder')} {...fieldProps('title')} />
+            <FieldError id="lkd-title-error">{errors.title}</FieldError>
+            <Field label={t('lkd.list.category')}>
+                <select {...fieldProps('category')} required>
+                    <option value="">{t('talent.form.chooseCategory')}</option>
+                    {TALENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`talent.categories.${c}`)}</option>)}
+                </select>
+            </Field>
+            <FieldError id="lkd-category-error">{errors.category}</FieldError>
+            <Field label={t('talent.form.skillsLabel')} hint={t('lkd.form.produceHint')} maxLength={600} autoComplete="off" {...fieldProps('skills')} />
+            <Field as="textarea" label={t('lkd.form.description')} maxLength={3000} placeholder={t('talent.form.aboutPlaceholder')} {...fieldProps('about')} />
+            <fieldset className="lkd-choices" id="lkd-workTypes" tabIndex={-1} aria-describedby={errors.workTypes ? 'lkd-workTypes-error' : undefined}>
+                <legend>{t('talent.form.workTypesLabel')}</legend>
+                {WORK_TYPES.map((w) => <label key={w} className="lkd-filter-check">
+                    <input type="checkbox" checked={workTypes.includes(w)} onChange={() => toggleWork(w)} />{t(`talent.workTypes.${w}`)}
+                </label>)}
+            </fieldset>
+            <FieldError id="lkd-workTypes-error">{errors.workTypes}</FieldError>
+
+            <ListingActionsFields fields={ACTION_FIELDS} values={form} onChange={set} open={open} onToggle={toggleGroup} errors={errors} />
+            <PhotosField photos={photo} max={1} busy={busy === 'photos'} onAdd={addPhoto} note={t('lkd.talent.photoHint')}
+                onChange={(list) => { setPhoto(list); setCoverFrame(''); }} />
+
+            {submitError && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{submitError}</p>}
+            <Btn type="submit" block disabled={!!busy}>{busy === 'saving' ? t('lkd.form.saving') : t(editMode ? 'lkd.form.saveChanges' : 'lkd.form.save')}</Btn>
+            {editMode && <Btn variant="secondary" block icon={Trash2} className="lkd-quiet-danger" onClick={() => setConfirmDelete(true)} disabled={!!busy}>
+                {t('talent.form.delete')}</Btn>}
+        </form>
+        {confirmDelete && <BottomSheet title={t('talent.form.delete')} onClose={() => setConfirmDelete(false)}>
+            <p className="lkd-sheet-text">{t('talent.form.deleteConfirm')}</p>
+            <Btn variant="danger" block icon={Trash2} onClick={remove} disabled={busy === 'deleting'}>{t('lkd.talent.deleteYes')}</Btn>
+            <Btn variant="secondary" block onClick={() => setConfirmDelete(false)}>{t('common.cancel', 'Cancel')}</Btn>
+        </BottomSheet>}
+    </div>;
+}

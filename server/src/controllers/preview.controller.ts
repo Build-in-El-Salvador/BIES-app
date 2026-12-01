@@ -5,6 +5,9 @@ import { cache, TTL } from '../services/redis.service';
 import { isEnabled } from '../services/featureFlags.service';
 import { removeTags } from '../middleware/sanitize';
 import { isOpen } from './project.controller';
+import { ADDED_AS_STAFF } from './listingTeam.controller';
+import { TRUSTED_THRESHOLD } from '../services/directoryReputation.service';
+import { satlantisAccess } from '../services/satlantisMemberships';
 import { isRepeat, repeatLabel, shownOccurrence } from '../utils/eventRepeat';
 import { dayView } from '../services/eventDates.service';
 import { proposalStage } from '../services/eventProposals.service';
@@ -62,8 +65,8 @@ async function listingTeaser(id: string) {
     const listing = await prisma.directoryListing.findUnique({
         where: { id },
         include: {
-            owner: { select: ACTIVE_FIELDS },
-            memberUser: { select: ACTIVE_FIELDS },
+            owner: { select: { ...ACTIVE_FIELDS, nostrPubkey: true } },
+            memberUser: { select: { ...ACTIVE_FIELDS, nostrPubkey: true } },
             endorsements: { where: { user: ACTIVE }, select: { comment: true } },
         },
     });
@@ -75,6 +78,8 @@ async function listingTeaser(id: string) {
     const cover = listing.photo || photos[0] || listing.logo || '';
     const about = summary(listing.about);
     const isFarm = listing.type === 'FARM';
+    // A business run by a member with an active membership ("Member verified"), as its page says.
+    const linked = listing.memberUser || (listing.isOwnBusiness && listing.addedAs !== ADDED_AS_STAFF ? listing.owner : null);
     return {
         section: (isFarm ? 'farms' : 'trusted') as Section,
         id: listing.id,
@@ -88,6 +93,10 @@ async function listingTeaser(id: string) {
         coverFrame: cover === listing.photo ? listing.coverFrame : '',
         about: about.text,
         vouchCount: listing.vouchCount,
+        // The BIES Trust Score: its votes and how many upvotes earn BIES Trusted.
+        downvoteCount: listing.downvoteCount,
+        trustedThreshold: TRUSTED_THRESHOLD,
+        memberVerified: !isFarm && !!linked?.nostrPubkey && satlantisAccess(linked.nostrPubkey, Date.now()),
         isCertified: listing.isCertified,
         btcAccepted: listing.btcAccepted,
         pricing: isFarm ? '' : listing.pricing,

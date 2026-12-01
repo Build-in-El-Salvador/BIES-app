@@ -95,6 +95,7 @@ const TalentList = lazyPage(() => import('./pages/talent/TalentList'));
 const TalentDetail = lazyPage(() => import('./pages/talent/TalentDetail'));
 const TalentForm = lazyPage(() => import('./pages/talent/TalentForm'));
 const SharePreview = lazyPage(() => import('./pages/SharePreview'));
+const ListingPreview = lazyPage(() => import('./pages/directory/ListingPreview'));
 const OpportunityList = lazyPage(() => import('./pages/opportunities/OpportunityList'));
 const OpportunityDetail = lazyPage(() => import('./pages/opportunities/OpportunityDetail'));
 const OpportunityForm = lazyPage(() => import('./pages/opportunities/OpportunityForm'));
@@ -473,6 +474,11 @@ const AppContent = () => {
             {calendarRoutes(false, access?.pending ? <GuestEvents /> : undefined)}
             {walletSettingsRoutes(!!user)}
             <Route path="/account" element={<GuestAccount />} />
+            {/* A listing someone shared: its public preview (the study's publicPreview). */}
+            <Route path="/trusted/:id" element={<ListingPreview section="trusted" />} />
+            <Route path="/farms/:id" element={<ListingPreview section="farms" />} />
+            <Route path="/talents/:id" element={<ListingPreview section="talents" />} />
+            <Route path="/opportunities/:id" element={<ListingPreview section="opportunities" />} />
             <Route path="/settings" element={<GuestAccount settings />} />
             <Route path="/settings/delete-account" element={user ? <DeleteAccount /> : <Navigate to="/login" replace />} />
             <Route path="/wallet" element={<AttendeeWallet key={user?.id || 'visitor'} />} />
@@ -519,6 +525,7 @@ const AppContent = () => {
 
                     {/* Farm Directory and BIES Trusted: pages of their own, so members can put them in their bottom bar */}
                     <Route path="/directory" element={<DirectoryHome />} />
+                    <Route path="/directory/:page/*" element={<DirectoryHome />} />
                     <Route path="/dining" element={<FeatureRoute flag="dining"><ProtectedRoute><DirectoryList key="dining" type="PROVIDER" section="dining" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/dining/new" element={<FeatureRoute flag="dining"><ProtectedRoute><CreateListing key="new-dining" type="PROVIDER" section="dining" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/farms" element={<FeatureRoute flag="farms"><ProtectedRoute><DirectoryList type="FARM" /></ProtectedRoute></FeatureRoute>} />

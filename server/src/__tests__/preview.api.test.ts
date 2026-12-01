@@ -92,6 +92,8 @@ describe('a shared business or farm', () => {
         expect(res.body).toMatchObject({
             section: 'trusted', name: 'Casa Fuego', category: 'food', location: 'Coatepeque', photo: '/uploads/public/cover.jpg',
             vouchCount: 3, btcAccepted: true, pricing: '$$',
+            // The BIES Trust Score card: its votes, the bar for BIES Trusted, and no member-verified owner.
+            downvoteCount: 0, trustedThreshold: 5, memberVerified: false,
             members: { contact: true, links: true, hours: true, map: true, morePhotos: 2, reviews: 1, fullText: true },
         });
         expect(res.body.about.length).toBeLessThanOrEqual(241);

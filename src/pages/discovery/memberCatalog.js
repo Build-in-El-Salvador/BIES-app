@@ -59,10 +59,16 @@ function listing(row, kind) {
         ),
         featured: row.isFeatured || row.isCertified,
         score: row.vouchCount || 0,
+        // What the study's one-line summaries name: a listing's category or
+        // produce, a talent's category, an opportunity's type.
+        category: row.category || '',
+        type: kind === 'opportunity' ? row.type || '' : row.type === 'FARM' ? 'FARM' : '',
+        products: (row.products || []).map((p) => p.label || p).filter((p) => typeof p === 'string'),
         path: '/' + directoryPaths[category] + '/' + encodeURIComponent(row.id),
     };
 }
-function event(row) {
+/** An event as the agenda shows it. */
+export function eventItem(row) {
     const title = row.title,
         place = row.venueListing?.location || row.locationName || row.location || '';
     return {
@@ -89,7 +95,7 @@ export async function loadCatalog({ events, past, flags, active }) {
     if (events) {
         const result = await eventsApi.discoveryList({ past, active });
         return {
-            items: result.data.filter((e) => Number.isFinite(Date.parse(e.startDate))).map(event),
+            items: result.data.filter((e) => Number.isFinite(Date.parse(e.startDate))).map(eventItem),
             partial: result.stale,
         };
     }

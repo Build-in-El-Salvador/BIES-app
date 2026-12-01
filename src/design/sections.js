@@ -108,7 +108,7 @@ const DIRECTORY_FLAGS = ['directory'];
 export function defaultActions(section, isOn = () => true) {
     const tiles = [];
     if (section === 'events' && isOn('events')) tiles.push({ id: 'savedEvents', labelKey: 'lk.actions.savedEvents', icon: 'Bookmark', to: '/events?tab=saved' });
-    else if (DIRECTORY_FLAGS.every(isOn)) tiles.push({ id: 'savedListings', labelKey: 'lk.actions.savedListings', icon: 'Bookmark', to: '/directory?saved=1' });
+    else if (DIRECTORY_FLAGS.every(isOn)) tiles.push({ id: 'savedListings', labelKey: 'lk.actions.savedListings', icon: 'Bookmark', to: '/directory/saved' });
     if (isOn('members')) tiles.push({ id: 'findMembers', labelKey: 'lk.actions.findMembers', icon: 'Users', to: '/members' });
     const commands = isOn('feedback') ? [{ id: 'report', labelKey: 'lk.actions.report', icon: 'Flag', to: '/feedback', report: true }] : [];
     return { titleKey: 'lk.actions.more', tiles, commands };
