@@ -1,11 +1,13 @@
 import React, { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+    ArrowRight,
     Bookmark,
     Briefcase,
     Calendar,
     CalendarPlus,
+    Compass,
     Image as ImageIcon,
     Lightbulb,
     MapPin,
@@ -27,11 +29,12 @@ import { whenShort, timeOf, dayLine, hostOf, EVENT_TIME_ZONE } from '../../utils
 import { getAssetUrl } from '../../utils/assets';
 import { eventsApi } from '../../services/api';
 import Avatar from '../../components/Avatar';
-import { Actions, ArtCard, Btn, Empty, EventPick, FeatureCard, Field, GroupBox, PageTitle, QuickGrid, Row, SearchField, SectionHead, Seg, SettingRow, STROKE } from '../../design/kit';
+import { Actions, ArtCard, Btn, Empty, EventPick, FeatureCard, Field, GroupBox, PageTitle, QuickGrid, Row, SearchField, SectionHead, Seg, STROKE, Switch } from '../../design/kit';
 import { BottomSheet, TopSheet } from '../../design/sheets';
 import { useRegisterBack } from '../../design/chrome';
-import { directoryCategories, getSocial, loadCatalog, mark, normalize } from './memberCatalog';
+import { directoryCategories, eventItem, getSocial, loadCatalog, mark, normalize } from './memberCatalog';
 import './MemberDiscovery.css';
+import '../../design/areas/directory.css';
 
 const labels = {
     talentPool: ['Talent Pool','Banco de talentos'], market: ['Marketplace','Mercado'],
@@ -181,6 +184,21 @@ function Faces({ people }) {
     );
 }
 
+/**
+ * The directory's own pages, each pushed like the study's: /directory/locations
+ * (and /directory/locations/<place>), /directory/network, /directory/saved and
+ * /directory/interests. '' is the directory itself.
+ */
+export function directoryPage(pathname) {
+    const [, , page, place] = String(pathname || '').split('/');
+    if (page === 'locations') {
+        let name = '';
+        try { name = place ? decodeURIComponent(place) : ''; } catch { name = ''; }
+        return name ? { page: 'local', place: name } : { page: 'locations' };
+    }
+    return { page: ['network', 'saved', 'interests'].includes(page) ? page : '' };
+}
+
 export default function MemberDiscovery({ events = false }) {
     const { user } = useAuth(),
         { flags } = useFeatureFlags(),
@@ -188,6 +206,7 @@ export default function MemberDiscovery({ events = false }) {
         loc = useLocation();
     const lang = i18n.language || 'en',
         es = lang.startsWith('es');
+    const dir = events ? { page: '' } : directoryPage(loc.pathname);
     const text = (k) => labels[k]?.[es ? 1 : 0] || String(k).replace(/_/g, ' ').toLowerCase();
     const entry = 'discovery-ui:' + user.id + ':' + loc.key;
     const old = cachedList(entry);
@@ -204,7 +223,6 @@ export default function MemberDiscovery({ events = false }) {
     // saved listings, ?tab=saved|going|past for an events tab.
     function linked(search) {
         const q = new URLSearchParams(search);
-        if (!events && q.get('saved') === '1') return { collection: 'saved', view: 'overview' };
         const tab = { saved: 'saved', going: 'goingTab', past: 'past', upcoming: 'upcoming' }[q.get('tab')];
         return events && tab ? { period: tab, view: 'overview', category: 'all', day: '' } : {};
     }
@@ -213,15 +231,18 @@ export default function MemberDiscovery({ events = false }) {
         if (Object.keys(changes).length) setUi((v) => ({ ...v, ...changes }));
     }, [loc.search]);
     const [filter, setFilter] = useState({ place: '', sort: '' });
-    const [spotlight, setSpotlight] = useState(null);
+    // The directory's upcoming events: its highlight, a place's events and
+    // the network page's next one from the BIES calendar.
+    const [upcoming, setUpcoming] = useState(null);
     useEffect(() => {
         if (events || flags.events === false) return;
         let active = true;
         eventsApi.discoveryList({past: false, active: () => active}).then(({data}) => {
-            if (active) setSpotlight(data.find(e => e.isOfficial) || [...data].sort((a,b) => (b.goingCount || 0) - (a.goingCount || 0))[0]);
+            if (active) setUpcoming(data.filter((e) => Number.isFinite(Date.parse(e.startDate))));
         }).catch(() => {});
         return () => { active = false; };
     }, [events, flags.events]);
+    const spotlight = upcoming && (upcoming.find(e => e.isOfficial) || [...upcoming].sort((a,b) => (b.goingCount || 0) - (a.goingCount || 0))[0]);
     const update = (changes) => setUi((v) => ({ ...v, ...changes }));
     const past = events && ui.period === 'past';
     const cacheKey = [
@@ -336,9 +357,11 @@ export default function MemberDiscovery({ events = false }) {
         [events, items, flags],
     );
     const all = items || [],
-        savedOnly = !events && ui.collection === 'saved';
+        savedOnly = !events && dir.page === 'saved';
     const collection = savedOnly ? all.filter((item) => meta(item).saved) : all;
-    const pool = collection.filter(x => (!ui.place || normalize(x.place).includes(normalize(ui.place))) &&
+    // A place's own page lists what's there; elsewhere the filter's location narrows the list.
+    const placeFilter = dir.page === 'local' ? dir.place : dir.page === 'locations' ? '' : ui.place;
+    const pool = collection.filter(x => (!placeFilter || normalize(x.place).includes(normalize(placeFilter))) &&
         (!ui.query || ui.sheet === 'search' || normalize([x.words, ...x.tags.map(text)].join(' ')).includes(normalize(ui.query))));
     if (ui.sort === 'alphabetical') pool.sort((a,b) => a.title.localeCompare(b.title, lang));
     if (ui.sort === 'popular') pool.sort((a,b) => (b.count || b.score || 0) - (a.count || a.score || 0));
@@ -374,6 +397,18 @@ export default function MemberDiscovery({ events = false }) {
     );
     // What kind of listing an item is: "Service", "Farm", "Dining", …
     const kindOf = (x) => text(x.tags[0] === 'food' ? 'food' : x.tags[0] + 'Tag');
+    // A listing's one-line summary, as the study writes it: a service's or a
+    // venue's category, a farm's produce, a talent's category, an opportunity's type.
+    function listingKind(x) {
+        if (x.kind === 'listing') {
+            if (x.type === 'FARM') return (x.products || []).slice(0, 3).join(', ') || kindOf(x);
+            if (['restaurant', 'cafe', 'bar'].includes(x.category)) return t('lkd.venue.' + x.category);
+            return x.category ? t('directory.categories.' + x.category, { defaultValue: kindOf(x) }) : kindOf(x);
+        }
+        if (x.kind === 'talent' && x.category) return t('talent.categories.' + x.category, { defaultValue: kindOf(x) });
+        if (x.kind === 'opportunity' && x.type) return t('opportunities.types.' + x.type, { defaultValue: kindOf(x) });
+        return kindOf(x);
+    }
     const art = (x, cls) => (
         <span className={'lk-art ' + cls}>
             <Avatar src={x.photo} fallback={<ImageIcon size={18} strokeWidth={STROKE} aria-hidden="true" />} />
@@ -383,7 +418,7 @@ export default function MemberDiscovery({ events = false }) {
     const morePeople = (x) => update({ sheet: 'people', peopleKey: x.key });
     // A listing or an event as a study row: picture, name, meta line, chevron.
     function row(x, options = {}) {
-        const note = options.note || (events ? whenShort(x.date, lang) : [x.detail || kindOf(x), x.place].filter(Boolean).join(' · '));
+        const note = options.note || (events ? whenShort(x.date, lang) : [listingKind(x), x.place].filter(Boolean).join(' · '));
         return <Row key={x.key} to={x.path} onClick={remember} lead={art(x, 'lk-row-pic')} title={x.title} meta={note} />;
     }
     const interestMatch = (x) => x.tags.some((t) => interests.includes(t));
@@ -401,11 +436,11 @@ export default function MemberDiscovery({ events = false }) {
         .sort((a, b) => meta(b).friends.length - meta(a).friends.length)
         .slice(0, 3);
     const network = shown.filter((x) => people(x).length || (events && x.count > 0));
-    const networkPick = !events && (friendItems[0] || network[0]);
+    const networkPick = !events && (friendItems[0] || network.find((x) => people(x).some((p) => p.id !== user.id)));
     const searching = Boolean(ui.query || ui.place || ui.sort);
-    const subView = ui.view !== 'overview' || savedOnly;
-    // A part of the page (places, network, saved): the app bar's back key returns to the overview.
-    useRegisterBack(() => update({ view: 'overview', collection: 'personal', sheet: '' }), subView);
+    const subView = events ? ui.view !== 'overview' : !!dir.page;
+    // A part of the events page (places, network): the app bar's back key returns to the overview.
+    useRegisterBack(() => update({ view: 'overview', sheet: '' }), events && subView);
     const chooser = (
         <div className="md-locations">
             {places.map((p) => (
@@ -476,9 +511,9 @@ export default function MemberDiscovery({ events = false }) {
         });
     }
 
-    const title = subView
-        ? (savedOnly ? text('savedListings') : ui.view === 'places' ? text('browse') : ui.view === 'network' ? text('networkPicks') : text(ui.view))
-        : text(events ? 'events' : 'directory');
+    const title = events
+        ? (subView ? (ui.view === 'places' ? text('browse') : ui.view === 'network' ? text('networkPicks') : text(ui.view)) : text('events'))
+        : { locations: text('browse'), local: dir.place, network: text('networkPicks'), saved: text('savedListings'), interests: t('lkd.interests.title') }[dir.page] || text('directory');
     const addKinds = events
         ? [['event', '/events/create', CalendarPlus, 'gold', t('lk.discovery.kinds.event')], ['propose', '/events/propose', MessageCircle, 'gold', text('propose')]]
         : [
@@ -500,19 +535,53 @@ export default function MemberDiscovery({ events = false }) {
         {!items && !data.error && <p className="lk-status" role="status">{text('wait')}</p>}
     </>;
 
+    if (!events && new URLSearchParams(loc.search).get('saved') === '1') return <Navigate to="/directory/saved" replace />;
+    if (!events && !dir.page && loc.pathname.replace(/\/+$/, '') !== '/directory') return <Navigate to="/directory" replace />;
+
+    // Which keys the title row has: the overview and saved listings filter
+    // and add, Browse by location filters; the other pages have a plain title.
+    const filters = events ? !subView : ['', 'locations', 'saved'].includes(dir.page);
+    const adds = events ? !subView : ['', 'saved'].includes(dir.page);
+    const lede = { network: t('lkd.network.lede'), interests: t('lkd.interests.lede') }[dir.page];
+    const summary = (x) => [listingKind(x), x.place].filter(Boolean).join(' · ');
+    const placeEvents = dir.page === 'local' && upcoming
+        ? upcoming.map(eventItem).filter((e) => normalize([e.place, e.words].join(' ')).includes(normalize(dir.place))) : [];
+    const nextEvent = dir.page === 'network' && upcoming
+        ? [...upcoming].sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate)).find((e) => e.isOfficial) || upcoming[0] : null;
+    // Network picks: each recommender's listings under their name, as in the study.
+    const recommenders = [];
+    for (const x of network) {
+        const by = people(x).find((p) => p.id !== user.id);
+        if (!by) continue;
+        let group = recommenders.find((g) => g.person.id === by.id);
+        if (!group) recommenders.push(group = { person: by, items: [] });
+        group.items.push(x);
+    }
+    const firstName = (p) => String(p.profile?.name || p.name || '').trim().split(/\s+/)[0] || text('network');
+    const cities = dir.page === 'locations'
+        ? places.filter((p) => !ui.place || normalize(p).includes(normalize(ui.place)))
+            .map((p) => ({ name: p, items: collection.filter((x) => x.place === p) }))
+            .sort((a, b) => ui.sort === 'popular' ? b.items.length - a.items.length || a.name.localeCompare(b.name, lang) : a.name.localeCompare(b.name, lang))
+        : [];
+    const coverOf = (list) => list.find((x) => x.photo)?.photo;
+
     return (
-        <div ref={area} className="md-view container lk-page lk-discovery">
+        <div ref={area} className={'md-view container lk-page lk-discovery' + (dir.page ? ' lkd-page lkd-' + dir.page : '')}>
+            {dir.page === 'local' && <div className="lkd-cover">
+                {coverOf(shown) ? <img src={getAssetUrl(coverOf(shown))} alt="" /> : <span className="lkd-cover-blank"><MapPin strokeWidth={STROKE} aria-hidden="true" /></span>}
+            </div>}
             <PageTitle
                 title={title}
-                filter={!subView ? {
+                lede={lede}
+                filter={filters ? {
                     label: text('filterSort'), active: !!(ui.place || ui.sort), expanded: ui.sheet === 'place',
                     onClick: () => { setFilter({ place: ui.place || '', sort: ui.sort || '' }); update({ sheet: 'place' }); },
                 } : undefined}
-                add={!subView && addKinds.length ? { label: t(events ? 'lk.discovery.createEvent' : 'lk.discovery.addListingLabel'), onClick: () => update({ sheet: 'add' }) } : undefined}
-                browse
+                add={adds && addKinds.length ? { label: t(events ? 'lk.discovery.createEvent' : 'lk.discovery.addListingLabel'), onClick: () => update({ sheet: 'add' }) } : undefined}
+                browse={filters || adds}
             />
-            <SearchField value={ui.query} onChange={(query) => update({ query })} label={text('search')}
-                placeholder={events ? t('lk.discovery.searchEvents') : text('searchDirectory')} />
+            {(events || !dir.page) && <SearchField value={ui.query} onChange={(query) => update({ query })} label={text('search')}
+                placeholder={events ? t('lk.discovery.searchEvents') : text('searchDirectory')} />}
             {events && !subView && <Seg items={['upcoming', 'goingTab', 'saved', 'past'].map((k) => [k, text(k)])} value={ui.period}
                 label={text('events')} onChange={(period) => update({ period, category: 'all', day: '' })} />}
             {status}
@@ -532,18 +601,18 @@ export default function MemberDiscovery({ events = false }) {
                     {highlight && <>
                         <SectionHead title={t('lk.discovery.directoryHighlight')} />
                         <FeatureCard to={highlight.path} onClick={remember} pic={highlight.photo ? getAssetUrl(highlight.photo) : ''}
-                            over={[kindOf(highlight), highlight.place].filter(Boolean).join('  ·  ')} title={highlight.title} />
+                            over={[listingKind(highlight), highlight.place].filter(Boolean).join('  ·  ')} title={highlight.title} />
                     </>}
                     {networkPick && <>
-                        <SectionHead title={text('networkPicks')} action={{ label: t('lk.discovery.seeAll'), onClick: () => update({ view: 'network' }) }} />
+                        <SectionHead title={text('networkPicks')} action={{ label: t('lk.discovery.seeAll'), to: '/directory/network', onClick: remember }} />
                         <ArtCard to={networkPick.path} onClick={remember} art={art(networkPick, '')} title={networkPick.title}
-                            meta={[networkPick.detail || kindOf(networkPick), networkPick.place].filter(Boolean).join(' · ')} />
+                            meta={summary(networkPick)} />
                     </>}
                     <SectionHead title={t('lk.discovery.explore')} />
                     <QuickGrid items={[
-                        { key: 'places', label: text('browse'), icon: MapPin, tone: 'leaf', onClick: () => update({ view: 'places' }) },
-                        { key: 'saved', label: text('savedListings'), icon: Bookmark, tone: 'leaf', onClick: () => update({ collection: 'saved' }) },
-                        { key: 'interests', label: t('lk.discovery.interests'), icon: Sliders, tone: 'leaf', onClick: () => update({ sheet: 'interests' }) },
+                        { key: 'places', label: text('browse'), icon: MapPin, tone: 'leaf', to: '/directory/locations', onClick: remember },
+                        { key: 'saved', label: text('savedListings'), icon: Bookmark, tone: 'leaf', to: '/directory/saved', onClick: remember },
+                        { key: 'interests', label: t('lk.discovery.interests'), icon: Sliders, tone: 'leaf', to: '/directory/interests', onClick: remember },
                         flags.members !== false && { key: 'members', label: t('mobileNav.members'), icon: Users, tone: 'fig', to: '/members' },
                     ].filter(Boolean)} />
                 </>)}
@@ -567,10 +636,55 @@ export default function MemberDiscovery({ events = false }) {
                 ]} />
             </>}
 
-            {/* Saved listings. */}
-            {savedOnly && ui.view === 'overview' && items && (shown.length
-                ? <div className="lk-list">{shown.map((x) => row(x))}</div>
-                : <Empty icon={Bookmark} title={t('lk.discovery.noSaved')}>{t('lk.discovery.noSavedHint')}</Empty>)}
+            {/* The directory's own pages. */}
+            {dir.page === 'locations' && items && (cities.length
+                ? cities.map((c) => <FeatureCard key={c.name} to={'/directory/locations/' + encodeURIComponent(c.name)} onClick={remember}
+                    pic={coverOf(c.items) ? getAssetUrl(coverOf(c.items)) : ''} over={t('lkd.locations.country')} title={c.name} />)
+                : <Empty icon={Search} title={t('lkd.locations.none')}>{t('lkd.locations.tryAnother')}</Empty>)}
+
+            {dir.page === 'local' && items && <>
+                {flags.events !== false && <>
+                    <SectionHead title={t('lkd.local.upcoming')} />
+                    {placeEvents.length ? agendaList(placeEvents) : upcoming && <p className="lkd-quiet">{t('lkd.local.noEvents')}</p>}
+                </>}
+                {shown.length > 0 && <SectionHead title={t('lkd.local.fromDirectory')} />}
+                <div className="lk-stack">{shown.map((x) => <ArtCard key={x.key} to={x.path} onClick={remember} art={art(x, '')} title={x.title} meta={listingKind(x)} />)}</div>
+                {!shown.length && <Empty icon={MapPin} title={t('lkd.local.none', { place: dir.place })}>{t('lkd.local.noneHint')}</Empty>}
+            </>}
+
+            {dir.page === 'network' && items && <>
+                {recommenders.map((g) => <Fragment key={g.person.id}>
+                    <SectionHead title={t('lkd.network.recommendedBy', { name: firstName(g.person) })} />
+                    <div className="lk-stack">{g.items.map((x) => <ArtCard key={x.key} to={x.path} onClick={remember} art={art(x, '')} title={x.title} meta={summary(x)} />)}</div>
+                </Fragment>)}
+                {friendItems.length > 0 && <>
+                    <SectionHead title={text('listingFriends')} />
+                    <div className="lk-stack">{friendItems.map((x) => <ArtCard key={x.key} to={x.path} onClick={remember} art={art(x, '')} title={x.title}
+                        meta={text('followedBy') + ' ' + peopleNames(meta(x).friends)} />)}</div>
+                </>}
+                {!recommenders.length && !friendItems.length && data.socialReady && <Empty icon={UserCheck} title={t('lkd.network.none')}>{t('lkd.network.noneHint')}</Empty>}
+                {nextEvent && <>
+                    <SectionHead title={t('lkd.network.calendar')} />
+                    {agendaList([eventItem(nextEvent)])}
+                </>}
+                <Btn variant="secondary" block icon={Sliders} to="/directory/interests">{t('lk.discovery.interests')}</Btn>
+            </>}
+
+            {dir.page === 'saved' && items && <>
+                {shown.length
+                    ? <div className="lk-stack">{shown.map((x) => <ArtCard key={x.key} to={x.path} onClick={remember} art={art(x, '')} title={x.title} meta={summary(x)} />)}</div>
+                    : collection.length
+                        ? <Empty icon={Search} title={t('lkd.saved.noMatches')}>{t('lkd.saved.noMatchesHint')}</Empty>
+                        : <Empty icon={Bookmark} title={t('lkd.saved.none')}>{t('lkd.saved.noneHint')}</Empty>}
+                <Btn variant="secondary" block icon={Compass} to="/directory">{t('lkd.saved.explore')}</Btn>
+            </>}
+
+            {dir.page === 'interests' && <>
+                <GroupBox>{categories.filter((k) => k !== 'all').map((k) =>
+                    <label key={k} className="lk-setting"><span>{text(k)}</span>
+                        <Switch checked={interests.includes(k)} label={text(k)} onChange={() => editInterests(k)} /></label>)}</GroupBox>
+                <Btn variant="secondary" block icon={ArrowRight} to="/directory/network">{t('lkd.interests.explore')}</Btn>
+            </>}
 
             {items && ui.view === 'calendar' && (
                 <>
@@ -587,7 +701,7 @@ export default function MemberDiscovery({ events = false }) {
                     {!days.length && <Empty icon={Calendar} title={t('lk.discovery.noEvents')}>{t('lk.discovery.tryAnotherSearch')}</Empty>}
                 </>
             )}
-            {items && ui.view === 'places' && (
+            {events && items && ui.view === 'places' && (
                 <>
                     <div className="md-places-grid">
                         {places.map((p) => {
@@ -616,7 +730,7 @@ export default function MemberDiscovery({ events = false }) {
                     {!shown.length && <Empty icon={MapPin} title={t('lk.discovery.noMatches')}>{t('lk.discovery.tryNameOrLocation')}</Empty>}
                 </>
             )}
-            {items && ui.view === 'network' && (
+            {events && items && ui.view === 'network' && (
                 <>
                     {categoryStrip}
                     {network.length > 0 && <div className="lk-stack">{network.map((x) => (
@@ -631,7 +745,7 @@ export default function MemberDiscovery({ events = false }) {
                     {!network.length && <Empty icon={UserCheck} title={text('emptyNetwork')} />}
                 </>
             )}
-            {items && ui.view === 'places' && places.length > 0 && <>
+            {events && items && ui.view === 'places' && places.length > 0 && <>
                 <SectionHead title={text('browse')} />
                 {chooser}
             </>}
@@ -656,12 +770,6 @@ export default function MemberDiscovery({ events = false }) {
                             <Btn type="submit">{text('apply')}</Btn>
                         </div>
                     </form>
-                </Sheet>
-            )}
-            {ui.sheet === 'interests' && (
-                <Sheet title={t('lk.discovery.interests')} close={close}>
-                    <div className="lk-list">{categories.filter((k) => k !== 'all').map((k) =>
-                        <SettingRow key={k} label={text(k)} checked={interests.includes(k)} onChange={() => editInterests(k)} />)}</div>
                 </Sheet>
             )}
             {ui.sheet === 'people' && currentRoster && (

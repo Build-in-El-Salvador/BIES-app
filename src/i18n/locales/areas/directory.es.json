@@ -1,0 +1,95 @@
+{
+    "lkd": {
+        "venue": {
+            "restaurant": "Restaurante",
+            "cafe": "Café",
+            "bar": "Bar"
+        },
+        "locations": {
+            "country": "El Salvador",
+            "none": "Ningún lugar coincide",
+            "tryAnother": "Prueba con otro lugar."
+        },
+        "local": {
+            "upcoming": "Próximos eventos",
+            "noEvents": "Todavía no hay nada programado aquí.",
+            "fromDirectory": "Del directorio",
+            "none": "Todavía no hay nada en {{place}}",
+            "noneHint": "Usa + en el Directorio para añadir el primero."
+        },
+        "network": {
+            "lede": "Descubrimientos de personas de la comunidad BIES.",
+            "recommendedBy": "Recomendado por {{name}}",
+            "none": "Tu red todavía no ha recomendado nada",
+            "noneHint": "Aquí aparecen los listados que votan los miembros.",
+            "calendar": "Del calendario de BIES"
+        },
+        "saved": {
+            "none": "Guarda lugares para después",
+            "noneHint": "Toca Guardar en un listado para encontrarlo aquí.",
+            "noMatches": "Ningún listado coincide",
+            "noMatchesHint": "Prueba con otra ubicación u otro tipo de listado.",
+            "explore": "Explorar el directorio"
+        },
+        "interests": {
+            "title": "Tus intereses",
+            "lede": "Elige los temas que quieres seguir.",
+            "explore": "Ver recomendaciones de tu red"
+        },
+        "owner": {
+            "verified": "Miembro verificado",
+            "unverified": "Dueño sin verificar",
+            "verifiedBody": "Un miembro de BIES con una membresía pagada activa dirige este negocio y vinculó su perfil como dueño.",
+            "unverifiedBody": "Todavía ningún miembro con membresía activa de BIES ha vinculado su perfil como dueño de este negocio. Lo recomendó un miembro."
+        },
+        "trust": {
+            "title": "Puntuación de confianza BIES",
+            "trusted": "BIES Trusted",
+            "positive": "Votos positivos",
+            "upvotes_one": "{{count}} voto a favor",
+            "upvotes_other": "{{count}} votos a favor",
+            "downvotes_one": "{{count}} voto en contra",
+            "downvotes_other": "{{count}} votos en contra",
+            "progress": "{{count}} de {{threshold}} votos de miembros",
+            "progressLabel": "Progreso hacia BIES Trusted",
+            "remaining_one": "Falta 1 voto a favor para ver la puntuación y la insignia BIES Trusted.",
+            "remaining_other": "Faltan {{count}} votos a favor para ver la puntuación y la insignia BIES Trusted.",
+            "yourVote": "Tu voto",
+            "upvote": "A favor",
+            "downvote": "En contra",
+            "how": "Cómo funciona la puntuación",
+            "howBody": "Cuando los votos a favor de los miembros superan a los votos en contra por {{threshold}}, el listado obtiene BIES Trusted. La puntuación muestra qué parte de todos los votos es positiva, redondeada hacia abajo. Cada miembro tiene un voto y puede cambiarlo o retirarlo."
+        },
+        "photos": {
+            "open": "Abrir {{name}}, foto {{n}} de {{count}}"
+        },
+        "preview": {
+            "shared": "Listado compartido",
+            "about": "Sobre este listado",
+            "signIn": "Inicia sesión para ver los detalles",
+            "join": "Únete a BIES para ver los detalles",
+            "missing": "Este listado no está disponible",
+            "missingHint": "Puede que lo hayan retirado o que el enlace esté incompleto.",
+            "events": "Ver eventos de BIES",
+            "membersOnly": "Compartido con miembros de BIES",
+            "membersOnlyHint": "Inicia sesión con tu membresía de BIES para ver este listado.",
+            "membersOnlyJoin": "Los listados son para miembros de BIES. Únete a BIES para ver este."
+        },
+        "detail": {
+            "actions": "Acciones del listado",
+            "owner": "Dueño",
+            "postedBy": "Publicado por",
+            "offeredBy": "Ofrecido por",
+            "seller": "Vendedor",
+            "call": "Llamar",
+            "location": "Ubicación",
+            "socials": "Redes",
+            "edit": "Editar listado",
+            "details": "Detalles"
+        },
+        "team": {
+            "edit": "Editar equipo",
+            "add": "Añadir miembros"
+        }
+    }
+}

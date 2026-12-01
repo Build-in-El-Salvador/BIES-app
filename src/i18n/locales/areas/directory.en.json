@@ -1,0 +1,95 @@
+{
+    "lkd": {
+        "venue": {
+            "restaurant": "Restaurant",
+            "cafe": "Café",
+            "bar": "Bar"
+        },
+        "locations": {
+            "country": "El Salvador",
+            "none": "No matching locations",
+            "tryAnother": "Try another place."
+        },
+        "local": {
+            "upcoming": "Upcoming events",
+            "noEvents": "Nothing scheduled here yet.",
+            "fromDirectory": "From the directory",
+            "none": "Nothing listed in {{place}} yet",
+            "noneHint": "Use + on the Directory to add the first listing."
+        },
+        "network": {
+            "lede": "Discoveries from people in the BIES community.",
+            "recommendedBy": "Recommended by {{name}}",
+            "none": "No picks from your network yet",
+            "noneHint": "Listings members upvote show up here.",
+            "calendar": "From the BIES calendar"
+        },
+        "saved": {
+            "none": "Save places for later",
+            "noneHint": "Tap Save on a listing to find it here.",
+            "noMatches": "No matching listings",
+            "noMatchesHint": "Try another location or listing type.",
+            "explore": "Explore the directory"
+        },
+        "interests": {
+            "title": "Your interests",
+            "lede": "Choose the topics you want to follow.",
+            "explore": "Explore network picks"
+        },
+        "owner": {
+            "verified": "Member verified",
+            "unverified": "Owner unverified",
+            "verifiedBody": "A BIES member with an active paid membership runs this business and linked their profile as its owner.",
+            "unverifiedBody": "No member with an active BIES membership has linked their profile as this business's owner yet. A member recommended it."
+        },
+        "trust": {
+            "title": "BIES Trust Score",
+            "trusted": "BIES Trusted",
+            "positive": "Positive votes",
+            "upvotes_one": "{{count}} upvote",
+            "upvotes_other": "{{count}} upvotes",
+            "downvotes_one": "{{count}} downvote",
+            "downvotes_other": "{{count}} downvotes",
+            "progress": "{{count}} of {{threshold}} member upvotes",
+            "progressLabel": "Progress toward BIES Trusted",
+            "remaining_one": "1 more upvote unlocks the score and BIES Trusted badge.",
+            "remaining_other": "{{count}} more upvotes unlock the score and BIES Trusted badge.",
+            "yourVote": "Your vote",
+            "upvote": "Upvote",
+            "downvote": "Downvote",
+            "how": "How the score works",
+            "howBody": "When a listing's member upvotes outnumber its downvotes by {{threshold}}, it earns BIES Trusted. The score shows the share of all votes that are positive, rounded down. Each member has one vote and can change or withdraw it."
+        },
+        "photos": {
+            "open": "Open {{name}}, photo {{n}} of {{count}}"
+        },
+        "preview": {
+            "shared": "Shared listing",
+            "about": "About this listing",
+            "signIn": "Sign in to see member details",
+            "join": "Join BIES to see member details",
+            "missing": "This listing isn't available",
+            "missingHint": "It may have been taken down, or the link is incomplete.",
+            "events": "See BIES events",
+            "membersOnly": "Shared with BIES members",
+            "membersOnlyHint": "Sign in with your BIES membership to see this listing.",
+            "membersOnlyJoin": "Listings are for BIES members. Join BIES to see this one."
+        },
+        "detail": {
+            "actions": "Listing actions",
+            "owner": "Owner",
+            "postedBy": "Posted by",
+            "offeredBy": "Offered by",
+            "seller": "Seller",
+            "call": "Call",
+            "location": "Location",
+            "socials": "Socials",
+            "edit": "Edit listing",
+            "details": "Details"
+        },
+        "team": {
+            "edit": "Edit team",
+            "add": "Add members"
+        }
+    }
+}
