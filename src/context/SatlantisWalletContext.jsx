@@ -3,6 +3,7 @@ import { useAuth } from './AuthContext';
 import { satlantisWalletApi as api } from '../services/api';
 import { nostrSigner } from '../services/nostrSigner';
 import { useFeatureFlags } from './FeatureFlagsContext';
+import { ticketsOnly } from '../utils/storeBuild';
 
 const WalletContext = createContext(null);
 export function useSatlantisWallet(restore = false) {
@@ -23,7 +24,8 @@ export function useSatlantisWallet(restore = false) {
 export function SatlantisWalletProvider({ children }) {
     const { user, loading } = useAuth();
     const { flags } = useFeatureFlags();
-    const owner = !loading && flags.wallet !== false && user?.termsAccepted !== false ? user?.nostrPubkey : null;
+    // The store apps have no Bitcoin wallet (Tickets only), so none opens there.
+    const owner = !loading && flags.wallet !== false && !ticketsOnly() && user?.termsAccepted !== false ? user?.nostrPubkey : null;
     return <AccountWallet key={owner || 'visitor'} owner={owner}>{children}</AccountWallet>;
 }
 

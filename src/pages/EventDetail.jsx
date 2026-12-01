@@ -15,6 +15,7 @@ import { getAssetUrl } from '../utils/assets';
 import { openExternal } from '../utils/openExternal';
 import { publicUrl } from '../utils/publicUrl';
 import { isNativePlatform } from '../utils/platform';
+import { ticketsOnly } from '../utils/storeBuild';
 import { hasCommunityAccess } from '../config/featureFlags';
 import { isPlaceholderName } from '../utils/profileComplete';
 import { bothTicketLinks, firstNameOf, fullDay, hostOf, invitesOpen, listingPath, needsStoreBilling, partnerPath, proposalNeeds, timeRange, whenShort } from '../utils/eventFormat';
@@ -151,9 +152,10 @@ const EventDetail = () => {
     }, [id]);
     useEffect(() => { load(); }, [load]);
 
-    // Sats tickets only while the wallet is on (the zaps switch).
+    // Sats tickets only while the wallet is on (the zaps switch), and never
+    // in the store apps, whose wallet is Tickets only (storeBuild.js).
     const restrictedCheckout = needsStoreBilling(event, isNativePlatform());
-    const satsTickets = event?.priceSats > 0 && serverFlags.zaps !== false && (flags.zaps || (memberWallet && flags.wallet !== false));
+    const satsTickets = event?.priceSats > 0 && !ticketsOnly() && serverFlags.zaps !== false && (flags.zaps || (memberWallet && flags.wallet !== false));
     useEffect(() => {
         if (!satsTickets || !event?.id) return;
         eventsApi.myEventTickets(event.id)
