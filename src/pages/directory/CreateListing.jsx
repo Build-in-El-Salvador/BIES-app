@@ -23,6 +23,7 @@ import { getAssetUrl } from '../../utils/assets';
 import { PRODUCE_ICON_KEYS, getProduceIcon } from './produceIcons';
 import BackButton from '../../components/BackButton';
 import { MEMBER_TEST } from '../../config/featureFlags';
+import ListingEditor from './ListingEditor';
 import Avatar from '../../components/Avatar';
 import { cachedDetail, rememberDetail } from '../../utils/detailCache';
 import { listingPage } from '../../utils/detailPages';
@@ -1642,4 +1643,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
     );
 };
 
-export default CreateListing;
+/** The member app has the design study's listing form (Mike's choice); the original web app keeps this one. */
+export default function CreateListingPage(props) {
+    return MEMBER_TEST ? <ListingEditor {...props} /> : <CreateListing {...props} />;
+}
