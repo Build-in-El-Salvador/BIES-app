@@ -32,7 +32,7 @@ export default function AdminOverview() {
     const stats = [
         ['reports', 'lks.home.openReports', '/admin/reports'],
         ['members', 'lks.home.members', '/admin/users'],
-        ...(MEMBER_TEST ? [['buildy', 'lks.home.buildyJobs', '/admin/buildy']] : []),
+        ...(MEMBER_TEST ? [['buildy', 'lks.home.buildyJobs', '/admin/buildy/jobs']] : []),
     ];
     const tiles = [
         { key: 'users', label: t('lks.pages.users'), icon: Users, tone: 'rose', to: '/admin/users' },

@@ -105,7 +105,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-sheet .lk-btn.lk-block { margin-top: 10px; }
 .lks-sheet .lk-actions .lk-btn { flex: 1 1 10em; min-height: 44px; }
 .lks-sheet .lk-field { margin: 12px 0 0; }
-.lks-sheet .lks-quiet {
+.lks-quiet {
     display: flex;
     justify-content: center;
     width: 100%;
@@ -113,7 +113,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     margin-top: 6px;
     color: #a84132;
 }
-:root[data-theme='dark'] .lks-sheet .lks-quiet { color: #fca5a5; }
+:root[data-theme='dark'] .lks-quiet { color: #fca5a5; }
 
 /* What a report is about, at the top of its sheet (the study's subject card). */
 .lks-sheet .lks-subject { padding: 0 0 8px; border-bottom: 0; }
@@ -182,6 +182,23 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-box { margin: 12px 0 0 !important; font-size: 13px; }
 .lks-box .membership-details { display: grid; gap: 2px; }
 .lks-box .membership-details strong { font-weight: 650; }
+
+/* ---------- Buildy ---------- */
+
+/* The study's .cover (design-css.css 144-145). */
+.lks-cover {
+    position: relative;
+    overflow: hidden;
+    border-radius: 17px;
+    margin: 13px 0 12px;
+    background: #e4ebef;
+}
+.lks-cover img { display: block; width: 100%; height: auto; max-height: min(54vw, 232px); object-fit: cover; }
+.lks-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.lks-form .lk-textlink { margin-top: 4px; }
+.lks-toggle { margin-top: 6px; border-bottom: 0; }
+.lks-toggle label { flex: 1; font-weight: 550; font-size: 13px; cursor: pointer; }
+.lks-where { margin-top: 14px; }
 
 /* Desktop: the page keeps the study's column, under the site's navbar. */
 @media (min-width: 769px) {

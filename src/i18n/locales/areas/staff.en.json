@@ -506,6 +506,65 @@
                 "feedback": "Send feedback",
                 "directories": "Farm and service directories"
             }
+        },
+        "buildy": {
+            "art": "Buildy, the BIES community companion",
+            "lede": "Channel welcomes and scheduled community jobs.",
+            "policy": "Buildy welcome policy",
+            "jobs": "Buildy jobs",
+            "create": "Create job",
+            "edit": "Edit Buildy job",
+            "save": "Save changes",
+            "everywhere": "All channels",
+            "community": "Community defaults",
+            "schedule": "Schedule",
+            "schedules": {
+                "weekly": "Weekly",
+                "daily": "Daily",
+                "custom": "Custom schedule",
+                "reply": "Keyword reply",
+                "moderation": "Moderation rule"
+            },
+            "running": {
+                "scheduled": "Scheduled",
+                "reply": "Listening",
+                "moderation": "Saved"
+            },
+            "paused": "Paused",
+            "checkChannel": "Check channel",
+            "none": "No jobs yet",
+            "noneHint": "Create a job to post on a schedule or reply to keywords.",
+            "noMatch": "No matching jobs",
+            "noMatchHint": "Try another schedule.",
+            "welcomeSection": "Welcome policy",
+            "welcomeRow": "Welcome new members",
+            "onJoin": "On join",
+            "welcomeOff": "Off",
+            "channel": "Channel",
+            "appliesTo": "Applies to",
+            "chooseChannel": "Choose a channel",
+            "namePlaceholder": "e.g. Friday opportunities roundup",
+            "message": "Message to post",
+            "reply": "Reply",
+            "rule": "Rule instructions",
+            "bodyPlaceholder": {
+                "scheduled": "What Buildy posts in this channel",
+                "reply": "What Buildy replies in the thread",
+                "moderation": "What Buildy should look out for"
+            },
+            "on": "Job is on",
+            "welcomeMessage": "Welcome message",
+            "language": "Language",
+            "moderationNotes": "Moderation notes",
+            "moderationHint": "Saved for the planned moderation worker",
+            "welcomeOffOption": "Off: no welcome",
+            "communityNote": "These are the words and notes every category uses unless it has its own.",
+            "channelOverride": "{{channel}} has its own welcome in this language. Choose it under Where this applies to edit it.",
+            "savePolicy": "Save policy",
+            "newOnly": "Buildy welcomes each new account once. Accounts that joined before welcomes began aren't welcomed.",
+            "where": "Where this applies",
+            "saveFirst": "Save or discard your edits first",
+            "policyMissing": "This channel or category is gone."
         }
     }
 }

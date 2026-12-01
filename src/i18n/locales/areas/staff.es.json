@@ -506,6 +506,65 @@
                 "feedback": "Enviar comentarios",
                 "directories": "Directorios de fincas y servicios"
             }
+        },
+        "buildy": {
+            "art": "Buildy, el compañero de la comunidad BIES",
+            "lede": "Bienvenidas en los canales y tareas programadas para la comunidad.",
+            "policy": "Política de bienvenida de Buildy",
+            "jobs": "Tareas de Buildy",
+            "create": "Crear tarea",
+            "edit": "Editar tarea de Buildy",
+            "save": "Guardar cambios",
+            "everywhere": "Todos los canales",
+            "community": "Valores de toda la comunidad",
+            "schedule": "Frecuencia",
+            "schedules": {
+                "weekly": "Semanal",
+                "daily": "Diaria",
+                "custom": "Frecuencia personalizada",
+                "reply": "Respuesta a palabras clave",
+                "moderation": "Regla de moderación"
+            },
+            "running": {
+                "scheduled": "Programada",
+                "reply": "Escuchando",
+                "moderation": "Guardada"
+            },
+            "paused": "En pausa",
+            "checkChannel": "Revisar canal",
+            "none": "Aún no hay tareas",
+            "noneHint": "Crea una tarea para publicar con una frecuencia o responder a palabras clave.",
+            "noMatch": "No hay tareas que coincidan",
+            "noMatchHint": "Prueba con otra frecuencia.",
+            "welcomeSection": "Política de bienvenida",
+            "welcomeRow": "Dar la bienvenida a miembros nuevos",
+            "onJoin": "Al unirse",
+            "welcomeOff": "Desactivada",
+            "channel": "Canal",
+            "appliesTo": "Se aplica a",
+            "chooseChannel": "Elige un canal",
+            "namePlaceholder": "p. ej., Resumen de oportunidades del viernes",
+            "message": "Mensaje que se publica",
+            "reply": "Respuesta",
+            "rule": "Instrucciones de la regla",
+            "bodyPlaceholder": {
+                "scheduled": "Lo que Buildy publica en este canal",
+                "reply": "Lo que Buildy responde en el hilo",
+                "moderation": "Lo que Buildy debe vigilar"
+            },
+            "on": "La tarea está activa",
+            "welcomeMessage": "Mensaje de bienvenida",
+            "language": "Idioma",
+            "moderationNotes": "Notas de moderación",
+            "moderationHint": "Se guardan para el moderador automático previsto",
+            "welcomeOffOption": "Desactivada: sin bienvenida",
+            "communityNote": "Son las palabras y notas que usa cada categoría si no tiene las suyas.",
+            "channelOverride": "{{channel}} tiene su propia bienvenida en este idioma. Elígelo en Dónde se aplica para editarla.",
+            "savePolicy": "Guardar política",
+            "newOnly": "Buildy da la bienvenida una vez a cada cuenta nueva. Las cuentas que se unieron antes de las bienvenidas no la reciben.",
+            "where": "Dónde se aplica",
+            "saveFirst": "Primero guarda o descarta tus cambios",
+            "policyMissing": "Este canal o categoría ya no existe."
         }
     }
 }
