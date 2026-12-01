@@ -357,3 +357,25 @@ div.lke-sponsor { cursor: default; }
 .lke-form .lk-hint { margin-top: -6px; }
 .lke-form .lke-error { margin: 12px 0 0 !important; }
 .lke-form .lk-btn.lk-block[type='submit'] { margin-top: 16px; }
+
+/* The link preview and a BIES event's highlight card, as they will look. */
+.lke-form .ef-share { width: 100%; max-width: 420px; margin: 0 0 8px; }
+.lke-form .ef-share.sq { max-width: 320px; }
+.lke-form .ef-card { position: relative; width: 100%; max-width: 280px; aspect-ratio: 4 / 5; border-radius: 16px; clip-path: inset(0 round 16px); overflow: hidden; background: linear-gradient(120deg, #dbe5ed, #ede3ec 55%, #f5dcc4); }
+.lke-form .ef-card-shade { position: absolute; inset: 0; }
+.lke-form .ef-card-words { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 4px; color: #fff; }
+.lke-form .ef-card-words small { font-size: 11px; font-weight: 650; color: #ffd3ba; }
+.lke-form .ef-card-words b { font-size: 22px; letter-spacing: -0.04em; line-height: 1.05; overflow-wrap: anywhere; }
+.lke-form .lke-drawer .lk-seg { margin: 4px 0 8px; }
+.lke-form .lke-drawer .lk-btn:not(.lk-mini-action) { margin: 2px 0 8px; }
+.lke-form .lke-cover-tools .lk-mini-action { min-height: 32px; }
+label.lk-mini-action { cursor: pointer; }
+.lke-form .lke-venue { padding: 6px 4px 6px 10px; border: 1px solid #d9d4d0; border-radius: 10px; background: var(--lk-paper); border-bottom-width: 1px; }
+.lke-form .lke-venue .lk-key { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--lk-muted); cursor: pointer; }
+.lke-form .lke-venue .lk-key svg { width: 17px; height: 17px; }
+.lke-matches { margin: -6px 0 8px; }
+.lke-matches .lk-hint { margin: 9px 0 0 !important; }
+.lke-done { display: grid; justify-items: start; gap: 6px; }
+.lke-done h2 { font-size: 18px; margin-top: 4px; }
+.lke-done p { color: var(--lk-muted); font-size: 13px; margin: 0 !important; }
+.lke-done .lk-btn.lk-block { justify-self: stretch; }

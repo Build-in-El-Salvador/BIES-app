@@ -74,6 +74,48 @@
             "otherHint": "Set up a different kind of gathering.",
             "proposal": "Propose a meetup",
             "proposalHint": "Float an idea before plans are set."
+        },
+        "form": {
+            "optional": "Optional",
+            "addCover": "Add cover photo",
+            "changeCover": "Change cover",
+            "gallery": "Event gallery",
+            "galleryHint": "Add up to six photos of the venue, meeting point, or a past event.",
+            "removePhoto": "Remove photo {{n}}",
+            "addPhotos": "Add photos",
+            "name": "Event name",
+            "namePlaceholder": "Give your event a name",
+            "start": "Start date and time",
+            "end": "End date and time",
+            "location": "Location",
+            "locationPlaceholder": "Venue or town",
+            "about": "About the event",
+            "aboutPlaceholder": "Let people know what to expect.",
+            "showHost": "Show hosted by",
+            "showHostHint": "Link your member profile on this event.",
+            "timing": "End time and repeats",
+            "place": "Address and map",
+            "importLink": "Event page link",
+            "saveChanges": "Save changes",
+            "saveDraft": "Save event draft"
+        },
+        "propose": {
+            "editTitle": "Edit meetup proposal",
+            "type": "Meetup type",
+            "general": "General meetup",
+            "photos": "Proposal photos",
+            "idea": "Meetup idea",
+            "ideaPlaceholder": "Coffee with local founders",
+            "day": "Suggested day",
+            "ends": "Ends (optional)",
+            "location": "Suggested location",
+            "about": "What do you have in mind?",
+            "aboutPlaceholder": "Share the idea with members.",
+            "goesAhead": "When it goes ahead",
+            "goesAheadSummary": "{{count}} people by {{date}}",
+            "decideTime": "At",
+            "details": "Map, capacity and cost",
+            "submit": "Submit proposal"
         }
     }
 }
