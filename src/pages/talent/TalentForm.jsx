@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { MEMBER_TEST } from '../../config/featureFlags';
+import TalentEditor from './TalentEditor';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -1168,4 +1170,7 @@ const TalentForm = ({ editMode = false }) => {
     );
 };
 
-export default TalentForm;
+/** The member app has the design study's listing form (Mike's choice); the original web app keeps this one. */
+export default function TalentFormPage(props) {
+    return MEMBER_TEST ? <TalentEditor {...props} /> : <TalentForm {...props} />;
+}

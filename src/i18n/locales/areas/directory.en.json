@@ -199,6 +199,26 @@
             "cantEdit": "You can't edit this listing",
             "teamOwnerOnly": "Add other members who work on this listing. Check “I am the owner” first: the owner picks the team.",
             "teamOwnerOnlyFarm": "Add other members who work on this farm. Check “I own this farm” first: the owner picks the team."
+        },
+        "talent": {
+            "add": "Add a talent",
+            "search": "Search skills or services",
+            "mine": "Only mine",
+            "noSavedHint": "Tap Save on a talent to find it here.",
+            "noMatches": "No matching talents",
+            "noMatchesHint": "Try another search or filter.",
+            "none": "No talents yet",
+            "edit": "Edit talent",
+            "photoHint": "Add a photo of your work. It's the cover of your talent.",
+            "deleteYes": "Delete talent"
         }
+    },
+    "lk": {
+        "sections": {
+            "talents": "Talent Pool"
+        }
+    },
+    "talent": {
+        "proofOfWork": "Proof of work"
     }
 }

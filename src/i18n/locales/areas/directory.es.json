@@ -199,6 +199,26 @@
             "cantEdit": "No puedes editar este listado",
             "teamOwnerOnly": "Añade a otros miembros que trabajan en este listado. Marca primero “Soy el dueño”: el dueño elige el equipo.",
             "teamOwnerOnlyFarm": "Añade a otros miembros que trabajan en esta finca. Marca primero “Esta finca es mía”: el dueño elige el equipo."
+        },
+        "talent": {
+            "add": "Añadir un talento",
+            "search": "Buscar habilidades o servicios",
+            "mine": "Solo los míos",
+            "noSavedHint": "Toca Guardar en un talento para encontrarlo aquí.",
+            "noMatches": "Ningún talento coincide",
+            "noMatchesHint": "Prueba con otra búsqueda o filtro.",
+            "none": "Todavía no hay talentos",
+            "edit": "Editar talento",
+            "photoHint": "Añade una foto de tu trabajo. Será la portada de tu talento.",
+            "deleteYes": "Eliminar talento"
         }
+    },
+    "lk": {
+        "sections": {
+            "talents": "Banco de talentos"
+        }
+    },
+    "talent": {
+        "proofOfWork": "Prueba de trabajo"
     }
 }

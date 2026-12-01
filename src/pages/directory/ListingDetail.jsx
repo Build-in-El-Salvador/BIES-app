@@ -29,7 +29,7 @@ import AlbumsBlock, { useAlbums } from '../../components/albums/AlbumsBlock';
 import { Btn, Empty, GroupBox, Row, SectionHead } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { usePageActions } from '../../design/chrome';
-import { CreditPill, ListingHero, ListingIcons, OwnerBadge, PhotoMosaic, PlaceHeader, TrustCard } from './listingParts';
+import { CreditPill, ListingHero, ListingIcons, OwnerBadge, PhotoMosaic, PlaceHeader, TrustCard, sectionTitleStyle } from './listingParts';
 import { profilePath } from './listingLinks';
 import '../../components/moderation/Moderation.css';
 
@@ -40,14 +40,6 @@ const PRACTICE_META = {
     'animal-welfare': { Icon: HeartHandshake, tKey: 'directory.practices.animalWelfare' },
 };
 
-// The study's section heading (F9), for the sections drawn by older parts.
-export const sectionTitleStyle = {
-    fontSize: 'clamp(17px, min(5vw, 21.5px), 22px)',
-    fontWeight: 700,
-    letterSpacing: '-0.045em',
-    lineHeight: 1.13,
-    margin: '20px 0 9px',
-};
 
 /**
  * A business, venue or farm, as the design study's listing page: the inset

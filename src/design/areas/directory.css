@@ -519,3 +519,22 @@ div.lkd-hero { cursor: default; }
 .lkd-matches > p { color: var(--lk-muted); font-size: 12px; margin: 3px 0 0 !important; }
 .lkd-matches .lk-groupbox { margin: 10px 0 0; }
 :root[data-theme='dark'] .lkd-matches { background: var(--lk-panel); }
+.lkd-choices {
+    margin: 12px 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 16px;
+}
+.lkd-choices:focus { outline: none; }
+.lkd-choices legend {
+    width: 100%;
+    padding: 0;
+    margin: 0 0 2px;
+    color: var(--lk-field-label);
+    font-size: 12px;
+    font-weight: 600;
+}
+.lk-btn.lkd-quiet-danger { color: var(--lk-danger); }
