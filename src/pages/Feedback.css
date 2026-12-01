@@ -42,7 +42,8 @@
 @media (max-width: 768px) {
     .feedback-header { align-items: center; }
     .feedback-heading { padding-top: 0; }
-    .feedback-title {
+    /* The member app keeps the title: its bar names the section (design study F21). */
+    :root:not(.lk-app) .feedback-title {
         position: absolute; width: 1px; height: 1px; overflow: hidden;
         clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
     }
