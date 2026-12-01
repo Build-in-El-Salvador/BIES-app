@@ -19,11 +19,11 @@ export const profilePath = (person, me) => {
 };
 
 const profileOf = (person) => person?.profile || person || {};
+const text = (x) => (typeof x === 'string' ? x.trim() : '');
 /** What a member does, and where: "Coffee grower · Santa Ana" (the place only when the API returned it). */
 export const roleAndPlace = (person) => {
     const p = profileOf(person);
-    const role = [p.title, p.company].filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim());
-    return [role.length > 1 ? role.join(' · ') : role[0], typeof p.location === 'string' ? p.location.trim() : ''].filter(Boolean).join(' · ');
+    return [text(p.title) || text(p.company), text(p.location)].filter(Boolean).join(' · ');
 };
 
 /** One member as a row: their photo or initials, name, role · place, and a chevron to their profile. */

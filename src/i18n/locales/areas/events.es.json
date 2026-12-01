@@ -35,7 +35,9 @@
         "people": {
             "find": "Buscar un miembro",
             "noMatching": "Ningún miembro coincide",
-            "tryAnother": "Prueba con otro nombre o ubicación."
+            "tryAnother": "Prueba con otro nombre o ubicación.",
+            "noneHere": "No hay miembros aquí",
+            "tryName": "Prueba con otro nombre."
         },
         "filter": {
             "title": "Filtrar y ordenar",
@@ -46,7 +48,9 @@
             "apply": "Ver resultados",
             "joined": "Unidos recientemente",
             "name": "Nombre (A–Z)",
-            "date": "Fecha del evento"
+            "date": "Fecha del evento",
+            "recent": "Más recientes",
+            "mutualFirst": "Mutuos primero"
         },
         "host": {
             "lede": "Calendario del organizador",
@@ -116,6 +120,23 @@
             "decideTime": "A las",
             "details": "Mapa, cupo y costo",
             "submit": "Enviar propuesta"
+        },
+        "members": {
+            "search": "Buscar nombres, habilidades o ciudades",
+            "everyone": "Todos",
+            "following": "Siguiendo",
+            "followHint": "Sigue a un miembro para ver sus novedades."
+        },
+        "profile": {
+            "membership": "Membresía",
+            "shareUpdate": "Compartir una novedad",
+            "zap": "Enviar un zap",
+            "actions": "Acciones del perfil"
+        }
+    },
+    "profileView": {
+        "tabs": {
+            "talent": "Talento"
         }
     }
 }

@@ -1,32 +1,34 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Loader2 } from 'lucide-react';
+import { Lock, Users } from 'lucide-react';
 import { profilesApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import FollowIconButton from '../components/FollowIconButton';
 import { isPlaceholderName } from '../utils/profileComplete';
-import { myFollowingIds } from '../utils/myFollowing';
-import BackButton from '../components/BackButton';
-import Avatar from '../components/Avatar';
-import InitialAvatar from '../components/InitialAvatar';
+import { Empty, PageTitle, SearchField } from '../design/kit';
+import { normalize } from './discovery/memberCatalog';
+import { byName, FilterSheet, PersonRow, placesOf, usePeopleFilter } from './people/peopleParts';
+import '../design/areas/events.css';
 
 /**
  * A member's followers, who they follow, or their whole network (both,
  * people who follow each other first) — /members/:userId/followers,
  * /following and /network: the lists a profile's counts and its Network
- * "See all" open, as on Facebook and Instagram. Each row links to the
- * member and has Follow.
+ * "See all" open, as on Facebook and Instagram, laid out as the design
+ * study's: search, the filter (a place, the order), and each member as a
+ * row (what they do · where) that opens their profile.
  *
  * @param {'followers'|'following'|'network'} kind
  */
 const FollowList = ({ kind }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const { userId } = useParams();
     const { user } = useAuth();
     const [people, setPeople] = useState(null); // null while loading
     const [hidden, setHidden] = useState(false); // kept to themselves (Settings → Privacy)
-    const [myFollowing, setMyFollowing] = useState(new Set());
+    const [query, setQuery] = useState('');
+    const filter = usePeopleFilter();
+    const location = useLocation();
 
     useEffect(() => {
         let cancelled = false;
@@ -49,92 +51,31 @@ const FollowList = ({ kind }) => {
         return () => { cancelled = true; };
     }, [kind, userId]);
 
-    // Whom the viewer follows, for the Follow / Following buttons.
-    useEffect(() => {
-        if (!user?.id) return;
-        myFollowingIds(user.id).then(setMyFollowing).catch(() => {});
-    }, [user?.id]);
-
     const title = kind === 'network' ? t('profileView.network')
         : kind === 'followers' ? t('publicProfile.followers', 'Followers') : t('publicProfile.following', 'Following');
+    // Whose list it is, when it isn't yours (the profile that opened it says).
+    const own = userId === user?.id;
+    const whose = !own && typeof location.state?.name === 'string' ? location.state.name : '';
+    const q = normalize(query);
+    const shown = people ? filter.apply(people.filter((p) => !q || normalize([p.profile?.name, p.profile?.title, p.profile?.location].join(' ')).includes(q)),
+        { name: byName(i18n.language) }) : [];
+    const nameOf = (p) => (isPlaceholderName(p.profile?.name) ? t('profileView.newMember') : p.profile.name);
 
     return (
-        <div className="follow-list-page container">
-            <div className="follow-list">
-                <div className="back-head">
-                    <BackButton fallback={userId ? `/builder/${userId}` : '/members'} />
-                    <h1 className="follow-title">{title}</h1>
-                </div>
-
-                {people === null ? (
-                    <div className="follow-empty"><Loader2 size={24} style={{ animation: 'spin 1s linear infinite' }} /></div>
-                ) : people.length === 0 ? (
-                    <p className="follow-empty">
-                        {hidden ? t('profileView.networkPrivateList')
-                            : kind === 'network' ? t('profileView.networkEmpty')
-                            : kind === 'followers' ? t('follow.noFollowers', 'No followers yet.') : t('follow.noFollowing', 'Not following anyone yet.')}
-                    </p>
-                ) : (
-                    <ul className="follow-rows">
-                        {people.map((p) => (
-                            <li key={p.id} className="follow-row">
-                                <Link to={`/builder/${p.nostrPubkey}`} className="follow-person">
-                                    <span className="follow-avatar">
-                                        <Avatar src={p.profile?.avatar} size={44} fallback={<InitialAvatar name={p.profile?.name} />} />
-                                    </span>
-                                    <span className="follow-text">
-                                        <span className="follow-name">{isPlaceholderName(p.profile?.name) ? t('profileView.newMember') : p.profile.name}</span>
-                                        {(p.profile?.company || p.profile?.bio) && (
-                                            <span className="follow-sub">{p.profile.company || p.profile.bio}</span>
-                                        )}
-                                    </span>
-                                </Link>
-                                {user?.id && p.id !== user.id && (
-                                    <FollowIconButton
-                                        targetUserId={p.id}
-                                        isFollowing={myFollowing.has(p.id)}
-                                        onToggle={(now) => setMyFollowing((prev) => {
-                                            const next = new Set(prev);
-                                            if (now) next.add(p.id); else next.delete(p.id);
-                                            return next;
-                                        })}
-                                    />
-                                )}
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
-
-            <style jsx>{`
-                .follow-list-page { padding-top: var(--page-top, 1.5rem); padding-bottom: 4rem; }
-                .follow-list { max-width: 640px; margin: 0 auto; }
-                .back-head { margin: 0.25rem 0 1rem; }
-                .follow-title { font-size: 1.5rem; font-weight: 700; margin: 0; }
-                .follow-empty { text-align: center; padding: 3rem 1rem; color: var(--color-gray-500); display: flex; justify-content: center; }
-                .follow-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-                .follow-row {
-                    display: flex; align-items: center; gap: 12px; padding: 10px 12px;
-                    background: var(--color-surface); border: 1px solid var(--color-gray-200); border-radius: var(--radius-lg);
-                }
-                .follow-row :global(.follow-person) {
-                    flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px;
-                    text-decoration: none; color: inherit;
-                }
-                .follow-avatar {
-                    width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; overflow: hidden;
-                    display: flex; align-items: center; justify-content: center;
-                    background: var(--color-gray-100); color: var(--color-gray-400);
-                }
-                .follow-avatar :global(img) { width: 100%; height: 100%; object-fit: cover; }
-                .follow-text { min-width: 0; display: flex; flex-direction: column; }
-                .follow-name { font-weight: 700; }
-                .follow-sub {
-                    font-size: 0.82rem; color: var(--color-gray-500);
-                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-                }
-            `}</style>
-        </div>
+        <main className="lk-page lke-page">
+            <PageTitle title={title} lede={whose || undefined}
+                filter={{ label: t('lke.filter.title'), active: filter.active, expanded: filter.open, onClick: () => filter.setOpen(true) }} />
+            <SearchField value={query} onChange={setQuery} placeholder={t('lke.people.find')} />
+            {people === null ? <p className="lk-meta" role="status">{t('common.loading')}</p>
+                : hidden ? <Empty icon={Lock} title={t('profileView.networkPrivateList')} />
+                    : shown.length ? <div className="lk-list">{shown.map((p) =>
+                        <PersonRow key={p.id} person={{ ...p, profile: { ...p.profile, name: nameOf(p) } }} me={user} />)}</div>
+                        : <Empty icon={Users} title={t('lke.people.noneHere')}>
+                            {people.length ? t('lke.people.tryName') : kind === 'network' ? t('profileView.networkEmpty')
+                                : kind === 'followers' ? t('follow.noFollowers', 'No followers yet.') : t('follow.noFollowing', 'Not following anyone yet.')}</Empty>}
+            {filter.open && <FilterSheet value={filter.filter} places={placesOf(people || [])} sorts={[['', t(kind === 'network' ? 'lke.filter.mutualFirst' : 'lke.filter.recent')], ['name', t('lke.filter.name')]]}
+                onApply={(f) => { filter.setFilter(f); filter.setOpen(false); }} onClose={() => filter.setOpen(false)} />}
+        </main>
     );
 };
 

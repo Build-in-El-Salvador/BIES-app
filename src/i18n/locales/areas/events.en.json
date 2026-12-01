@@ -35,7 +35,9 @@
         "people": {
             "find": "Find a member",
             "noMatching": "No matching members",
-            "tryAnother": "Try another name or location."
+            "tryAnother": "Try another name or location.",
+            "noneHere": "No members here",
+            "tryName": "Try a different name."
         },
         "filter": {
             "title": "Filter and sort",
@@ -46,7 +48,9 @@
             "apply": "Show results",
             "joined": "Recently joined",
             "name": "Name (A–Z)",
-            "date": "Event date"
+            "date": "Event date",
+            "recent": "Most recent",
+            "mutualFirst": "Mutual first"
         },
         "host": {
             "lede": "Host calendar",
@@ -116,6 +120,23 @@
             "decideTime": "At",
             "details": "Map, capacity and cost",
             "submit": "Submit proposal"
+        },
+        "members": {
+            "search": "Search names, skills or cities",
+            "everyone": "Everyone",
+            "following": "Following",
+            "followHint": "Follow a member to see their updates."
+        },
+        "profile": {
+            "membership": "Membership",
+            "shareUpdate": "Share an update",
+            "zap": "Send a zap",
+            "actions": "Profile actions"
+        }
+    },
+    "profileView": {
+        "tabs": {
+            "talent": "Talent"
         }
     }
 }
