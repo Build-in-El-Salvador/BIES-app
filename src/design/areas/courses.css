@@ -1,0 +1,179 @@
+/*
+ * The Courses, Dashboard and Feed area on the Luma design kit: the course
+ * catalog, a course and its lessons, course authoring, the dashboard and its
+ * pages, and the Feed. Classes are lkco-; sizes are the study's (cqw at a
+ * 390px display, written as vw with a cap).
+ */
+
+/* ---------- Shared ---------- */
+
+.lkco-page .lk-status { margin: 12px 0; color: var(--lk-muted); font-size: 13px; }
+.lkco-page .lk-btn.lk-block { margin-top: 13px; }
+.lkco-page .lk-actions { margin: 13px 0; }
+.lkco-page .lk-actions .lk-btn { margin: 0; }
+.lkco-page .lk-over { margin: 0 0 4px; }
+.lkco-page .lk-over + .lk-meta { margin-top: 0; }
+.lkco-meta { margin: 0; }
+.lkco-error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 10px 0;
+    color: #8b3929;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.lkco-error svg { width: 15px; height: 15px; flex: none; }
+.lkco-note {
+    color: var(--lk-muted);
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 8px 0 0 !important;
+}
+
+/* The study's .feature card when the course has no cover. */
+.lkco-feature-blank {
+    display: grid;
+    place-items: center;
+    height: min(49vw, 210.7px);
+    background: linear-gradient(160deg, #6f5a7d, #3d3446);
+    color: #f0e6f6;
+}
+.lkco-feature-blank svg { width: 34px; height: 34px; opacity: 0.8; }
+.lkco-list .lk-feature { margin: 12px 0; }
+.lkco-list .lk-feature:first-child { margin-top: 12px; }
+
+/* ---------- Course page ---------- */
+
+@media (max-width: 768px) { .lkco-detail { padding-top: 0; } }
+.lkco-detail .lkd-place-header .lk-lede { margin: 0 0 6px; }
+.lkco-detail .lkd-place-header .lk-tag { margin: 0 0 4px; }
+.lkco-tagline { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.lkco-tagline .lk-tag { margin: 0 !important; }
+.lkco-progress {
+    display: block;
+    width: 100%;
+    height: 5px;
+    margin: 10px 0 0;
+    border: 0;
+    border-radius: 5px;
+    background: #ebe7e2;
+    overflow: hidden;
+    appearance: none;
+}
+.lkco-progress::-webkit-progress-bar { background: #ebe7e2; border-radius: 5px; }
+.lkco-progress::-webkit-progress-value { background: #387451; border-radius: 5px; }
+.lkco-progress::-moz-progress-bar { background: #387451; border-radius: 5px; }
+.lkco-page .lkco-about .md-view {
+    padding: 0;
+    color: var(--lk-ink);
+    font-size: inherit;
+    line-height: 1.48;
+}
+.lkco-certificate { margin: 13px 0; }
+
+/* ---------- Lesson reader ---------- */
+
+.lkco-lesson .lk-tag { margin: 0 0 4px; }
+.lkco-lesson-cover {
+    position: relative;
+    overflow: hidden;
+    border-radius: 17px;
+    margin: 13px 0 12px;
+    background: #e4ebef;
+}
+.lkco-lesson-cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: min(54vw, 232px);
+    object-fit: cover;
+}
+.lkco-body { overflow-wrap: anywhere; }
+.lkco-page .lkco-body .md-view {
+    padding: 0 !important;
+    color: var(--lk-ink);
+    font-size: inherit;
+    line-height: 1.48;
+}
+.lkco-body .md-view :is(p, ul, ol, blockquote, pre, table) { margin: 0 0 10px; }
+.lkco-body .md-view :is(p, li) { line-height: 1.48; }
+.lkco-body .md-view :is(h1, h2, h3, h4) {
+    font-size: clamp(16px, min(4.4vw, 19px), 19px);
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+    margin: 16px 0 6px;
+}
+.lkco-body .md-view img { max-width: 100%; height: auto; border-radius: 13px; }
+.lkco-body .md-view a { color: var(--lk-blue); }
+.lkco-locked .lk-btn { margin-top: 13px; }
+.lkco-lesson-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    margin: 13px 0 0;
+}
+.lkco-lesson-nav .lk-btn { margin: 0; min-width: 0; }
+.lkco-lesson-nav .lk-btn:only-child { grid-column: 1 / -1; }
+.lkco-lesson-nav .lk-next { grid-column: 2; }
+.lkco-sheet-text { color: var(--lk-muted); font-size: 13px; line-height: 1.5; margin: 0 0 8px !important; }
+
+/* ---------- Quiz ---------- */
+
+.lkco-quiz .lk-meta { margin: 0 0 10px; }
+.lkco-quiz-result {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 12px;
+}
+.lkco-quiz-result > svg { width: 22px; height: 22px; flex: none; }
+.lkco-quiz-result span { display: grid; gap: 2px; }
+.lkco-quiz-result small { color: var(--lk-muted); font-size: 12px; }
+.lkco-quiz-result.lkco-passed > svg, .lkco-right { color: #387451; }
+.lkco-quiz-result.lkco-failed > svg, .lkco-wrong { color: #a84132; }
+.lkco-question {
+    border: 0;
+    border-top: 1px solid var(--lk-rule);
+    margin: 0;
+    padding: 12px 0 8px;
+    min-width: 0;
+}
+.lkco-question legend {
+    display: grid;
+    gap: 3px;
+    padding: 0;
+    margin: 0 0 8px;
+    float: left;
+    width: 100%;
+}
+.lkco-question legend + * { clear: both; }
+.lkco-question legend small {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--lk-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+.lkco-question legend small svg { width: 15px; height: 15px; }
+.lkco-question legend strong { font-size: clamp(13px, min(3.8vw, 16.3px), 17px); font-weight: 650; letter-spacing: -0.03em; }
+.lkco-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin: 0 0 6px;
+    padding: 8px 12px;
+    border: 1px solid #d9d4d0;
+    border-radius: 10px;
+    background: #fff;
+    font-size: 14px;
+    line-height: 1.35;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.lkco-option:has(input:checked) { border-color: #2a2829; box-shadow: inset 0 0 0 1px #2a2829; }
+.lkco-option input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: #2a2829; }
+.lkco-question:disabled .lkco-option { cursor: default; opacity: 0.85; }
+:root[data-theme='dark'] .lkco-option { background: var(--lk-panel); border-color: var(--lk-rule); }

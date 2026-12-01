@@ -1,0 +1,92 @@
+{
+    "lkco": {
+        "loading": "Cargando…",
+        "lessons_one": "{{count}} lección",
+        "lessons_other": "{{count}} lecciones",
+        "minutes_one": "{{count}} min",
+        "minutes_other": "{{count}} min",
+        "lessonN": "Lección {{n}}",
+        "levels": {
+            "BEGINNER": "Principiante",
+            "INTERMEDIATE": "Intermedio",
+            "ADVANCED": "Avanzado"
+        },
+        "formats": {
+            "SELF_PACED": "Curso a tu ritmo",
+            "VIDEO": "Curso en video",
+            "LIVE": "Curso en vivo",
+            "TEXT": "Curso de lectura",
+            "WORKSHOP": "Taller"
+        },
+        "categories": {
+            "BITCOIN": "Bitcoin",
+            "LIGHTNING": "Lightning",
+            "NOSTR": "Nostr",
+            "FINTECH": "Fintech",
+            "BUSINESS": "Negocios",
+            "TECHNOLOGY": "Tecnología",
+            "OTHER": "Otro"
+        },
+        "courses": {
+            "title": "Cursos",
+            "create": "Crear curso",
+            "search": "Buscar cursos",
+            "more": "Ver más cursos",
+            "mine": "Mis cursos",
+            "none": "No se encontraron cursos",
+            "noneHint": "Prueba con otro nombre o tema.",
+            "noneYet": "Aún no hay cursos",
+            "noneYetHint": "Aquí aparecen los cursos que publican los miembros.",
+            "failed": "No se pudieron cargar los cursos",
+            "failedHint": "Revisa tu conexión e inténtalo de nuevo."
+        },
+        "course": {
+            "actions": "Acciones del curso",
+            "instructor": "Instructor",
+            "enroll": "Inscribirme en el curso",
+            "enrolling": "Inscribiendo…",
+            "enrollFailed": "No pudimos inscribirte. Inténtalo de nuevo.",
+            "continue": "Seguir aprendiendo",
+            "review": "Repasar lecciones",
+            "toBuilder": "Volver al editor del curso",
+            "unlock": "Desbloquear por {{n}} sats",
+            "notInApp": "Este curso no está disponible en la app.",
+            "done": "{{n}} de {{total}} completadas",
+            "complete": "Curso completado",
+            "lessons": "Lecciones",
+            "noLessons": "Aún no hay lecciones",
+            "noLessonsHint": "Las lecciones aparecen aquí cuando el instructor las agrega.",
+            "about": "Sobre este curso",
+            "call": "Llamar",
+            "report": "Reportar curso",
+            "notFound": "Curso no disponible",
+            "notFoundHint": "Es posible que este curso se haya eliminado o aún no esté publicado."
+        },
+        "lesson": {
+            "markComplete": "Marcar lección como completada",
+            "completed": "Completada",
+            "next": "Siguiente lección",
+            "back": "Volver al curso",
+            "locked": "Esta lección está bloqueada",
+            "lockedHint": "Desbloquea el curso para leer todas las lecciones.",
+            "lockedApp": "Esta lección no está disponible en la app.",
+            "notFound": "Lección no disponible",
+            "notFoundHint": "Es posible que esta lección se haya eliminado.",
+            "certificate": "Obtuviste un certificado",
+            "certificateHint": "Terminaste todas las lecciones de este curso."
+        },
+        "quiz": {
+            "submit": "Revisar respuestas",
+            "checking": "Revisando…",
+            "retry": "Intentar de nuevo",
+            "passed": "Aprobado",
+            "notPassed": "Aún no aprobado",
+            "right": "Correcta",
+            "wrong": "Incorrecta",
+            "failed": "No pudimos revisar tus respuestas. Inténtalo de nuevo."
+        },
+        "builder": {
+            "title": "Editor del curso"
+        }
+    }
+}

@@ -1,0 +1,92 @@
+{
+    "lkco": {
+        "loading": "Loading…",
+        "lessons_one": "{{count}} lesson",
+        "lessons_other": "{{count}} lessons",
+        "minutes_one": "{{count}} min",
+        "minutes_other": "{{count}} min",
+        "lessonN": "Lesson {{n}}",
+        "levels": {
+            "BEGINNER": "Beginner",
+            "INTERMEDIATE": "Intermediate",
+            "ADVANCED": "Advanced"
+        },
+        "formats": {
+            "SELF_PACED": "Self-paced course",
+            "VIDEO": "Video course",
+            "LIVE": "Live course",
+            "TEXT": "Reading course",
+            "WORKSHOP": "Workshop"
+        },
+        "categories": {
+            "BITCOIN": "Bitcoin",
+            "LIGHTNING": "Lightning",
+            "NOSTR": "Nostr",
+            "FINTECH": "Fintech",
+            "BUSINESS": "Business",
+            "TECHNOLOGY": "Technology",
+            "OTHER": "Other"
+        },
+        "courses": {
+            "title": "Courses",
+            "create": "Create course",
+            "search": "Search courses",
+            "more": "Show more courses",
+            "mine": "My courses",
+            "none": "No courses found",
+            "noneHint": "Try another name or topic.",
+            "noneYet": "No courses yet",
+            "noneYetHint": "Courses members publish appear here.",
+            "failed": "Courses didn't load",
+            "failedHint": "Check your connection and try again."
+        },
+        "course": {
+            "actions": "Course actions",
+            "instructor": "Instructor",
+            "enroll": "Enroll in course",
+            "enrolling": "Enrolling…",
+            "enrollFailed": "Couldn't enroll you. Try again.",
+            "continue": "Continue learning",
+            "review": "Review lessons",
+            "toBuilder": "Back to course builder",
+            "unlock": "Unlock for {{n}} sats",
+            "notInApp": "This course isn't open in the app.",
+            "done": "{{n}} of {{total}} done",
+            "complete": "Course complete",
+            "lessons": "Lessons",
+            "noLessons": "No lessons yet",
+            "noLessonsHint": "Lessons appear here once the instructor adds them.",
+            "about": "About this course",
+            "call": "Call",
+            "report": "Report course",
+            "notFound": "Course unavailable",
+            "notFoundHint": "This course may have been removed or isn't published yet."
+        },
+        "lesson": {
+            "markComplete": "Mark lesson complete",
+            "completed": "Completed",
+            "next": "Next lesson",
+            "back": "Back to course",
+            "locked": "This lesson is locked",
+            "lockedHint": "Unlock the course to read every lesson.",
+            "lockedApp": "This lesson isn't open in the app.",
+            "notFound": "Lesson unavailable",
+            "notFoundHint": "This lesson may have been removed.",
+            "certificate": "You earned a certificate",
+            "certificateHint": "You finished every lesson in this course."
+        },
+        "quiz": {
+            "submit": "Check answers",
+            "checking": "Checking…",
+            "retry": "Try again",
+            "passed": "Passed",
+            "notPassed": "Not passed yet",
+            "right": "Right",
+            "wrong": "Wrong",
+            "failed": "Couldn't check your answers. Try again."
+        },
+        "builder": {
+            "title": "Course builder"
+        }
+    }
+}
