@@ -72,7 +72,8 @@
             "notFoundHint": "This lesson may have been removed.",
             "certificate": "You earned a certificate",
             "certificateHint": "You finished every lesson in this course.",
-            "enrollFirst": "Enroll in the course to open its lessons."
+            "enrollFirst": "Enroll in the course to open its lessons.",
+            "watchOn": "Watch on {{site}}"
         },
         "quiz": {
             "submit": "Check answers",

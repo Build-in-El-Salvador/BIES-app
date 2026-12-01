@@ -72,7 +72,8 @@
             "notFoundHint": "Es posible que esta lección se haya eliminado.",
             "certificate": "Obtuviste un certificado",
             "certificateHint": "Terminaste todas las lecciones de este curso.",
-            "enrollFirst": "Inscríbete en el curso para abrir sus lecciones."
+            "enrollFirst": "Inscríbete en el curso para abrir sus lecciones.",
+            "watchOn": "Ver en {{site}}"
         },
         "quiz": {
             "submit": "Revisar respuestas",
