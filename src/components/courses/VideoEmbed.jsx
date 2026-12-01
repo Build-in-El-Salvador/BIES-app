@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Play } from 'lucide-react';
 import { openExternal } from '../../utils/openExternal';
+import { isNativePlatform } from '../../utils/platform';
+import '../../design/areas/courses.css';
 
 const YT_ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
 
@@ -10,6 +12,7 @@ const youtube = (id) => ({
     src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}`,
     site: 'YouTube',
     watch: `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`,
+    poster: `https://img.youtube.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`,
 });
 const vimeo = (id) => ({ kind: 'iframe', src: `https://player.vimeo.com/video/${id}`, site: 'Vimeo', watch: `https://vimeo.com/${id}` });
 
@@ -73,16 +76,29 @@ const classify = (url) => {
  * under them in case the embed can't play here (it opens the video outside
  * the app). The embed sends the page's origin as its Referer: YouTube refuses
  * to play without one (its "Error 153").
+ *
+ * In the phone app the page's origin is capacitor://localhost, which YouTube
+ * doesn't accept either, so there a YouTube lesson is its thumbnail with a
+ * play key that opens the video in the in-app browser.
  */
 const VideoEmbed = ({ url, caption }) => {
     const { t } = useTranslation();
     const video = useMemo(() => classify(url), [url]);
 
     if (video.kind === 'none') return null;
+    const poster = video.poster && isNativePlatform();
 
     return (<>
         <figure style={{ margin: 0 }}>
-            {video.kind === 'iframe' && (
+            {poster && (
+                <button type="button" className="lk-video-poster" onClick={() => openExternal(video.watch)}
+                    aria-label={t('lkco.lesson.watchOn', { site: video.site })}>
+                    <img src={video.poster} alt="" loading="lazy" />
+                    <span className="lk-video-play" aria-hidden="true"><Play strokeWidth={1.8} /></span>
+                    <span className="lk-video-site">{t('lkco.lesson.watchOn', { site: video.site })}</span>
+                </button>
+            )}
+            {video.kind === 'iframe' && !poster && (
                 <div style={{
                     position: 'relative',
                     width: '100%',
@@ -158,7 +174,7 @@ const VideoEmbed = ({ url, caption }) => {
                 </figcaption>
             )}
         </figure>
-        {video.kind === 'iframe' && (
+        {video.kind === 'iframe' && !poster && (
             <div className="lk-actions">
                 <button type="button" className="lk-mini-action" onClick={() => openExternal(video.watch)}>
                     <ExternalLink size={16} aria-hidden="true" />{t('lkco.lesson.watchOn', { site: video.site })}
