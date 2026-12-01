@@ -434,10 +434,10 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
 
             {!editMode && matches.length > 0 && differentPlace !== typedName && <section ref={matchesRef} tabIndex={-1} className="lkd-matches" aria-labelledby="lkd-matches-title">
                 <h2 id="lkd-matches-title">{t('directory.similar.title')}</h2>
-                <p>{fromEvent?.eventId ? t('directory.similar.hintMeetup') : checkFirst ? t('directory.similar.checkFirst') : owner ? t('directory.similar.hintOwn') : t('directory.similar.hint')}</p>
+                <p>{fromEvent?.eventId ? t('directory.similar.hintMeetup') : checkFirst ? t('directory.similar.checkFirst') : owner ? t('directory.similar.hintOwn') : connection === 'staff' ? t('directory.similar.hintStaff') : t('directory.similar.hint')}</p>
                 <GroupBox>{matches.map((m) => <Row key={m.id} title={m.name}
                     meta={[m.location, m.type === 'FARM' ? t('directory.similar.farm') : t('directory.similar.business')].filter(Boolean).join(' · ')}
-                    {...(fromEvent?.eventId ? { onClick: () => tagMeetupAt(m) } : { to: `${m.type === 'FARM' ? '/farms' : '/trusted'}/${m.id}${owner ? '' : '?recommend=1'}` })} />)}</GroupBox>
+                    {...(fromEvent?.eventId ? { onClick: () => tagMeetupAt(m) } : { to: `${m.type === 'FARM' ? '/farms' : '/trusted'}/${m.id}${connection !== 'customer' ? '' : '?recommend=1'}` })} />)}</GroupBox>
                 <Btn variant="secondary" block onClick={() => { setDifferentPlace(typedName); if (checkFirst) submit(null, true); }}>
                     {checkFirst ? t('directory.similar.differentAdd') : t('directory.similar.different')}</Btn>
             </section>}
