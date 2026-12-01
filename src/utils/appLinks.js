@@ -27,6 +27,6 @@ export function appPathFromUrl(url, origin, communityEnabled = false) {
         if (link.host !== 'channel' || link.username || link.password || link.search || link.hash || !/^\/[a-zA-Z0-9_-]{1,80}$/.test(link.pathname)) return null;
         return '/community?channel=' + link.pathname.slice(1);
     }
-    if (link.origin !== origin) return null;
+    if (link.origin !== origin || link.username || link.password || /^\/[/\\]/.test(link.pathname)) return null;
     return `${link.pathname}${link.search}${link.hash}` || '/';
 }

@@ -26,8 +26,11 @@ import { createNotification } from './notification.service';
 import { nip19 } from 'nostr-tools';
 import { verifyEvent, type Event as NostrEvent } from 'nostr-tools/pure';
 import { linksIn, uploadNameOf } from './uploads.service';
+import { hasMembership, visibleChannels } from './memberAccess';
+import { getFlags } from './featureFlags.service';
+import { readRoom } from './communityChat';
 
-export const REPORT_TARGETS = ['course', 'marketplace', 'group', 'user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
+export const REPORT_TARGETS = ['course', 'marketplace', 'group', 'channel_message', 'user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
 export const REPORT_REASONS = [
     'harassment',
     'sexual',
@@ -67,17 +70,31 @@ const CLOSED_REPORT_RETENTION_MS = 365 * DAY_MS;
 
 // ─── Reports ──────────────────────────────────────────────────────────────────
 
-/**
- * Who answers for the reported thing: its member's id, null when that isn't
- * a BIES member (a note from elsewhere on Nostr), undefined when there is no
- * such thing.
- */
+function satlantisEventUrl(id: string): string | null {
+    const match = /^satlantis-([1-9]\d{0,15})$/.exec(id);
+    return match ? 'https://www.satlantis.io/events/' + match[1] : null;
+}
+
+/** A BIES member ID, null for externally owned content, or undefined for a missing local target. */
 async function responsibleMember(type: ReportTarget, id: string, pubkey: string | null | undefined, reporterId:string): Promise<string | null | undefined> {
     switch (type) {
         case 'user':
+            if (/^[0-9a-f]{64}$/.test(id)) {
+                const sender = await prisma.user.findFirst({ where: { nostrPubkey: id, deletedAt: null }, select: { id: true } });
+                return sender?.id ?? null;
+            }
             return (await prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true } }))?.id;
         case 'group':
             return await prisma.privateChatMember.count({where:{groupId:id,userId:reporterId,state:{not:'left'}}}) ? null : undefined;
+        case 'channel_message': {
+            const reporter = await prisma.user.findUnique({ where: { id: reporterId }, select: { isAdmin: true, role: true, nostrPubkey: true, email: true } });
+            if (!reporter || !hasMembership(reporter) || !(await getFlags()).community) return undefined;
+            const post = await prisma.communityMessage.findFirst({ where: { id, recipient: null, removedAt: null }, select: { author: true, channel: true } });
+            if (!post || !await prisma.communityChannel.count({ where: { id: post.channel, ...visibleChannels(reporter) } })) return undefined;
+            const sender = await prisma.user.findUnique({ where: { nostrPubkey: post.author }, select: { id: true } });
+            if (sender && await blockedEitherWay(reporterId, sender.id)) return undefined;
+            return sender?.id ?? null;
+        }
         case 'course':
             return (await prisma.course.findFirst({where:{id,isPublished:true,status:'active'},select:{authorId:true}}))?.authorId;
         case 'listing': {
@@ -92,6 +109,8 @@ async function responsibleMember(type: ReportTarget, id: string, pubkey: string 
         case 'opportunity': // a project, by its model's name
             return (await prisma.project.findUnique({ where: { id }, select: { ownerId: true } }))?.ownerId;
         case 'event':
+            // The provider owns the event. Accept a canonical reference even if it has left the calendar.
+            if (satlantisEventUrl(id)) return null;
             return (await prisma.event.findUnique({ where: { id }, select: { hostId: true } }))?.hostId;
         case 'marketplace':
         case 'note': {
@@ -152,9 +171,13 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
     const targetUserId = await responsibleMember(input.targetType, input.targetId, author, reporterId);
     if (targetUserId === undefined) return { ok: false, reason: 'not_found' };
     if (targetUserId === reporterId) return { ok: false, reason: 'own_content' };
+    // A private conversation identifies its sender by public key. Keep one
+    // canonical staff record for the same member across profiles and DMs.
+    const targetId = input.targetType === 'user' && targetUserId ? targetUserId : input.targetId;
+    if (input.targetType === 'user' && !targetUserId) author = input.targetId;
 
     const open = await prisma.report.findFirst({
-        where: { reporterId, targetType: input.targetType, targetId: input.targetId, status: 'OPEN' },
+        where: { reporterId, targetType: input.targetType, targetId, status: 'OPEN' },
         select: { id: true },
     });
     if (open) return { ok: true, reportId: open.id, duplicate: true };
@@ -166,7 +189,7 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
         data: {
             reporterId,
             targetType: input.targetType,
-            targetId: input.targetId,
+            targetId,
             targetUserId,
             targetPubkey: author,
             reason: input.reason,
@@ -192,6 +215,7 @@ const TARGET_NOUNS: Record<ReportTarget, string> = {
     course: 'course',
     marketplace: 'marketplace listing',
     group: 'private group',
+    channel_message: 'channel message',
     user: 'profile',
     listing: 'listing',
     endorsement: 'recommendation',
@@ -238,7 +262,17 @@ const listingPath = (type: string, id: string) => `/${type === 'FARM' ? 'farms' 
  */
 async function describeTarget(type: string, id: string, pubkey: string | null, snapshot = ''): Promise<{ text: string; link: string | null }> {
     switch (type) {
+        case 'channel_message': {
+            const post = await prisma.communityMessage.findFirst({ where: { id, recipient: null, removedAt: null }, select: { channel: true, envelope: true, attachmentId: true } });
+            if (!post) return { text: 'Channel message (removed)', link: null };
+            let excerpt = post.attachmentId ? 'Attachment' : '';
+            if (!post.attachmentId) {
+                try { excerpt = readRoom(post.channel, post.envelope).content.slice(0, 240); } catch { /* Staff can still remove an unreadable message. */ }
+            }
+            return { text: 'Channel message in #' + post.channel + (excerpt ? ' · ' + excerpt : ''), link: '/community?channel=' + encodeURIComponent(post.channel) };
+        }
         case 'user': {
+            if (pubkey && pubkey === id) return { text: 'Nostr account: ' + nip19.npubEncode(pubkey), link: null };
             const profile = await prisma.profile.findUnique({ where: { userId: id }, select: { name: true } });
             return { text: `Member profile: ${profile?.name || '(no name)'}`, link: profile ? `/builder/${id}` : null };
         }
@@ -269,6 +303,8 @@ async function describeTarget(type: string, id: string, pubkey: string | null, s
             return { text: `Opportunity: ${project?.title ?? '(deleted)'}`, link: project ? `/opportunities/${id}` : null };
         }
         case 'event': {
+            const link = satlantisEventUrl(id);
+            if (link) return { text: 'Satlantis event #' + id.slice('satlantis-'.length), link };
             const event = await prisma.event.findUnique({ where: { id }, select: { title: true } });
             return { text: `Event: ${event?.title ?? '(deleted)'}`, link: event ? `/events/${id}` : null };
         }

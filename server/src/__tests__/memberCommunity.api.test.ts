@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import { unwrapEvent, wrapEvent } from 'nostr-tools/nip59';
 import { deleteAccount } from '../services/account.service';
+import { setFlags } from '../services/featureFlags.service';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -909,6 +910,21 @@ describe('isolated community', () => {
             expect(await prisma.communityChannel.findMany({where:{categoryId:'general'},orderBy:{id:'asc'}})).toEqual(children);
         } finally {grant(alice,bob,carol);}
     });
+    it('enforces the independent channel, private message and wallet switches at their API entry points', async () => {
+        try {
+            await setFlags({ messages: false, wallet: false, community: true });
+            expect((await call('/community/history?view=direct',alice)).status).toBe(404);
+            expect((await call('/community/groups',alice,{})).status).toBe(404);
+            expect((await call('/community/rooms',alice)).status).toBe(200);
+            expect((await call('/satlantis-wallet/'+alice.nostrPubkey+'/history',alice)).status).toBe(404);
+            await setFlags({ messages: true, community: false });
+            expect((await call('/community/history',alice)).status).toBe(404);
+            expect((await call('/community/rooms/general-chat/send?view=direct',alice,{})).status).toBe(404);
+            const direct = await call('/community/rooms?view=direct',alice);
+            expect(direct.status).toBe(200);
+            expect(direct.data.rooms).toEqual([]);
+        } finally { await setFlags({messages:true,wallet:true,community:true}); }
+    });
     it('keeps a roster outage distinct from an authoritative membership denial', async () => {
         vi.stubEnv('SATLANTIS_ROSTER_KEY_FILE', '/fixture/unavailable');
         try {
@@ -933,7 +949,24 @@ describe('isolated community', () => {
         expect(hasMembership(identity)).toBe(false);
     });
     it('removes a deleted account’s posts and private copies', async () => {
+        const suspended = await identity('Suspended co-owner');
+        await prisma.user.update({where:{id:suspended.id},data:{isBanned:true}});
+        const group = await prisma.privateChatGroup.create({ data: {
+            id: 'delete-account-group', name: 'Planning', founder: bob.nostrPubkey, members: { create: [
+                { userId: suspended.id, state: 'joined', role: 'owner' },
+                { userId: bob.id, state: 'joined', role: 'owner' },
+                { userId: alice.id, state: 'joined', role: 'admin', invitedBy: bob.nostrPubkey },
+                { userId: carol.id, state: 'invited', invitedBy: bob.nostrPubkey },
+            ] },
+        } });
         await deleteAccount(bob.id, {notify:false, retract:false});
+        const surviving = await prisma.privateChatGroup.findUniqueOrThrow({where:{id:group.id},include:{members:true}});
+        expect(surviving.founder).toBe('');
+        expect(surviving.members).toHaveLength(3);
+        expect(surviving.members).toEqual(expect.arrayContaining([
+            expect.objectContaining({userId:alice.id,role:'owner',invitedBy:null}),
+            expect.objectContaining({userId:carol.id,state:'left',invitedBy:null}),
+        ]));
         expect(await prisma.communityMessage.count({where:{ OR:[{author:bob.nostrPubkey},{recipient:bob.nostrPubkey}] }})).toBe(0);
         expect((await call('/community/rooms',bob)).status).toBe(401);
     });

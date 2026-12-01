@@ -14,8 +14,9 @@ import { getAssetUrl } from '../utils/assets';
 import { openExternal } from '../utils/openExternal';
 import { publicUrl } from '../utils/publicUrl';
 import { isNativePlatform } from '../utils/platform';
+import { hasCommunityAccess } from '../config/featureFlags';
 import { isPlaceholderName } from '../utils/profileComplete';
-import { bothTicketLinks, firstNameOf, fullDay, hostOf, invitesOpen, listingPath, partnerPath, proposalNeeds, timeRange, whenShort } from '../utils/eventFormat';
+import { bothTicketLinks, firstNameOf, fullDay, hostOf, invitesOpen, listingPath, needsStoreBilling, partnerPath, proposalNeeds, timeRange, whenShort } from '../utils/eventFormat';
 import { dateChangeNotice, dateChip, repeatLabel, shortTime } from '../utils/eventRepeat';
 import Avatar from '../components/Avatar';
 import CoverPhoto from '../components/CoverPhoto';
@@ -115,13 +116,14 @@ const EventDetail = () => {
     const [bookmark, setBookmark] = useState(null);
     const [savingBookmark, setSavingBookmark] = useState(false);
     useEffect(() => {
-        if (!user?.communityAccess || !event?.id) return;
+        if (!hasCommunityAccess(user) || (user.role === 'ATTENDEE' && !user.communityAccess) || !event?.id) return;
         let current = true;
         discoveryApi.state([{kind:'event',id:event.id}]).then(({items}) => {
-            if (current) setBookmark(!!items?.['event:' + event.id]?.saved);
+            const item = items?.['event:' + event.id];
+            if (current) setBookmark(item ? Boolean(item.saved) : null);
         }).catch(() => {});
         return () => { current = false; };
-    }, [user?.communityAccess, event?.id]);
+    }, [user?.id, user?.role, user?.communityAccess, event?.id]);
     async function saveEvent() {
         if (savingBookmark || bookmark === null) return;
         setSavingBookmark(true);
@@ -148,6 +150,7 @@ const EventDetail = () => {
     useEffect(() => { load(); }, [load]);
 
     // Sats tickets only while the wallet is on (the zaps switch).
+    const restrictedCheckout = needsStoreBilling(event, isNativePlatform());
     const satsTickets = event?.priceSats > 0 && serverFlags.zaps !== false && (flags.zaps || (memberWallet && flags.wallet !== false));
     useEffect(() => {
         if (!satsTickets || !event?.id) return;
@@ -301,7 +304,9 @@ const EventDetail = () => {
             setSheet(null);
         }
     };
-    const hasMenu = isFull && (event.canEdit || event.canDelete || event.myPartnerIds?.length || !event.canEdit);
+    const canReport = !event.canEdit && hasCommunityAccess(user) && (user.role !== 'ATTENDEE' || user.communityAccess);
+    const hasMenu = (isFull || event.source === 'satlantis') &&
+        (event.canEdit || event.canDelete || event.myPartnerIds?.length > 0 || canReport);
     // A proposed meetup: where it stands. The tagged business or farm, as it is now.
     const stage = event.stage || null;
     const proposed = stage === 'proposed';
@@ -397,12 +402,12 @@ const EventDetail = () => {
                                 {event.canDelete && (
                                     <button type="button" role="menuitem" className="danger" onClick={() => { closeMenu(); setSheet('delete'); }}><Trash2 size={16} /> {t('events.detail.delete')}</button>
                                 )}
-                                {!event.canEdit && (
+                                {canReport && (
                                     <button type="button" role="menuitem" onClick={() => { closeMenu(); openReport({ type: 'event', id: event.id }, { name: hostMemberName, blockTarget: canBlockHost ? hostMember : undefined }); }}>
                                         <Flag size={16} /> {t('events.detail.report')}
                                     </button>
                                 )}
-                                {!event.canEdit && canBlockHost && (
+                                {canReport && canBlockHost && (
                                     <button type="button" role="menuitem" className="danger" onClick={() => { closeMenu(); openBlock(hostMember, { name: hostMemberName }); }}>
                                         <Ban size={16} /> {t('events.detail.blockHost')}
                                     </button>
@@ -678,6 +683,11 @@ const EventDetail = () => {
                             {!(mine && !invitesOpen(event)) && eventActions}
                         </div>
                     </>
+                ) : restrictedCheckout ? (
+                    <>
+                        <span className="ev-bar-text">{t(ticket ? 'events.detail.ticketBought' : 'luma.onlineCheckoutUnavailable')}</span>
+                        <div className="luma-ticket-actions">{eventActions}</div>
+                    </>
                 ) : satsTickets ? (
                     <>
                         <PriceLine event={{ ...event, priceLabel: `${Number(event.priceSats).toLocaleString()} sats`, ticketUrl: '', bitcoinUrl: '' }} />
@@ -704,12 +714,12 @@ const EventDetail = () => {
             )}
 
             {(stage === 'calledOff' || seriesOver || oneOffOver) && <button className="luma-event-icon" type="button" onClick={share} aria-label={t('events.detail.share')}><Share size={18}/></button>}
-                {event.source === 'satlantis' && <a className="luma-powered" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">{t('luma.powered')} <ExternalLink size={12}/></a>}
-            {sheet === 'providerTickets' && event.source === 'satlantis' && /^satlantis-[1-9]\d*$/.test(event.id) && <ModerationSheet title={t('luma.checkout')} onClose={() => setSheet(null)}>
+                {event.source === 'satlantis' && !restrictedCheckout && <a className="luma-powered" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">{t('luma.powered')} <ExternalLink size={12}/></a>}
+            {sheet === 'providerTickets' && !restrictedCheckout && event.source === 'satlantis' && /^satlantis-[1-9]\d*$/.test(event.id) && <ModerationSheet title={t('luma.checkout')} onClose={() => setSheet(null)}>
                 <iframe className="luma-ticket-frame" title={t('luma.checkout')} src={'https://www.satlantis.io/embed/events/' + event.id.slice('satlantis-'.length) + '/tickets'} allow="payment" referrerPolicy="strict-origin-when-cross-origin"/>
                 <a className="luma-powered" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">{t('luma.openEvent')} <ExternalLink size={14}/></a>
             </ModerationSheet>}
-            {buying && (
+            {buying && !restrictedCheckout && (
                 <TicketPurchaseModal
                     open
                     onClose={() => setBuying(false)}

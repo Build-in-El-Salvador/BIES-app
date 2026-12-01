@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { secureGet, secureSet } from '../services/secureStore';
 import { QRCodeSVG } from 'qrcode.react';
 import { eventsApi } from '../services/api';
@@ -87,13 +88,15 @@ export default function AttendeeWallet() {
     const { user } = useAuth();
     const { i18n } = useTranslation();
     const es = i18n.language?.startsWith('es');
-    const [bitcoin, setBitcoin] = useState(true);
+    const { flags } = useFeatureFlags();
+    const [selectedBitcoin, setBitcoin] = useState(true);
+    const bitcoin = flags.wallet !== false && selectedBitcoin;
     return <main className="attendee-wallet">
         <h1 className="wallet-heading"><WalletIcon />{es ? 'Billetera' : 'Wallet'}</h1>
-        <div className="wallet-sections" aria-label={es ? 'Secciones' : 'Wallet sections'}>
+        {flags.wallet !== false && <div className="wallet-sections" aria-label={es ? 'Secciones' : 'Wallet sections'}>
             <button className="wallet-bitcoin" aria-pressed={bitcoin} onClick={() => setBitcoin(true)}><Bitcoin size={18} />Bitcoin</button>
             <button aria-pressed={!bitcoin} onClick={() => setBitcoin(false)}><Ticket size={18} />{es ? 'Entradas' : 'Tickets'}</button>
-        </div>
+        </div>}
         {!user ? <section className="pass-empty">
             <span className="pass-icon">{bitcoin ? <Bitcoin size={30}/> : <Ticket size={30}/>}</span>
             <h2>{bitcoin ? (es ? 'Tu billetera Bitcoin' : 'Your Bitcoin wallet') : (es ? 'Mis entradas' : 'My tickets')}</h2>

@@ -12,6 +12,10 @@ import { useBlocks, useMuted } from '../hooks/useBlocks';
 import BackButton from '../components/BackButton';
 import { getAssetUrl } from '../utils/assets';
 import InitialAvatar from '../components/InitialAvatar';
+import ModerationSheet from '../components/moderation/ModerationSheet';
+import { useModerationDialogs } from '../components/moderation/useModerationDialogs';
+import { useAuth } from '../context/AuthContext';
+import { mute } from '../services/muteStore';
 
 const Messages = () => {
     const { t } = useTranslation();
@@ -55,6 +59,13 @@ const Messages = () => {
     const [searchingUsers, setSearchingUsers] = useState(false);
     const [searchFocused, setSearchFocused] = useState(false);
     const [mobileView, setMobileView] = useState('sidebar'); // 'sidebar' | 'chat'
+    const { user } = useAuth();
+    const [actionSender, setActionSender] = useState(null);
+    const [sendError, setSendError] = useState(false);
+    const { dialogs, openReport, openBlock } = useModerationDialogs({
+        onNotMember: ({ pubkey }) => mute(user?.id, pubkey),
+        onBlocked: () => setMobileView('sidebar'),
+    });
     const chatEndRef = useRef(null);
     const searchTimerRef = useRef(null);
     const messageInputRef = useRef(null);
@@ -88,12 +99,13 @@ const Messages = () => {
         if (!newMessage.trim() || !activeChatPubkey || sending || isHidden(activeChatPubkey)) return;
 
         setSending(true);
+        setSendError(false);
         try {
             await sendMessage(activeChatPubkey, newMessage.trim());
             setNewMessage('');
             if (messageInputRef.current) messageInputRef.current.style.height = 'auto';
         } catch (err) {
-            console.error('Failed to send message:', err);
+            setSendError(true);
         } finally {
             setSending(false);
         }
@@ -165,6 +177,7 @@ const Messages = () => {
 
     const openChat = (pubkey) => {
         if (isHidden(pubkey)) return;
+        setSendError(false);
         setOpenChats(prev => prev.includes(pubkey) ? prev : [...prev, pubkey]);
         setActiveChatPubkey(pubkey);
         setMobileView('chat');
@@ -324,6 +337,17 @@ const Messages = () => {
 
     return (
         <div className="messages-page">
+            {dialogs}
+            {actionSender && <ModerationSheet className="luma-top-sheet" title={getDisplayName(actionSender)} onClose={() => setActionSender(null)}>
+                <button type="button" className="mod-button secondary" onClick={() => {
+                    openReport({ type: 'user', id: actionSender }, { name: getDisplayName(actionSender), blockTarget: { pubkey: actionSender } });
+                    setActionSender(null);
+                }}>{t('moderation.menu.report')}</button>
+                <button type="button" className="mod-button danger" onClick={() => {
+                    openBlock({ pubkey: actionSender }, { name: getDisplayName(actionSender) });
+                    setActionSender(null);
+                }}>{t('moderation.menu.block')}</button>
+            </ModerationSheet>}
             <div className="messages-layout">
                 {/* Sidebar List */}
                 <div className={`messages-sidebar${mobileView === 'chat' ? ' mobile-hidden' : ''}`}>
@@ -492,7 +516,7 @@ const Messages = () => {
                                     </div>
                                 </div>
                                 <div className="header-actions">
-                                    <button className="icon-btn"><MoreVertical size={20} /></button>
+                                    {activeChatPubkey !== publicKey && <button type="button" className="icon-btn" aria-label={t('events.detail.more')} onClick={() => setActionSender(activeChatPubkey)}><MoreVertical size={20} /></button>}
                                 </div>
                             </div>
 
@@ -532,7 +556,8 @@ const Messages = () => {
                                     disabled={sending}
                                     rows={1}
                                 />
-                                <button className="btn btn-primary send-btn" onClick={handleSendMessage} disabled={sending || !newMessage.trim()}>
+                                {sendError && <span role="alert">{t('common.error')}</span>}
+                                <button type="button" className="btn btn-primary send-btn" aria-label={t('common.send', 'Send')} onClick={handleSendMessage} disabled={sending || !newMessage.trim()}>
                                     {sending ? <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} /> : <Send size={18} />}
                                 </button>
                             </div>

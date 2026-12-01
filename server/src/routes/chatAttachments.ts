@@ -12,7 +12,17 @@ import rateLimit from 'express-rate-limit';
 import { hex, route } from './chatValidation';
 import { visibleChannels } from './communityManagement';
 
+import { getFlags, type FeatureFlags } from '../services/featureFlags.service';
+
 const router = Router();
+router.use(async (_req, res, next) => {
+    try {
+        const flags = await getFlags();
+        if (!flags.messages && !flags.community) { res.sendStatus(404); return; }
+        res.locals.chatFlags = flags;
+        next();
+    } catch (error) { next(error); }
+});
 const limit = 8 * 1024 * 1024 + 16; // AES-GCM's authentication tag follows the encrypted file.
 
 
@@ -88,8 +98,9 @@ router.post('/', requireTerms, rateLimit({windowMs:60000,max:15,keyGenerator:req
 
 // Resolve only participants and rooms for this attachment. All reads and
 // acknowledgements still go through the same current membership and block rules.
-async function visibleMessages(tx:Prisma.TransactionClient, me:NonNullable<express.Request['user']>, id:string) {
-    const candidates = await tx.communityMessage.findMany({where:{attachmentId:id,removedAt:null,OR:[
+async function visibleMessages(tx:Prisma.TransactionClient, me:NonNullable<express.Request['user']>, id:string, flags: FeatureFlags) {
+    const candidates = await tx.communityMessage.findMany({where:{attachmentId:id,removedAt:null,
+        ...(!flags.messages ? {recipient:null} : !flags.community ? {recipient:{not:null}} : {}),OR:[
         {recipient:me.nostrPubkey},{recipient:null},{author:me.nostrPubkey,channel:'direct'},
     ]},select:{id:true,channel:true,author:true,recipient:true}});
     const keys = [...new Set(candidates.flatMap(m=>m.recipient ? [m.author,m.recipient] : [m.author]))];
@@ -108,7 +119,7 @@ router.get('/:id',route(async(req,res)=>{
     const id = req.params.id;
     if (!hex.safeParse(id).success) {res.sendStatus(404);return;}
     const file = await prisma.$transaction(async tx=>{
-        if (!(await visibleMessages(tx,req.user!,id)).length) return null;
+        if (!(await visibleMessages(tx,req.user!,id,res.locals.chatFlags)).length) return null;
         return tx.chatAttachment.findUnique({where:{id},select:{size:true,expiresAt:true,spoolKey:true,bytes:true}});
     });
     if (!file) {res.sendStatus(404);return;}
@@ -133,7 +144,7 @@ router.post('/:id/received',route(async(req,res)=>{
     if (!hex.safeParse(id).success || !hex.safeParse(message).success) {res.sendStatus(404);return;}
     if (!req.sessionId || !await prisma.session.count({where:{id:req.sessionId,userId:me.id,client:'native',revokedAt:null}})) {res.sendStatus(403);return;}
     const saved = await prisma.$transaction(async tx=>{
-        const visible = await visibleMessages(tx,me,id);
+        const visible = await visibleMessages(tx,me,id,res.locals.chatFlags);
         if (!visible.some(m=>m.id===message && m.recipient===me.nostrPubkey)) return false;
         await tx.communityMessage.updateMany({where:{id:message,attachmentSavedAt:null},data:{attachmentSavedAt:new Date()}});
         await retireDelivered(tx,id);

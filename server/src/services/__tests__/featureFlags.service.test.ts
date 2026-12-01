@@ -1,6 +1,6 @@
 /**
  * Unit tests for the runtime feature-toggle service — storage parsing
- * (unknown-slug tolerance, malformed-JSON fail-open), merge validation, and
+ * (unknown-slug tolerance and invalid stored values), merge validation, and
  * the cached read / invalidating write paths against a mocked Prisma client.
  */
 
@@ -59,15 +59,16 @@ describe('parseStoredFlags (pure)', () => {
         expect('retired_feature' in flags).toBe(false);
     });
 
-    it('ignores non-boolean values for known slugs', () => {
+    it('keeps a feature closed if its stored value is invalid', () => {
         const flags = parseStoredFlags('{"points":"off","events":0}');
-        expect(flags.points).toBe(true);
-        expect(flags.events).toBe(true);
+        expect(flags.points).toBe(false);
+        expect(flags.events).toBe(false);
+        expect(flags.directories).toBe(true);
     });
 
-    it('fails open (all enabled) on malformed JSON', () => {
+    it('keeps all gated features closed for a malformed stored map', () => {
         for (const raw of ['not json', '[1,2]', '"string"', '{broken']) {
-            expect(parseStoredFlags(raw)).toEqual(defaultFlags());
+            expect(Object.values(parseStoredFlags(raw)).every(value => value === false)).toBe(true);
         }
     });
 });
@@ -121,9 +122,11 @@ describe('getFlags / isEnabled (service)', () => {
         expect(await getFlags()).toEqual(defaultFlags());
     });
 
-    it('fails open on a DB error and does not cache the fallback', async () => {
+    it('leaves failed reads uncached and holds background work until the settings are available', async () => {
         mockedFind.mockRejectedValueOnce(new Error('db down'));
-        expect(await getFlags()).toEqual(defaultFlags());
+        await expect(getFlags()).rejects.toThrow('db down');
+        mockedFind.mockRejectedValueOnce(new Error('db down'));
+        expect(await isEnabled('news')).toBe(false);
 
         // Next read hits the DB again (the error fallback was not cached).
         mockedFind.mockResolvedValueOnce({ featureFlags: '{"news":false}' });

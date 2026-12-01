@@ -1,5 +1,7 @@
 {
   "luma": {
+    "onlineCheckoutUnavailable": "Tickets for this online event aren’t sold in the mobile app.",
+    "courseCheckoutUnavailable": "This course requires access. Course purchases are unavailable in the mobile app.",
     "confirmingTicket": "Confirming your ticket…",
     "eventType": "Event type",
     "sharedPreview": "Shared preview","signedOut":"You’re signed out","recommend": "Recommend a listing", "findListing": "Find a BIES listing", "noMatches": "No matches", "addAttachment": "Add attachment", "photoVideo": "Photo or video", "gifSticker": "GIF or sticker","contact": "Contact", "phone": "Call", "whatsapp": "WhatsApp", "email": "Email", "website": "Website", "social": "Socials","showHost":"Show hosted by","dining": "Dining", "darkMode": "Dark mode", "account": "Account", "edit": "Edit", "shortcuts": "Shortcuts", "powered": "Powered by Satlantis", "memberOwner": "Verified member owner", "save": "Save", "tickets": "Get tickets", "checkout": "Ticket checkout", "openEvent": "Open on Satlantis"},
@@ -3879,6 +3881,8 @@
     "hostedBanner": "You signed up with your email, so BIES keeps your secret key on its server and signs for you. It never comes to this device."
   },
   "moderation": {
+    "reportSender": "Report sender",
+    "blockSender": "Block sender",
     "done": "Done",
     "unblock": "Unblock",
     "objectionable": "This contains words that break our community rules. Please change it.",
@@ -3910,6 +3914,7 @@
         "course": "Report course",
         "marketplace": "Report listing",
         "group": "Report group",
+        "channel_message": "Report message",
         "user": "Report this profile",
         "listing": "Report this listing",
         "endorsement": "Report this recommendation",

@@ -20,6 +20,8 @@ test('links to other sites are not routed', () => {
 });
 
 test('missing or broken input is ignored', () => {
+    assert.equal(appPathFromUrl(ORIGIN + '//other.example/path', ORIGIN), null);
+    assert.equal(appPathFromUrl('https://user@app.buildinelsalvador.com/events/1', ORIGIN), null);
     assert.equal(appPathFromUrl('', ORIGIN), null);
     assert.equal(appPathFromUrl('not a url', ORIGIN), null);
     assert.equal(appPathFromUrl(`${ORIGIN}/farms/abc`, ''), null);

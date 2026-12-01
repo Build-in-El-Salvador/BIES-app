@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { coursesApi } from '../../services/api';
 import { getAssetUrl } from '../../utils/assets';
+import { isNativePlatform } from '../../utils/platform';
 import { useAuth } from '../../context/AuthContext';
 import MarkdownView from '../../components/courses/MarkdownView';
 import CertificateCard from '../../components/courses/CertificateCard';
@@ -78,6 +79,7 @@ const CourseDetail = () => {
     };
 
     const openUnlock = async () => {
+        if (isNativePlatform()) return;
         setUnlockLoading(true);
         setEnrollError(null);
         try {
@@ -193,6 +195,7 @@ const CourseDetail = () => {
         }
 
         if (isPaid && !purchased) {
+            if (isNativePlatform()) return <p className="unlock-hint">{t('luma.courseCheckoutUnavailable')}</p>;
             const hasLightning = !!course.author?.profile?.lightningAddress;
             return (
                 <div className="cta-block">
@@ -362,7 +365,7 @@ const CourseDetail = () => {
                 </div>
             </div>
 
-            {unlockInfo && (
+            {unlockInfo && !isNativePlatform() && (
                 <CourseUnlockModal
                     course={course}
                     purchaseInfo={unlockInfo}

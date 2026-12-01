@@ -197,6 +197,11 @@ const Discover = () => {
   // Older: shown at once, then its pages are fetched again. Only typing
   // in search waits (300 ms after the last key); opening the page doesn't.
   const lastSearch = useRef(searchQuery);
+  const searchTimer = useRef(null);
+  const submitSearch = () => {
+    clearTimeout(searchTimer.current);
+    loadBuilders(1);
+  };
   useEffect(() => {
     // A pending search must not replace a newer query, even when the newer list is cached.
     ++buildersRequest.current;
@@ -212,8 +217,8 @@ const Discover = () => {
         return undefined;
       }
     }
-    const debounce = setTimeout(() => loadBuilders(1, seen?.page || 1), typing && !seen ? 300 : 0);
-    return () => clearTimeout(debounce);
+    searchTimer.current = setTimeout(() => loadBuilders(1, seen?.page || 1), typing && !seen ? 300 : 0);
+    return () => clearTimeout(searchTimer.current);
   }, [loadBuilders, listKey, searchQuery]);
 
   // Who you follow, for the Follow buttons: only the List and Standard views
@@ -253,6 +258,7 @@ const Discover = () => {
               autoCapitalize="none" autoCorrect="off" spellCheck={false}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) submitSearch(); }}
               className="search-input"
             />
             <div className="view-toggle-container" style={{ position: 'relative' }}>
@@ -295,7 +301,7 @@ const Discover = () => {
                 </div>
               )}
             </div>
-            <button className="btn btn-primary search-btn-desktop" onClick={() => { }}>{t('common.search')}</button>
+            <button type="button" className="btn btn-primary search-btn-desktop" onClick={submitSearch}>{t('common.search')}</button>
           </div>
         </div>
       </div>

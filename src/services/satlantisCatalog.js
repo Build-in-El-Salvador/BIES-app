@@ -31,7 +31,7 @@ export async function loadCatalog() {
     const { isNativePlatform } = await import('../utils/platform.js');
     const response = isNativePlatform()
         ? await (await import('./nativeHttp.js')).nativeFetch(WEBSITE_FEED, { timeoutMs: 10000 })
-        : await fetch(import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/satlantis-calendar` : '/bies-public-calendar', { credentials: 'omit', signal: AbortSignal.timeout(10000) });
+        : await fetch((import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '') + '/satlantis-calendar', { credentials: 'omit', signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error('Calendar unavailable');
     return readCatalog(await response.json());
 }

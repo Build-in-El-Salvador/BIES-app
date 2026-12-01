@@ -54,7 +54,7 @@ for (const scenario of [
                 }, 100);
                 return stream;
             };
-        }, { hex: Buffer.from(key).toString('hex'), localRelay: relay.url, remoteRelay, cameraImage, useCamera, hosted });
+        }, { hex: Buffer.from(key).toString('hex'), localRelay: process.env.BIES_E2E_BROWSER_RELAY || relay.url, remoteRelay, cameraImage, useCamera, hosted });
         await page.route('**/api/**', async route => {
             const path = new URL(route.request().url()).pathname;
             if (path === '/api/account/remote-login/start') return route.fulfill({ json: { email: 'member@example.test' } });

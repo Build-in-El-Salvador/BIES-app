@@ -133,6 +133,11 @@ export const isFree = (event) => /^(free|gratis)$/i.test((event.priceLabel || ''
 /** A ticket link and a bitcoin one: the two buttons sit side by side under the price. */
 export const bothTicketLinks = (event) => !!(event.ticketUrl && event.bitcoinUrl);
 
+// These checkout providers sell outside the stores. A link with no published
+// price can still sell paid tickets. Keep free online RSVPs available.
+export const needsStoreBilling = (event, native) => Boolean(native && event?.isOnline &&
+    (event.priceSats > 0 || event.bitcoinUrl || (event.ticketUrl && !isFree(event))));
+
 /** A business or farm's page in the app. */
 export const listingPath = (l) => `${l.type === 'FARM' ? '/farms' : '/trusted'}/${l.id}`;
 

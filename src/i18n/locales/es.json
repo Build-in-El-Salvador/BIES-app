@@ -1,5 +1,7 @@
 {
   "luma": {
+    "onlineCheckoutUnavailable": "Las entradas para este evento en línea no están a la venta en la app móvil.",
+    "courseCheckoutUnavailable": "Este curso requiere acceso. Las compras de cursos no están disponibles en la app móvil.",
     "confirmingTicket": "Confirmando tu entrada…",
     "eventType": "Tipo de evento",
     "sharedPreview": "Vista previa compartida","signedOut":"Sesión cerrada","recommend": "Recomendar un listado", "findListing": "Buscar en BIES", "noMatches": "Sin resultados", "addAttachment": "Adjuntar", "photoVideo": "Foto o video", "gifSticker": "GIF o sticker","contact": "Contacto", "phone": "Llamar", "whatsapp": "WhatsApp", "email": "Correo", "website": "Sitio web", "social": "Redes sociales","showHost":"Mostrar anfitrión","dining": "Dónde comer", "darkMode": "Modo oscuro", "account": "Cuenta", "edit": "Editar", "shortcuts": "Accesos directos", "powered": "Con tecnología de Satlantis", "memberOwner": "Propietario miembro verificado", "save": "Guardar", "tickets": "Obtener entradas", "checkout": "Compra de entradas", "openEvent": "Abrir en Satlantis"},
@@ -3750,6 +3752,8 @@
     "hostedBanner": "Se registró con su correo, así que BIES guarda su clave secreta en su servidor y firma por usted. La clave nunca llega a este dispositivo."
   },
   "moderation": {
+    "reportSender": "Reportar remitente",
+    "blockSender": "Bloquear remitente",
     "done": "Listo",
     "unblock": "Desbloquear",
     "objectionable": "Esto contiene palabras que van contra las normas de la comunidad. Por favor, cámbielo.",
@@ -3781,6 +3785,7 @@
         "course": "Denunciar curso",
         "marketplace": "Denunciar anuncio",
         "group": "Reportar grupo",
+        "channel_message": "Reportar mensaje",
         "user": "Reportar este perfil",
         "listing": "Reportar este listado",
         "endorsement": "Reportar esta recomendación",

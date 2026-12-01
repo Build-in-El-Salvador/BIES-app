@@ -3,12 +3,14 @@ import { useCommunityAlerts } from './useCommunityAlerts';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BellOff, ChevronDown, ChevronRight, Lock, MoreHorizontal, Pin, MessageCircle, Copy, Mail, Users, Send, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import Avatar from './ChatAvatar';
 import { AttachmentMessage, PrivateComposer } from './PrivateMedia';
 import { Phone } from 'lucide-react';
 import PrivateGroupSheet from './PrivateGroupSheet';
 import Inbox, { canMessage, ConnectionAction } from './Inbox';
 import ModerationSheet from '../moderation/ModerationSheet';
+import { useModerationDialogs } from '../moderation/useModerationDialogs';
 import { copyText } from '../../utils/clipboard';
 import CommunityMenu from './CommunityMenu';
 import { categoryKey, roomKey, useChannelActivity, useCommunityPreferences } from './communityPreferences';
@@ -166,6 +168,7 @@ function Composer({ label, draft, onChange, onSend, status, error, sending, onRe
 export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownName = 'You', ownAvatar, onFollow, inboxSummary, onReadRoom, onCreateGroup, onMembership, connectChat, categories, archivedRooms = [], permissions = {}, reloadDirectory }) {
     const { pathname, search, state } = useLocation();
     const navigate = useNavigate();
+    const { t } = useTranslation();
     const direct = pathname === '/messages';
     const [selectedId, selectChannel] = useState(communityRooms[0]?.id);
     const channel = communityRooms.find(r=>r.id===selectedId) || communityRooms[0];
@@ -187,6 +190,12 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
     const [groupSheet,setGroupSheet]=useState(null);
     const sheetGroup=privateRooms.find(r=>r.group && r.id===groupSheet);
     const [bubble, setBubble] = useState(null);
+    const [blockedSenders, setBlockedSenders] = useState([]);
+    const { dialogs, openReport, openBlock } = useModerationDialogs({ onBlocked: ({pubkey}) => {
+        setBlockedSenders(keys => [...keys, pubkey]);
+        if (contactId === pubkey) setContact(null);
+        reloadDirectory?.().catch(() => setStatus('offline'));
+    } });
     const [copyFailed, setCopyFailed] = useState(false);
     function patchInbox(id, changes) {
         updateInbox(previous => ({...previous, [id]:{...previous[id], ...changes}}));
@@ -211,8 +220,9 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
     const activity=useChannelActivity({messages,rooms:communityRooms,owner:ownPubkey,name:ownName,
         openId:viewingRoom ? channel.id : null,enabled:!!alerts.data && !direct,serverPrefs:alerts.data?.prefs,ready:status==='ready'});
     const notifiedRoom=communityRooms.find(r=>r.id===activity.notice);
-    const sorted = Object.values(messages).sort(byTime);
+    const sorted = Object.values(messages).filter(message => !blockedSenders.includes(message.author)).sort(byTime);
     const conversation = sorted.filter((message) => message.room === room?.id);
+    const selectedBubble = bubble && conversation.find(message => message.id === bubble);
     const thread = conversation.find(m=>m.id===threadId);
     const actionMessage = conversation.find(m=>m.id===actionId);
     const roots = conversation.filter((message) => !message.parent);
@@ -341,7 +351,22 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         setContact(null);
     }
 
+    function safetyActions(author, name, postId) {
+        if (!reloadDirectory || !author || author === ownPubkey) return null;
+        const blockTarget = privateRooms.find(person => person.id === author)?.bot ? undefined : {pubkey: author};
+        const target = postId ? {type:'channel_message', id:postId} : {type:'user', id:author};
+        const closeActions = () => { setChannelActions(null); setBubble(null); setPrivateInfo(null); };
+        return <>
+            <button className="community-menu-item" onClick={() => { closeActions(); openReport(target, { name, blockTarget }); }}>
+                {t(postId ? 'moderation.report.title.channel_message' : 'moderation.reportSender')}
+            </button>
+            {blockTarget && <button className="community-menu-item" onClick={() => { closeActions(); openBlock(blockTarget, { name }); }}>
+                {t('moderation.blockSender')}
+            </button>}
+        </>;
+    }
     return <div className={`pilot-app ${direct ? 'pilot-direct' : 'pilot-community'} ${direct ? (contact ? 'pilot-room-open' : '') : (channelOpen ? 'pilot-room-open' : '')}${thread && !direct ? ' pilot-thread-open' : ''}`}>
+        {dialogs}
         {direct ? <>
             <Inbox onNewGroup={onCreateGroup && (()=>setGroupSheet('new'))} prefs={inboxPrefs} onPatch={patchInbox} summary={inboxSummary} onRead={async(id,ids)=>{
                 try {
@@ -369,9 +394,10 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                 {replyTo?.room===contact.id && <div className="luma-chat-quote"><span>{replyTo.text}</span><button type="button" aria-label="Cancel reply" onClick={()=>setReplyTo(null)}><X size={15}/></button></div>}
                 {privateInfo===contact.id && <ModerationSheet className="luma-top-sheet" title={contact.name} onClose={()=>setPrivateInfo(null)}>
                     {contact.userId && <button className="community-menu-item" onClick={()=>navigate('/builder/'+contact.userId)}>View profile</button>}
+                    {safetyActions(contact.id, contact.name)}
                     <h3>Shared media and files</h3>{conversation.some(m=>m.attachment) ? conversation.filter(m=>m.attachment).map(m=><AttachmentMessage key={m.id} owner={ownPubkey} message={m} name={m.name} button={ChannelButton} onMarkUnread={markConversationUnread}/>) : <p>No shared files yet.</p>}
                 </ModerationSheet>}
-                {bubble && conversation.some(m => m.id===bubble) && <ModerationSheet title="Message actions" className="luma-message-sheet" onClose={()=>setBubble(null)}>
+                {selectedBubble && <ModerationSheet title="Message actions" className="luma-message-sheet" onClose={()=>setBubble(null)}>
                     <div className="community-menu-group">
                         <button className="community-menu-item" onClick={()=>replyToMessage(conversation.find(m=>m.id===bubble))}><MessageCircle size={18}/>Reply</button>
                         {!conversation.find(m=>m.id===bubble)?.attachment && <button className="community-menu-item" onClick={async()=>{
@@ -379,6 +405,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                             else setCopyFailed(true);
                         }}><Copy size={18}/>Copy text</button>}
                         <button className="community-menu-item" onClick={markConversationUnread}><Mail size={18}/>Mark conversation unread</button>
+                        {safetyActions(selectedBubble.author, selectedBubble.name)}
                     </div>
                     {copyFailed && <p role="alert">Could not copy the message.</p>}
                 </ModerationSheet>}
@@ -432,6 +459,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
             {channelActions && <ModerationSheet title="Message actions" className="luma-message-sheet" onClose={()=>setChannelActions(null)}>
                 <button className="community-menu-item" onClick={()=>{setThread(roots.find(m=>m.id===channelActions.parent) || channelActions); setChannelActions(null);}}>Reply in thread</button>
                 <button className="community-menu-item" onClick={()=>{copyText(channelActions.content);setChannelActions(null);}}>Copy text</button>
+                {safetyActions(channelActions.author, channelActions.name, channelActions.id)}
                 {permissions.moderate && <button className="community-menu-item" onClick={()=>{setActionId(channelActions.id);setChannelActions(null);}}>Moderate message</button>}
             </ModerationSheet>}
             {pins===channel.id && <PinnedMessages room={channel} onClose={()=>setPins(null)} />}

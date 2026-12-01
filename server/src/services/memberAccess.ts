@@ -33,6 +33,17 @@ export function hasMembership(user: Identity, now = Date.now(), communityAdmin =
     return Boolean(membershipGrant(user, now, communityAdmin)) || (!communityAdmin && satlantisAccess(user.nostrPubkey, now));
 }
 
+export type CommunityMember = Identity & { isAdmin: boolean; role: string };
+
+export function communityPermissions(user: CommunityMember) {
+    const manage = user.isAdmin || hasMembership(user, Date.now(), true);
+    return { manage, moderate: manage || user.role === 'MOD' };
+}
+
+export function visibleChannels(user: CommunityMember) {
+    return { archived: false, ...(communityPermissions(user).moderate ? {} : { staffOnly: false }) };
+}
+
 // null means the roster cannot currently confirm or deny access.
 export function verifiedCommunityAccess(user: Identity, now = Date.now()): boolean | null {
     if (!memberTestServer()) return true;

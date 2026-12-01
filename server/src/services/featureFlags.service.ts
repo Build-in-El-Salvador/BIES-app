@@ -4,14 +4,13 @@
  * Admin-controlled flags stored as a JSON column on the SiteSettings
  * singleton (`site_settings.feature_flags`). Semantics:
  *
- *   - Every known slug defaults to **enabled** — new features ship on and
- *     old DB rows never break.
+ *   - Missing settings use the release defaults. Hub starts hidden.
  *   - Unknown slugs found in storage are ignored on read.
  *   - Reads are cached (TTL.FEATURE_FLAGS); writes invalidate the cache, so
  *     the toggling admin sees the change immediately and other instances
  *     converge within the TTL.
- *   - Fail-open: a storage error yields all-enabled (and is not cached), so
- *     a flaky DB can never hide the app.
+ *   - A missing settings row has the normal defaults. A storage outage
+ *     leaves rollout state unknown until a cached or stored value is available.
  *
  * The canonical slug list lives here (server) and is mirrored in
  * `src/config/featureSlugs.js` (client) — keep both in sync. See
@@ -51,7 +50,7 @@ const SLUG_SET: ReadonlySet<string> = new Set(FEATURE_SLUGS);
 
 // ─── Pure core (unit-tested) ─────────────────────────────────────────────────
 
-/** All known slugs, every one enabled. */
+/** Release defaults for a new installation or a newly added slug. */
 export function defaultFlags(): FeatureFlags {
     const flags = {} as FeatureFlags;
     for (const slug of FEATURE_SLUGS) flags[slug] = slug !== 'hub';
@@ -63,22 +62,19 @@ export function isValidSlug(slug: string): slug is FeatureSlug {
 }
 
 /**
- * Parse a stored JSON flag map. Unknown slugs are ignored, missing slugs
- * default to true, malformed/absent JSON yields all-enabled.
+ * Missing slugs keep their release defaults. Malformed stored settings
+ * disable the affected features until an admin saves valid values.
  */
 export function parseStoredFlags(raw: string | null | undefined): FeatureFlags {
     const flags = defaultFlags();
     if (!raw) return flags;
+    let stored: Record<string, unknown> | undefined;
     try {
-        const parsed: unknown = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            for (const slug of FEATURE_SLUGS) {
-                const value = (parsed as Record<string, unknown>)[slug];
-                if (typeof value === 'boolean') flags[slug] = value;
-            }
-        }
-    } catch {
-        // malformed JSON → all defaults (fail-open)
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) stored = parsed;
+    } catch { /* The map is unreadable. No enabled feature can be inferred. */ }
+    for (const slug of FEATURE_SLUGS) {
+        if (!stored || Object.prototype.hasOwnProperty.call(stored, slug)) flags[slug] = stored?.[slug] === true;
     }
     return flags;
 }
@@ -100,31 +96,28 @@ export function mergeFlags(current: FeatureFlags, partial: Partial<FeatureFlags>
 
 // ─── Service ─────────────────────────────────────────────────────────────────
 
-/** Current flags — cached read, lazy-default (no row ⇒ all enabled). */
+/** Read the cached or stored rollout state, using release defaults for a missing row. */
 export async function getFlags(): Promise<FeatureFlags> {
     const cached = await cache.getJson<Partial<FeatureFlags>>(cacheKey.featureFlags());
     if (cached) return { ...defaultFlags(), ...cached };
 
-    try {
-        const row = await prisma.siteSettings.findUnique({
-            where: { id: 'default' },
-            select: { featureFlags: true },
-        });
-        const flags = parseStoredFlags(row?.featureFlags);
-        await cache.setJson(cacheKey.featureFlags(), flags, TTL.FEATURE_FLAGS);
-        return flags;
-    } catch (error) {
-        // Fail-open and do NOT cache the fallback — a transient DB error must
-        // never flip a disabled feature on for the whole TTL.
-        console.error('[Flags] Read failed — failing open (all enabled):', error);
-        return defaultFlags();
-    }
+    const row = await prisma.siteSettings.findUnique({
+        where: { id: 'default' },
+        select: { featureFlags: true },
+    });
+    const flags = parseStoredFlags(row?.featureFlags);
+    await cache.setJson(cacheKey.featureFlags(), flags, TTL.FEATURE_FLAGS);
+    return flags;
 }
 
 /** Cheap cached check used by the gate middleware and background services. */
 export async function isEnabled(slug: FeatureSlug): Promise<boolean> {
-    const flags = await getFlags();
-    return flags[slug] !== false;
+    try {
+        return (await getFlags())[slug] !== false;
+    } catch (error) {
+        console.error('[Flags] Unable to confirm feature availability', error);
+        return false;
+    }
 }
 
 /**

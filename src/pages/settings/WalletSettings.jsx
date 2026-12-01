@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AtSign, Check, Copy, KeyRound, Users, Wallet as WalletIcon } from 'lucide-react';
@@ -54,7 +55,9 @@ export default function WalletSettings() {
     const es = useTranslation().i18n.language.startsWith('es');
     const { user } = useAuth();
     const { state } = useLocation();
-    const { wallet, status, open } = useSatlantisWallet();
+    const { flags } = useFeatureFlags();
+    const enabled = flags.wallet !== false;
+    const { wallet, status, open } = useSatlantisWallet(enabled);
     const [copied, setCopied] = useState('');
     const address = wallet.receiveCapabilities.lightningAddress;
     const back = state?.fromWallet || !user?.communityAccess ? '/wallet' : '/settings';
@@ -64,7 +67,7 @@ export default function WalletSettings() {
         catch { setCopied('error'); }
     };
     return <SettingsPage title={title} back={back}>
-        <SettingsGroup title={es ? 'Billetera Lightning' : 'Lightning wallet'}>
+        {enabled && <SettingsGroup title={es ? 'Billetera Lightning' : 'Lightning wallet'}>
             <SettingsRow icon={WalletIcon} label={es ? 'Proveedor' : 'Provider'} value={es ? 'Satlantis · Desarrollo' : 'Satlantis · Development'} />
             {address ? <SettingsRow icon={AtSign} label={es ? 'Dirección para recibir' : 'Receiving address'} desc={address} onClick={copy}>
                 {copied === address ? <Check size={17} /> : <Copy size={17} />}
@@ -73,7 +76,7 @@ export default function WalletSettings() {
             {copied === address && address && <div role="status" className="set-pad">{es ? 'Dirección copiada' : 'Address copied'}</div>}
             {user?.communityAccess && <WalletContactSharing key={user.nostrPubkey} owner={user.nostrPubkey} address={address} open={open} es={es} />}
             {copied === 'error' && <div className="set-pad"><input readOnly value={address} aria-label={es ? 'Dirección para copiar' : 'Address to copy'} onFocus={e => e.target.select()} /></div>}
-        </SettingsGroup>
+        </SettingsGroup>}
         <SettingsGroup title={es ? 'Recuperación' : 'Recovery'} footer={es
             ? 'Satlantis custodia los fondos. Guarda una copia de la clave de tu cuenta Nostr para volver a acceder a tu billetera.'
             : 'Satlantis holds the wallet keys. Back up the Nostr account you use to access your wallet.'}>

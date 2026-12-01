@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, Flag, ExternalLink, Trash2, UserX, CheckCircle, XCircle, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
 import { nip19 } from 'nostr-tools';
-import { adminApi, albumsApi, eventsApi, projectsApi, talentApi } from '../../services/api';
+import { adminApi, albumsApi, communityApi, eventsApi, projectsApi, talentApi } from '../../services/api';
 import { nostrService } from '../../services/nostrService';
 import { nostrSigner } from '../../services/nostrSigner';
 import { useAuth } from '../../context/AuthContext';
@@ -205,6 +205,10 @@ const AdminReports = () => {
     const resolve = (r, next) => run(r.id, () => adminApi.resolveReport(r.id, { status: next, resolution: notes[r.id] ?? r.resolution ?? '' }));
 
     const REMOVE = {
+        channel_message: { label: 'channel message', confirm: 'Remove this channel message and its replies?', action: r => {
+            const channel = new URL(r.link, window.location.origin).searchParams.get('channel');
+            return communityApi.write('moderation/' + encodeURIComponent(channel) + '/' + encodeURIComponent(r.targetId), {action:'remove'});
+        } },
         listing: { label: 'listing', confirm: 'Remove this listing for good?', action: (r) => adminApi.deleteDirectoryListing(r.targetId) },
         endorsement: { label: 'recommendation', confirm: 'Remove this recommendation for good?', action: (r) => adminApi.deleteEndorsement(r.targetId) },
         // From the BIES relay; copies on other Nostr relays are out of reach.
@@ -269,7 +273,7 @@ const AdminReports = () => {
                 <div className="rep-list">
                     {reports.map((r) => {
                         const late = r.status === 'OPEN' && hoursSince(r.createdAt) >= HOURS_WARN;
-                        const removable = REMOVE[r.targetType] && (r.targetType === 'note' || r.link);
+                        const removable = REMOVE[r.targetType] && (r.targetType === 'note' || r.link?.startsWith('/'));
                         const canSuspend = isAdmin && r.targetUser && !r.targetUser.isBanned && !r.targetUser.deleted;
                         const working = busy === r.id;
                         // A Feed post opens here, read from BIES's relay (not njump.me).

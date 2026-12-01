@@ -6,6 +6,7 @@ import { verifyEvent, type Event } from 'nostr-tools/pure';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth';
 import { requireTerms } from '../middleware/contentRules';
+import { featureGate } from '../middleware/featureGate';
 import { signAsHostedUser } from '../services/hostedSigner.service';
 import { decodeBolt11 } from '../services/lnurl.service';
 import { hasMembership, mutualFriend } from '../services/memberAccess';
@@ -34,7 +35,7 @@ function route(action: (req: Request, res: Response) => Promise<void>) {
         });
     };
 }
-router.use(authenticate, requireTerms, rateLimit({ windowMs: 60_000, max: 90, keyGenerator: req => req.user!.id }));
+router.use(authenticate, requireTerms, featureGate('wallet'), rateLimit({ windowMs: 60_000, max: 90, keyGenerator: req => req.user!.id }));
 router.use('/:owner', (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     if (req.params.owner !== req.user!.nostrPubkey) { res.sendStatus(403); return; }

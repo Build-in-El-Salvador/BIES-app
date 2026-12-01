@@ -16,6 +16,7 @@ import androidx.credentials.exceptions.CreateCredentialCancellationException;
 import androidx.credentials.exceptions.CreateCredentialException;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -59,7 +60,10 @@ public class SavedKeyPlugin extends Plugin {
                     JSObject result = new JSObject();
                     result.put("saved", false);
                     result.put("cancelled", e instanceof CreateCredentialCancellationException);
-                    result.put("error", e.getType());
+                    if (!(e instanceof CreateCredentialCancellationException)) {
+                        call.reject("Could not save the credential");
+                        return;
+                    }
                     call.resolve(result);
                 }
             }
@@ -102,7 +106,10 @@ public class SavedKeyPlugin extends Plugin {
                     JSObject result = new JSObject();
                     result.put("found", false);
                     result.put("cancelled", e instanceof GetCredentialCancellationException);
-                    result.put("error", e.getType());
+                    if (!(e instanceof NoCredentialException) && !(e instanceof GetCredentialCancellationException)) {
+                        call.reject("Could not open the password manager");
+                        return;
+                    }
                     call.resolve(result);
                 }
             }

@@ -2,13 +2,28 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAuth } from './AuthContext';
 import { satlantisWalletApi as api } from '../services/api';
 import { nostrSigner } from '../services/nostrSigner';
+import { useFeatureFlags } from './FeatureFlagsContext';
 
 const WalletContext = createContext(null);
-export const useSatlantisWallet = () => useContext(WalletContext);
+export function useSatlantisWallet(restore = false) {
+    const context = useContext(WalletContext);
+    const open = context?.open;
+    useEffect(() => {
+        if (!restore || !open) return;
+        let active = true;
+        const refresh = () => { if (active) open().catch(() => {}); };
+        // Let the provider mount before a child that opened on a deep link.
+        queueMicrotask(refresh);
+        window.addEventListener('focus', refresh);
+        return () => { active = false; window.removeEventListener('focus', refresh); };
+    }, [restore, open]);
+    return context;
+}
 
 export function SatlantisWalletProvider({ children }) {
     const { user, loading } = useAuth();
-    const owner = !loading && user?.termsAccepted !== false ? user?.nostrPubkey : null;
+    const { flags } = useFeatureFlags();
+    const owner = !loading && flags.wallet !== false && user?.termsAccepted !== false ? user?.nostrPubkey : null;
     return <AccountWallet key={owner || 'visitor'} owner={owner}>{children}</AccountWallet>;
 }
 
@@ -53,11 +68,8 @@ function AccountWallet({ owner, children }) {
 
     useEffect(() => {
         mounted.current = true;
-        const restore = () => { if (owner) open().catch(() => {}); };
-        restore();
-        window.addEventListener('focus', restore);
-        return () => { mounted.current = false; window.removeEventListener('focus', restore); };
-    }, [open, owner]);
+        return () => { mounted.current = false; };
+    }, []);
 
     const listTransactions = useCallback(async () => {
         try { return await api.history(owner); }

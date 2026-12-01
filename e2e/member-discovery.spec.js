@@ -42,7 +42,7 @@ test.beforeEach(async ({ page, baseURL }) => {
         const req = route.request(),
             u = new URL(req.url());
         if (u.origin !== new URL(baseURL).origin) return route.abort();
-        if (u.pathname.startsWith('/bies-public-calendar') || u.pathname.endsWith('/satlantis-calendar'))
+        if (u.pathname.endsWith('/api/satlantis-calendar'))
             return route.fulfill({ json: { satlantis_synced: true, upcoming: [], past: [] } });
         if (!u.pathname.startsWith('/api/')) return route.continue();
         const path = u.pathname.slice(4);
@@ -94,6 +94,49 @@ test.beforeEach(async ({ page, baseURL }) => {
         }
         return route.fulfill({ json });
     });
+});
+
+test('a guest opens Wallet, Account and the private sign-in option', async ({page}) => {
+    await page.route('**/api/auth/me', route => route.fulfill({ status: 401, json: { error: 'Signed out' } }));
+    await page.goto('/events');
+    await page.getByRole('link', {name: 'Wallet', exact:true}).last().click();
+    await expect(page).toHaveURL(/\/wallet$/);
+    await page.getByRole('link', {name: /Account|Sign in|Log in/i}).last().click();
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByRole('button', {name:'Use a BIES key'}).click();
+    await expect(page).toHaveURL(/\/login\/private$/);
+});
+
+test('an administrator changes a feature and the server value survives a reload', async ({page}) => {
+    let hub = true;
+    await page.route('**/api/auth/me', route => route.fulfill({json:{
+        id:'fixture-admin',role:'ADMIN',isAdmin:true,communityAccess:true,termsAccepted:true,
+        nostrPubkey:'2'.repeat(64),profile:{name:'Review administrator'},
+    }}));
+    await page.route('**/api/flags', route => route.fulfill({json:{hub}}));
+    await page.route('**/api/admin/flags', async route => {
+        expect(route.request().method()).toBe('PUT');
+        hub = route.request().postDataJSON().hub;
+        await route.fulfill({json:{hub}});
+    });
+    await page.goto('/admin/features');
+    const toggle = page.getByTestId('feature-toggle-hub');
+    await expect(toggle).toBeChecked();
+    await page.getByTestId('feature-row-hub').locator('label').click();
+    await expect.poll(() => hub).toBe(false);
+    await page.reload();
+    await expect(toggle).not.toBeChecked();
+});
+
+test('Members desktop search submits the current query with the button or Enter', async ({page}) => {
+    await page.setViewportSize({width:1280,height:800});
+    await page.goto('/members');
+    const query = page.getByRole('textbox', {name:'Name, npub or email'});
+    await query.fill('fixture member');
+    const search = () => page.waitForRequest(r => new URL(r.url()).pathname === '/api/profiles' &&
+        new URL(r.url()).searchParams.get('search') === 'fixture member');
+    await Promise.all([search(), page.locator('button.search-btn-desktop').click()]);
+    await Promise.all([search(), query.press('Enter')]);
 });
 
 test('one directory from the Hub, toggle filters, save, search, and return from the full listing', async ({
@@ -173,18 +216,55 @@ test('event calendar and network preserve app chrome, attending members and full
     await expect(view.getByRole('link', { name: 'Past gathering', exact: true }).first()).toBeVisible();
 });
 
+test('long-press reporting identifies a channel post and keeps private message text out of sender reports', async ({page}) => {
+    const author = '2'.repeat(64), postId = '3'.repeat(64);
+    const person = {id:author, userId:'friend', name:'Ana', following:true, followsYou:true};
+    const channel = {id:'general-chat', name:'General chat', categoryId:'social'};
+    const directory = {rooms:[channel], people:[person], groups:[], categories:[{id:'social',name:'Social'}], permissions:{}};
+    await page.route('**/api/community/rooms*', route => route.fulfill({json:directory}));
+    await page.route('**/api/community/history*', route => {
+        const direct = new URL(route.request().url()).searchParams.get('view') === 'direct';
+        return route.fulfill({json:{directory,messages:[{id:postId,room:direct ? author : channel.id,
+            author,name:'Ana',time:Date.now(),content:direct ? 'Private test message' : 'Public test message'}]}});
+    });
+    const reports = [];
+    await page.route('**/api/reports', route => {
+        reports.push(route.request().postDataJSON());
+        return route.fulfill({status:201,json:{ok:true}});
+    });
+    for (const direct of [false, true]) {
+        await page.goto(direct ? '/messages?contact=friend' : '/community?channel=general-chat');
+        await page.getByRole('log').getByText(direct ? 'Private test message' : 'Public test message', {exact:true}).click({button:'right'});
+        const menu = page.getByRole('dialog',{name:'Message actions'});
+        await expect(menu.getByRole('button',{name:'Block sender'})).toBeVisible();
+        await menu.getByRole('button',{name:direct ? 'Report sender' : 'Report message'}).click();
+        const form = page.getByRole('dialog');
+        await form.getByRole('radio').first().check();
+        await form.locator('button[type=submit]').click();
+        await expect.poll(() => reports.length).toBe(direct ? 2 : 1);
+    }
+    expect(reports[0]).toMatchObject({targetType:'channel_message',targetId:postId});
+    expect(reports[1]).toEqual({targetType:'user',targetId:author,reason:expect.any(String)});
+});
+
 test('provider events open the matching Satlantis ticket chooser', async ({ page }) => {
-    await page.route(/(?:bies-public-calendar|satlantis-calendar)(?:\?.*)?$/, route => route.fulfill({json: {
+    await page.route('**/api/satlantis-calendar', route => route.fulfill({json: {
         satlantis_synced: true, past: [], upcoming: [{
             provider: 'satlantis', provider_id: 42, title: 'Provider workshop',
             start: upcoming[0].startDate, tickets_url: 'https://www.satlantis.io/events/42/workshop',
         }],
     }}));
+    await page.route('https://www.satlantis.io/embed/events/42/tickets', route =>
+        route.fulfill({contentType:'text/html',body:'<h1>Choose a fixture ticket</h1>'}));
     await page.goto('/events/satlantis-42');
+    await page.locator('.ev-tool[aria-expanded]').click();
+    await page.getByRole('menuitem', {name: /report/i}).click();
+    await page.getByRole('dialog').getByRole('button', {name:'Cancel'}).click();
     const actions = page.locator('.luma-ticket-actions');
     await expect(actions.getByRole('button', {name: 'Share'})).toBeVisible();
     await actions.getByRole('button', {name: 'Get tickets'}).click();
     await expect(page.locator('iframe.luma-ticket-frame')).toHaveAttribute('src', 'https://www.satlantis.io/embed/events/42/tickets');
+    await expect(page.frameLocator('iframe.luma-ticket-frame').getByRole('heading', { name: 'Choose a fixture ticket' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('link', {name:'Powered by Satlantis'})).toHaveAttribute('href','https://www.satlantis.io/events/42/workshop');
 });
@@ -194,7 +274,11 @@ test('a BIES-issued ticket can use the signed-in wallet balance once', async ({ 
     const ticket = {id:'fixture-ticket',eventId:event.id,amountSats:120,bolt11:'fixture-invoice',status:'PENDING',verifySupported:true,
         expiresAt: new Date(Date.now()+600000).toISOString()};
     let sends = 0;
-    await page.route('**/api/satlantis-wallet/*/session',route => route.fulfill({json:{balance:500}}));
+    let sessions = 0;
+    await page.route('**/api/satlantis-wallet/*/session', route => {
+        sessions++;
+        return route.fulfill({json:{balance:500}});
+    });
     await page.route('**/api/events/'+event.id,route => route.fulfill({json:event}));
     await page.route('**/api/events/'+event.id+'/tickets',route => route.fulfill({json:{ticket}}));
     await page.route('**/api/events/'+event.id+'/tickets/'+ticket.id,route => route.fulfill({json:{ticket}}));
@@ -204,9 +288,13 @@ test('a BIES-issued ticket can use the signed-in wallet balance once', async ({ 
         return route.fulfill({json:{paid:true}});
     });
     await page.goto('/events/'+event.id);
-    await page.locator('.luma-ticket-actions .ev-buy').click();
+    const buy = page.locator('.luma-ticket-actions .ev-buy');
+    await expect(buy).toBeVisible();
+    expect(sessions).toBe(0);
+    await buy.click();
     const pay = page.getByTestId('tp-pay-wallet-btn');
     await expect(pay).toContainText('500');
+    expect(sessions).toBeGreaterThan(0);
     await pay.click();
     await expect(pay).toBeDisabled();
     await expect.poll(() => sends).toBe(1);

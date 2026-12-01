@@ -11,7 +11,6 @@ const { version } = JSON.parse(readFileSync('./version.json', 'utf8'))
 // traffic to the backend (3001) and Nostr relay (7777) so the browser only
 // ever talks to Vite's origin.
 const proxy = {
-    '/bies-public-calendar': { target: 'https://buildinelsalvador.com', changeOrigin: true, rewrite: () => '/api/events', configure(proxyServer) { proxyServer.on('proxyReq', req => { req.removeHeader('cookie'); req.removeHeader('authorization'); }); } },
     '/api': {
         target: process.env.VITE_API_TARGET || 'http://localhost:3001',
         changeOrigin: true,
@@ -54,6 +53,19 @@ function contentSecurityPolicy() {
         name: 'bies-content-security-policy',
         apply: 'build',
         configResolved(config) {
+            if (config.mode === 'native') {
+                for (const [key, scheme] of [['VITE_API_URL', 'https:'], ['VITE_NOSTR_RELAY', 'wss:']]) {
+                    const value = config.env[key];
+                    let url;
+                    try { url = new URL(value); } catch { /* handled below */ }
+                    const loopback = url && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+                    if (!url || url.username || url.password || url.hash || url.search ||
+                        url.hostname === 'your-prod-host' ||
+                        !(url.protocol === scheme || (loopback && url.protocol === scheme.replace('s:', ':')))) {
+                        throw new Error('Set ' + key + ' to an absolute ' + scheme + ' endpoint for the native build.');
+                    }
+                }
+            }
             const targets = [config.env.VITE_API_URL, config.env.VITE_NOSTR_RELAY].filter(Boolean)
             local = targets.some((t) => /^(https?|wss?):\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(t))
         },
@@ -72,7 +84,7 @@ function contentSecurityPolicy() {
                     "media-src * data: blob:",
                     "font-src 'self' data:",
                     `connect-src 'self' https: wss:${dev}`,
-                    'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com',
+                    'frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.satlantis.io/embed/events/',
                     "worker-src 'self' blob:",
                     "manifest-src 'self'",
                     "object-src 'none'",

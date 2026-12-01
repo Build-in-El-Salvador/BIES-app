@@ -13,6 +13,8 @@ import { blockedIds } from '../services/moderation.service';
 import { requireTerms, screenContent } from '../middleware/contentRules';
 import { objectionableField, objectionableResponse } from '../services/contentFilter';
 import { validate } from '../middleware/validate';
+import { featureGate } from '../middleware/featureGate';
+import { isEnabled } from '../services/featureFlags.service';
 import rateLimit from 'express-rate-limit';
 
 import { base, hex, wrapSchema, route } from './chatValidation';
@@ -77,6 +79,18 @@ const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false
     return list;
 };
 router.use((_req,res,next) => {res.set('Cache-Control','private, no-store'); next();});
+const communityEnabled = featureGate('community');
+const messagesEnabled = featureGate('messages');
+router.use(['/manage', '/moderation'], communityEnabled);
+router.use(['/direct', '/inbox', '/groups'], messagesEnabled);
+router.use('/calls', (req, res, next) => {
+    if (req.method === 'POST' && /^\/[^/]+\/end\/?$/i.test(req.path)) return next();
+    return messagesEnabled(req, res, next);
+});
+router.use(['/rooms', '/history'], (req, res, next) => {
+    const direct = req.method === 'GET' && req.path === '/' && req.query.view === 'direct';
+    return (direct ? messagesEnabled : communityEnabled)(req, res, next);
+});
 router.use('/alerts',communityAlertsRouter);
 router.use('/attachments',attachmentRouter);
 router.use('/calls',callRouter);
@@ -93,7 +107,9 @@ router.get('/profile', route(async (req,res) => {
 router.get('/rooms', route(async (req,res) => {
     const people = await readPeople(req.user!, true, req.query.view === 'direct');
     const groups = req.query.groups === '1' && req.query.view === 'direct' ? await groupDirectory(req.user!, people) : [];
-    res.json({ ...await channelDirectory(req.user!), people, groups });
+    const channels = req.query.view !== 'direct' || await isEnabled('community')
+        ? await channelDirectory(req.user!) : { rooms: [], categories: [], permissions: { manage: false, moderate: false } };
+    res.json({ ...channels, people, groups });
 }));
 router.post('/rooms/:room/:action', postingLimit, requireTerms, validate(roomPost), screenContent(['content']), route(async(req,res)=>{
     const me=req.user!, room=req.params.room;

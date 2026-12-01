@@ -40,7 +40,7 @@ const PREIMAGE_RE = /^[0-9a-fA-F]{64}$/;
 const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
     const { t } = useTranslation();
     const personalWallet = useWallet();
-    const memberWallet = useSatlantisWallet();
+    const memberWallet = useSatlantisWallet(open);
     const { connected, walletType, payInvoice: walletPayInvoice, balance, refreshBalance } = memberWallet?.wallet ?? personalWallet;
     const walletConnected = connected || memberWallet?.status === 'authorize';
     const [submittedInvoice, setSubmittedInvoice] = useState(null);

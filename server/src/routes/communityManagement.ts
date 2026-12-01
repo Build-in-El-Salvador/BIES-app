@@ -2,18 +2,11 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
-import { hasMembership } from '../services/memberAccess';
+import { communityPermissions as permissions, visibleChannels, type CommunityMember as Member } from '../services/memberAccess';
 import channelIcons from '../shared/channelIcons.json';
 import { requireTerms } from '../middleware/contentRules';
 
-type Member = { isAdmin: boolean; role: string; nostrPubkey: string };
-export function permissions(user: Member) {
-    const manage = user.isAdmin || hasMembership(user, Date.now(), true);
-    return { manage, moderate: manage || user.role === 'MOD' };
-}
-export function visibleChannels(user: Member) {
-    return { archived: false, ...(permissions(user).moderate ? {} : { staffOnly: false }) };
-}
+export { permissions, visibleChannels };
 export const channelOrder = [{ position: 'asc' }, { name: 'asc' }] satisfies Prisma.CommunityChannelOrderByWithRelationInput[];
 
 export async function channelDirectory(user: Member) {

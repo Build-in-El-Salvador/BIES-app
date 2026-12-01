@@ -6,7 +6,7 @@ import { WalletView } from '../../pages/Wallet';
 export function SatlantisBitcoin() {
     const { i18n } = useTranslation();
     const es = i18n.language.startsWith('es');
-    const { wallet, status, open } = useSatlantisWallet();
+    const { wallet, status, open } = useSatlantisWallet(true);
     if (wallet.connected) return <>
         {status !== 'ready' && <p role="status">{es ? 'No se pudo actualizar el saldo.' : 'The balance could not be refreshed.'}</p>}
         <WalletView nwcOnly wallet={wallet} />

@@ -27,7 +27,7 @@ export async function getFeatureFlags(_req: Request, res: Response): Promise<voi
         res.json(flags);
     } catch (error) {
         console.error('Get feature flags error:', error);
-        res.status(500).json({ error: 'Failed to get feature flags' });
+        res.status(503).json({ error: 'Feature availability is temporarily unavailable' });
     }
 }
 

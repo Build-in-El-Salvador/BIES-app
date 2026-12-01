@@ -34,6 +34,7 @@
  */
 
 import crypto from 'crypto';
+import type { Prisma } from '@prisma/client';
 import type { Event as NostrEvent } from 'nostr-tools/pure';
 import prisma from '../lib/prisma';
 import { handOverListingEvents } from './listingEvents.service';
@@ -179,6 +180,34 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | null> {
     return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
+async function removeGroupIdentity(tx: Prisma.TransactionClient, userId: string, pubkey: string) {
+    const invitation = { OR: [{ invitedBy: pubkey }, { invitedBy: null, group: { founder: pubkey } }] };
+    await tx.privateChatMember.updateMany({ where: { state: 'invited', ...invitation }, data: { state: 'left' } });
+    await tx.privateChatMember.updateMany({ where: { invitedBy: pubkey }, data: { invitedBy: null } });
+    const groups = await tx.privateChatGroup.findMany({
+        where: { OR: [{ founder: pubkey }, { members: { some: { userId, state: 'joined', role: 'owner' } } }] },
+        select: { id: true, members: {
+            where: { userId: { not: userId }, state: 'joined' },
+            select: { userId: true, role: true, user: { select: { isBanned: true, deletedAt: true } } },
+            orderBy: { userId: 'asc' },
+        } },
+    });
+    for (const group of groups) {
+        if (!group.members.length) {
+            await tx.communityMessage.deleteMany({ where: { channel: group.id } });
+            await tx.privateChatGroup.delete({ where: { id: group.id } });
+            continue;
+        }
+        const eligible = group.members.filter(member => !member.user.isBanned && !member.user.deletedAt);
+        if (eligible.some(member => member.role === 'owner')) continue;
+        const successor = eligible.find(member => member.role === 'admin') ?? eligible[0];
+        if (successor) await tx.privateChatMember.update({
+            where: { groupId_userId: { groupId: group.id, userId: successor.userId } }, data: { role: 'owner' },
+        });
+    }
+    await tx.privateChatGroup.updateMany({ where: { founder: pubkey }, data: { founder: '' } });
+}
+
 /**
  * Delete an account for good. The caller has confirmed it is the owner's
  * wish, or is an admin. Throws only if nothing was deleted.
@@ -234,42 +263,42 @@ export async function deleteAccount(
         },
         select: { id: true, metadata: true },
     });
-    const erased = await prisma.$transaction([
-        prisma.communityMessage.deleteMany({ where: { OR: [{ author: pubkey }, { recipient: pubkey }] } }),
-        prisma.auditLog.updateMany({ where: { userId }, data: { ipAddress: null, userAgent: null } }),
-        ...aboutThem.map(({ id, metadata }) =>
-            prisma.auditLog.update({ where: { id }, data: { metadata: withoutPerson(metadata) } })),
-        prisma.projectView.updateMany({ where: { userId }, data: { ipAddress: null } }),
-        prisma.voucherRedemption.updateMany({
+    const record = await prisma.$transaction(async tx => {
+        await removeGroupIdentity(tx, userId, pubkey);
+        await tx.communityMessage.deleteMany({ where: { OR: [{ author: pubkey }, { recipient: pubkey }] } });
+        await tx.auditLog.updateMany({ where: { userId }, data: { ipAddress: null, userAgent: null } });
+        await Promise.all(aboutThem.map(({ id, metadata }) =>
+            tx.auditLog.update({ where: { id }, data: { metadata: withoutPerson(metadata) } })));
+        await tx.projectView.updateMany({ where: { userId }, data: { ipAddress: null } });
+        await tx.voucherRedemption.updateMany({
             where: { OR: [{ userId }, { pubkey }] },
             data: { ipAddress: null, pubkey: null },
-        }),
-        prisma.zapReceipt.updateMany({ where: { senderPubkey: pubkey }, data: { senderPubkey: '', comment: '' } }),
-        prisma.zapReceipt.updateMany({ where: { recipientPubkey: pubkey }, data: { recipientPubkey: '' } }),
-        prisma.notification.deleteMany({
+        });
+        await tx.zapReceipt.updateMany({ where: { senderPubkey: pubkey }, data: { senderPubkey: '', comment: '' } });
+        await tx.zapReceipt.updateMany({ where: { recipientPubkey: pubkey }, data: { recipientPubkey: '' } });
+        await tx.notification.deleteMany({
             where: { OR: [{ data: { contains: userId } }, { data: { contains: pubkey } }] },
-        }),
-        prisma.releasedNip05.updateMany({ where: { pubkey }, data: { pubkey: null } }),
+        });
+        await tx.releasedNip05.updateMany({ where: { pubkey }, data: { pubkey: null } });
         // The invite they joined with keeps that it was used, but not an
         // admin's note about who it was for (deleting the account unlinks it).
-        prisma.inviteCode.updateMany({ where: { usedById: userId }, data: { note: '' } }),
-        ...(user.profile?.nip05Name ? [prisma.releasedNip05.upsert({
+        await tx.inviteCode.updateMany({ where: { usedById: userId }, data: { note: '' } });
+        if (user.profile?.nip05Name) await tx.releasedNip05.upsert({
             where: { name: user.profile.nip05Name },
             create: { name: user.profile.nip05Name, pubkey: null, releasedAt: new Date() },
             update: { pubkey: null, releasedAt: new Date() },
-        })] : []),
-        prisma.user.delete({ where: { id: userId } }),
+        });
+        await tx.user.delete({ where: { id: userId } });
         // The record that it was done, with nothing that identifies the person.
-        prisma.auditLog.create({
+        return tx.auditLog.create({
             data: {
                 userId: null,
                 action: 'ACCOUNT_DELETED',
                 resource: `user:${userId}`,
                 metadata: JSON.stringify({ hostedKey: hosted, retract }),
             },
-        }),
-    ]);
-    const record = erased[erased.length - 1] as { id: string };
+        });
+    }, { timeout: 30_000 });
 
     // 3. The account is gone; nothing below may throw.
     const result: DeletionResult = { keyDestroyed: hosted, relayPurgeRequested: false, retracted: false, emailed: false };
