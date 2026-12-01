@@ -1344,6 +1344,8 @@ div.lk-row { cursor: default; }
 .lk-key.lk-more { color: #39383d; }
 .lk-key.lk-more svg { width: 20px; height: 20px; }
 .lk-key.lk-back { width: 30px; }
+/* The study's narrow back key still takes a 44px tap, into the crumb's room. */
+.lk-key.lk-back::after { content: ''; position: absolute; inset: 0 -14px 0 0; }
 .lk-key .lk-badge {
     position: absolute;
     top: 4px;

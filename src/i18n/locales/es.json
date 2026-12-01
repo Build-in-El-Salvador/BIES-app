@@ -33,7 +33,12 @@
       "savedListings": "Listados guardados",
       "savedEvents": "Eventos guardados",
       "findMembers": "Buscar miembros",
-      "report": "Reportar algo"
+      "report": "Reportar algo",
+      "event": "Acciones del evento",
+      "saveEvent": "Guardar evento",
+      "unsaveEvent": "Quitar de guardados",
+      "yourEvents": "Tus eventos",
+      "shareEvent": "Compartir evento"
     },
     "drawer": {
       "title": "Menú",

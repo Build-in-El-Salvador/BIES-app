@@ -33,7 +33,12 @@
       "savedListings": "Saved listings",
       "savedEvents": "Saved events",
       "findMembers": "Find members",
-      "report": "Report something"
+      "report": "Report something",
+      "event": "Event actions",
+      "saveEvent": "Save event",
+      "unsaveEvent": "Unsave event",
+      "yourEvents": "Your events",
+      "shareEvent": "Share event"
     },
     "drawer": {
       "title": "Menu",

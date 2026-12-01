@@ -6,6 +6,7 @@ import {
     Flag, UserMinus, UserPlus, ChevronRight, ExternalLink, Lock, Loader2, User, Clock, Info, CheckCircle2, XCircle, Store, Ban, Repeat, Pencil, CalendarX, RotateCcw,
 } from 'lucide-react';
 import { discoveryApi, eventsApi } from '../services/api';
+import { usePageActions } from '../design/chrome';
 import { useAuth } from '../context/AuthContext';
 import { useSatlantisWallet } from '../context/SatlantisWalletContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
@@ -159,6 +160,23 @@ const EventDetail = () => {
             .catch(() => {});
     }, [satsTickets, event?.id]);
 
+    // The app bar's "…" (design study F5): this event's actions. Share and
+    // Report are set further down, once the event is known (pageMore).
+    const pageMore = useRef({});
+    const canReportEvent = !!event && !event.canEdit && hasCommunityAccess(user) && (user.role !== 'ATTENDEE' || user.communityAccess);
+    usePageActions(event && !missing ? {
+        title: t('lk.actions.event'),
+        context: true,
+        tiles: [
+            bookmark !== null && { id: 'save', label: t(bookmark ? 'lk.actions.unsaveEvent' : 'lk.actions.saveEvent'), icon: Bookmark, onClick: saveEvent },
+            flags.events !== false && { id: 'yourEvents', label: t('lk.actions.yourEvents'), icon: CalendarDays, to: '/events?tab=going' },
+        ].filter(Boolean),
+        commands: [
+            { id: 'share', label: t('lk.actions.shareEvent'), icon: Share, onClick: () => pageMore.current.share?.() },
+            canReportEvent && { id: 'report', label: t('events.detail.report'), icon: Flag, report: true, onClick: () => pageMore.current.report?.() },
+        ].filter(Boolean),
+    } : null);
+
     if (missing) {
         return (
             <div className="container ev-missing">
@@ -256,6 +274,10 @@ const EventDetail = () => {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch { /* cancelled */ }
+    };
+    pageMore.current = {
+        share,
+        report: () => openReport({ type: 'event', id: event.id }, { name: hostMemberName, blockTarget: canBlockHost ? hostMember : undefined }),
     };
     const closeMenu = () => { setMenu(false); menuButton.current?.focus({ preventScroll: true }); };
     const takeNameOff = async () => {
