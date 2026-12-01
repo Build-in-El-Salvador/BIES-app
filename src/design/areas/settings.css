@@ -430,3 +430,7 @@
 /* ---------- Edit pinned shortcuts (rows on the page, design-css.css 204-210) ---------- */
 
 .st-pins .lk-setting { border-bottom-color: #ece8e4; }
+@media (min-width: 769px) {
+    /* Under the desktop navbar. */
+    .st-edit-tray { top: calc(var(--page-top, 1.5rem) + 70px); }
+}
