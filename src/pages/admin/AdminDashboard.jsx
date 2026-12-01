@@ -9,7 +9,7 @@ import '../../design/areas/staff.css';
 export const STAFF_FEATURES = { points: 'points', courses: 'courses', projects: 'projects', events: 'events', feedback: 'feedback' };
 
 // Staff pages on the design kit; the rest keep the older staff styles until rebuilt.
-const KIT_PAGES = new Set(['', 'users', 'reports', 'feedback']);
+const KIT_PAGES = new Set(['', 'users', 'reports', 'feedback', 'audit-log', 'courses', 'projects']);
 
 export default function AdminDashboard() {
     const { user } = useAuth();

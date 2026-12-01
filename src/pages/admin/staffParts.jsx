@@ -4,6 +4,7 @@
  * a section head and rose rows that end in a status tag), its notes, and the
  * dates staff lists show. Styles: design/areas/staff.css (`lks-`).
  */
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, RotateCcw, Search } from 'lucide-react';
 import { Empty, PageTitle, Row, SearchField, SectionHead, Seg, STROKE, Tag } from '../../design/kit';
@@ -107,3 +108,40 @@ export function sortRows(rows, sort, name) {
     const sorted = [...rows].sort((a, b) => collator.compare(name(a) || '', name(b) || ''));
     return sort === 'reverseName' ? sorted.reverse() : sorted;
 }
+
+/** A value that settles: the search box's text, 300 ms after the last key. */
+export function useDebounced(value, ms = 300) {
+    const [debounced, setDebounced] = useState(value);
+    useEffect(() => {
+        const timer = setTimeout(() => setDebounced(value), ms);
+        return () => clearTimeout(timer);
+    }, [value, ms]);
+    return debounced;
+}
+
+/**
+ * A list the server pages: `fetchPage(page)` answers { items, total }. Loads
+ * page 1 whenever `deps` change; `load(n)` adds page n (or starts over at 1).
+ * Only the latest request counts.
+ */
+export function usePaged(fetchPage, deps) {
+    const [state, setState] = useState({ items: [], total: 0, page: 0, status: 'loading' });
+    const ask = useRef(0);
+    const load = useCallback(async (page = 1) => {
+        const n = ++ask.current;
+        setState((s) => ({ ...s, status: 'loading' }));
+        try {
+            const { items, total } = await fetchPage(page);
+            if (n !== ask.current) return;
+            setState((s) => ({ items: page > 1 ? [...s.items, ...items] : items, total: total ?? items.length, page, status: 'ready' }));
+        } catch {
+            if (n === ask.current) setState((s) => ({ ...s, status: 'error' }));
+        }
+    }, deps);
+    useEffect(() => { load(1); }, [load]);
+    const replace = useCallback((item) => setState((s) => ({ ...s, items: s.items.map((x) => (x.id === item.id ? { ...x, ...item } : x)) })), []);
+    return { ...state, load, replace };
+}
+
+/** A server answer of { data, pagination } as usePaged wants it. */
+export const pageOf = (res) => ({ items: Array.isArray(res?.data) ? res.data : [], total: res?.pagination?.total });

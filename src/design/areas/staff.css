@@ -138,6 +138,13 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 }
 .lks-shot img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
 
+.lks-clamp-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
 /* A member at the top of their sheet. */
 .lks-person { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
 .lks-person .lk-avatar { width: 48px; height: 48px; }
