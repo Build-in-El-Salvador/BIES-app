@@ -434,3 +434,9 @@
     /* Under the desktop navbar. */
     .st-edit-tray { top: calc(var(--page-top, 1.5rem) + 70px); }
 }
+
+/* Delete account outside the app's chrome (a signed-in non-member): clear of the status bar. */
+.account-deletion-screen:not(.app-content) {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
