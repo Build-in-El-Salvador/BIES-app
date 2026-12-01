@@ -611,3 +611,17 @@ label.lk-mini-action { cursor: pointer; }
 .lke-photo-more { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: #fffdf7eb; color: #36332f; cursor: pointer; }
 .lke-photo-more svg { width: 15px; height: 15px; }
 .lke-cover-badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 7px; border-radius: 30px; background: #fffdf7eb; color: #36332f; font-size: 10px; font-weight: 600; }
+
+/* ---------- Notifications ---------- */
+
+.lke-notifications .lk-groupbox .lk-row { -webkit-touch-callout: none; user-select: none; }
+.lke-notifications .lk-row .lk-badge { flex: none; }
+.lke-notifications .lk-groupbox + .lk-btn.lk-block { margin-top: 13px; }
+
+/* ---------- Leaderboard ---------- */
+
+.lke-leaderboard .lk-row .lk-tag { flex: none; }
+.lke-badges { margin: 18px 0 0; }
+.lke-badges .lke-drawer > div > p { margin: 6px 0 5px !important; font-size: 11px; font-weight: 650; color: var(--lk-muted); }
+.lke-badges .lk-tag img { display: block; }
+.lke-badges > summary .lke-chev { margin-left: auto; }

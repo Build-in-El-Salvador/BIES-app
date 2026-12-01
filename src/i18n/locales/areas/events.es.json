@@ -142,6 +142,43 @@
             "title": "Álbum de fotos",
             "photos": "Fotos",
             "actions": "Acciones del álbum"
+        },
+        "notifications": {
+            "actions": "Acciones de notificaciones",
+            "markAll": "Marcar todas como leídas",
+            "showAll": "Ver todas",
+            "showUnread": "Ver solo no leídas",
+            "unreadOnly": "Mostrando notificaciones no leídas.",
+            "none": "Aún no hay notificaciones",
+            "noUnread": "No hay notificaciones sin leer",
+            "noneHint": "La nueva actividad aparecerá aquí.",
+            "yesterday": "Ayer",
+            "unread": "Sin leer",
+            "markRead": "Marcar como leída",
+            "delete": "Eliminar notificación",
+            "kinds": {
+                "follow": "Nuevo seguidor",
+                "profileView": "Visita al perfil",
+                "message": "Mensajes",
+                "event": "Eventos",
+                "comment": "Feed",
+                "points": "Clasificación",
+                "zap": "Zap",
+                "other": "BIES"
+            }
+        },
+        "leaderboard": {
+            "rank": "Puesto {{rank}}",
+            "points_one": "{{count}} pt",
+            "points_other": "{{count}} pts",
+            "pastMonths": "Meses anteriores",
+            "thisMonth": "Este mes",
+            "allTime": "Histórico",
+            "contributors": "Quienes más aportan",
+            "none": "Aún no hay aportes",
+            "noneHint": "Los aportes de los miembros aparecerán aquí.",
+            "month": "Mes",
+            "failed": "No se pudo cargar la clasificación."
         }
     },
     "profileView": {

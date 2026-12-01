@@ -142,6 +142,43 @@
             "title": "Photo album",
             "photos": "Photos",
             "actions": "Album actions"
+        },
+        "notifications": {
+            "actions": "Notification actions",
+            "markAll": "Mark all as read",
+            "showAll": "Show all",
+            "showUnread": "Show unread only",
+            "unreadOnly": "Showing unread notifications.",
+            "none": "No notifications yet",
+            "noUnread": "No unread notifications",
+            "noneHint": "New activity will appear here.",
+            "yesterday": "Yesterday",
+            "unread": "Unread",
+            "markRead": "Mark as read",
+            "delete": "Delete notification",
+            "kinds": {
+                "follow": "New follower",
+                "profileView": "Profile view",
+                "message": "Messages",
+                "event": "Events",
+                "comment": "Feed",
+                "points": "Leaderboard",
+                "zap": "Zap",
+                "other": "BIES"
+            }
+        },
+        "leaderboard": {
+            "rank": "Rank {{rank}}",
+            "points_one": "{{count}} pt",
+            "points_other": "{{count}} pts",
+            "pastMonths": "Past months",
+            "thisMonth": "This month",
+            "allTime": "All time",
+            "contributors": "Community contributors",
+            "none": "No contributors yet",
+            "noneHint": "Member contributions will appear here.",
+            "month": "Month",
+            "failed": "Couldn’t load the leaderboard."
         }
     },
     "profileView": {
