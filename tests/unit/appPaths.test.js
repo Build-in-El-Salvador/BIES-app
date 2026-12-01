@@ -32,9 +32,9 @@ test('in the store app, pages it leaves out open the notifications', () => {
 });
 
 test('on the website, every page whose feature is on', () => {
-    assert.equal(pathOrNotifications('/bounties/b1', web), '/bounties/b1');
+    assert.equal(pathOrNotifications('/courses/c1', web), '/courses/c1');
     assert.equal(pathOrNotifications('/messages', web), '/messages');
-    assert.equal(pathOrNotifications('/bounties/b1', { ...web, bounties: false }), NOTIFICATIONS_PATH);
+    assert.equal(pathOrNotifications('/courses/c1', { ...web, courses: false }), NOTIFICATIONS_PATH);
     // A page under two sections needs both.
     assert.equal(pathAvailable('/dashboard/messages', { ...web, messages: false }), false);
     assert.equal(pathAvailable('/dashboard/events', { ...web, events: false }), false);

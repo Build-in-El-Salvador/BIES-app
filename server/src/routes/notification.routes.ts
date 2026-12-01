@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { authenticate } from '../middleware/auth';
 import { rateLimitKey } from '../utils/rateLimitKey';
 import { validate } from '../middleware/validate';
+import { featureGate } from '../middleware/featureGate';
 import {
     listNotifications,
     getUnreadCount,
@@ -31,8 +32,11 @@ router.delete('/push/subscribe', unsubscribePush);
 router.post('/device-token', validate(registerDeviceTokenSchema), registerDeviceToken);
 router.delete('/device-token', unregisterDeviceToken);
 
-router.get('/', listNotifications);
-router.get('/count', getUnreadCount);
+// The list and its count follow the Notifications switch; push registration
+// stays, because chat and calls push through it too.
+const notificationsOn = featureGate('notifications');
+router.get('/', notificationsOn, listNotifications);
+router.get('/count', notificationsOn, getUnreadCount);
 // A like, repost or reply notifies the post's author (and their phone):
 // 60 an hour per member is plenty for real use.
 const feedInteractionLimiter = rateLimit({
@@ -44,8 +48,8 @@ const feedInteractionLimiter = rateLimit({
     message: { error: 'Too many notifications, please try again later' },
 });
 router.post('/feed-interaction', feedInteractionLimiter, feedInteraction);
-router.put('/read-all', markAllRead);
-router.put('/:id/read', markRead);
-router.delete('/:id', deleteNotification);
+router.put('/read-all', notificationsOn, markAllRead);
+router.put('/:id/read', notificationsOn, markRead);
+router.delete('/:id', notificationsOn, deleteNotification);
 
 export default router;

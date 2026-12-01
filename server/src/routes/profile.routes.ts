@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { featureGate } from '../middleware/featureGate';
 import { authenticate, optionalAuth } from '../middleware/auth';
 import { requireTerms, screenContent } from '../middleware/contentRules';
 import { validate } from '../middleware/validate';
@@ -50,8 +51,9 @@ router.get('/:id/followers', authenticate, getFollowers);
 router.get('/:id/following', authenticate, getFollowing);
 
 // Public routes
-router.post('/search', authenticate, listProfiles);
-router.get('/', optionalAuth, listProfiles);
+// Browsing and searching members follows the Members switch; a profile itself stays reachable.
+router.post('/search', featureGate('members'), authenticate, listProfiles);
+router.get('/', featureGate('members'), optionalAuth, listProfiles);
 router.get('/:id', optionalAuth, getProfile);
 
 export default router;

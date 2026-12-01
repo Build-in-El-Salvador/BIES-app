@@ -207,6 +207,24 @@ describe('live member mode', () => {
         } finally { delete process.env.BIES_GATE_LEGACY_API; }
     });
 
+    it('switching off Dining, Notifications or Members closes their server side too', async () => {
+        const owner = await person({ admin: true });
+        const viewer = await person();
+        const cafe = await prisma.directoryListing.create({ data: {
+            type: 'PROVIDER', name: 'Café Cerrado', category: 'cafe', ownerId: owner.id, isPublished: true, status: 'active' } });
+        const { setFlags, getFlags } = await import(['..', 'services', 'featureFlags.service'].join('/'));
+        const before = await getFlags();
+        await setFlags({ dining: false, notifications: false, members: false });
+        try {
+            const headers = { 'X-BIES-Client': 'luma' };
+            const list = await call('GET', '/api/directory?type=PROVIDER&limit=50', { token: viewer.token, headers });
+            expect(list.body.data.map((l: any) => l.id)).not.toContain(cafe.id);
+            expect((await call('GET', `/api/directory/${cafe.id}`, { token: viewer.token, headers })).status).toBe(404);
+            expect((await call('GET', '/api/notifications', { token: viewer.token })).status).toBe(404);
+            expect((await call('GET', '/api/profiles', { token: viewer.token })).status).toBe(404);
+        } finally { await setFlags({ dining: before.dining, notifications: before.notifications, members: before.members }); }
+    });
+
     it('invite-only is gone: older apps are told sign-up is open', async () => {
         expect((await call('GET', '/api/invites/status')).body).toEqual({ inviteOnly: false });
     });

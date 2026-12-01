@@ -596,7 +596,7 @@ const AppContent = () => {
                         <>
                             <Route path="/bounties" element={<Navigate to="/opportunities" replace />} />
                             {/* /new must be declared before /:id */}
-                            <Route path="/bounties/new" element={<Navigate to="/opportunities/new?type=bounty" replace />} />
+                            <Route path="/bounties/new" element={<Navigate to="/opportunities/new" replace />} />
                             <Route path="/bounties/:id" element={<Navigate to="/opportunities" replace />} />
                         </>
                     )}

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { flagsApi, adminApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
-import { FEATURE_SLUGS, DEFAULT_FLAGS } from '../../config/featureSlugs';
+import { FEATURE_SLUGS, RETIRED_SLUGS, DEFAULT_FLAGS } from '../../config/featureSlugs';
 
 /**
  * Admin > Features — runtime feature toggles. Each row is instant-save with
@@ -91,7 +91,7 @@ const AdminFeatures = () => {
             )}
 
             <div className="settings-card">
-                {FEATURE_SLUGS.filter(slug => !['cowork', 'media', 'news', 'investors', 'bounties'].includes(slug)).map((slug) => {
+                {FEATURE_SLUGS.filter(slug => !RETIRED_SLUGS.includes(slug)).map((slug) => {
                     const enabled = flags[slug] !== false;
                     return (
                         <div key={slug} className="feature-row" data-testid={`feature-row-${slug}`}>

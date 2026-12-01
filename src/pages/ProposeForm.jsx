@@ -305,7 +305,6 @@ export default function ProposeForm() {
                 <label className="pf-label" htmlFor="pf-category">{t('luma.eventType')}</label>
                 <select id="pf-category" className="pf-input" value={form.category} onChange={set('category')}>
                     <option value="MEETUP">{t('events.categories.MEETUP', 'Meetup')}</option>
-                    <option value="COWORK">{t('events.categories.COWORK', 'Cowork')}</option>
                 </select>
                 <label className="pf-label" htmlFor="pf-title">{t('events.propose.title')}</label>
                 <input id="pf-title" className="pf-input" maxLength={200} placeholder={t('events.propose.titlePlaceholder')} value={form.title} onChange={set('title')} />

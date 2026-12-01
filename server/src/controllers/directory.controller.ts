@@ -1,5 +1,7 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
+import { getFlags } from '../services/featureFlags.service';
+import type { Prisma } from '@prisma/client';
 import { cache } from '../services/redis.service';
 import { satlantisAccess } from '../services/satlantisMemberships';
 import { recomputeListingScore, TRUSTED_THRESHOLD } from '../services/directoryReputation.service';
@@ -233,6 +235,22 @@ async function showsWorkOf(req: Request, userId: string): Promise<boolean> {
  * they work at ("Runs" and "Works at" on their profile), to viewers who can
  * see that profile's details (showsWorkOf).
  */
+// Which directory section a listing belongs to, for its feature switch.
+const DINING_CATEGORIES = ['restaurant', 'cafe', 'bar'];
+async function sectionOn(listing: { type: string; category: string | null }): Promise<boolean> {
+    const flags = await getFlags();
+    if (listing.type === 'FARM') return flags.farms;
+    return DINING_CATEGORIES.includes(listing.category || '') ? flags.dining : flags.services;
+}
+async function sectionsOff(): Promise<Prisma.DirectoryListingWhereInput[]> {
+    const flags = await getFlags();
+    const off: Prisma.DirectoryListingWhereInput[] = [];
+    if (!flags.farms) off.push({ NOT: { type: 'FARM' } });
+    if (!flags.dining) off.push({ NOT: { type: 'PROVIDER', category: { in: DINING_CATEGORIES } } });
+    if (!flags.services) off.push({ NOT: { type: 'PROVIDER', category: { notIn: DINING_CATEGORIES } } });
+    return off;
+}
+
 export async function listListings(req: Request, res: Response): Promise<void> {
     try {
         const {
@@ -278,6 +296,8 @@ export async function listListings(req: Request, res: Response): Promise<void> {
         // The viewer's saved listings (signed out: none).
         if (saved === 'true') where.saves = { some: { userId: req.user?.id ?? '' } };
         const dining = ['restaurant', 'cafe', 'bar'];
+        // Sections switched off (Services, Dining, Farms) aren't listed.
+        and.push(...(await sectionsOff()));
         if (req.query.section === 'dining') and.push({ category: { in: dining } });
         if (req.query.section === 'services') and.push({ category: { notIn: dining } });
         if (category && typeof category === 'string') {
@@ -457,7 +477,7 @@ export async function getListing(req: Request, res: Response): Promise<void> {
             },
         });
 
-        if (!listing) {
+        if (!listing || (!req.user?.isAdmin && !(await sectionOn(listing)))) {
             res.status(404).json({ error: 'Listing not found' });
             return;
         }

@@ -23,8 +23,11 @@ export const FEATURE_SLUGS = [
     'courses',     // courses catalog and player (UI gate only)
 ];
 
+// Retired on 1 Dec 2026 (the server keeps them off too): never on, never listed in Admin → Features.
+export const RETIRED_SLUGS = ['media', 'news', 'investors', 'cowork', 'bounties'];
+
 // Fail-open default: every feature enabled. Used while the flags fetch is in
 // flight and whenever it errors, so a flaky API can never hide the app.
 export const DEFAULT_FLAGS = Object.freeze(
-    Object.fromEntries(FEATURE_SLUGS.map((slug) => [slug, slug !== 'hub']))
+    Object.fromEntries(FEATURE_SLUGS.map((slug) => [slug, slug !== 'hub' && !RETIRED_SLUGS.includes(slug)]))
 );

@@ -14,8 +14,10 @@ const EDITOR_TAG = /<\/?(?:div|p|br|b|i|u|s|strong|em|span|font|a|ul|ol|li|h[1-6
 /** Older projects' descriptions were HTML (a rich-text editor): their text, a line for each block. */
 export const plainText = (text) => (EDITOR_TAG.test(text || '') ? htmlToText(text) : text || '');
 
-/** What an opportunity is (labels: opportunities.types.*). */
-export const OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program', 'bounty', 'loan'];
+/** What an opportunity is (labels: opportunities.types.*): the types that can be posted and browsed. */
+export const OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program'];
+/** Also known, for older posts only: bounties and loan requests were retired on 1 Dec 2026. */
+export const RETIRED_OPPORTUNITY_TYPES = ['bounty', 'loan'];
 
 /**
  * The types shown here: the phone app leaves some out
