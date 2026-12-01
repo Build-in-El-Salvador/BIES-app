@@ -17,6 +17,21 @@
             "oneChannel": "Avisos de un solo canal",
             "oneChannelMeta": "En Comunidad, abra el menú de un canal y elija Ajustes de notificaciones",
             "about": "Se aplican a todos los canales, en todos sus dispositivos. Las menciones reconocen @nombre, @npub o su clave pública."
+        },
+        "blocked": {
+            "emptyTitle": "No hay miembros bloqueados",
+            "emptyBody": "Los miembros que bloquee aparecerán aquí.",
+            "meta": "Oculto para usted"
+        }
+    },
+    "moderation": {
+        "block": {
+            "hides": "No verá su perfil ni nada de lo que comparta en BIES, y no podrá contactarle.",
+            "noContact": "Ninguno de los dos podrá seguir al otro. Si se seguían, eso se termina.",
+            "mutedBody": "Esta cuenta no es miembro de BIES, así que la ocultamos en este dispositivo. Puede deshacerlo en Configuración → Miembros bloqueados."
+        },
+        "blocked": {
+            "mutedIntro": "Cuentas fuera de BIES, ocultas en este dispositivo."
         }
     }
 }

@@ -17,6 +17,21 @@
             "oneChannel": "Alerts for one channel",
             "oneChannelMeta": "In Community, open a channel's menu and choose Notification settings",
             "about": "These apply to every channel, on all your devices. Mentions match @name, @npub or your public key."
+        },
+        "blocked": {
+            "emptyTitle": "No blocked members",
+            "emptyBody": "Members you block will appear here.",
+            "meta": "Hidden from you"
+        }
+    },
+    "moderation": {
+        "block": {
+            "hides": "You won't see their profile or anything they share on BIES, and they can't reach you.",
+            "noContact": "Neither of you can follow the other. Any follow between you ends.",
+            "mutedBody": "This account isn't a BIES member, so we've hidden it on this device instead. You can undo this in Settings → Blocked members."
+        },
+        "blocked": {
+            "mutedIntro": "Accounts outside BIES, hidden on this device."
         }
     }
 }

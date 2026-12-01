@@ -68,3 +68,28 @@
 .st-notice > span { flex: 1 1 12em; min-width: 0; }
 .st-notice .lk-textlink { color: inherit; text-decoration: underline; padding: 0; min-height: 0; }
 :root[data-theme='dark'] .st-notice { background: #422006; color: #fde68a; }
+
+/* ---------- Blocked members ---------- */
+
+/* The study's trailing tag ("Unblock"), with a 44px target around it. */
+.st-tag-button {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -6px -4px -6px 0;
+    padding: 0 4px;
+    display: grid;
+    place-items: center;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+}
+.st-tag-button:disabled { cursor: default; opacity: 0.6; }
+.st-tag-button .lk-tag { font-size: 10px; }
+.st-spin { width: 11px; height: 11px; }
+@media (prefers-reduced-motion: no-preference) {
+    .st-spin { animation: st-spin 1s linear infinite; }
+}
+@keyframes st-spin { to { transform: rotate(360deg); } }
+.st-npub { font-family: Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0; }
