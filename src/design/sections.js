@@ -65,12 +65,18 @@ const RULES = [
  * a section whose feature is off isn't named (the page is "unavailable"),
  * so the crumb never mentions a switched-off feature.
  */
+// Where a page goes when its section's feature is off but its own isn't:
+// course authoring is in the dashboard, and in Courses without it.
+const FALLBACKS = [[/^\/dashboard\/(courses|builder\/(new-course|course\/))/, 'courses']];
+
 export function sectionOf(pathname, isOn = () => true) {
     const path = typeof pathname === 'string' && pathname ? pathname : '/';
     const match = RULES.find(([pattern]) => pattern.test(path));
     const id = match ? match[1] : 'settings';
     const flag = SECTIONS[id][0];
-    return flag && !isOn(flag) ? 'settings' : id;
+    if (!flag || isOn(flag)) return id;
+    const fallback = FALLBACKS.find(([pattern, other]) => pattern.test(path) && isOn(SECTIONS[other][0]));
+    return fallback ? fallback[1] : 'settings';
 }
 
 /**
