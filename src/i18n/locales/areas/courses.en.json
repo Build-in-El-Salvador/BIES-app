@@ -148,7 +148,14 @@
             "browse": "Browse catalog"
         },
         "follow": {
-            "title": "Following activity"
+            "title": "Following activity",
+            "people": "People you follow",
+            "failed": "Couldn't load who you follow",
+            "failedHint": "Check your connection and try again.",
+            "none": "Your network is quiet",
+            "noneHint": "Follow a member to see their activity.",
+            "more": "Show more",
+            "members": "Members"
         },
         "analytics": {
             "title": "Analytics",

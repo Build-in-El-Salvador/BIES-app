@@ -223,7 +223,7 @@ export async function getFollowing(req: Request, res: Response): Promise<void> {
                     following: {
                         select: {
                             id: true, nostrPubkey: true, isVerified: true,
-                            profile: { select: { name: true, avatar: true, bio: true, company: true } },
+                            profile: { select: { name: true, avatar: true, bio: true, company: true, title: true, location: true, privacy: true } },
                         },
                     },
                 },
@@ -232,7 +232,13 @@ export async function getFollowing(req: Request, res: Response): Promise<void> {
         ]);
 
         const result = {
-            data: following.map((f) => f.following),
+            // What each does and where (the dashboard's person rows): the
+            // place only as their Settings → Privacy allows members to see it.
+            data: following.map(({ following: person }) => {
+                const { privacy, title, location, ...profile } = person.profile || ({} as Record<string, never>);
+                const place = privacyOf(privacy).location === 'MEMBERS' ? (location || '').trim() : '';
+                return { ...person, profile: person.profile ? { ...profile, title: (title || '').trim(), location: place } : null };
+            }),
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
         };
 

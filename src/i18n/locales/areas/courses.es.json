@@ -148,7 +148,14 @@
             "browse": "Ver el catálogo"
         },
         "follow": {
-            "title": "Actividad de quienes sigues"
+            "title": "Actividad de quienes sigues",
+            "people": "Personas que sigues",
+            "failed": "No se pudo cargar a quién sigues",
+            "failedHint": "Revisa tu conexión e inténtalo de nuevo.",
+            "none": "Tu red está tranquila",
+            "noneHint": "Sigue a un miembro para ver su actividad.",
+            "more": "Ver más",
+            "members": "Miembros"
         },
         "analytics": {
             "title": "Estadísticas",
