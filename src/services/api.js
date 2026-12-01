@@ -709,6 +709,8 @@ export const coworkApi = {
 // ─── Analytics ────────────────────────────────────────────────────────────────
 
 export const analyticsApi = {
+    // A member's own pages: { views, saves, followers, pages: [{ kind, id, type?, title, picture, views }] }
+    mine: () => get('/analytics/me'),
     builderDashboard: () => get('/analytics/dashboard'),
 
     investorDashboard: () => get('/analytics/investor-dashboard'),

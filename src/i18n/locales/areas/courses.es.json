@@ -87,6 +87,73 @@
         },
         "builder": {
             "title": "Editor del curso"
+        },
+        "dash": {
+            "title": "Panel",
+            "lede": "Tu trabajo en la comunidad.",
+            "events": "Eventos",
+            "courses": "Cursos y borradores",
+            "following": "Siguiendo",
+            "workspace": "Espacio de trabajo",
+            "yourEvents": "Tus eventos",
+            "messages": "Mensajes",
+            "settings": "Configuración",
+            "recent": "Trabajo reciente",
+            "course": "Curso",
+            "edited": "Editado {{when}}",
+            "today": "hoy",
+            "yesterday": "ayer"
+        },
+        "mine": {
+            "title": "Mis cursos",
+            "completed": "Completado",
+            "enrolled": "Inscrito",
+            "level": "Nivel",
+            "sorts": {
+                "usual": "Orden predeterminado",
+                "name": "Nombre (A–Z)",
+                "reverseName": "Nombre (Z–A)"
+            },
+            "noMatches": "No hay cursos que coincidan",
+            "noMatchesHint": "Prueba con otro nivel.",
+            "teaching": "Enseñando",
+            "learning": "Aprendiendo",
+            "noTeaching": "Aún no tienes cursos",
+            "noTeachingHint": "Usa + para crear tu propio curso.",
+            "noLearning": "Aún no tienes inscripciones",
+            "noLearningHint": "Elige un curso para empezar.",
+            "browse": "Ver el catálogo"
+        },
+        "follow": {
+            "title": "Actividad de quienes sigues"
+        },
+        "analytics": {
+            "title": "Estadísticas",
+            "lede": "Actividad en tus páginas publicadas.",
+            "views": "Visitas",
+            "saves": "Guardados",
+            "followers": "Seguidores",
+            "mostViewed": "Lo más visto",
+            "viewCount_one": "{{count}} visita",
+            "viewCount_other": "{{count}} visitas",
+            "profile": "Tu perfil",
+            "farm": "Finca",
+            "service": "Servicio",
+            "kinds": {
+                "profile": "Perfil",
+                "course": "Curso",
+                "opportunity": "Oportunidad"
+            },
+            "none": "Aún no hay visitas",
+            "noneHint": "Aquí aparecen las visitas a tu perfil, tus anuncios y tus cursos.",
+            "failed": "No se pudieron cargar las estadísticas",
+            "failedHint": "Revisa tu conexión e inténtalo de nuevo."
+        },
+        "status": {
+            "draft": "Borrador",
+            "review": "En revisión",
+            "published": "Publicado",
+            "changes": "Cambios solicitados"
         }
     }
 }

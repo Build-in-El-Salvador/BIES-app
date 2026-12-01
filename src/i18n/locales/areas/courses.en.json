@@ -87,6 +87,73 @@
         },
         "builder": {
             "title": "Course builder"
+        },
+        "dash": {
+            "title": "Dashboard",
+            "lede": "Your work across the community.",
+            "events": "Events",
+            "courses": "Courses & drafts",
+            "following": "Following",
+            "workspace": "Workspace",
+            "yourEvents": "Your events",
+            "messages": "Messages",
+            "settings": "Settings",
+            "recent": "Recent work",
+            "course": "Course",
+            "edited": "Last edited {{when}}",
+            "today": "today",
+            "yesterday": "yesterday"
+        },
+        "mine": {
+            "title": "My courses",
+            "completed": "Completed",
+            "enrolled": "Enrolled",
+            "level": "Level",
+            "sorts": {
+                "usual": "Default order",
+                "name": "Name (A–Z)",
+                "reverseName": "Name (Z–A)"
+            },
+            "noMatches": "No matching courses",
+            "noMatchesHint": "Try another level.",
+            "teaching": "Teaching",
+            "learning": "Learning",
+            "noTeaching": "No courses yet",
+            "noTeachingHint": "Use + to start a course of your own.",
+            "noLearning": "No enrollments yet",
+            "noLearningHint": "Choose a course to begin.",
+            "browse": "Browse catalog"
+        },
+        "follow": {
+            "title": "Following activity"
+        },
+        "analytics": {
+            "title": "Analytics",
+            "lede": "Activity on your published pages.",
+            "views": "Views",
+            "saves": "Saves",
+            "followers": "Followers",
+            "mostViewed": "Most viewed",
+            "viewCount_one": "{{count}} view",
+            "viewCount_other": "{{count}} views",
+            "profile": "Your profile",
+            "farm": "Farm",
+            "service": "Service",
+            "kinds": {
+                "profile": "Profile",
+                "course": "Course",
+                "opportunity": "Opportunity"
+            },
+            "none": "No views yet",
+            "noneHint": "Views of your profile, listings and courses appear here.",
+            "failed": "Analytics didn't load",
+            "failedHint": "Check your connection and try again."
+        },
+        "status": {
+            "draft": "Draft",
+            "review": "In review",
+            "published": "Published",
+            "changes": "Changes requested"
         }
     }
 }
