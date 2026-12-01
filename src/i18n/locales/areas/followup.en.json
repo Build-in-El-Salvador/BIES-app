@@ -1,0 +1,80 @@
+{
+    "lkf": {
+        "more": {
+            "title": "More details",
+            "lede": "All optional. Only what you add shows on the page."
+        },
+        "listing": {
+            "logo": "Logo",
+            "logoHint": "A square image. It shows in a circle when you host events as this listing.",
+            "addLogo": "Add logo",
+            "changeLogo": "Change logo",
+            "removeLogo": "Remove logo",
+            "visiting": "Hours and languages",
+            "hours": "Opening hours",
+            "hoursPlaceholder": "Mon–Fri 8am–5pm, Sat 9am–1pm",
+            "languages": "Languages spoken",
+            "languagesPlaceholder": "Español, English",
+            "btc": "Accepts bitcoin",
+            "service": "Service details",
+            "venue": "Venue details",
+            "skills": "Skills",
+            "skillsPlaceholder": "Web design, accounting",
+            "bestFor": "Best for",
+            "bestForPlaceholder": "Small teams, families, remote workers",
+            "pricing": "Price range",
+            "pricingHint": "($ to $$$$)",
+            "farm": "Farm details",
+            "practices": "Farming practices",
+            "practice": {
+                "regenerative": "Regenerative",
+                "rotational-grazing": "Rotational grazing",
+                "no-gmo-feed": "No GMO feed",
+                "animal-welfare": "Animal welfare"
+            },
+            "icons": "Product icons",
+            "iconsHint": "The icon each product shows with. Auto icon picks one from its name.",
+            "iconsNone": "Add your produce on the form, then choose its icons here.",
+            "iconFor": "Icon for {{product}}",
+            "connection": "Your connection",
+            "staff": "I work there",
+            "staffHint": "You go on its team, and your profile says you work there. The owner can claim the listing later."
+        },
+        "talent": {
+            "work": "Work and rates",
+            "rate": "Rate",
+            "available": "I'm taking on work now",
+            "availableHint": "Busy? Turn this off. Your talent stays up, marked as not taking on work.",
+            "remote": "I can work remotely",
+            "languages": "Languages",
+            "languagesPlaceholder": "English, Español",
+            "btc": "I accept bitcoin",
+            "proof": "Proof of work",
+            "proofHint": "Up to {{max}} examples of recent work: what you made, built or did. Add photos or videos, a link, or both.",
+            "addMedia": "Add photos or videos",
+            "uploading": "Uploading…"
+        },
+        "opportunity": {
+            "about": {
+                "investment": "The project",
+                "business-for-sale": "The business",
+                "job": "The job",
+                "partnership": "The partnership",
+                "program": "The program",
+                "none": "The opportunity"
+            },
+            "closing": "Closing day",
+            "closesOn": "Closes on",
+            "clearDay": "Clear the day",
+            "deckHint": "A PDF or PowerPoint. Only you, and the members you share it with, can open it.",
+            "deckChosen": "Uploads when you save: {{name}}"
+        },
+        "market": {
+            "categories": "Other categories",
+            "categoriesHint": "Also list it under these. It shows first under {{category}}."
+        }
+    },
+    "directory": {
+        "iconAuto": "Auto icon"
+    }
+}

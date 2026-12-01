@@ -1,0 +1,80 @@
+{
+    "lkf": {
+        "more": {
+            "title": "Más detalles",
+            "lede": "Todo es opcional. Solo lo que agregues aparece en la página."
+        },
+        "listing": {
+            "logo": "Logo",
+            "logoHint": "Una imagen cuadrada. Aparece en un círculo cuando organizas eventos como este negocio.",
+            "addLogo": "Agregar logo",
+            "changeLogo": "Cambiar logo",
+            "removeLogo": "Quitar logo",
+            "visiting": "Horario e idiomas",
+            "hours": "Horario de atención",
+            "hoursPlaceholder": "Lun–vie 8 a. m.–5 p. m., sáb 9 a. m.–1 p. m.",
+            "languages": "Idiomas",
+            "languagesPlaceholder": "Español, English",
+            "btc": "Acepta bitcoin",
+            "service": "Detalles del servicio",
+            "venue": "Detalles del lugar",
+            "skills": "Habilidades",
+            "skillsPlaceholder": "Diseño web, contabilidad",
+            "bestFor": "Ideal para",
+            "bestForPlaceholder": "Equipos pequeños, familias, trabajo remoto",
+            "pricing": "Rango de precios",
+            "pricingHint": "($ a $$$$)",
+            "farm": "Detalles de la finca",
+            "practices": "Prácticas agrícolas",
+            "practice": {
+                "regenerative": "Regenerativa",
+                "rotational-grazing": "Pastoreo rotativo",
+                "no-gmo-feed": "Alimento sin transgénicos",
+                "animal-welfare": "Bienestar animal"
+            },
+            "icons": "Íconos de productos",
+            "iconsHint": "El ícono con el que aparece cada producto. Ícono automático elige uno según su nombre.",
+            "iconsNone": "Agrega tus productos en el formulario y elige sus íconos aquí.",
+            "iconFor": "Ícono de {{product}}",
+            "connection": "Tu relación con el lugar",
+            "staff": "Trabajo ahí",
+            "staffHint": "Quedas en su equipo y tu perfil dice que trabajas ahí. El dueño puede reclamar la ficha más adelante."
+        },
+        "talent": {
+            "work": "Trabajo y tarifas",
+            "rate": "Tarifa",
+            "available": "Estoy aceptando trabajo",
+            "availableHint": "¿Sin tiempo? Desactívalo. Tu talento sigue publicado, marcado como sin disponibilidad.",
+            "remote": "Puedo trabajar a distancia",
+            "languages": "Idiomas",
+            "languagesPlaceholder": "Español, English",
+            "btc": "Acepto bitcoin",
+            "proof": "Prueba de trabajo",
+            "proofHint": "Hasta {{max}} ejemplos de trabajos recientes: lo que hiciste, creaste o construiste. Agrega fotos o videos, un enlace, o ambos.",
+            "addMedia": "Agregar fotos o videos",
+            "uploading": "Subiendo…"
+        },
+        "opportunity": {
+            "about": {
+                "investment": "El proyecto",
+                "business-for-sale": "El negocio",
+                "job": "El empleo",
+                "partnership": "La alianza",
+                "program": "El programa",
+                "none": "La oportunidad"
+            },
+            "closing": "Fecha de cierre",
+            "closesOn": "Cierra el",
+            "clearDay": "Quitar la fecha",
+            "deckHint": "Un PDF o PowerPoint. Solo tú y los miembros con quienes lo compartas pueden abrirlo.",
+            "deckChosen": "Se sube al guardar: {{name}}"
+        },
+        "market": {
+            "categories": "Otras categorías",
+            "categoriesHint": "También aparece en estas. Primero aparece en {{category}}."
+        }
+    },
+    "directory": {
+        "iconAuto": "Ícono automático"
+    }
+}
