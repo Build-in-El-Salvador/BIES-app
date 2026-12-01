@@ -109,7 +109,7 @@ export function useAuthors(people, ownPubkey, ownName, ownAvatar) {
     }, [people, ownPubkey, ownName, ownAvatar]);
 }
 
-function ChannelPost({ message, author, parent, parentAuthor, onMenu, onJump, ownPubkey, jumped }) {
+function ChannelPost({ message, author, parent, parentAuthor, onMenu, menuFor, onJump, ownPubkey, jumped }) {
     const { t, i18n } = useTranslation();
     const hold = useLongPressMenu(onMenu ? () => onMenu(message) : undefined);
     const date = new Date(message.time);
@@ -132,27 +132,27 @@ function ChannelPost({ message, author, parent, parentAuthor, onMenu, onJump, ow
         </header>
         <div className={cx('lk-channel-post-body', photo && 'lk-photo-body')}>
             {message.attachment ? <AttachmentMessage owner={ownPubkey} key={ownPubkey + message.attachment.id} message={message}
-                name={author.name} avatar={author.avatar} button={HoldButton} />
+                name={author.name} avatar={author.avatar} button={HoldButton} menuActions={menuFor?.(message)} />
                 : <p>{message.content}</p>}
         </div>
     </article>;
 }
 
 /** A channel: posts with their author, replies under a line to what they answer. */
-export function ChannelThread({ messages, authorOf, onMenu, onReply, onJump, ownPubkey, jumpId }) {
+export function ChannelThread({ messages, authorOf, onMenu, menuFor, onReply, onJump, ownPubkey, jumpId }) {
     const byId = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
     const swipe = useSwipeReply(messages, onReply);
     return <div className="lk-thread lk-channel-thread" {...swipe}>
         <Days messages={messages} render={(message) => {
             const parent = message.parent ? byId.get(message.parent) : null;
             return <ChannelPost key={message.id} message={message} author={authorOf(message)} parent={parent}
-                parentAuthor={parent ? authorOf(parent) : null} onMenu={onMenu} onJump={onJump} ownPubkey={ownPubkey}
+                parentAuthor={parent ? authorOf(parent) : null} onMenu={onMenu} menuFor={menuFor} onJump={onJump} ownPubkey={ownPubkey}
                 jumped={jumpId === message.id} />;
         }} />
     </div>;
 }
 
-function Bubble({ message, author, notes, group, onMenu, onMarkUnread, ownPubkey }) {
+function Bubble({ message, author, notes, group, onMenu, menuFor, onMarkUnread, ownPubkey }) {
     const { t, i18n } = useTranslation();
     const date = new Date(message.time);
     const time = <time className="lk-message-time" dateTime={date.toISOString()}>{clockTime(message.time, dateLocale(i18n.language))}</time>;
@@ -164,7 +164,7 @@ function Bubble({ message, author, notes, group, onMenu, onMarkUnread, ownPubkey
     if (message.attachment) {
         bubble = <div className={cx('lk-bubble lk-media-bubble', own && 'lk-mine', photo && 'lk-photo-bubble')} data-message={message.id} role="group" aria-label={label}>
             <AttachmentMessage owner={ownPubkey} key={ownPubkey + message.attachment.id} message={message} name={author.name} avatar={author.avatar}
-                button={HoldButton} onMarkUnread={onMarkUnread} />
+                button={HoldButton} onMarkUnread={onMarkUnread} menuActions={menuFor?.(message)} />
             {meta}
         </div>;
     } else {
@@ -184,13 +184,56 @@ function Bubble({ message, author, notes, group, onMenu, onMarkUnread, ownPubkey
     return <div className={cx('lk-room-message', own && 'lk-outgoing')}>{own ? <>{bubble}{face}</> : <>{face}{bubble}</>}</div>;
 }
 
+const isPhoto = (m) => m.attachment && previewImage(m.attachment.type);
+
+/**
+ * Photos one person sends in a row (within five minutes, the same day)
+ * share one bubble, two to a row, as in the study; each keeps its own menu.
+ */
+export function groupPhotos(messages) {
+    const items = [];
+    for (const message of messages) {
+        const last = items.at(-1);
+        const run = last?.photos;
+        if (isPhoto(message) && run && run[0].author === message.author && message.time - run.at(-1).time < 5 * 60_000
+            && new Date(message.time).toDateString() === new Date(run[0].time).toDateString()) {
+            run.push(message);
+            last.time = message.time;
+            continue;
+        }
+        items.push(isPhoto(message) ? { id: message.id, time: message.time, author: message.author, photos: [message] } : message);
+    }
+    return items;
+}
+
+function PhotoBubble({ item, author, group, ownPubkey, onMarkUnread, menuFor }) {
+    const { t, i18n } = useTranslation();
+    const own = author.own;
+    const last = item.photos.at(-1);
+    const date = new Date(last.time);
+    const label = own ? t('lkChat.yourMessage') : t('lkChat.messageFrom', { name: author.name });
+    const bubble = <div className={cx('lk-bubble lk-media-bubble lk-photo-bubble', own && 'lk-mine', item.photos.length > 1 && 'lk-photo-pair')} role="group" aria-label={label}>
+        <div className="lk-photo-grid">{item.photos.map((m) => <div key={m.id} data-message={m.id}>
+            <AttachmentMessage owner={ownPubkey} message={m} name={author.name} avatar={author.avatar} button={HoldButton} onMarkUnread={onMarkUnread} menuActions={menuFor?.(m)} />
+        </div>)}</div>
+        <span className="lk-message-meta"><time className="lk-message-time" dateTime={date.toISOString()}>{clockTime(last.time, dateLocale(i18n.language))}</time></span>
+    </div>;
+    if (!group) return bubble;
+    const face = author.to
+        ? <Link className="lk-message-avatar" to={author.to} aria-label={t('lkChat.viewProfileOf', { name: author.name })}><Face name={author.name} src={author.avatar} /></Link>
+        : <span className="lk-message-avatar"><Face name={author.name} src={author.avatar} /></span>;
+    return <div className={cx('lk-room-message', own && 'lk-outgoing')}>{own ? <>{bubble}{face}</> : <>{face}{bubble}</>}</div>;
+}
+
 /** A private conversation: bubbles, the viewer's on the right. */
-export function DirectThread({ messages, authorOf, notes, group, onMenu, onReply, onMarkUnread, ownPubkey }) {
+export function DirectThread({ messages, authorOf, notes, group, onMenu, menuFor, onReply, onMarkUnread, ownPubkey }) {
     const swipe = useSwipeReply(messages, onReply);
+    const items = useMemo(() => groupPhotos(messages), [messages]);
     return <div className="lk-thread lk-direct-thread" {...swipe}>
-        <Days messages={messages} render={(message) => <React.Fragment key={message.id}>
-            <Bubble message={message} author={authorOf(message)} notes={notes} group={group} onMenu={onMenu}
-                onMarkUnread={onMarkUnread} ownPubkey={ownPubkey} />
+        <Days messages={items} render={(item) => <React.Fragment key={item.id}>
+            {item.photos ? <PhotoBubble item={item} author={authorOf(item.photos[0])} group={group} ownPubkey={ownPubkey} onMarkUnread={onMarkUnread} menuFor={menuFor} />
+                : <Bubble message={item} author={authorOf(item)} notes={notes} group={group} onMenu={onMenu} menuFor={menuFor}
+                    onMarkUnread={onMarkUnread} ownPubkey={ownPubkey} />}
         </React.Fragment>} />
     </div>;
 }
@@ -202,7 +245,7 @@ export function DirectThread({ messages, authorOf, notes, group, onMenu, onReply
  * floats 15px above the dock, as in the study (#chat-entry). On a desktop
  * it's a column with the composer at its foot.
  */
-export function RoomFrame({ label, className, head, children, entry, count, jumpId }) {
+export function RoomFrame({ label, className, head, children, entry, count, lastOwn, jumpId }) {
     const frame = useRef(null);
     const scroller = useRef(null);
     const entryBox = useRef(null);
@@ -223,6 +266,8 @@ export function RoomFrame({ label, className, head, children, entry, count, jump
             el.style.setProperty('--chat-height', height + 'px');
             el.style.setProperty('--chat-entry-bottom', above + 'px');
             el.style.setProperty('--chat-clear', (above + entryHeight + 18) + 'px');
+            // The keyboard or a reply draft changed the room's size: stay at the newest message.
+            if (pinned.current && scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
         }
         const observer = new ResizeObserver(measure);
         const nav = document.querySelector('.mobile-bottom-nav');
@@ -247,8 +292,9 @@ export function RoomFrame({ label, className, head, children, entry, count, jump
     useLayoutEffect(() => {
         const el = scroller.current;
         if (!el || jumpId) return;
-        if (pinned.current) el.scrollTop = el.scrollHeight;
-    }, [count, label, jumpId]);
+        // Your own message always shows; others' follow while you're at the bottom.
+        if (pinned.current || lastOwn) { el.scrollTop = el.scrollHeight; pinned.current = true; }
+    }, [count, label, jumpId]); // lastOwn is read with the new count
     useEffect(() => {
         if (!jumpId) return;
         const target = document.getElementById('post-' + jumpId);

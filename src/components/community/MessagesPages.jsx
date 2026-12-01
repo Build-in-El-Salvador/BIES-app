@@ -316,7 +316,7 @@ export function GroupMembers({ group, people, ownPubkey, onMembership, onAdd, on
 }
 
 /** A conversation's or channel's shared photos (a two-up grid) and documents. */
-export function SharedFiles({ items, authorOf, ownPubkey, onBack }) {
+export function SharedFiles({ items, authorOf, ownPubkey, menuFor, onBack }) {
     const { t } = useTranslation();
     const photos = items.filter((m) => previewImage(m.attachment.type));
     const documents = items.filter((m) => !previewImage(m.attachment.type));
@@ -329,7 +329,7 @@ export function SharedFiles({ items, authorOf, ownPubkey, onBack }) {
             <div className="lk-photogrid">{photos.map((m) => {
                 const author = authorOf(m);
                 return <figure key={m.id}>
-                    <AttachmentMessage owner={ownPubkey} message={m} name={author.name} avatar={author.avatar} button={HoldButton} />
+                    <AttachmentMessage owner={ownPubkey} message={m} name={author.name} avatar={author.avatar} button={HoldButton} menuActions={menuFor?.(m)} />
                     <figcaption>{m.attachment.description || t('lkChat.sharedBy', { name: author.own ? t('lkChat.you') : author.name })}</figcaption>
                 </figure>;
             })}</div>
@@ -339,7 +339,7 @@ export function SharedFiles({ items, authorOf, ownPubkey, onBack }) {
             <div className="lk-list">{documents.map((m) => {
                 const author = authorOf(m);
                 const kind = m.attachment.voice ? t('lkChat.voiceMessage') : t('lkChat.document');
-                return <AttachmentMessage key={m.id} owner={ownPubkey} message={m} name={author.name} avatar={author.avatar} button={HoldButton}
+                return <AttachmentMessage key={m.id} owner={ownPubkey} message={m} name={author.name} avatar={author.avatar} button={HoldButton} menuActions={menuFor?.(m)}
                     variant={m.attachment.voice ? undefined : 'row'} meta={kind + ' · ' + t('lkChat.sharedBy', { name: author.own ? t('lkChat.you') : author.name })} />;
             })}</div>
         </>}

@@ -174,6 +174,22 @@ export function AttachmentMessage({owner, message, name, avatar, button:MessageB
 
 
 /**
+ * Encrypts a file, uploads it and keeps a copy on this device; `prior` (a
+ * failed try) skips the steps that already worked. Returns what the
+ * transport sends: { id, url, tags }.
+ */
+export async function prepareAttachment(owner, file, prior, details, voice, unverified) {
+    let prepared = prior || await encryptAttachment(file, voice, details);
+    if (!prepared.url) {
+        const uploaded = await communityApi.uploadAttachment(prepared.bytes);
+        if (uploaded.id !== prepared.id) throw Error(unverified);
+        await storeAttachment(owner, prepared.id, prepared.bytes);
+        prepared = { id: uploaded.id, url: uploaded.url, tags: prepared.tags };
+    }
+    return prepared;
+}
+
+/**
  * The study's composer (#chat-entry): "+" for attachments, the message,
  * an optional voice-note key, and a dark round send key. A chosen file
  * waits above it until it's sent or discarded. `attachments` false (the
@@ -207,16 +223,9 @@ export function PrivateComposer({owner,label,draft,onChange,onText,onFile,status
         if (lock.current || status!=='ready') return;
         lock.current=true;setPhase('sending');setIssue('');
         try {
-            if (!prepared.current) {
-                prepared.current=await encryptAttachment(file,false,{description});
-            }
-            if (!prepared.current.url) {
-                const encrypted=prepared.current;
-                const uploaded=await communityApi.uploadAttachment(encrypted.bytes);
-                if (uploaded.id!==encrypted.id) throw Error(t('lkChat.uploadUnverified'));
-                await storeAttachment(owner,encrypted.id,encrypted.bytes);
-                prepared.current={id:uploaded.id,url:uploaded.url,tags:encrypted.tags};
-            }
+            // Encrypt once: a retry after a failed upload sends the same file.
+            if (!prepared.current) prepared.current=await encryptAttachment(file,false,{description});
+            prepared.current=await prepareAttachment(owner,file,prepared.current,{description},false,t('lkChat.uploadUnverified'));
             if (!live.current) return;
             await onFile(prepared.current);
             if (live.current) select(null);

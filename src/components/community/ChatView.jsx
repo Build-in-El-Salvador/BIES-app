@@ -28,6 +28,7 @@ import { ChannelThread, DirectThread, Face, RoomFrame, splitQuote, useAuthors } 
 import { CategoryForm, ChannelDetails, ChannelForm, ChannelMembers, ChannelPins, CommunityHome, OrganizeChannels, PageBack } from './CommunityPages';
 import { canMessage, ConnectionAction, ContactPicker, GroupMembers, Inbox, NewGroup, SharedFiles } from './MessagesPages';
 import { channelName } from './chatFormat';
+import VoiceNote from './VoiceNote';
 import '../../pilots/chat/chat.css';
 import '../../design/areas/chat.css';
 
@@ -267,6 +268,9 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         return { title: t('lkChat.messageActions'), tiles, commands: [...commands, ...safety(message)] };
     }
 
+    // An attachment's own menu (Save or share) ends with the conversation's actions.
+    const menuFor = (message) => messageActions(message).commands.filter((c) => c.id !== 'unread');
+
     // ---------- Community menu (long press on a channel or category) ----------
     const selectedRoom = menu?.kind === 'channel' && communityRooms.find((r) => r.id === menu.id);
     const selectedCategory = menu && menu.kind !== 'channel' && categories?.find((c) => c.id === menu.id);
@@ -316,6 +320,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
             onChange={(value) => setDrafts((prior) => ({ ...prior, [key]: value }))} onText={sendMessage}
             onFile={(file) => (direct ? transport.current.sendPrivate(room, file.url, file) : transport.current.sendCommunity(room, file.url, undefined, file))}
             onFiles={room.group || !direct ? () => open('files', room.id) : undefined}
+            onVoice={direct && room.id === ownPubkey && reloadDirectory ? () => open('voice', room.id) : undefined}
             onReconnect={() => { setStatus('connecting'); setAttempt((n) => n + 1); }} />;
     }
 
@@ -331,7 +336,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                 ...report] };
         return <>
             <PageActions actions={actions} />
-            <RoomFrame key={room.id} className="lk-channel-room" label={channelName(room.name)} count={conversation.length} jumpId={view?.jump}
+            <RoomFrame key={room.id} className="lk-channel-room" label={channelName(room.name)} count={conversation.length} lastOwn={conversation.at(-1)?.author === ownPubkey} jumpId={view?.jump}
                 head={<>
                     {view && <PageBack onBack={goUp} />}
                     <h1 className="lk-title lk-room-title"><button type="button" onClick={() => open('details', room.id)} aria-haspopup="false">{channelName(room.name)}</button></h1>
@@ -343,10 +348,12 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                     </button>}
                 </>}
                 entry={composer()}>
-                <ChannelThread messages={conversation} authorOf={authorOf} ownPubkey={ownPubkey} jumpId={view?.jump}
+                <ChannelThread messages={conversation} authorOf={authorOf} ownPubkey={ownPubkey} jumpId={view?.jump} menuFor={menuFor}
                     onMenu={(m) => setActionFor(m.id)} onReply={canPost ? startReply : undefined}
                     onJump={(id) => { const el = document.getElementById('post-' + id); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }} />
-                {status === 'ready' && !conversation.length && <Empty icon={MessageCircle} title={t('lkChat.startTheConversation')}>{t('lkChat.firstPost', { name: channelName(room.name) })}</Empty>}
+                {status === 'ready' && !conversation.length && (canPost
+                    ? <Empty icon={MessageCircle} title={t('lkChat.startTheConversation')}>{t('lkChat.firstPost', { name: channelName(room.name) })}</Empty>
+                    : <Empty icon={MessageCircle} title={t('lkChat.noPosts')} />)}
                 {status === 'connecting' && !conversation.length && <p className="lk-chat-status" role="status">{t('lkChat.connecting')}</p>}
             </RoomFrame>
         </>;
@@ -356,7 +363,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         const notes = room.id === ownPubkey;
         const group = !!room.group;
         const canCall = Boolean(onCreateGroup) && !group && !notes && canMessage(room, ownPubkey, true);
-        const members = group ? room.participants.filter((p) => p.state === 'joined').length : 0;
+        const members = group ? room.participants.filter((p) => p.state !== 'left').length : 0;
         let actions = null;
         if (group) actions = { title: room.name, context: true,
             tiles: [{ id: 'members', label: t('lkChat.members'), icon: Users, onClick: () => open('groupMembers', room.id) },
@@ -393,9 +400,9 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         </>;
         return <>
             <PageActions actions={actions} />
-            <RoomFrame key={room.id} className={'lk-dm-room' + (group ? ' lk-group-room' : '')} label={notes ? t('lkChat.notesToSelf') : room.name} count={conversation.length}
+            <RoomFrame key={room.id} className={'lk-dm-room' + (group ? ' lk-group-room' : '')} label={notes ? t('lkChat.notesToSelf') : room.name} count={conversation.length} lastOwn={conversation.at(-1)?.author === ownPubkey}
                 head={head} entry={composer()}>
-                <DirectThread messages={conversation} authorOf={authorOf} notes={notes} group={group} ownPubkey={ownPubkey}
+                <DirectThread messages={conversation} authorOf={authorOf} notes={notes} group={group} ownPubkey={ownPubkey} menuFor={menuFor}
                     onMenu={(m) => setActionFor(m.id)} onReply={canPost ? startReply : undefined} onMarkUnread={!group && !notes ? markUnread : undefined} />
                 {status === 'ready' && !conversation.length && canPost && <Empty icon={MessageCircle} title={notes ? t('lkChat.notesEmpty') : t('lkChat.sayHello', { name: room.name })} />}
                 {status === 'connecting' && !conversation.length && <p className="lk-chat-status" role="status">{t('lkChat.connecting')}</p>}
@@ -438,7 +445,10 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         if (kind === 'groupMembers' && room?.group) return <GroupMembers group={room} people={privateRooms} ownPubkey={ownPubkey} onBack={goUp}
             onMembership={onMembership} onAdd={() => { setGroupDraft([]); open('groupNew', null, { add: room.id }); }} onFiles={() => open('files', room.id)}
             onReport={() => openReport({ type: 'group', id: room.id }, { name: room.name })} onLeft={() => resetTo(null)} />;
-        if (kind === 'files' && room) return <SharedFiles items={conversation.filter((m) => m.attachment)} authorOf={authorOf} ownPubkey={ownPubkey} onBack={goUp} />;
+        if (kind === 'files' && room) return <SharedFiles items={conversation.filter((m) => m.attachment)} authorOf={authorOf} ownPubkey={ownPubkey} onBack={goUp}
+            menuFor={(m) => menuFor(m).filter((c) => c.id !== 'reply')} />;
+        if (kind === 'voice' && room && canPost) return <VoiceNote owner={ownPubkey} status={status} onBack={goUp}
+            onSend={(file) => transport.current.sendPrivate(room, file.url, file)} />;
         if (kind === 'chat' && room) return chatPage();
         return null;
     }
@@ -464,7 +474,8 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
             onPins={() => open('pins', room.id)} onMembers={() => open('members', room.id)} onEdit={() => open('channelEdit', room.id)} />;
         if (kind === 'members') return <ChannelMembers room={room} people={privateRooms} ownPubkey={ownPubkey} onBack={goUp} />;
         if (kind === 'pins') return <ChannelPins room={room} onBack={goUp} onJump={(id) => open('channel', room.id, { jump: id })} />;
-        if (kind === 'files') return <SharedFiles items={conversation.filter((m) => m.attachment)} authorOf={authorOf} ownPubkey={ownPubkey} onBack={goUp} />;
+        if (kind === 'files') return <SharedFiles items={conversation.filter((m) => m.attachment)} authorOf={authorOf} ownPubkey={ownPubkey} onBack={goUp}
+            menuFor={(m) => menuFor(m).filter((c) => c.id !== 'reply')} />;
         return channelPage();
     }
 
