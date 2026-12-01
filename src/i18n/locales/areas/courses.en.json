@@ -102,13 +102,7 @@
             "submitFailed": "Couldn't submit the course. Try again.",
             "submitted": "Submitted. You'll get a notification once the course is reviewed.",
             "inReview": "The BIES team is reviewing this course. You'll get a notification once it's done.",
-            "changes": "Changes requested",
-            "addTitle": "Add a lesson",
-            "kinds": {
-                "TEXT": "Text, pictures and links",
-                "VIDEO": "A YouTube or Vimeo video, or a video file",
-                "QUIZ": "Questions with one right answer each"
-            }
+            "changes": "Changes requested"
         },
         "dash": {
             "title": "Dashboard",
@@ -247,7 +241,8 @@
             "delete": "Delete lesson",
             "deleteTitle": "Delete this lesson?",
             "deleteBody": "“{{title}}” and members' progress on it will be removed. This can't be undone.",
-            "deleteFailed": "Couldn't delete the lesson. Try again."
+            "deleteFailed": "Couldn't delete the lesson. Try again.",
+            "type": "Lesson type"
         },
         "feed": {
             "title": "Feed",

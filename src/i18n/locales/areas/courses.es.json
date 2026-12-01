@@ -102,13 +102,7 @@
             "submitFailed": "No se pudo enviar el curso. Inténtalo de nuevo.",
             "submitted": "Enviado. Recibirás una notificación cuando se revise el curso.",
             "inReview": "El equipo de BIES está revisando este curso. Recibirás una notificación cuando termine.",
-            "changes": "Cambios solicitados",
-            "addTitle": "Agregar una lección",
-            "kinds": {
-                "TEXT": "Texto, imágenes y enlaces",
-                "VIDEO": "Un video de YouTube o Vimeo, o un archivo de video",
-                "QUIZ": "Preguntas con una respuesta correcta cada una"
-            }
+            "changes": "Cambios solicitados"
         },
         "dash": {
             "title": "Panel",
@@ -247,7 +241,8 @@
             "delete": "Eliminar lección",
             "deleteTitle": "¿Eliminar esta lección?",
             "deleteBody": "Se eliminarán «{{title}}» y el progreso de los miembros en ella. No se puede deshacer.",
-            "deleteFailed": "No se pudo eliminar la lección. Inténtalo de nuevo."
+            "deleteFailed": "No se pudo eliminar la lección. Inténtalo de nuevo.",
+            "type": "Tipo de lección"
         },
         "feed": {
             "title": "Feed",
