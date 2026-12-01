@@ -1,13 +1,16 @@
-import { Search } from 'lucide-react';
 import NostrGifPicker from '../NostrGifPicker';
 import ListingRecommendation from '../ListingRecommendation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Download, File as FileIcon, Folder, Image as ImageIcon, Loader2, Mail, Plus, Send, Share2, Trash2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { ArrowUp, ChevronRight, Download, FileText, Folder, Image as ImageIcon, Loader2, Mail, Mic, Paperclip, Plus, Share2, Smile, Store, Trash2, X } from 'lucide-react';
+import { MoreSheet } from '../../design/AppChrome';
+import { BottomSheet } from '../../design/sheets';
+import { STROKE } from '../../design/kit';
+import ModerationSheet from '../moderation/ModerationSheet';
 import { useLightbox } from '../../context/LightboxContext';
 import { communityApi } from '../../services/api';
 import { encryptAttachment, maxAttachmentBytes, maxPhotoDescriptionLength, previewImage } from '../../services/privateAttachment';
 import { receiveAttachment, storeAttachment } from '../../services/deviceAttachments';
-import ModerationSheet from '../moderation/ModerationSheet';
 import VoiceMessage from './VoiceMessage';
 import './PrivateMedia.css';
 
@@ -28,7 +31,15 @@ function FilePreview({file,url,voice}) {
     if (previewImage(file.type)) return <img className="dm-photo" alt="Photo preview" src={url}/>;
     return null;
 }
-export function AttachmentMessage({owner, message, name, avatar, button:MessageButton, onMarkUnread}) {
+/**
+ * An encrypted attachment in a conversation: a photo (opened full screen),
+ * a voice message or a file (fetched, decrypted and saved on demand). A
+ * long press opens its actions, with the conversation's own (`menuActions`:
+ * reply, report, block) after Save or share. `variant="row"` draws a file
+ * as a list row (Shared files).
+ */
+export function AttachmentMessage({owner, message, name, avatar, button:MessageButton, onMarkUnread, menuActions, variant, meta: rowMeta}) {
+    const { t } = useTranslation();
     const meta=message.attachment;
     const isPhoto=previewImage(meta.type);
     const [file,setFile]=useState(null), [loading,setLoading]=useState(false), [error,setError]=useState('');
@@ -90,6 +101,11 @@ export function AttachmentMessage({owner, message, name, avatar, button:MessageB
         setMenu(true);
         if (!file) load();
     }
+    // Save or share chosen before the file was fetched: share once it's here.
+    const shareWanted=useRef(false);
+    useEffect(()=>{
+        if (file && url && shareWanted.current) {shareWanted.current=false;share();}
+    });
 
     async function share() {
         if (!file || !url || sharing) return;
@@ -113,7 +129,6 @@ export function AttachmentMessage({owner, message, name, avatar, button:MessageB
                 a.download=file.name;
                 a.click();
             }
-            if (live.current) setMenu(false);
         } catch(e) {
             if (live.current && e.name!=='AbortError') setError('Could not save this file.');
         } finally {
@@ -136,24 +151,36 @@ export function AttachmentMessage({owner, message, name, avatar, button:MessageB
                         loading ? <Loader2 className="dm-media-spinner" size={23} aria-hidden="true" /> : <ImageIcon size={23} aria-hidden="true" />}
                 </MessageButton>
             </div> :
-            <MessageButton className="dm-file-title" onSettings={openMenu} onClick={file ? openMenu : load}>
-                <FileIcon size={19}/><span>{meta.name}</span>{loading ? <Loader2 className="dm-media-spinner" size={15} /> : !file && <Download size={15}/>}
+            variant==='row' ? <MessageButton className="lk-row lk-file-row" onSettings={openMenu} onClick={file ? openMenu : load}>
+                <span className="lk-tileicon lk-tone-fig" aria-hidden="true"><FileText strokeWidth={STROKE}/></span>
+                <span className="lk-rowtext"><strong>{meta.name}</strong>{rowMeta && <small>{rowMeta}</small>}</span>
+                {loading ? <Loader2 className="dm-media-spinner lk-arrow" aria-hidden="true" /> : <ChevronRight className="lk-arrow" strokeWidth={STROKE} aria-hidden="true"/>}
+            </MessageButton> :
+            <MessageButton className="lk-message-file" onSettings={openMenu} onClick={file ? openMenu : load}>
+                <FileText strokeWidth={STROKE} aria-hidden="true"/><span>{meta.name}</span>{loading ? <Loader2 className="dm-media-spinner" aria-hidden="true" /> : !file && <Download strokeWidth={STROKE} aria-label={t('lkChat.download')}/>}
             </MessageButton>}
-        {error && !menu && <small className="dm-media-error" role="alert">{error}</small>}
-        {menu && <ModerationSheet title="Message actions" className="community-context-sheet" onClose={()=>setMenu(false)}>
-            <div className="community-menu-group">
-                <button type="button" className="community-menu-item" disabled={loading || sharing}
-                    onClick={file ? share : load}><Share2 size={18}/>{loading ? 'Loading attachment…' : 'Save or share'}</button>
-                {onMarkUnread && <button type="button" className="community-menu-item" onClick={()=>{setMenu(false);onMarkUnread();}}>
-                    <Mail size={18}/>Mark conversation unread
-                </button>}
-            </div>
-            {error && <p role="alert">{error}</p>}
-        </ModerationSheet>}
+        {error && <small className="dm-media-error" role="alert">{error}</small>}
+        {menu && <MoreSheet onClose={()=>setMenu(false)} actions={{
+            title: t('lkChat.messageActions'),
+            tiles: [],
+            commands: [
+                {id:'share', label: t('lkChat.saveOrShare'), icon: Share2, onClick: ()=>{ if (file) share(); else {shareWanted.current=true; load();} }},
+                ...(onMarkUnread ? [{id:'unread', label:t('lkChat.markUnread'), icon:Mail, onClick:onMarkUnread}] : []),
+                ...(menuActions || []),
+            ],
+        }}/>}
     </>;
 }
 
-export function PrivateComposer({owner,label='Message',draft,onChange,onText,onFile,status,sending,error,onReconnect}) {
+
+/**
+ * The study's composer (#chat-entry): "+" for attachments, the message,
+ * an optional voice-note key, and a dark round send key. A chosen file
+ * waits above it until it's sent or discarded. `attachments` false (the
+ * dev pilot) leaves out the "+".
+ */
+export function PrivateComposer({owner,label,draft,onChange,onText,onFile,status,sending,error,onReconnect,quote,onVoice,onFiles,attachments=true}) {
+    const { t } = useTranslation();
     const [sheet,setSheet]=useState(false), [file,setFile]=useState(null);
     const [description,setDescription]=useState('');
     const [phase,setPhase]=useState('idle'), [issue,setIssue]=useState('');
@@ -171,7 +198,7 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
         setFile(null);
         setIssue('');
         setDescription('');
-        if (next && (!next.size || next.size > maxAttachmentBytes)) setIssue('Choose a file between 1 byte and 8 MB.');
+        if (next && (!next.size || next.size > maxAttachmentBytes)) setIssue(t('lkChat.fileSize'));
         else setFile(next);
     }
     async function submit(e) {
@@ -186,43 +213,55 @@ export function PrivateComposer({owner,label='Message',draft,onChange,onText,onF
             if (!prepared.current.url) {
                 const encrypted=prepared.current;
                 const uploaded=await communityApi.uploadAttachment(encrypted.bytes);
-                if (uploaded.id!==encrypted.id) throw Error('The upload could not be verified.');
+                if (uploaded.id!==encrypted.id) throw Error(t('lkChat.uploadUnverified'));
                 await storeAttachment(owner,encrypted.id,encrypted.bytes);
                 prepared.current={id:uploaded.id,url:uploaded.url,tags:encrypted.tags};
             }
             if (!live.current) return;
             await onFile(prepared.current);
             if (live.current) select(null);
-        } catch(e) {if(live.current)setIssue(e.message || 'Could not send. Try again.');}
+        } catch(e) {if(live.current)setIssue(e.message || t('lkChat.sendFailed'));}
         finally {lock.current=false;if(live.current)setPhase('idle');}
     }
     const busy=phase!=='idle' || sending;
     const photo=previewImage(file?.type);
+    const ready=status==='ready' && !busy && (file || draft.trim());
+    const command=(Icon,text,onClick,detail)=><button type="button" className="lk-sheet-command" onClick={onClick}>
+        <Icon strokeWidth={STROKE} aria-hidden="true"/><span>{text}{detail && <small>{detail}</small>}</span></button>;
     return <>
-        {status==='offline' && <div className="pilot-status">Chat is offline. <button type="button" onClick={onReconnect}>Reconnect</button></div>}
-        {(issue || error) && <p className="pilot-status" role="alert">{issue || error}</p>}
-        {file && <div className="dm-draft-file"><div>{!photo && <strong>{file.name}</strong>}
-            <FilePreview file={file} url={url} voice={false}/><small>{Math.max(1,Math.ceil(file.size/1024))} KB</small>
-            {photo && <input type="text" aria-label="Photo description" placeholder="Add a description"
-                maxLength={maxPhotoDescriptionLength} disabled={busy} value={description}
-                onChange={e=>{setDescription(e.target.value);prepared.current=null;}}/>}</div>
-            <button type="button" aria-label="Discard attachment" disabled={busy} onClick={()=>select(null)}><Trash2 size={18}/></button></div>}
-        <form className="pilot-composer dm-media-composer" onSubmit={submit}>
-                <button type="button" className="pilot-icon-button" aria-label="Add attachment" disabled={busy} onClick={()=>setSheet(true)}><Plus size={21}/></button>
-                {file ? <span className="dm-recording">{phase==='sending'?'Sending…':'Ready to send'}</span> :
-                <input type="text" aria-label={label} maxLength={2500} placeholder={label} value={draft} onChange={e=>onChange(e.target.value)}/>}
-                <button className="btn btn-primary" aria-label="Send message" disabled={busy || status!=='ready' || (!file && !draft.trim())}><Send size={18}/></button>
+        {status==='offline' && <p className="lk-chat-status" role="status">{t('lkChat.offline')} <button type="button" onClick={onReconnect}>{t('lkChat.reconnect')}</button></p>}
+        {(issue || error) && <p className="lk-chat-status" role="alert">{issue || error}</p>}
+        {quote}
+        {file && <div className="lk-reply-preview">
+            {photo ? <img className="lk-preview-photo" alt="" src={url}/> : <span className="lk-tileicon lk-tone-fig" aria-hidden="true"><FileText strokeWidth={STROKE}/></span>}
+            <div>
+                {!photo && <strong>{file.name}</strong>}
+                <small>{Math.max(1,Math.ceil(file.size/1024))} KB · {phase==='sending' ? t('lkChat.sending') : t('lkChat.readyToSend')}</small>
+                {photo && <input type="text" aria-label={t('lkChat.photoDescription')} placeholder={t('lkChat.addDescription')}
+                    maxLength={maxPhotoDescriptionLength} disabled={busy} value={description}
+                    onChange={e=>{setDescription(e.target.value);prepared.current=null;}}/>}
+            </div>
+            <button type="button" className="lk-icon" aria-label={t('lkChat.discardAttachment')} disabled={busy} onClick={()=>select(null)}><Trash2 strokeWidth={STROKE}/></button>
+        </div>}
+        <form className={'lk-composer'+(onVoice ? ' lk-composer-compact' : '')} onSubmit={submit}>
+            {attachments && <button type="button" className="lk-icon" aria-label={t('lkChat.addToMessage')} aria-haspopup="dialog" disabled={busy} onClick={()=>setSheet(true)}><Plus strokeWidth={STROKE}/></button>}
+            {file ? <span className="lk-composer-file" role="status">{phase==='sending' ? t('lkChat.sending') : t('lkChat.readyToSend')}</span> :
+                <input type="text" aria-label={label} maxLength={2500} placeholder={t('lkChat.writeMessage')} value={draft} onChange={e=>onChange(e.target.value)} enterKeyHint="send"/>}
+            {onVoice && !file && <button type="button" className="lk-icon" aria-label={t('lkChat.voiceNote')} onClick={onVoice}><Mic strokeWidth={STROKE}/></button>}
+            <button className="lk-icon lk-send" aria-label={t('lkChat.send')} aria-disabled={!ready || undefined} disabled={busy}><ArrowUp strokeWidth={STROKE}/></button>
         </form>
-        {['photos','files'].map(kind=><input key={kind} hidden type="file" aria-label={'Choose '+kind} ref={el=>{pickers.current[kind]=el;}}
+        {['photos','files'].map(kind=><input key={kind} hidden type="file" aria-label={kind==='files'?t('lkChat.attachFile'):t('lkChat.photoOrVideo')} ref={el=>{pickers.current[kind]=el;}}
             accept={kind==='files'?undefined:'image/*,video/*'} onChange={e=>{const next=e.target.files?.[0];e.target.value='';if(next)select(next);}}/>)}
-        {sheet==='gif' && <ModerationSheet className="luma-gif-sheet" title="GIF or sticker" onClose={()=>setSheet(false)}>
+        {sheet==='gif' && <ModerationSheet className="luma-gif-sheet" title={t('lkChat.gifs')} onClose={()=>setSheet(false)}>
             <NostrGifPicker onClose={()=>setSheet(false)} onSelect={value=>{onChange([draft,value].filter(Boolean).join('\n'));setSheet(false);}}/>
         </ModerationSheet>}
         {sheet==='recommend' && <ListingRecommendation onClose={()=>setSheet(false)} onChoose={value=>{onChange((draft ? draft+'\n' : '')+value);setSheet(false);}}/>}
-        {sheet===true && <ModerationSheet title="Add attachment" className="community-context-sheet" onClose={()=>setSheet(false)}>
-            <div className="community-menu-group">{[[ImageIcon,'Photo or video','photos'],[Folder,'Attach file','files'],[ImageIcon,'GIF or sticker','gif']].map(([Icon,label,kind])=>
-                <button className="community-menu-item" key={kind} onClick={()=>{if (kind==='gif') setSheet('gif'); else {setSheet(false);pickers.current[kind]?.click();}}}><Icon size={20}/>{label}</button>)}<button className="community-menu-item" onClick={()=>setSheet('recommend')}><Search size={19}/>Recommend a listing</button></div>
-        </ModerationSheet>}
+        {sheet===true && <BottomSheet title={t('lkChat.addToMessage')} onClose={()=>setSheet(false)} className="lk-add-sheet">
+            {command(ImageIcon,t('lkChat.photoOrVideo'),()=>{setSheet(false);pickers.current.photos?.click();})}
+            {command(Paperclip,t('lkChat.attachFile'),()=>{setSheet(false);pickers.current.files?.click();})}
+            {command(Smile,t('lkChat.gifs'),()=>setSheet('gif'))}
+            {command(Store,t('lkChat.recommendListing'),()=>setSheet('recommend'),t('lkChat.searchDirectory'))}
+            {onFiles && <div className="lk-room-shortcuts">{command(Folder,t('lkChat.sharedFiles'),()=>{setSheet(false);onFiles();})}</div>}
+        </BottomSheet>}
     </>;
 }
-

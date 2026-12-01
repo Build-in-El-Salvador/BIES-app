@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react';
 import {
     Accessibility, Baby, Bike, Bitcoin, BookOpen, Bot, Brain, BrainCircuit, Briefcase, Calculator,
-    CalendarDays, Camera, CandlestickChart, Castle, Clapperboard, Code2, Coffee, Cpu, Dices, Dribbble,
-    Droplets, Dumbbell, FlaskConical, Flower2, Footprints, Gamepad2, Globe, Goal, GraduationCap, Hammer,
+    CalendarDays, Camera, CandlestickChart, Castle, Clapperboard, Code2, Coffee, Compass, Cpu, Dices, Dribbble,
+    Droplets, Dumbbell, FlaskConical, Flower2, Footprints, Gamepad2, Globe, Goal, GraduationCap, Hammer, Hand,
     Hash, HeartHandshake, HeartPulse, Landmark, Languages, Leaf, Library, Lightbulb, Lock, MapPin,
     Megaphone, MessagesSquare, Mic, Minus, Moon, Mountain, Music, Network, Newspaper, Palette, PenLine,
     PiggyBank, Plus, Podcast, Presentation, Radio, Recycle, Rocket, Salad, Satellite, Scale, Search,
@@ -35,8 +35,10 @@ const icons = {
     'book-club': BookOpen, library: Library, education: GraduationCap, workshop: Presentation, science: FlaskConical,
     math: Calculator, writing: PenLine,
     creators: Clapperboard, video: Video, podcast: Podcast, microphone: Mic, music: Music, art: Palette, press: Newspaper, broadcast: Radio,
+    // Only as the built-in channels' defaults (the design study's glyphs), not in the picker.
+    guide: Compass, rules: BookOpen, hello: Hand,
 };
-const defaults = { introductions: 'chat', events: 'calendar', business: 'briefcase', farms: 'sprout', 'building-projects': 'hammer', staff: 'lock' };
+const defaults = { welcome: 'guide', rules: 'rules', announcements: 'announcement', introductions: 'hello', events: 'calendar', business: 'briefcase', farms: 'sprout', 'building-projects': 'hammer', staff: 'lock' };
 const quickPicks = Object.keys(catalog['Quick picks']);
 const details = Object.assign({}, ...Object.values(catalog));
 
@@ -76,7 +78,8 @@ export function ChannelIconPicker({ room, onChange }) {
     const toggle = useRef(null);
     const panelId = useId();
     const selected = channelIconKey(room);
-    const shortcuts = quickPicks.includes(selected) ? quickPicks : [...quickPicks, selected];
+    // A built-in default that isn't in the catalog (the welcome channel's compass) isn't offered.
+    const shortcuts = quickPicks.includes(selected) || !details[selected] ? quickPicks : [...quickPicks, selected];
     const searchWords = words(query);
     const terms = searchWords.filter(term => !['and', 'for', 'of'].includes(term)
         && (searchWords.length === 1 || !['group', 'groups', 'channel', 'channels'].includes(term)));

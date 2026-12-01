@@ -46,9 +46,9 @@ export default function SwipeConversation({name, side, onReveal, onMenu, onOpen,
     return <div className="dm-swipe">
         {visibleSide !== 0 && <div className={'dm-tray '+(visibleSide > 0 ? 'left' : 'right')} inert={offset !== null ? true : undefined}>
             {(visibleSide > 0 ? actions.slice(0,2) : actions.slice(2,4)).map(({label, Icon, run, color}) =>
-                <button type="button" key={color} className={'dm-tool '+color} onClick={run}><Icon size={18}/>{label}</button>)}
+                <button type="button" key={color} className={'dm-tool '+color} onClick={run}><Icon size={18} aria-hidden="true"/>{label}</button>)}
         </div>}
-        <button type="button" className="dm-contact" aria-current={active || undefined}
+        <button type="button" className="dm-contact lk-row" aria-current={active || undefined}
             aria-keyshortcuts="Shift+F10 ArrowLeft ArrowRight" aria-label={name}
             style={{transform:`translateX(${x}px)`, transition:offset === null ? undefined : 'none'}}
             {...hold}

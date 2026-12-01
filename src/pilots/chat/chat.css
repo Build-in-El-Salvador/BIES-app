@@ -1,4 +1,4 @@
-.pilot-app, .member-chat { height: calc(100dvh - 73px - env(safe-area-inset-top, 0px)); }
+.pilot-app { height: calc(100dvh - 73px - env(safe-area-inset-top, 0px)); }
 .pilot-app {
     --pilot-panel: var(--color-gray-100);
     --pilot-edge: var(--color-gray-200);
@@ -104,8 +104,8 @@
 .pilot-dm-room .pilot-composer input, .pilot-dm-room .pilot-composer button { border-radius: 24px; }
 @media (max-width: 1030px) { .pilot-members { display: none; } }
 @media (max-width: 768px) {
-    .pilot-app, .member-chat { height: calc(100dvh - 146px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
-    html.keyboard-open :is(.pilot-app, .member-chat) { height: calc(100dvh - 73px - env(safe-area-inset-top, 0px)); }
+    .pilot-app { height: calc(100dvh - 146px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+    html.keyboard-open .pilot-app { height: calc(100dvh - 73px - env(safe-area-inset-top, 0px)); }
     .pilot-community .pilot-channel-list { flex: 1; border-right: 0; }
     .pilot-channel-groups section > button { min-height: 45px; }
     .pilot-room-header { padding-right: 12px; padding-left: 10px; }
@@ -145,7 +145,6 @@
 .channel-events svg, .channel-building-projects svg { stroke: var(--color-orange-text); }
 .channel-label { flex: 1; text-transform: capitalize; }
 .channel-chevron { color: var(--color-gray-400) !important; flex: none; }
-.member-chat { max-width: 1200px; margin-inline: auto; display: flex; flex-direction: column; }
 .member-chat .pilot-app { flex: 1; min-height: 0; background: var(--color-gray-50); }
 .member-chat .pilot-channel-list, .member-chat .pilot-inbox { background: var(--color-gray-50); }
 .member-chat .pilot-channel-account, .member-chat .pilot-members { display: none; }
@@ -231,14 +230,6 @@
 .pilot-connection-notice { padding: 14px; border-top: 1px solid var(--pilot-edge); background: var(--color-surface); text-align: center; }
 .pilot-connection-notice p { margin: 0 0 6px; font-size: .9rem; }
 
-@media (max-width: 768px) {
-    .app-content:has(> .member-chat) { position: fixed; inset: 0; min-height: 0; padding: 0; overflow: hidden; }
-    .app-content > .member-chat, html.keyboard-open .app-content > .member-chat {
-        position: absolute; inset-inline: 0; top: var(--chat-top, calc(73px + env(safe-area-inset-top)));
-        height: var(--chat-height, calc(100dvh - 146px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-        overflow: hidden;
-    }
-}
 
 .chat-icon-picker { min-width: 0; margin: 0; padding: 0; border: 0; }
 .chat-icon-picker legend { margin-bottom: .4rem; font-weight: 600; }
