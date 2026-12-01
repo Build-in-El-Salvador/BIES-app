@@ -126,3 +126,16 @@
 @media (min-width: 769px) {
     .lk-bottommist { display: none; }
 }
+
+/* F25: luma.css's switch, as the study draws it. */
+:root.lk-app .luma-switch {
+    width: 35px;
+    height: 21px;
+    min-height: 0;
+    border: 0;
+    border-radius: 30px;
+    background: var(--lk-switch-off);
+}
+:root.lk-app .luma-switch::after { top: 3px; left: 3px; width: 15px; height: 15px; box-shadow: none; }
+:root.lk-app .luma-switch:checked { background: var(--lk-switch-on); }
+:root.lk-app .luma-switch:checked::after { transform: translateX(14px); }

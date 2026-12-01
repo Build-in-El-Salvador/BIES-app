@@ -42,6 +42,23 @@
       "edit": "Edit",
       "done": "Done",
       "pin": "Pin {{page}}"
+    },
+    "notFound": {
+      "title": "Page unavailable",
+      "body": "This page may have moved or is unavailable for this account.",
+      "openDirectory": "Open Directory",
+      "openEvents": "Open Events",
+      "openMembers": "Open Members",
+      "openSettings": "Open Settings"
+    },
+    "settings": {
+      "lede": "Your account, notifications and app preferences.",
+      "notifications": "Notification settings",
+      "communityAlerts": "Community alerts",
+      "navigation": "Customize navigation",
+      "nostr": "Nostr settings",
+      "feedback": "Send feedback",
+      "preferences": "Preferences"
     }
   },
   "luma": {

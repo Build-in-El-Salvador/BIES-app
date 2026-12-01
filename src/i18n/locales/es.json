@@ -42,6 +42,23 @@
       "edit": "Editar",
       "done": "Listo",
       "pin": "Fijar {{page}}"
+    },
+    "notFound": {
+      "title": "Página no disponible",
+      "body": "Es posible que esta página se haya movido o que no esté disponible para esta cuenta.",
+      "openDirectory": "Abrir el Directorio",
+      "openEvents": "Abrir Eventos",
+      "openMembers": "Abrir Miembros",
+      "openSettings": "Abrir Configuración"
+    },
+    "settings": {
+      "lede": "Tu cuenta, tus notificaciones y las preferencias de la app.",
+      "notifications": "Ajustes de notificaciones",
+      "communityAlerts": "Alertas de la comunidad",
+      "navigation": "Personalizar la navegación",
+      "nostr": "Ajustes de Nostr",
+      "feedback": "Enviar comentarios",
+      "preferences": "Preferencias"
     }
   },
   "luma": {

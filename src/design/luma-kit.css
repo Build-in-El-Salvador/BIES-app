@@ -1472,3 +1472,12 @@ html.keyboard-open .lk-bottommist { display: none; }
 .lk-app-tile .app-glyph .app-line-icon { fill: none; stroke-width: 1.8; }
 .lk-app-tile .app-line-icon :is(circle, line):last-child { stroke: currentColor; }
 :root[data-theme='dark'] :is(.lk-drawer-identity, .lk-drawer-shortcuts a) { background: var(--lk-panel); border-color: var(--lk-rule); }
+
+/* Settings (pages/Settings.jsx). */
+.lk-settings .lk-row .set-select-wrap { margin-inline-start: auto; }
+.lk-settings-version {
+    margin: 4px 0 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--lk-muted);
+}

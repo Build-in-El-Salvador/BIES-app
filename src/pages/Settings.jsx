@@ -1,13 +1,15 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    Bell, MessageCircle, Moon, Globe, Smartphone, Users, Play, CalendarDays, Mail, AtSign, Key, Lock, Trash2, LogOut,
-    Wallet, FileText, Shield, LifeBuoy, User, ChevronRight, MonitorSmartphone,
+    Bell, Moon, Globe, Users, Play, CalendarDays, Mail, AtSign, Trash2, LogOut, Wallet, FileText, Shield, LifeBuoy,
+    MonitorSmartphone, Camera, BadgeCheck, Eye, Volume2, PanelBottom, Settings as SettingsIcon, Radio, MessageSquare, Ban, ExternalLink,
 } from 'lucide-react';
 import WalletConnect from '../components/WalletConnect';
 import MembershipCheck, { isRosterOwner } from '../components/MembershipCheck';
-import { SettingsPage, SettingsGroup, SettingsRow, SettingsSelect } from '../components/settings/SettingsUI';
+import { SettingsSelect } from '../components/settings/SettingsUI';
+import { GroupBox, PageTitle, Row, SectionHead, SettingRow } from '../design/kit';
+import { openExternal } from '../utils/openExternal';
 import { useTheme } from '../context/ThemeContext';
 import { useViewPreference } from '../context/ViewContext';
 import { useAuth } from '../context/AuthContext';
@@ -16,12 +18,8 @@ import { useFeature } from '../context/FeatureFlagsContext';
 import { authApi, preferencesApi } from '../services/api';
 import { CUSTOM_BOTTOM_NAV_ENABLED, MEMBER_TEST } from '../config/featureFlags';
 import { legalPage, SUPPORT_EMAIL } from '../config/legal';
-import { getAssetUrl } from '../utils/assets';
-import { isPlaceholderName } from '../utils/profileComplete';
 import { isNativePlatform } from '../utils/platform';
 import { appVersionInfo } from '../utils/deviceInfo';
-import InitialAvatar from '../components/InitialAvatar';
-import NostrIcon from '../components/NostrIcon';
 
 /**
  * Settings, as one list: you at the top (to Edit profile), then Account,
@@ -40,6 +38,10 @@ const Settings = () => {
     const zapsOn = useFeature('zaps');
     const eventsOn = useFeature('events');
     const mediaOn = useFeature('media');
+    const walletOn = useFeature('wallet');
+    const communityOn = useFeature('community');
+    const feedbackOn = useFeature('feedback');
+    const external = (href) => (e) => { e.preventDefault(); openExternal(href); };
     // The store app shows its store version and build ("1.0 (17)"); the site its own.
     const [version, setVersion] = useState(() => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''));
     useEffect(() => {
@@ -109,105 +111,76 @@ const Settings = () => {
         }
     };
 
-    const name = user?.profile?.name && !isPlaceholderName(user.profile.name) ? user.profile.name : t('settings.yourProfile');
-    const avatar = user?.profile?.avatar;
+    const es = i18n.language?.startsWith('es');
+    const darkOn = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const layouts = [
         { key: 'membersView', Icon: Users, label: t('settings.membersLayout'), options: [['list', t('settings.layoutList')], ['standard', t('settings.layoutCards')], ['icons', t('settings.layoutIcons')]] },
         eventsOn && { key: 'eventsView', Icon: CalendarDays, label: t('settings.eventsLayout'), options: [['list', t('settings.layoutList')], ['standard', t('settings.layoutGrid')]] },
         mediaOn && { key: 'mediaView', Icon: Play, label: t('settings.mediaLayout'), options: [['card', t('settings.layoutCards')], ['list', t('settings.layoutList')], ['icon', t('settings.layoutIcons')]] },
     ].filter(Boolean);
+    const select = (label, value, onChange, options) => <SettingsSelect label={label} value={value} onChange={onChange}
+        options={options.map(([v, text]) => ({ value: v, label: text }))} />;
 
+    // The design study's Settings: one box of rows, in its order, then what
+    // the study doesn't have (preferences, account, help and legal) in the
+    // same row style. Rows for a feature that's off aren't there.
     return (
-        <SettingsPage title={t('settings.title')}>
-            <SettingsGroup>
-                <Link to="/profile/edit" className="set-row set-profile" data-testid="settings-profile">
-                    <span className="set-avatar">
-                        {avatar ? <img src={getAssetUrl(avatar)} alt="" /> : <InitialAvatar name={user?.profile?.name} />}
-                    </span>
-                    <span className="set-text">
-                        <span className="set-label">{name}</span>
-                        <span className="set-desc">{t('settings.editProfile')}</span>
-                    </span>
-                    <ChevronRight size={18} className="set-chevron" aria-hidden="true" />
-                </Link>
-            </SettingsGroup>
+        <div className="lk-page lk-settings">
+            <PageTitle title={t('settings.title')} lede={t('lk.settings.lede')} />
+            <GroupBox>
+                <Row icon={Camera} tone="fig" title={t('settings.editProfile')} to="/profile/edit" data-testid="settings-profile" />
+                {MEMBER_TEST && <Row icon={BadgeCheck} tone="gold" title={es ? 'Membresía de BIES' : 'BIES membership'} to="/settings/membership" />}
+                <Row icon={Eye} tone="sand" title={t('settings.privacy')} to="/settings/privacy" data-testid="settings-privacy" />
+                <Row icon={Bell} tone="sand" title={t('lk.settings.notifications')} to="/settings/notifications" data-testid="settings-notifications" />
+                {MEMBER_TEST && user?.communityAccess && communityOn && <Row icon={Volume2} tone="sand" title={t('lk.settings.communityAlerts')} to="/settings/community-notifications" />}
+                {CUSTOM_BOTTOM_NAV_ENABLED && <Row icon={PanelBottom} tone="sand" title={t('lk.settings.navigation')} to="/settings/navbar" data-testid="customize-nav-link" />}
+                {MEMBER_TEST && walletOn && <Row icon={SettingsIcon} tone="gold" title={es ? 'Ajustes de billetera' : 'Wallet settings'} to="/settings/wallet" />}
+                {user?.nostrPubkey && <Row icon={Radio} tone="sand" title={t('lk.settings.nostr')} to="/settings/nostr" data-testid="settings-nostr" />}
+                {feedbackOn && <Row icon={MessageSquare} tone="sand" title={t('lk.settings.feedback')} to="/feedback" />}
+                <Row icon={Ban} tone="sand" title={t('moderation.blocked.title')} to="/settings/blocked" />
+                {isStaff && <Row icon={Shield} tone="rose" title={t('luma.staff')} to="/admin" />}
+                <Row icon={Trash2} tone="sand" title={t('account.deleteLabel')} to="/settings/delete-account" data-testid="settings-delete-account" />
+                <Row icon={LogOut} tone="sky" title={t('settings.logOut')} onClick={signOut} data-testid="settings-log-out" />
+                <SettingRow icon={Moon} tone="sand" label={t('luma.darkMode')} checked={darkOn} onChange={(on) => changeTheme(on ? 'dark' : 'light')} />
+            </GroupBox>
 
-            {MEMBER_TEST && isRosterOwner(user) && <SettingsGroup><MembershipCheck user={user} es={i18n.language.startsWith('es')} organizer /></SettingsGroup>}
-            <SettingsGroup title={t('account.sectionTitle')}>
-                {MEMBER_TEST && <SettingsRow icon={Shield} label={i18n.language.startsWith('es') ? 'Membresía de BIES' : 'BIES membership'} to="/settings/membership" />}
-                {isStaff && <SettingsRow icon={Shield} label={t('nav.adminPanel')} to="/admin" />}
-                <SettingsRow icon={AtSign} label={t('settings.email')} value={user?.email || t('settings.noEmail')} />
-                <SettingsRow icon={Trash2} label={t('account.deleteLabel')} to="/settings/delete-account" danger testId="settings-delete-account" />
-                {user?.nostrPubkey && <SettingsRow icon={NostrIcon} label={t('nostrSettings.title')} desc={t(isNativePlatform() ? 'nostrSettings.rowDescApp' : 'nostrSettings.rowDesc')} to="/settings/nostr" testId="settings-nostr" />}
-                <SettingsRow icon={Lock} label={t('settings.privacy')} to="/settings/privacy" testId="settings-privacy" />
-            </SettingsGroup>
-
-            <SettingsGroup title={t('settings.app')}>
-                <SettingsRow icon={Bell} label={t('settings.notifications')} to="/settings/notifications" testId="settings-notifications" />
-                {MEMBER_TEST && user?.communityAccess && <SettingsRow icon={MessageCircle} label={t('communityAlerts.title')} to="/settings/community-notifications" />}
-
-                <SettingsRow icon={Globe} label={t('settings.language')}>
-                    <SettingsSelect
-                        label={t('settings.language')}
-                        value={i18n.language?.startsWith('es') ? 'es' : 'en'}
-                        onChange={changeLanguage}
-                        options={[{ value: 'en', label: 'English' }, { value: 'es', label: 'Español' }]}
-                    />
-                </SettingsRow>
-                {CUSTOM_BOTTOM_NAV_ENABLED && (
-                    <SettingsRow icon={Smartphone} label={t('settings.bottomBar')} to="/settings/navbar" testId="customize-nav-link" />
-                )}
-                {layouts.map(({ key, Icon, label, options }) => (
-                    <SettingsRow key={key} icon={Icon} label={label}>
-                        <SettingsSelect
-                            label={label}
-                            value={views[key]}
-                            onChange={(value) => setView(key, value)}
-                            options={options.map(([value, text]) => ({ value, label: text }))}
-                        />
-                    </SettingsRow>
-                ))}
-            </SettingsGroup>
-
-            {MEMBER_TEST ? <SettingsGroup title={t('settings.lightningWallet')}>
-                <SettingsRow icon={Wallet} label={i18n.language.startsWith('es') ? 'Ajustes de billetera' : 'Wallet settings'} to="/settings/wallet" />
-            </SettingsGroup> : (zapsOn || (user?.websiteApplicant && !isNativePlatform())) && (
-                <SettingsGroup title={t('settings.lightningWallet')}>
-                    <SettingsRow icon={Wallet} label={t('settings.openWalletLabel', 'BIES Wallet')} to="/wallet" testId="settings-open-wallet" />
+            {MEMBER_TEST && isRosterOwner(user) && <div className="lk-box"><MembershipCheck user={user} es={es} organizer /></div>}
+            {!MEMBER_TEST && (zapsOn || (user?.websiteApplicant && !isNativePlatform())) && <>
+                <SectionHead title={t('settings.lightningWallet')} />
+                <GroupBox>
+                    <Row icon={Wallet} tone="gold" title={t('settings.openWalletLabel', 'BIES Wallet')} to="/wallet" data-testid="settings-open-wallet" />
                     <div className="set-pad"><WalletConnect personalOnly={!zapsOn} /></div>
-                </SettingsGroup>
-            )}
+                </GroupBox>
+            </>}
+
+            <SectionHead title={t('lk.settings.preferences')} />
+            <GroupBox>
+                <Row icon={Globe} tone="sky" title={t('settings.language')} end={select(t('settings.language'), es ? 'es' : 'en', changeLanguage, [['en', 'English'], ['es', 'Español']])} />
+                {layouts.map(({ key, Icon, label, options }) => <Row key={key} icon={Icon} tone="sky" title={label}
+                    end={select(label, views[key], (value) => setView(key, value), options)} />)}
+            </GroupBox>
+
+            <SectionHead title={t('account.sectionTitle')} />
+            <GroupBox>
+                <Row icon={AtSign} tone="sky" title={t('settings.email')} meta={user?.email || t('settings.noEmail')} />
+                <Row icon={MonitorSmartphone} tone="sky" title={t('settings.signOutOthers')} meta={othersNote || t('settings.signOutOthersDesc')}
+                    onClick={signingOutOthers ? undefined : signOutOthers} aria-disabled={signingOutOthers || undefined} data-testid="settings-sign-out-others" />
+            </GroupBox>
 
             {/* Terms, privacy and help: on buildinelsalvador.com, in the app's language. */}
-            <SettingsGroup title={t('moderation.settings.legalTitle')}>
-                <SettingsRow icon={LifeBuoy} label={t('moderation.settings.support')} href={legalPage(i18n.language, 'support')} external />
-                <SettingsRow icon={Mail} label={t('moderation.settings.email')} desc={SUPPORT_EMAIL} href={`mailto:${SUPPORT_EMAIL}`} />
-                <SettingsRow icon={FileText} label={t('moderation.settings.terms')} href={legalPage(i18n.language, 'terms')} external />
-                <SettingsRow icon={Shield} label={t('moderation.settings.privacy')} href={legalPage(i18n.language, 'privacy')} external />
-            </SettingsGroup>
+            <SectionHead title={t('moderation.settings.legalTitle')} />
+            <GroupBox>
+                <Row icon={LifeBuoy} tone="sky" title={t('moderation.settings.support')} href={legalPage(i18n.language, 'support')} onClick={external(legalPage(i18n.language, 'support'))}
+                    end={<ExternalLink className="lk-arrow" aria-hidden="true" />} />
+                <Row icon={Mail} tone="sky" title={t('moderation.settings.email')} meta={SUPPORT_EMAIL} href={`mailto:${SUPPORT_EMAIL}`} />
+                <Row icon={FileText} tone="sky" title={t('moderation.settings.terms')} href={legalPage(i18n.language, 'terms')} onClick={external(legalPage(i18n.language, 'terms'))}
+                    end={<ExternalLink className="lk-arrow" aria-hidden="true" />} />
+                <Row icon={Shield} tone="sky" title={t('moderation.settings.privacy')} href={legalPage(i18n.language, 'privacy')} onClick={external(legalPage(i18n.language, 'privacy'))}
+                    end={<ExternalLink className="lk-arrow" aria-hidden="true" />} />
+            </GroupBox>
 
-            <SettingsGroup>
-                <SettingsRow
-                    icon={MonitorSmartphone}
-                    label={t('settings.signOutOthers')}
-                    desc={othersNote || t('settings.signOutOthersDesc')}
-                    onClick={signOutOthers}
-                    disabled={signingOutOthers}
-                    testId="settings-sign-out-others"
-                />
-            </SettingsGroup>
-
-            <SettingsGroup>
-                <SettingsRow icon={LogOut} label={t('settings.logOut')} onClick={signOut} danger center testId="settings-log-out" />
-            </SettingsGroup>
-
-            <p className="set-version">BIES v{version}</p>
-            <SettingsGroup><SettingsRow icon={Moon} label={t('luma.darkMode')}>
-                <input className="luma-switch" type="checkbox" role="switch" aria-label={t('luma.darkMode')}
-                    checked={theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)}
-                    onChange={e => changeTheme(e.target.checked ? 'dark' : 'light')} />
-            </SettingsRow></SettingsGroup>
-        </SettingsPage>
+            <p className="lk-settings-version">BIES v{version}</p>
+        </div>
     );
 };
 

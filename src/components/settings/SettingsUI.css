@@ -174,3 +174,85 @@ a.set-row:active, button.set-row:active { background: var(--color-gray-50); }
 
 /* Content that isn't a row: a key, a form, a banner. */
 .set-pad { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; }
+
+/* The member app (.lk-app): the design study's rows and boxes
+   (design/luma-kit.css, GAPS.md F11/F25), on every settings page. No
+   uppercase group titles: section heads; tinted tiles; the study's switch. */
+:root.lk-app .set-page {
+  max-width: 720px;
+  padding: var(--page-top, 1.5rem) var(--lk-gutter) 24px;
+  font-family: var(--lk-font);
+  color: var(--lk-ink);
+}
+:root.lk-app .set-head { margin: 0; }
+:root.lk-app .set-head.main { display: block; }
+:root.lk-app .set-title {
+  margin: 5px 0 8px;
+  font-family: var(--lk-font);
+  font-size: clamp(27px, min(8.1vw, 34.83px), 36px);
+  font-weight: 750;
+  letter-spacing: -0.062em;
+  line-height: 1.03;
+  color: var(--lk-ink);
+}
+:root.lk-app .set-group { margin: 0; }
+:root.lk-app .set-group-title {
+  margin: 20px 0 9px;
+  font-family: var(--lk-font);
+  font-size: clamp(17px, min(5vw, 21.5px), 22px) !important;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  text-transform: none;
+  color: var(--lk-ink);
+}
+:root.lk-app .set-card {
+  margin: 12px 0;
+  padding: 0 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 15px;
+  box-shadow: none;
+  background: var(--lk-panel);
+}
+:root.lk-app .set-group-title + .set-card { margin-top: 0; }
+:root.lk-app .set-row {
+  gap: 10px;
+  min-height: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--lk-divider);
+  color: var(--lk-ink);
+}
+:root.lk-app .set-row:last-child { border-bottom: 0; }
+:root.lk-app .set-row + .set-row::before { content: none; }
+:root.lk-app :is(a, button).set-row:is(:hover, :active) { background: none; filter: brightness(0.965); }
+:root.lk-app .set-icon {
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  border-radius: 11px;
+  background: var(--lk-wash-sand);
+  color: var(--lk-tone-sand);
+}
+:root.lk-app .set-icon svg { width: 21px; height: 21px; }
+:root.lk-app .set-row.danger .set-icon { background: var(--lk-wash-rose); color: var(--lk-tone-rose); }
+:root.lk-app .set-label {
+  font-size: clamp(13px, min(3.8vw, 16.34px), 17px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.24;
+}
+:root.lk-app .set-desc {
+  margin-top: 2px;
+  font-size: clamp(11px, min(3.1vw, 13.33px), 13px);
+  line-height: 1.35;
+  color: var(--lk-muted);
+}
+:root.lk-app .set-value,
+:root.lk-app .set-select { font-size: 13px; color: var(--lk-muted); }
+:root.lk-app .set-chevron { width: 15px; height: 15px; color: var(--lk-chevron); }
+:root.lk-app .set-switch { width: 35px; height: 21px; min-height: 21px; background: var(--lk-switch-off); }
+:root.lk-app .set-switch::after { top: 3px; left: 3px; width: 15px; height: 15px; box-shadow: none; }
+:root.lk-app .set-switch[aria-checked='true'] { background: var(--lk-switch-on); }
+:root.lk-app .set-switch[aria-checked='true']::after { transform: translateX(14px); }
+:root.lk-app .set-group-footer { margin: 7px 2px 0; font-size: 12px; color: var(--lk-muted); }
+:root.lk-app .set-pad { padding: 12px 0; }
+:root.lk-app .set-version { color: var(--lk-muted); }
