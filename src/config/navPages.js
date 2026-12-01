@@ -19,6 +19,8 @@ import {
   Wallet,
   Leaf,
   Building2,
+  Compass,
+  ShoppingBag,
   Users,
   Briefcase,
   CircleUser,
@@ -34,7 +36,7 @@ import { MARKETPLACE_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST, COURSES_ENABLED }
 // the user's tab untouched.
 const currentPage = id => ({ cowork: 'events', bounties: 'opportunities', news: 'feed', media: 'feed' })[id] || id;
 export const NAV_PAGES = [
-  { id: 'directory', path: '/directory', flag: 'directory', icon: Building2, labelKey: 'memberDirectory.title', auth: true },
+  { id: 'directory', path: '/directory', flag: 'directory', icon: Compass, labelKey: 'memberDirectory.title', auth: true },
   { id: 'dining', path: '/dining', icon: Utensils, labelKey: 'luma.dining', auth: true, flag: 'dining' },
   { id: 'hub', flag: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.shortTitle', auth: true },
   { id: 'feed', flag: 'feed', path: '/feed', icon: MessageSquare, labelKey: 'mobileNav.home' },
@@ -51,7 +53,7 @@ export const NAV_PAGES = [
   // Spread conditionally so the entry is absent (not just hidden) when the
   // build-time constant is off; the `flag:` key layers the runtime toggle on top.
   ...(MARKETPLACE_ENABLED
-    ? [{ id: 'marketplace', path: '/market', icon: Store, labelKey: 'marketplace.navLabel', auth: true, flag: 'marketplace' }]
+    ? [{ id: 'marketplace', path: '/market', icon: MEMBER_TEST ? ShoppingBag : Store, labelKey: 'marketplace.navLabel', auth: true, flag: 'marketplace' }]
     : []),
   { id: 'events', path: '/events', icon: Calendar, labelKey: 'mobileNav.events', flag: 'events' },
   { id: 'courses', path: '/courses', icon: GraduationCap, labelKey: 'courses.catalogTitle', auth: true, flag: 'courses' },
@@ -88,7 +90,11 @@ export function pageEnabled(page, flags, user) {
 const firstApps = ['community', 'messages', 'members', 'events', 'directory', 'trusted', 'farms', 'talent', 'opportunities'];
 export const HUB_APPS = [...new Set([...firstApps, ...NAV_PAGES.map(page => page.id)])]
   .filter(id => id !== 'hub' && NAV_PAGES_BY_ID[id]);
-export const DEFAULT_PINS = ['members', 'events', 'profile'];
+// The side menu's shortcuts until a member picks their own; the member app
+// starts with the design study's six.
+export const DEFAULT_PINS = MEMBER_TEST
+  ? ['directory', 'events', 'wallet', 'marketplace', 'members', 'community']
+  : ['members', 'events', 'profile'];
 export const canPin = id => HUB_APPS.includes(id) && ![...MENU_BOTTOM_PAGES, 'admin'].includes(id);
 
 export function hubLayout(saved) {

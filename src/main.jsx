@@ -4,6 +4,9 @@ import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import './index.css'
 import './luma.css'
+import './design/luma-kit.css'
+import './design/luma-member.css'
+import { MEMBER_TEST } from './config/featureFlags.js'
 import { loadSecureStore } from './services/secureStore.js'
 import { hideLaunchScreen } from './utils/launchScreen.js'
 
@@ -41,6 +44,10 @@ class ErrorBoundary extends React.Component {
         return this.props.children;
     }
 }
+
+// The member app wears the design study's type, colours and chrome
+// (design/luma-member.css applies only under this class).
+if (MEMBER_TEST) document.documentElement.classList.add('lk-app')
 
 // Global error trap — log only, never show to users
 window.onerror = function (message, source, lineno, colno, error) {

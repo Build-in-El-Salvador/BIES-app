@@ -1,6 +1,7 @@
 import { useDirectPreviews } from '../hooks/useDirectPreviews';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Bell, Heart, Repeat, MessageCircle, Info } from 'lucide-react';
 import { nostrService, BIES_RELAY } from '../services/nostrService';
 import { nostrSigner } from '../services/nostrSigner';
@@ -111,7 +112,13 @@ function keepSubscribed(open) {
  * icon with unread count badge and a dropdown list of clickable notifications,
  * with the app's own notices (APP_TYPES) mixed in by time.
  */
-const NostrNotifications = ({ mobile = false }) => {
+/**
+ * `appBar`: the member app bar's bell (design study F1/F32): a key that opens
+ * the Notifications page, with the unread count in a red pill. The same
+ * relay subscriptions count what's unread.
+ */
+const NostrNotifications = ({ mobile = false, appBar = false }) => {
+    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState([]);
     const [profiles, setProfiles] = useState({});
@@ -344,6 +351,16 @@ const NostrNotifications = ({ mobile = false }) => {
         // Navigate to feed — the post should be visible in the private relay feed
         navigate('/feed', { state: { scrollToPost: notif.targetPostId } });
     };
+
+    if (appBar) {
+        const label = unreadCount > 0 ? t('lk.unread', { count: unreadCount }) : t('lk.notifications');
+        return (
+            <button type="button" className="lk-key" data-lk-key="bell" aria-label={label} title={label} onClick={() => navigate('/notifications')}>
+                <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
+                {unreadCount > 0 && <span className="lk-badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+            </button>
+        );
+    }
 
     return (
         <div className={`nostr-notif-wrap ${mobile ? 'nostr-notif-mobile' : ''}`}>

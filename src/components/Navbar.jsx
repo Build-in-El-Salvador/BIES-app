@@ -17,6 +17,7 @@ import logoIconDark from '../assets/logo-icon-dark.svg';
 import useHubLayout from '../hooks/useHubLayout';
 import Avatar from './Avatar';
 import InitialAvatar from './InitialAvatar';
+import AppBar, { ShortcutDrawer } from '../design/AppChrome';
 
 const Navbar = ({ chatPreview = false, guestActions }) => {
   const { t } = useTranslation();
@@ -78,6 +79,9 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
     ? menuLinks(order.filter(id => pins.includes(id)))
     : menuLinks(MENU_PAGES);
 
+  // The member app on a phone: the design study's app bar (design/AppChrome.jsx).
+  const memberBar = MEMBER_TEST && phoneWidth && !chatPreview && !guestActions;
+
   // Derive mobile navbar title from route
   const getPageTitle = () => {
     const path = location.pathname;
@@ -110,6 +114,8 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
     if (path.startsWith('/admin')) return t('luma.staff');
     return '';
   };
+
+  if (memberBar) return <AppBar />;
 
   return (
     <nav className="navbar" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, display: 'flex', flexDirection: 'column' }}>
@@ -303,7 +309,8 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
       {/* Mode Indicator Strip - Removed since it conflicts with the bottom orange border in this layout */}
 
       {/* Mobile Slide-Out Menu — portalled to <body> so it sits above the bottom bar (the navbar is its own z-index 100 layer) */}
-      {isMenuOpen && createPortal(
+      {isMenuOpen && MEMBER_TEST && !chatPreview && <ShortcutDrawer onClose={() => setIsMenuOpen(false)} />}
+      {isMenuOpen && !(MEMBER_TEST && !chatPreview) && createPortal(
         <>
           <div className="mobile-overlay" onClick={() => setIsMenuOpen(false)} />
           <div className="mobile-drawer">

@@ -9,6 +9,8 @@ import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { NAV_PAGES_BY_ID, pageEnabled, visibleTabs } from '../config/navPages';
 import { prefetchLists } from '../utils/prefetchLists';
 import useKeyboardOpen from '../hooks/useKeyboardOpen';
+import { MEMBER_TEST } from '../config/featureFlags';
+import { BottomMist } from '../design/AppChrome';
 
 // How long after sign-in (the first page being up) the bar's lists are fetched.
 const PREFETCH_AFTER_MS = 1500;
@@ -55,7 +57,7 @@ const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
     return () => clearTimeout(timer);
   }, [isAuthenticated, guestOnly]);
 
-  return <nav className="mobile-bottom-nav" aria-label={t('customNav.title')}>
+  return <>{MEMBER_TEST && <BottomMist />}<nav className="mobile-bottom-nav" aria-label={t('customNav.title')}>
     {tabs.map(tab => {
       const locked = tab.auth && !showMemberTabs;
       const active = !locked && isActive(tab.path);
@@ -67,6 +69,6 @@ const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
     })}
     {guestOnly && <Link to="/account" state={{sectionEntry: true}} aria-current={!isActive('/events') && !isActive('/wallet') && !isActive('/settings/wallet') ? 'page' : undefined}>
       <User size={21}/><span>{t('luma.account')}</span></Link>}
-  </nav>;
+  </nav></>;
 };
 export default MobileBottomNav;

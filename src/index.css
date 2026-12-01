@@ -667,9 +667,10 @@ textarea {
   }
 }
 
-/* Hide page titles & subtitles on mobile — the navbar/tab bar already shows context */
+/* Hide page titles & subtitles on mobile — the navbar/tab bar already shows
+   context. Not in the member app (.lk-app), whose pages keep their titles. */
 @media (max-width: 768px) {
-  .page-title-block { display: none !important; }
+  :root:not(.lk-app) .page-title-block { display: none !important; }
 }
 
 /* ===== PWA & Mobile App Styles ===== */
@@ -702,18 +703,19 @@ textarea {
     padding: 0 var(--spacing-sm);
   }
 
-  /* Make all text slightly smaller on mobile for density */
-  h1 {
+  /* Make all text slightly smaller on mobile for density. Not in the member
+     app (.lk-app), which uses the design study's type scale. */
+  :root:not(.lk-app) h1 {
     font-size: 1.5rem !important;
   }
 
-  h2 {
+  :root:not(.lk-app) h2 {
     font-size: 1.2rem !important;
   }
 
-  /* Touch-friendly tap targets */
-  button,
-  a {
+  /* Touch-friendly tap targets. The member app's design kit (lk- classes)
+     sets its own sizes; :where() keeps this rule from outranking any class. */
+  :where(button, a):not(:where([class*='lk-'])) {
     min-height: 36px;
   }
 

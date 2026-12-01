@@ -1,0 +1,126 @@
+/*
+ * The member app's global look, from the design study (GAPS.md F2, F3, F15,
+ * F16, F17, F19, F20). Only member builds: main.jsx puts .lk-app on <html>
+ * when MEMBER_TEST is on, so the original BIES web app is untouched.
+ */
+
+/* F15: the study's type. */
+:root.lk-app {
+    --font-sans: var(--lk-font);
+    --font-display: var(--lk-font);
+}
+:root.lk-app body {
+    font-size: clamp(13px, 3.55vw, 16px);
+    line-height: 1.45;
+}
+:root.lk-app :is(h1, h2, h3) {
+    letter-spacing: -0.04em;
+    line-height: 1.13;
+}
+:root.lk-app p { line-height: 1.48; }
+
+/* F17: lucide's stroke, everywhere. */
+:root.lk-app svg.lucide { stroke-width: 1.8; }
+
+/* F16: the Luma tokens at the study's values, and the old palette's
+   aliases pointed at them, so a screen not yet restyled loses the old
+   cobalt and slate. Light only: dark keeps the app's dark palette, which
+   the study's dark theme copies. */
+:root.lk-app:not([data-theme='dark']) {
+    --luma-ink: #272526;
+    --luma-muted: #686566;
+    --luma-paper: #fffefd;
+    --luma-wash: #f1efed;
+    --luma-rule: #e6e3e2;
+    --luma-blue: #d6e6fb;
+    --luma-nav: #334963;
+    --luma-ring: #ff9e59;
+    --color-primary: #2a2829;
+    --color-primary-dark: #141313;
+    --color-gray-50: #fffefd;
+    --color-gray-100: #f1efed;
+    --color-gray-200: #e6e3e2;
+    --color-gray-300: #d9d4d0;
+    --color-gray-400: #99918b;
+    --color-gray-500: #686566;
+    --color-gray-600: #5a5350;
+    --color-gray-700: #3d3839;
+    --color-gray-800: #2f2b2c;
+    --color-gray-900: #272526;
+    --color-neutral-dark: #272526;
+    --color-surface: #fffefd;
+    --color-blue-tint: #e4edf7;
+    background-color: #fffefd;
+}
+
+@media (max-width: 768px) {
+    /* F20: the study's 19.5px gutters, and the page starts under the bar. */
+    :root.lk-app { --page-top: 0px; }
+    :root.lk-app .container {
+        padding-left: var(--lk-gutter);
+        padding-right: var(--lk-gutter);
+    }
+    :root.lk-app.lk-has-appbar .app-content {
+        padding-top: calc(var(--lk-page-top) + var(--call-banner-height, 0px));
+        padding-bottom: var(--lk-page-bottom);
+    }
+    :root.lk-app .md-view.container { padding-top: 0; }
+
+    /* F22: while the app bar is up, its back key stands in for a page's own. */
+    :root.lk-app.lk-has-appbar .bies-back { display: none !important; }
+
+    /* F3: the floating dock. */
+    :root.lk-app nav.mobile-bottom-nav {
+        bottom: max(min(5.5vw, 23.65px), calc(env(safe-area-inset-bottom, 0px) - 13px));
+        width: min(calc(100% - min(6.4vw, 27.52px)), 403px);
+        min-height: 0;
+        padding: 3px !important;
+        gap: 1px;
+        border: 1px solid #ff9e59;
+        border-radius: 100px;
+        background: linear-gradient(155deg, #ffffffe0, #e0f0ff80);
+        backdrop-filter: blur(3px);
+        -webkit-backdrop-filter: blur(3px);
+        box-shadow: 0 0 0 1px #ff792d40, 0 2px 8px #ff762b88, 0 5px 16px #d16b2b42;
+        font-family: var(--lk-font);
+    }
+    :root.lk-app .mobile-bottom-nav :is(a, button) {
+        min-height: clamp(40px, min(12vw, 51.6px), 50px);
+        gap: 2px;
+        padding: 2px;
+        border-radius: 100px;
+        color: #253f5a;
+        font-size: clamp(9px, min(2.45vw, 10.54px), 11px);
+        font-weight: 650;
+        line-height: 1.2;
+    }
+    :root.lk-app .mobile-bottom-nav [aria-current='page'] {
+        background: #fffdf3d9;
+        color: #184785;
+        box-shadow: 0 1px 3px #15212d20;
+    }
+    :root.lk-app .mobile-bottom-nav .app-glyph {
+        --color-secondary: #cc713d;
+        width: auto;
+        height: auto;
+    }
+    :root.lk-app .mobile-bottom-nav svg {
+        width: clamp(17px, min(5vw, 21.5px), 22px);
+        height: clamp(17px, min(5vw, 21.5px), 22px);
+    }
+    :root.lk-app .mobile-bottom-nav .app-line-icon { fill: none; }
+    :root.lk-app .mobile-bottom-nav .app-line-icon :is(circle, line):last-child { stroke: currentColor; }
+    :root.lk-app[data-theme='dark'] nav.mobile-bottom-nav {
+        background: linear-gradient(150deg, #2d3b50da, #1e293bcc);
+        border-color: #ff5b00;
+        box-shadow: 0 0 0 1px #ff5b003d, 0 2px 9px #ff5b007a, 0 5px 16px #0f172a6b;
+    }
+    :root.lk-app[data-theme='dark'] .mobile-bottom-nav :is(a, button) { color: #f8fafc; }
+    :root.lk-app[data-theme='dark'] .mobile-bottom-nav [aria-current='page'] { background: #00004e; color: #fff; }
+
+    /* F19: the bottom mist (design/AppChrome.jsx) replaces the old strip. */
+    :root.lk-app body:has(.mobile-bottom-nav)::after { content: none; }
+}
+@media (min-width: 769px) {
+    .lk-bottommist { display: none; }
+}
