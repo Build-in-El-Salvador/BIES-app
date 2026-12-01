@@ -14,6 +14,8 @@ import { nostrService } from '../../services/nostrService';
 import { nostrSigner } from '../../services/nostrSigner';
 import { cachedDetail, rememberDetail } from '../../utils/detailCache';
 import { listingPage } from '../../utils/detailPages';
+import { usePageCrumb } from '../../design/chrome';
+import { crumbKey, listingSection } from '../../design/sections';
 import { Btn, Empty, Field, GroupBox, Row, StatePage, STROKE } from '../../design/kit';
 import { ExtrasField, FieldError, ListingActionsFields, PhotosField, TeamField } from './editorParts';
 import { MemberAvatar } from './listingParts';
@@ -63,6 +65,9 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     const [owner, setOwner] = useState(false); // "I am the owner"
     const [team, setTeam] = useState([]); // a new listing's team, added once it's saved
     const [listing, setListing] = useState(null); // the one being edited
+    // Editing: the crumb names what it is (a café's edit page is in Dining).
+    const place = listingSection(listing, (flag) => flags[flag] !== false);
+    usePageCrumb(place ? crumbKey(place) : null);
     const [loading, setLoading] = useState(editMode);
     const [loadError, setLoadError] = useState('');
     const [open, setOpen] = useState(() => new Set());

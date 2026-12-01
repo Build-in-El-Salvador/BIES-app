@@ -259,11 +259,6 @@
             "note": "Tu listado también aparece en Shopstr y otros mercados de Nostr."
         }
     },
-    "lk": {
-        "sections": {
-            "talents": "Banco de talentos"
-        }
-    },
     "talent": {
         "proofOfWork": "Prueba de trabajo"
     }

@@ -259,11 +259,6 @@
             "note": "Your listing also appears on Shopstr and other Nostr marketplaces."
         }
     },
-    "lk": {
-        "sections": {
-            "talents": "Talent Pool"
-        }
-    },
     "talent": {
         "proofOfWork": "Proof of work"
     }

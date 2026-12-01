@@ -6,6 +6,7 @@ import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { membershipApi } from '../../services/api';
 import BackButton from '../../components/BackButton';
 import { Btn, PageTitle, Tag, TileIcon } from '../../design/kit';
+import { usePageCrumb } from '../../design/chrome';
 import { membershipStatus } from '../../components/MembershipDetails';
 import '../../design/areas/settings.css';
 
@@ -20,6 +21,7 @@ export default function MembershipPending() {
     const { t, i18n } = useTranslation();
     const { user } = useAuth();
     const { flags } = useFeatureFlags();
+    usePageCrumb('lk.sections.settings'); // the design study's pending is in Settings, not Wallet
     const [info, setInfo] = useState(null);
     useEffect(() => {
         let active = true;

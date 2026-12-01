@@ -5,6 +5,7 @@ import useHubLayout from '../../hooks/useHubLayout';
 import { canPin, menuPages, pageEnabled } from '../../config/navPages';
 import BackButton from '../../components/BackButton';
 import { PageTitle, SectionHead } from '../../design/kit';
+import { usePageCrumb } from '../../design/chrome';
 import { Toggle } from './SettingsKit';
 
 // The design study's order (its `mains`); pages it doesn't list follow.
@@ -23,6 +24,8 @@ export default function ShortcutsEdit() {
     const { user } = useAuth();
     const { flags } = useFeatureFlags();
     const { pins, togglePin } = useHubLayout(user?.id);
+    // In Hub, as in the design study, whether the Hub page is on or not.
+    usePageCrumb('lk.sections.hub');
     const pages = menuPages([...new Set([...STUDY_ORDER, ...pins])].filter(canPin).sort((a, b) => rank(a) - rank(b)),
         (page) => pageEnabled(page, flags, user));
     return <div className="lk-page st-page">

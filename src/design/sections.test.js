@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crumbKey, defaultActions, isSectionHome, parentPath, sectionOf } from './sections.js';
+import { crumbKey, defaultActions, isSectionHome, listingSection, parentPath, resolveCrumb, sectionOf } from './sections.js';
 
 const off = (...flags) => (flag) => !flags.includes(flag);
 
@@ -77,4 +77,32 @@ test('the "…" defaults: saved, members and a report, each only while its featu
     assert.deepEqual(ids(defaultActions('directory', off('members', 'feedback'))), ['savedListings']);
     assert.deepEqual(ids(defaultActions('settings', off('directory'))), ['findMembers', 'report']);
     assert.equal(defaultActions('directory').titleKey, 'lk.actions.more');
+});
+
+test("the crumb: the chrome's own, else the page's, else the section's", () => {
+    const section = 'services';
+    assert.deepEqual(resolveCrumb({ section }), { key: 'lk.sections.services' });
+    assert.deepEqual(resolveCrumb({ section, pageKey: 'lk.sections.dining' }), { key: 'lk.sections.dining' });
+    assert.deepEqual(resolveCrumb({ section, pageKey: null }), { key: 'lk.sections.services' });
+    assert.deepEqual(resolveCrumb({ section, pageKey: '' }), { key: 'lk.sections.services' });
+    // The guest chrome's Account wins over a page's Settings.
+    assert.deepEqual(resolveCrumb({ label: 'Account', pageKey: 'lk.sections.settings', section: 'settings' }), { label: 'Account' });
+    assert.deepEqual(resolveCrumb({ label: '', section }), { label: '' });
+});
+
+test('in a store build the wallet is Tickets, whoever names it', () => {
+    assert.deepEqual(resolveCrumb({ section: 'wallet', ticketsOnly: true }), { key: 'lk.sections.tickets' });
+    assert.deepEqual(resolveCrumb({ section: 'settings', pageKey: 'lk.sections.wallet', ticketsOnly: true }), { key: 'lk.sections.tickets' });
+    assert.deepEqual(resolveCrumb({ section: 'settings', pageKey: 'lk.sections.wallet' }), { key: 'lk.sections.wallet' });
+    assert.deepEqual(resolveCrumb({ section: 'wallet', ticketsOnly: true, pathname: '/settings/membership/pending', pageKey: 'lk.sections.settings' }),
+        { key: 'lk.sections.settings' });
+});
+
+test("a listing's section is what it is, not the path it was opened at", () => {
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'cafe' }), 'dining');
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'restaurant' }), 'dining');
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'tech' }), 'services');
+    assert.equal(listingSection({ type: 'FARM' }), 'farms');
+    assert.equal(listingSection(null), null);
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'bar' }, off('dining')), null);
 });

@@ -10,6 +10,7 @@ import { isPlaceholderName } from '../../utils/profileComplete';
 import { objectionableMessage } from '../../components/moderation/objectionable';
 import BackButton from '../../components/BackButton';
 import { Btn, Field, PageTitle } from '../../design/kit';
+import { usePageCrumb } from '../../design/chrome';
 import { ErrorLine } from '../settings/SettingsKit';
 
 const NAME_MAX = 60;
@@ -24,6 +25,7 @@ export default function ProfileSetup() {
     const navigate = useNavigate();
     const { user, refreshUser } = useAuth();
     const member = hasCommunityAccess(user);
+    usePageCrumb('lk.sections.settings'); // the design study's profileSetup is in Settings
     const current = user?.profile || {};
     const [name, setName] = useState(isPlaceholderName(current.name) ? '' : current.name || '');
     const [location, setLocation] = useState(current.location || '');

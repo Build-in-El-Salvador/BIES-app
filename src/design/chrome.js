@@ -1,12 +1,12 @@
 /**
  * What the page tells the app bar, without a provider: the in-page back
- * control it has (the app bar's back key presses it) and its own "…"
- * actions. Each is a stack, so the newest page or sheet wins and an
- * unmounted one drops out.
+ * control it has (the app bar's back key presses it), its own "…" actions
+ * and, when it isn't its section's, its own crumb. Each is a stack, so the
+ * newest page or sheet wins and an unmounted one drops out.
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 
-const stacks = { back: [], actions: [] };
+const stacks = { back: [], actions: [], crumb: [] };
 const listeners = new Set();
 let version = 0;
 
@@ -32,7 +32,7 @@ const top = (kind) => stacks[kind][stacks[kind].length - 1] || null;
 /** For the app bar: re-renders when a page registers or drops something. */
 export function useChrome() {
     useSyncExternalStore(subscribe, () => version);
-    return { back: top('back'), actions: top('actions')?.get() || null };
+    return { back: top('back'), actions: top('actions')?.get() || null, crumb: top('crumb')?.key || null };
 }
 
 /** For BackButton: `press` runs the page's own back (when `enabled`). */
@@ -55,4 +55,15 @@ export function usePageActions(actions) {
     useEffect(() => push('actions', { get: () => ref.current }), []);
     const shape = actions ? [actions.title, actions.context, actions.tiles?.length, actions.commands?.length].join('|') : '';
     useEffect(() => emit(), [shape]);
+}
+
+/**
+ * The app bar's crumb for this page, when it isn't its section's: a dining
+ * venue opened at /trusted/:id is in Dining, the shortcuts editor in Hub.
+ * `labelKey` is an i18n key; null or '' (while the page doesn't know yet)
+ * leaves the section's. The guest chrome's own crumb still wins
+ * (sections.js, resolveCrumb). Pages that don't call it are unchanged.
+ */
+export function usePageCrumb(labelKey) {
+    useEffect(() => (labelKey ? push('crumb', { key: labelKey }) : undefined), [labelKey]);
 }
