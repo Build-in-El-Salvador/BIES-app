@@ -23,11 +23,11 @@ import { ticketsOnly } from '../utils/storeBuild';
 import { appVersionInfo } from '../utils/deviceInfo';
 
 /**
- * Settings, as one list: you at the top (to Edit profile), then Account,
- * the app (notifications, appearance, language, the bottom bar), the wallet
- * where zaps are on, help and legal, and Log out. Longer settings have
- * their own pages: Privacy (with Blocked members), Notifications, Nostr (your
- * key, BIES address and public profile), Delete account.
+ * Settings, as the design study has it: one box of rows (Edit profile,
+ * membership, Privacy, notifications, the bottom bar, Nostr, feedback,
+ * Blocked members, Delete account, Log out and Dark mode). What the study
+ * doesn't have follows in the same row style, below it (Mike, 2026-12-01):
+ * preferences, the account (email, other devices, Staff), help and legal.
  */
 const Settings = () => {
     const { t, i18n } = useTranslation();
@@ -42,6 +42,7 @@ const Settings = () => {
     const walletOn = useFeature('wallet');
     const communityOn = useFeature('community');
     const feedbackOn = useFeature('feedback');
+    const notificationsOn = useFeature('notifications');
     const external = (href) => (e) => { e.preventDefault(); openExternal(href); };
     // The store app shows its store version and build ("1.0 (17)"); the site its own.
     const [version, setVersion] = useState(() => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''));
@@ -132,14 +133,13 @@ const Settings = () => {
                 <Row icon={Camera} tone="fig" title={t('settings.editProfile')} to="/profile/edit" data-testid="settings-profile" />
                 {MEMBER_TEST && <Row icon={BadgeCheck} tone="gold" title={es ? 'Membresía de BIES' : 'BIES membership'} to="/settings/membership" />}
                 <Row icon={Eye} tone="sand" title={t('settings.privacy')} to="/settings/privacy" data-testid="settings-privacy" />
-                <Row icon={Bell} tone="sand" title={t('lk.settings.notifications')} to="/settings/notifications" data-testid="settings-notifications" />
+                {notificationsOn && <Row icon={Bell} tone="sand" title={t('lk.settings.notifications')} to="/settings/notifications" data-testid="settings-notifications" />}
                 {MEMBER_TEST && user?.communityAccess && communityOn && <Row icon={Volume2} tone="sand" title={t('lk.settings.communityAlerts')} to="/settings/community-notifications" />}
                 {CUSTOM_BOTTOM_NAV_ENABLED && <Row icon={PanelBottom} tone="sand" title={t('lk.settings.navigation')} to="/settings/navbar" data-testid="customize-nav-link" />}
                 {MEMBER_TEST && walletOn && !ticketsOnly() && <Row icon={SettingsIcon} tone="gold" title={es ? 'Ajustes de billetera' : 'Wallet settings'} to="/settings/wallet" />}
                 {user?.nostrPubkey && <Row icon={Radio} tone="sand" title={t('lk.settings.nostr')} to="/settings/nostr" data-testid="settings-nostr" />}
                 {feedbackOn && <Row icon={MessageSquare} tone="sand" title={t('lk.settings.feedback')} to="/feedback" />}
                 <Row icon={Ban} tone="sand" title={t('moderation.blocked.title')} to="/settings/blocked" />
-                {isStaff && <Row icon={Shield} tone="rose" title={t('luma.staff')} to="/admin" />}
                 <Row icon={Trash2} tone="sand" title={t('account.deleteLabel')} to="/settings/delete-account" data-testid="settings-delete-account" />
                 <Row icon={LogOut} tone="sky" title={t('settings.logOut')} onClick={signOut} data-testid="settings-log-out" />
                 <SettingRow icon={Moon} tone="sand" label={t('luma.darkMode')} checked={darkOn} onChange={(on) => changeTheme(on ? 'dark' : 'light')} />
@@ -166,6 +166,7 @@ const Settings = () => {
                 <Row icon={AtSign} tone="sky" title={t('settings.email')} meta={user?.email || t('settings.noEmail')} />
                 <Row icon={MonitorSmartphone} tone="sky" title={t('settings.signOutOthers')} meta={othersNote || t('settings.signOutOthersDesc')}
                     onClick={signingOutOthers ? undefined : signOutOthers} aria-disabled={signingOutOthers || undefined} data-testid="settings-sign-out-others" />
+                {isStaff && <Row icon={Shield} tone="rose" title={t('luma.staff')} to="/admin" />}
             </GroupBox>
 
             {/* Terms, privacy and help: on buildinelsalvador.com, in the app's language. */}

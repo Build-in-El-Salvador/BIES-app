@@ -1,0 +1,22 @@
+{
+    "st": {
+        "privacy": {
+            "directory": "Mostrarme en el directorio de miembros",
+            "posts": "Mostrar mis publicaciones en mi perfil",
+            "browsePrivately": "Navegar en privado"
+        },
+        "alerts": {
+            "events": "Confirmaciones a sus eventos",
+            "footer": "Los avisos sobre su cuenta siempre llegan, y todo aparece también en la campana.",
+            "notAllowedPhone": "Este teléfono aún no permite notificaciones de BIES.",
+            "notAllowedBrowser": "Este navegador aún no permite notificaciones de BIES."
+        },
+        "channelAlerts": {
+            "mentions": "Menciones en canales",
+            "posts": "Nuevas publicaciones en la comunidad",
+            "oneChannel": "Avisos de un solo canal",
+            "oneChannelMeta": "En Comunidad, abra el menú de un canal y elija Ajustes de notificaciones",
+            "about": "Se aplican a todos los canales, en todos sus dispositivos. Las menciones reconocen @nombre, @npub o su clave pública."
+        }
+    }
+}

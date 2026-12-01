@@ -1,0 +1,22 @@
+{
+    "st": {
+        "privacy": {
+            "directory": "Show me in the member directory",
+            "posts": "Show posts on my profile",
+            "browsePrivately": "Browse privately"
+        },
+        "alerts": {
+            "events": "RSVPs to your events",
+            "footer": "Notices about your account always come through, and everything also shows under the bell.",
+            "notAllowedPhone": "This phone doesn't allow notifications from BIES yet.",
+            "notAllowedBrowser": "This browser doesn't allow notifications from BIES yet."
+        },
+        "channelAlerts": {
+            "mentions": "Channel mentions",
+            "posts": "New community posts",
+            "oneChannel": "Alerts for one channel",
+            "oneChannelMeta": "In Community, open a channel's menu and choose Notification settings",
+            "about": "These apply to every channel, on all your devices. Mentions match @name, @npub or your public key."
+        }
+    }
+}

@@ -1,0 +1,70 @@
+/*
+ * The Settings area of the member app, from the design study: Settings and
+ * its pages, onboarding (welcome, join, membership review, profile set-up)
+ * and the shortcut editor. Built on the kit (luma-kit.css); `st-` classes
+ * are this area's own. Sizes in the study's container units are
+ * `min(Nvw, N*4.3px)`, as in the kit.
+ */
+
+/* ---------- Setting lines (the study's .setting, design-css.css 204-206) ---------- */
+
+.lk-setting.st-toggle {
+    cursor: pointer;
+    color: var(--lk-ink);
+}
+.st-toggle > span {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.3;
+}
+.st-toggle.st-dim > span { color: var(--lk-muted); }
+.st-toggle.st-dim { cursor: default; }
+
+/* A related page under a settings box is a bare row on the page (the study's
+   autoLinks), not one more line in the box. */
+.st-links { margin: 12px 0; }
+.st-links > .lk-row { padding: 12px 0; }
+
+/* ---------- Notes and errors ---------- */
+
+.lk-page .st-note {
+    margin: 8px 2px 14px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--lk-muted);
+}
+.lk-page .st-error {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0;
+    font-size: 12px;
+    color: #a84132;
+}
+.st-error svg { width: 14px; height: 14px; flex: none; }
+.st-error .lk-textlink { margin-left: auto; padding: 0 4px; color: inherit; }
+:root[data-theme='dark'] .lk-page .st-error { color: #fca5a5; }
+
+/* A select at the end of a row: the value, then the chevrons. */
+.st-page .lk-row .set-select-wrap { margin-inline-start: auto; flex: none; max-width: 48%; }
+.st-page .lk-row .set-select { text-overflow: ellipsis; }
+
+/* Something to know before the settings work here (the study's warm tag colours). */
+.st-notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px 8px;
+    margin: 10px 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #fcf0dc;
+    color: #7e5928;
+    font-size: 12px;
+    line-height: 1.4;
+}
+.st-notice > svg { width: 15px; height: 15px; flex: none; }
+.st-notice > span { flex: 1 1 12em; min-width: 0; }
+.st-notice .lk-textlink { color: inherit; text-decoration: underline; padding: 0; min-height: 0; }
+:root[data-theme='dark'] .st-notice { background: #422006; color: #fde68a; }
