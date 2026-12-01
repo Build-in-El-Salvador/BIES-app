@@ -538,3 +538,17 @@ div.lkd-hero { cursor: default; }
     font-weight: 600;
 }
 .lk-btn.lkd-quiet-danger { color: var(--lk-danger); }
+/* An opportunity's open / closing / closed line under its place. */
+.lkd-status {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 4px 0 0 !important;
+    color: #375d44;
+    font-size: 12px;
+    font-weight: 600;
+}
+.lkd-status svg { width: 14px; height: 14px; }
+.lkd-status.lkd-soon { color: #7e5928; }
+.lkd-status.lkd-closed { color: #8b3929; }
+.lkd-quote { margin: 10px 0 !important; padding-left: 10px; border-left: 3px solid var(--lk-rule); color: var(--lk-muted); font-style: italic; }

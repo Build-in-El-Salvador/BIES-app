@@ -198,7 +198,8 @@
             "saveFailed": "No se pudo guardar el listado. Inténtalo de nuevo.",
             "cantEdit": "No puedes editar este listado",
             "teamOwnerOnly": "Añade a otros miembros que trabajan en este listado. Marca primero “Soy el dueño”: el dueño elige el equipo.",
-            "teamOwnerOnlyFarm": "Añade a otros miembros que trabajan en esta finca. Marca primero “Esta finca es mía”: el dueño elige el equipo."
+            "teamOwnerOnlyFarm": "Añade a otros miembros que trabajan en esta finca. Marca primero “Esta finca es mía”: el dueño elige el equipo.",
+            "chooseOne": "Elige una opción"
         },
         "talent": {
             "add": "Añadir un talento",
@@ -211,6 +212,29 @@
             "edit": "Editar talento",
             "photoHint": "Añade una foto de tu trabajo. Será la portada de tu talento.",
             "deleteYes": "Eliminar talento"
+        },
+        "opportunity": {
+            "type": "Tipo de oportunidad",
+            "kind": "Clase",
+            "min": "Monto mínimo",
+            "max": "Monto máximo",
+            "any": "Cualquiera",
+            "add": "Añadir una oportunidad",
+            "noSavedHint": "Toca Guardar en una oportunidad para encontrarla aquí.",
+            "noMatches": "Ninguna oportunidad coincide",
+            "none": "Todavía no hay oportunidades",
+            "problem": "Problema a resolver",
+            "edit": "Editar oportunidad",
+            "title": "Título de la oportunidad",
+            "typeRequired": "Elige un tipo de oportunidad",
+            "deleteYes": "Eliminar oportunidad",
+            "types": {
+                "investment": "Inversión",
+                "business-for-sale": "Negocio en venta",
+                "job": "Empleo",
+                "partnership": "Alianza",
+                "program": "Programa"
+            }
         }
     },
     "lk": {

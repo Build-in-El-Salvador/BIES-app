@@ -198,7 +198,8 @@
             "saveFailed": "Couldn't save the listing. Try again.",
             "cantEdit": "You can't edit this listing",
             "teamOwnerOnly": "Add other members who work on this listing. Check “I am the owner” first: the owner picks the team.",
-            "teamOwnerOnlyFarm": "Add other members who work on this farm. Check “I own this farm” first: the owner picks the team."
+            "teamOwnerOnlyFarm": "Add other members who work on this farm. Check “I own this farm” first: the owner picks the team.",
+            "chooseOne": "Choose one"
         },
         "talent": {
             "add": "Add a talent",
@@ -211,6 +212,29 @@
             "edit": "Edit talent",
             "photoHint": "Add a photo of your work. It's the cover of your talent.",
             "deleteYes": "Delete talent"
+        },
+        "opportunity": {
+            "type": "Opportunity type",
+            "kind": "Kind",
+            "min": "Min amount",
+            "max": "Max amount",
+            "any": "Any",
+            "add": "Add an opportunity",
+            "noSavedHint": "Tap Save on an opportunity to find it here.",
+            "noMatches": "No matching opportunities",
+            "none": "No opportunities yet",
+            "problem": "Problem to solve",
+            "edit": "Edit opportunity",
+            "title": "Opportunity title",
+            "typeRequired": "Choose an opportunity type",
+            "deleteYes": "Delete opportunity",
+            "types": {
+                "investment": "Investment",
+                "business-for-sale": "Business for sale",
+                "job": "Job",
+                "partnership": "Partnership",
+                "program": "Program"
+            }
         }
     },
     "lk": {

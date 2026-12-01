@@ -173,7 +173,7 @@ export function ListArt({ photo }) {
  * The study's "Filter and sort" top sheet for a listing list: a location
  * (typed, or one of the list's places), its facets (`facet`: { label,
  * options: [[value, label]] } as `value.facet`, or `facets` with their own
- * `key`), the sort, and the app's own switches (`checks`: [{ key, label }]).
+ * `key`, or a function of the draft), the sort, and the app's own switches (`checks`: [{ key, label }]).
  * Nothing changes until "Show results". `value` is { place, facet, sort,
  * ...facets, ...checks }; `places: null` leaves the location out.
  */
@@ -181,8 +181,9 @@ export function BrowseFilterSheet({ value, places = [], facet, facets = [], sort
     const { t } = useTranslation();
     const [draft, setDraft] = useState(value);
     const set = (changes) => setDraft((d) => ({ ...d, ...changes }));
-    const selects = [...(facet ? [{ ...facet, key: 'facet' }] : []), ...facets];
-    const blank = { place: '', sort: '', ...Object.fromEntries(selects.map((f) => [f.key, ''])), ...Object.fromEntries(checks.map((c) => [c.key, false])) };
+    // Facets may follow the draft (a type's own kinds): pass a function of it.
+    const selects = [...(facet ? [{ ...facet, key: 'facet' }] : []), ...(typeof facets === 'function' ? facets(draft) : facets)];
+    const blank = { ...Object.fromEntries(Object.keys(value).map((k) => [k, typeof value[k] === 'boolean' ? false : ''])), place: '', sort: '' };
     const suggestions = (places || []).filter((p) => normalize(p).includes(normalize(draft.place))).slice(0, 6);
     return <TopSheet title={t('lkd.filters.title')} onClose={onClose}>
         <form className="lk-browse-filters" onSubmit={(e) => { e.preventDefault(); onApply(draft); }}>
@@ -202,7 +203,7 @@ export function BrowseFilterSheet({ value, places = [], facet, facets = [], sort
             </Field>)}
             <Field label={t('lkd.filters.sort')}>
                 <select value={draft.sort} onChange={(e) => set({ sort: e.target.value })}>
-                    {sorts.map(([v, label]) => <option key={v || 'usual'} value={v}>{label}</option>)}
+                    {(typeof sorts === 'function' ? sorts(draft) : sorts).map(([v, label]) => <option key={v || 'usual'} value={v}>{label}</option>)}
                 </select>
             </Field>
             {checks.map((c) => <label key={c.key} className="lkd-filter-check">

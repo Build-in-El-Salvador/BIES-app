@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { MEMBER_TEST } from '../../config/featureFlags';
+import OpportunityEditor from './OpportunityEditor';
 import { useNavigate, useParams, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Loader2, AlertCircle, X, Trash2, Bitcoin, ImagePlus, Star, FileText, ChevronRight, Move } from 'lucide-react';
@@ -1152,4 +1154,7 @@ const FormStyles = () => (
     `}</style>
 );
 
-export default OpportunityForm;
+/** The member app has the design study's listing form (Mike's choice); the original web app keeps this one. */
+export default function OpportunityFormPage(props) {
+    return MEMBER_TEST ? <OpportunityEditor {...props} /> : <OpportunityForm {...props} />;
+}
