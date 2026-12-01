@@ -1,0 +1,359 @@
+/*
+ * The events, members, profile, notifications and leaderboard area on the
+ * Luma design kit. Classes are lke-; sizes are the study's (cqw at a 390px
+ * display, written as vw with a cap).
+ */
+
+/* ---------- An event ---------- */
+
+@media (max-width: 768px) { .lke-event { padding-top: 0; } }
+.lke-art {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: min(54vw, 232px);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 17px;
+    overflow: hidden;
+    clip-path: inset(0 round 17px);
+    background: #e4ebef;
+}
+button.lke-art { cursor: zoom-in; }
+.lke-art-blank {
+    display: grid;
+    place-items: center;
+    color: #705971;
+    background: linear-gradient(120deg, #dbe5ed, #ede3ec 55%, #f5dcc4);
+}
+.lke-art-blank svg { width: 32px; height: 32px; }
+:root[data-theme='dark'] .lke-art { background: var(--lk-panel); }
+
+.lke-heading .lk-title { margin-bottom: 5px !important; }
+.lke-heading:not(.lkd-has-credit) { padding-top: 14px; }
+.lke-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 3px; }
+.lke-tags .lk-tag { white-space: nowrap; }
+.lke-invite { display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 12px; font-weight: 650; color: #7e5928; }
+.lke-invite .lk-avatar { width: 22px; height: 22px; font-size: 10px; }
+
+/* The host's credit: BIES (or a listing) has the calendar's mark instead of a face. */
+.lke-org {
+    display: grid;
+    place-items: center;
+    background: #eee6f1 !important;
+    color: #705971 !important;
+}
+.lke-org svg { width: 19px; height: 19px; }
+.lke-org img { border-radius: 50%; }
+
+.lke-info { display: grid; gap: 7px; margin: 12px 0; }
+.lke-info .lk-meta { align-items: flex-start; }
+.lke-info .lk-meta svg { flex: none; margin-top: 1px; }
+.lke-info a.lk-meta { color: var(--lk-muted); text-decoration: none; }
+
+.lke-dates { display: flex; flex-wrap: wrap; gap: 5px; margin: -2px 0 0 19px; }
+.lke-dates .lk-tag.lke-off { text-decoration: line-through; opacity: 0.75; }
+.lke-dates-note { margin: 0 0 0 19px !important; font-size: 12px; color: var(--lk-muted); }
+
+.lke-actions { flex-wrap: nowrap; gap: 4px; align-items: stretch; }
+.lke-actions > * { flex: none; }
+.lke-actions .lke-ticket {
+    inline-size: min(50vw, 56%);
+    min-block-size: clamp(44px, min(12.5vw, 53.75px), 54px);
+    padding-inline: clamp(8px, min(2.5vw, 10.75px), 12px);
+}
+.lke-actions .lke-ticket.lke-wide { inline-size: auto; flex: 1 1 auto; }
+.lke-actions .lke-icon {
+    inline-size: clamp(44px, min(12.5vw, 53.75px), 54px);
+    block-size: clamp(44px, min(12.5vw, 53.75px), 54px);
+    padding: 0;
+}
+.lke-actions .lke-icon svg { width: clamp(18px, min(5vw, 21.5px), 22px); height: clamp(18px, min(5vw, 21.5px), 22px); }
+.lke-actions .lke-icon[aria-pressed='true'] { background: #e8eef5; color: #24476e; border-color: #d1dbe7; }
+.lke-actions .lk-tag { align-self: center; }
+.lke-actions-note { margin: -6px 0 12px !important; font-size: 12px; color: var(--lk-muted); }
+.lke-error { margin: 8px 0 !important; font-size: 12px; color: #a84132; }
+.lke-decline { display: inline-flex; min-height: 44px; align-items: center; padding: 0; border: 0; background: none; color: var(--lk-muted); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+
+.lke-about,
+.lke-about :is(p, li) { font-size: inherit; line-height: 1.45; color: var(--lk-ink); }
+.lk-page .lke-about p { margin: 0 0 1.45em; }
+.lk-page .lke-about-text { white-space: pre-line; }
+.lke-about h2, .lke-about h3 { font-size: 15px; margin: 14px 0 6px; }
+
+.lke-notice {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 12px 0 !important;
+    padding: 10px 12px;
+    border-radius: 13px;
+    background: #f6f4f1;
+    color: #504b49;
+    font-size: 12px;
+    line-height: 1.45 !important;
+}
+.lke-notice svg { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+.lke-notice.lke-good { background: #e8f3e9; color: #375d44; }
+.lke-notice strong { display: block; font-size: 13px; color: inherit; }
+:root[data-theme='dark'] .lke-notice { background: var(--lk-panel); color: var(--lk-ink); }
+
+/* A proposed meetup: how many are in, of how many, by when. */
+.lke-proposal { display: grid; gap: 9px; }
+.lke-proposal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.lke-proposal-top strong { font-size: 22px; letter-spacing: -0.04em; }
+.lke-proposal-top span { font-size: 12px; font-weight: 650; color: #7e5928; }
+.lke-track { height: 6px; border-radius: 9px; background: #efe9e0; overflow: hidden; }
+.lke-track span { display: block; height: 100%; border-radius: 9px; background: #387451; }
+.lke-proposal .lk-meta { align-items: flex-start; }
+.lke-proposal .lk-meta svg { flex: none; margin-top: 1px; }
+
+/* Faces of who's going. */
+.lke-faces { display: inline-flex; flex: none; }
+.lke-faces .lk-avatar { width: 28px; height: 28px; font-size: 11px; margin-left: -8px; border: 2px solid var(--lk-paper); box-sizing: content-box; }
+.lke-faces .lk-avatar:first-child { margin-left: 0; }
+.lke-going .lk-rowtext small { white-space: normal; }
+.lke-going-end { display: flex; align-items: center; gap: 6px; }
+.lke-going-end .lk-btn { min-height: 34px; padding: 6px 11px; font-size: 12px; }
+
+/* Sponsors: logos in a row of tiles. */
+.lke-sponsors { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.lke-sponsor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 11px 7px;
+    border: 1px solid var(--lk-border);
+    border-radius: 13px;
+    background: var(--lk-panel);
+    color: var(--lk-ink);
+    font: inherit;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+div.lke-sponsor { cursor: default; }
+.lke-sponsor .lk-avatar { width: 41px; height: 41px; border-radius: 11px; }
+.lke-sponsor .lk-avatar.lke-round { border-radius: 50%; }
+.lke-sponsor .lk-avatar img { border-radius: inherit; }
+.lke-sponsor span:last-child { font-size: 11px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+
+.lke-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 5px; }
+.lke-gallery button { border: 0; border-radius: 9px; overflow: hidden; padding: 0; aspect-ratio: 1.15; max-height: min(32vw, 138px); background: #eee9e2; cursor: zoom-in; }
+.lke-gallery img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lke-gallery.lke-wrap { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.lke-attribution { display: flex; justify-content: center; margin-top: 20px; border-top: 1px solid var(--lk-rule); }
+.lke-attribution a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    color: var(--lk-muted);
+    font-size: 12px;
+    text-decoration: underline;
+}
+.lke-attribution svg { width: 12px; height: 12px; }
+.lke-page .lk-btn.lk-block + .lk-btn.lk-block { margin-top: 8px; }
+
+/* The "…" sheet's confirmations. */
+.lke-confirm p { margin: 0 0 6px; color: var(--lk-muted); font-size: 13px; }
+.lke-confirm .lk-btn.lk-block { margin-top: 10px; }
+
+/* ---------- Tickets (registration) ---------- */
+
+.lke-tickets .lk-browse-head { justify-content: flex-start; }
+.lke-tickets .lke-tags { margin: 2px 0 10px; }
+.lke-live {
+    margin: 12px 0;
+    border: 1px solid #e2dfe2;
+    border-radius: 14px;
+    padding: 14px;
+}
+.lke-live p { color: #655f65; font-size: 13px; margin: 0 0 9px !important; }
+.lke-live .lke-frame {
+    display: block;
+    width: 100%;
+    height: min(62dvh, 540px);
+    border: 0;
+    border-radius: 12px;
+    background: #111;
+}
+.lke-checkout-note { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #625a64; margin: 15px 0 !important; }
+.lke-checkout-note svg { flex: none; width: 15px; height: 15px; }
+
+/* ---------- Host calendar ---------- */
+
+.lke-cover {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: min(54vw, 232px);
+    border-radius: 17px;
+    overflow: hidden;
+    clip-path: inset(0 round 17px);
+    margin: 13px 0 12px;
+    background: #e4ebef;
+}
+.lke-host .lk-lede { margin: 0 0 4px; }
+.lke-host .lke-tags { margin: 2px 0 0; }
+
+/* ---------- Create an event ---------- */
+
+.lke-kind-list { margin-top: 14px; border-top: 1px solid var(--lk-rule); }
+.lke-kind-list .lk-row { padding: 12px 0; min-height: 54px; }
+
+/* ---------- The event and proposal forms ---------- */
+
+.lke-form .lke-tags { margin: 0 0 6px; }
+.lke-form > form { margin: 0; }
+.lke-label { display: block; font-size: 12px; font-weight: 650; margin: 0 0 5px; color: var(--lk-field-label); }
+.lke-cover-button {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    clip-path: inset(0 round 16px);
+    background: linear-gradient(120deg, #dbe5ed, #ede3ec 55%, #f5dcc4);
+    cursor: pointer;
+    font: inherit;
+}
+.lke-cover-button > .lke-cover-pill {
+    position: absolute;
+    right: 9px;
+    bottom: 9px;
+    z-index: 2;
+    min-height: 31px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    background: #fffef9f5;
+    color: #36332f;
+    font-size: 12px;
+    font-weight: 650;
+    box-shadow: 0 1px 6px #25201920;
+}
+.lke-cover-button svg { width: 15px; height: 15px; }
+.lke-cover-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0 0; }
+.lke-fields { margin: 0 0 14px; display: grid; gap: 10px; }
+.lke-extras { border: 1px solid var(--lk-rule); border-radius: 13px; background: #fcfaf7; }
+.lke-extras > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 43px;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: #433d39;
+    cursor: pointer;
+}
+.lke-extras > summary::-webkit-details-marker { display: none; }
+.lke-extras > summary > svg:first-child { width: 17px; height: 17px; color: #776858; flex: none; }
+.lke-extras > summary small { margin-left: auto; color: var(--lk-muted); font-size: 11px; }
+.lke-extras > summary .lke-chev { width: 12px; height: 12px; flex: none; }
+.lke-extras[open] > summary .lke-chev { transform: rotate(90deg); }
+.lke-drawer { padding: 0 10px 9px; }
+.lke-drawer > p { margin: 0 0 8px !important; color: var(--lk-muted); font-size: 12px; line-height: 1.45 !important; }
+.lke-drawer .lk-field:first-child { margin-top: 2px; }
+.lke-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.lke-thumb { position: relative; border: 0; border-radius: 9px; overflow: hidden; padding: 0; aspect-ratio: 1; background: #eee9e2; }
+.lke-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lke-thumb button {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: #fffdf7eb;
+    color: #36332f;
+    cursor: pointer;
+}
+.lke-thumb button svg { width: 12px; height: 12px; }
+.lke-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 7px;
+    color: #51465a;
+    background: #efe8f0;
+    border: 0;
+    border-radius: 10px;
+    padding: 6px 9px;
+    min-height: 32px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lke-add svg { width: 15px; height: 15px; }
+.lke-strip:empty + .lke-add { margin-top: 0; }
+:root[data-theme='dark'] .lke-extras,
+:root[data-theme='dark'] .lke-host-switch { background: var(--lk-panel); }
+
+.lke-host-switch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 16px;
+    padding: 10px 11px;
+    min-height: 55px;
+    box-sizing: border-box;
+    border: 1px solid var(--lk-rule);
+    border-radius: 14px;
+    background: #fcfaf7;
+    cursor: pointer;
+}
+.lke-host-switch > .lk-avatar,
+.lke-host-switch > .lk-tileicon { width: 34px; height: 34px; }
+.lke-host-switch > .lk-tileicon svg { width: 18px; height: 18px; }
+.lke-host-switch > span:not(.lk-avatar):not(.lk-tileicon) { min-width: 0; }
+.lke-host-switch strong,
+.lke-host-switch small { display: block; }
+.lke-host-switch strong { font-size: 13px; }
+.lke-host-switch small { font-size: 11px; color: var(--lk-muted); margin-top: 2px; }
+.lke-host-switch .lk-switch { margin-left: auto; flex: none; }
+
+.lke-choices { display: grid; gap: 6px; margin: 6px 0 12px; }
+.lke-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid #dedee3;
+    border-radius: 13px;
+    cursor: pointer;
+    font-size: 13px;
+}
+.lke-choice:has(input:checked) { border-color: #9bacbd; background: #eef3f8; }
+.lke-choice input { accent-color: #345975; margin: 2px 0 0; flex: none; }
+.lke-choice strong { display: block; font-weight: 650; }
+.lke-choice small { display: block; margin-top: 2px; font-size: 11px; color: var(--lk-muted); }
+:root[data-theme='dark'] .lke-choice:has(input:checked) { background: var(--lk-panel); }
+
+.lke-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.lke-two .lk-field { margin: 0; }
+.lke-stepper { display: inline-flex; align-items: center; gap: 4px; }
+.lke-stepper .lk-btn { min-width: 41px; padding: 0; }
+.lke-stepper output { min-width: 36px; text-align: center; font-weight: 700; font-size: 16px; }
+.lke-form .lk-hint { margin-top: -6px; }
+.lke-form .lke-error { margin: 12px 0 0 !important; }
+.lke-form .lk-btn.lk-block[type='submit'] { margin-top: 16px; }

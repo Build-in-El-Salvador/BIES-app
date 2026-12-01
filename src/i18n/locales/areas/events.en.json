@@ -1,0 +1,79 @@
+{
+    "lke": {
+        "event": {
+            "hostedBy": "Hosted by",
+            "hostCredit": "Hosted by {{name}}. View host calendar",
+            "unsave": "Remove from saved events",
+            "saveFailed": "Couldn’t save this event. Try again.",
+            "ended": "Event ended",
+            "viewCover": "View the cover of {{title}}",
+            "idea": "The idea",
+            "about": "About the event",
+            "photos": "Event photos",
+            "photo": "Photo {{n}}",
+            "going": "Who’s going",
+            "cohosts": "Co-hosted by",
+            "openMap": "Open in Maps",
+            "edit": "Edit event",
+            "editProposal": "Edit proposal",
+            "proposal": "Meetup proposal"
+        },
+        "tickets": {
+            "title": "Tickets",
+            "provider": "Satlantis",
+            "closed": "Ticket sales have ended",
+            "closedHint": "This event has already taken place.",
+            "live": "Live ticket options from Satlantis",
+            "liveHint": "Choose your tickets here. Satlantis completes the purchase and sends your ticket.",
+            "frame": "Satlantis tickets for {{title}}",
+            "note": "Tickets are sold and delivered by Satlantis, BIES’s event calendar."
+        },
+        "attendees": {
+            "title": "Event attendees",
+            "more": "And {{count}} more going."
+        },
+        "people": {
+            "find": "Find a member",
+            "noMatching": "No matching members",
+            "tryAnother": "Try another name or location."
+        },
+        "filter": {
+            "title": "Filter and sort",
+            "location": "Location",
+            "placeSearch": "Search city, area or venue",
+            "sort": "Sort by",
+            "reset": "Reset",
+            "apply": "Show results",
+            "joined": "Recently joined",
+            "name": "Name (A–Z)",
+            "date": "Event date"
+        },
+        "host": {
+            "lede": "Host calendar",
+            "tag": "Community host",
+            "onCalendar": "On the calendar"
+        },
+        "yours": {
+            "going": "Going",
+            "saved": "Saved",
+            "hosting": "Hosting",
+            "failed": "Couldn’t load your events.",
+            "empty": "Nothing here yet",
+            "emptyHint": "Find a gathering to save or attend.",
+            "emptyHosting": "Create an event to see it here."
+        },
+        "kinds": {
+            "lede": "What kind of event do you have in mind?",
+            "social": "Social gathering",
+            "socialHint": "Bring people together in person.",
+            "workshop": "Workshop",
+            "workshopHint": "Host a class or hands-on session.",
+            "outing": "Community outing",
+            "outingHint": "Plan a walk, visit or field trip.",
+            "other": "Other event",
+            "otherHint": "Set up a different kind of gathering.",
+            "proposal": "Propose a meetup",
+            "proposalHint": "Float an idea before plans are set."
+        }
+    }
+}

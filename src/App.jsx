@@ -45,6 +45,11 @@ const Events = lazyPage(() => import('./pages/Events'));
 const ProposeForm = lazyPage(() => import('./pages/ProposeForm'));
 const EventDetail = lazyPage(() => import('./pages/EventDetail'));
 const EventForm = lazyPage(() => import('./pages/EventForm'));
+const CreateEvent = lazyPage(() => import('./pages/events/CreateEvent'));
+const YourEvents = lazyPage(() => import('./pages/events/YourEvents'));
+const EventTickets = lazyPage(() => import('./pages/events/EventSubpages').then((m) => ({ default: m.EventTickets })));
+const EventAttendees = lazyPage(() => import('./pages/events/EventSubpages').then((m) => ({ default: m.EventAttendees })));
+const EventHost = lazyPage(() => import('./pages/events/EventSubpages').then((m) => ({ default: m.EventHost })));
 const MyEvents = lazyPage(() => import('./pages/MyEvents'));
 const PublicProfile = lazyPage(() => import('./pages/PublicProfile'));
 const FollowList = lazyPage(() => import('./pages/FollowList'));
@@ -232,12 +237,16 @@ function walletSettingsRoutes(signedIn) {
 function calendarRoutes(member, fallback) {
     return <>
         <Route path="/events" element={member ? <MemberDiscovery events /> : <GuestEvents />} />
+        <Route path="/events/new" element={member ? <CreateEvent /> : <CalendarAction member={false} />} />
         <Route path="/events/create" element={member ? <EventForm key="new" /> : <CalendarAction member={false} />} />
         <Route path="/events/propose" element={member ? <ProposeForm key="new" /> : <CalendarAction member={false} />} />
         {member && <Route path="/events/edit/:id" element={<EventForm key="edit" />} />}
         {member && <Route path="/events/propose/:id" element={<ProposeFormById />} />}
-        <Route path="/events/my" element={<Navigate to="/events" replace />} />
+        <Route path="/events/my" element={member ? <YourEvents /> : <Navigate to="/events" replace />} />
         <Route path="/events/:id" element={<EventDetailById />} />
+        <Route path="/events/:id/tickets" element={<EventTickets />} />
+        <Route path="/events/:id/host" element={<EventHost />} />
+        {member && <Route path="/events/:id/attendees" element={<EventAttendees />} />}
         <Route path="*" element={fallback ?? <Navigate to="/events" replace />} />
     </>;
 }
@@ -581,6 +590,10 @@ const AppContent = () => {
                         <FeatureRoute flag="events"><ProtectedRoute><EventForm key="edit" /></ProtectedRoute></FeatureRoute>
                     } />
                     <Route path="/events/:id" element={<FeatureRoute flag="events"><MemberOrPreview section="events"><EventDetailById /></MemberOrPreview></FeatureRoute>} />
+                    <Route path="/events/new" element={<FeatureRoute flag="events"><ProtectedRoute><CreateEvent /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/events/:id/tickets" element={<FeatureRoute flag="events"><EventTickets /></FeatureRoute>} />
+                    <Route path="/events/:id/host" element={<FeatureRoute flag="events"><EventHost /></FeatureRoute>} />
+                    <Route path="/events/:id/attendees" element={<FeatureRoute flag="events"><ProtectedRoute><EventAttendees /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/members" element={<FeatureRoute flag="members"><ProtectedRoute><Discover key="members" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/members/:userId/followers" element={<ProtectedRoute><FollowList key="followers" kind="followers" /></ProtectedRoute>} />
                     <Route path="/members/:userId/following" element={<ProtectedRoute><FollowList key="following" kind="following" /></ProtectedRoute>} />

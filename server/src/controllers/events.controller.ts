@@ -13,6 +13,7 @@ import { cache } from '../services/redis.service';
 import { publishAnnouncement, publishCalendarEvent, deleteCalendarEvent, publishRSVPEvent, validateCalendarEventData } from '../services/nostr.service';
 import { notifyEventRsvp, createNotification } from '../services/notification.service';
 import { blockedEitherWay, hiddenFromIds, isStaffUser } from '../services/moderation.service';
+import { privacyOf } from '../services/profilePrivacy';
 import {
     EVENT_PEOPLE, MAX_PARTNERS, PartnerError, actedForIds, canDeleteEvent, canEditEvent, checkPartners,
     hostNameOf, isLiveListing, notifyNewPartners, partnerSchema, partnersFor, samePartners,
@@ -732,6 +733,22 @@ export async function listAttendingEvents(req: Request, res: Response): Promise<
     }
 }
 
+type GoingUser = { id: string; nostrPubkey: string | null; profile: { name: string; avatar: string; title: string; location: string; privacy: unknown } | null };
+/**
+ * Someone going, as the attendee list shows them: their name, photo and what
+ * they do, and where only if their privacy setting lets members see it.
+ */
+const attendeeOf = (u: GoingUser, viewerId: string) => ({
+    id: u.id,
+    nostrPubkey: u.nostrPubkey,
+    profile: u.profile && {
+        name: u.profile.name,
+        avatar: u.profile.avatar,
+        title: u.profile.title,
+        location: u.id === viewerId || privacyOf(u.profile.privacy).location === 'MEMBERS' ? u.profile.location : '',
+    },
+});
+
 /**
  * GET /events/:id
  * An event for a member: who hosts it, its co-hosts and sponsors, who's
@@ -773,9 +790,9 @@ export async function getEvent(req: Request, res: Response): Promise<void> {
             prisma.ticket.count({ where: { eventId: event.id, status: 'PAID' } }),
             prisma.eventAttendee.findMany({
                 where: { eventId: event.id, status: 'GOING', user: ACTIVE, ...forDate },
-                take: 30,
+                take: 100,
                 orderBy: { joinedAt: 'asc' },
-                select: { userId: true, user: { select: { id: true, nostrPubkey: true, profile: { select: { name: true, avatar: true } } } } },
+                select: { userId: true, user: { select: { id: true, nostrPubkey: true, profile: { select: { name: true, avatar: true, title: true, location: true, privacy: true } } } } },
             }),
             repeats(event) ? prisma.eventAttendee.count({ where: { eventId: event.id, status: 'GOING', ...forDate } }) : event._count.attendees,
             // Who a proposed meetup's proposer invited: theirs (and admins') only.
@@ -809,7 +826,7 @@ export async function getEvent(req: Request, res: Response): Promise<void> {
             ticketCapacity: event.ticketCapacity,
             endorsementRequested: event.endorsementRequested,
             nostrPublish: event.nostrPublish,
-            going: attendees.filter((a) => !hidden.has(a.userId)).map((a) => a.user),
+            going: attendees.filter((a) => !hidden.has(a.userId)).map((a) => attendeeOf(a.user, me.id)),
             rsvpStatus: answerFor(event, myRsvp, now),
             ...(invite ? { myInvite: invite } : {}),
             ...(invited ? { invited } : {}),

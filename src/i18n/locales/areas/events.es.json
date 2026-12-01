@@ -1,0 +1,79 @@
+{
+    "lke": {
+        "event": {
+            "hostedBy": "Organizado por",
+            "hostCredit": "Organizado por {{name}}. Ver calendario del organizador",
+            "unsave": "Quitar de eventos guardados",
+            "saveFailed": "No se pudo guardar este evento. Inténtalo de nuevo.",
+            "ended": "Evento finalizado",
+            "viewCover": "Ver la portada de {{title}}",
+            "idea": "La idea",
+            "about": "Sobre el evento",
+            "photos": "Fotos del evento",
+            "photo": "Foto {{n}}",
+            "going": "Quién va",
+            "cohosts": "Coorganizado por",
+            "openMap": "Abrir en Mapas",
+            "edit": "Editar evento",
+            "editProposal": "Editar propuesta",
+            "proposal": "Propuesta de encuentro"
+        },
+        "tickets": {
+            "title": "Entradas",
+            "provider": "Satlantis",
+            "closed": "La venta de entradas terminó",
+            "closedHint": "Este evento ya se realizó.",
+            "live": "Entradas en vivo de Satlantis",
+            "liveHint": "Elige tus entradas aquí. Satlantis completa la compra y te envía la entrada.",
+            "frame": "Entradas de Satlantis para {{title}}",
+            "note": "Satlantis, el calendario de eventos de BIES, vende y entrega las entradas."
+        },
+        "attendees": {
+            "title": "Asistentes al evento",
+            "more": "Y {{count}} más asistirán."
+        },
+        "people": {
+            "find": "Buscar un miembro",
+            "noMatching": "Ningún miembro coincide",
+            "tryAnother": "Prueba con otro nombre o ubicación."
+        },
+        "filter": {
+            "title": "Filtrar y ordenar",
+            "location": "Ubicación",
+            "placeSearch": "Buscar ciudad, zona o lugar",
+            "sort": "Ordenar por",
+            "reset": "Restablecer",
+            "apply": "Ver resultados",
+            "joined": "Unidos recientemente",
+            "name": "Nombre (A–Z)",
+            "date": "Fecha del evento"
+        },
+        "host": {
+            "lede": "Calendario del organizador",
+            "tag": "Organizador de la comunidad",
+            "onCalendar": "En el calendario"
+        },
+        "yours": {
+            "going": "Asistiré",
+            "saved": "Guardados",
+            "hosting": "Organizo",
+            "failed": "No se pudieron cargar tus eventos.",
+            "empty": "Nada por aquí todavía",
+            "emptyHint": "Encuentra un encuentro para guardar o asistir.",
+            "emptyHosting": "Crea un evento para verlo aquí."
+        },
+        "kinds": {
+            "lede": "¿Qué tipo de evento tienes en mente?",
+            "social": "Encuentro social",
+            "socialHint": "Reúne a la gente en persona.",
+            "workshop": "Taller",
+            "workshopHint": "Imparte una clase o sesión práctica.",
+            "outing": "Salida comunitaria",
+            "outingHint": "Organiza una caminata, visita o excursión.",
+            "other": "Otro evento",
+            "otherHint": "Prepara otro tipo de encuentro.",
+            "proposal": "Proponer un encuentro",
+            "proposalHint": "Lanza una idea antes de cerrar los planes."
+        }
+    }
+}
