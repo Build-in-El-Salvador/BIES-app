@@ -9,9 +9,23 @@ import { lazy } from 'react';
  *
  * After a deploy, a web app that was already open still names the old page
  * files, which are gone. The first failure then reloads the app once to get
- * the new version; a second failure is a real error.
+ * the new version; a failure within the next 30 seconds is a real error, even
+ * if other pages loaded in between (so a page that keeps failing can't reload
+ * the app over and over). Without session storage it never reloads.
  */
 const RELOADED_KEY = 'bies_page_reload';
+const RELOAD_WINDOW_MS = 30_000;
+
+/** Whether a failed page may reload the app: no reload in the last 30 seconds. */
+export function mayReload(storage, now = Date.now()) {
+    try {
+        if (now - Number(storage.getItem(RELOADED_KEY) || 0) < RELOAD_WINDOW_MS) return false;
+        storage.setItem(RELOADED_KEY, String(now));
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 export function lazyPage(load) {
     let pending = null;
@@ -25,22 +39,15 @@ export function lazyPage(load) {
         return pending;
     };
 
-    const Page = lazy(() => preload().then(
-        (module) => {
-            try { sessionStorage.removeItem(RELOADED_KEY); } catch { /* storage off */ }
-            return module;
-        },
-        (error) => {
-            let reloaded = false;
-            try { reloaded = sessionStorage.getItem(RELOADED_KEY) === '1'; } catch { /* storage off */ }
-            if (!reloaded) {
-                try { sessionStorage.setItem(RELOADED_KEY, '1'); } catch { /* storage off */ }
-                window.location.reload();
-                return new Promise(() => {});
-            }
-            throw error;
-        },
-    ));
+    const Page = lazy(() => preload().catch((error) => {
+        let storage = null;
+        try { storage = window.sessionStorage; } catch { /* storage off */ }
+        if (storage && mayReload(storage)) {
+            window.location.reload();
+            return new Promise(() => {});
+        }
+        throw error;
+    }));
     Page.preload = preload;
     return Page;
 }
