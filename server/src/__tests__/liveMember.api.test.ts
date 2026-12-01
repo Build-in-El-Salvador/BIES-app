@@ -192,6 +192,21 @@ describe('live member mode', () => {
         expect(await seen(admin)).toBe(true);
     });
 
+    it('the original address needs membership once BIES_GATE_LEGACY_API is set', async () => {
+        const someone = await person();
+        const member = await person();
+        const admin = await person({ admin: true });
+        await call('PUT', `/api/member/admin/users/${member.id}/app-access`, { token: admin.token, body: { granted: true } });
+        expect((await call('GET', '/api/directory', { token: someone.token })).status).toBe(200);
+        process.env.BIES_GATE_LEGACY_API = '1';
+        try {
+            expect((await call('GET', '/api/directory', { token: someone.token })).status).toBe(503);
+            expect((await call('GET', '/api/directory', { token: member.token })).status).toBe(200);
+            expect((await call('GET', '/api/auth/me', { token: someone.token })).status).toBe(200);
+            expect((await call('GET', '/api/flags')).status).toBe(200);
+        } finally { delete process.env.BIES_GATE_LEGACY_API; }
+    });
+
     it('invite-only is gone: older apps are told sign-up is open', async () => {
         expect((await call('GET', '/api/invites/status')).body).toEqual({ inviteOnly: false });
     });

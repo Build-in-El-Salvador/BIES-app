@@ -31,6 +31,8 @@ import { coverFrameSchema, frameNewCover } from '../utils/coverFrame';
 /** What an opportunity is (labels: opportunities.types.* in the app). */
 export const OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program', 'bounty', 'loan'] as const;
 export type OpportunityType = (typeof OPPORTUNITY_TYPES)[number];
+/** What can be posted now. Bounties and loan requests were retired on 1 Dec 2026; existing ones stay readable. */
+export const POSTABLE_OPPORTUNITY_TYPES = ['investment', 'business-for-sale', 'job', 'partnership', 'program'] as const;
 
 /**
  * The kinds within each type (labels: opportunities.kinds.<type>.*): who a
@@ -124,7 +126,7 @@ const opportunityFields = z.object({
 }).partial();
 
 export const createProjectSchema = opportunityFields.extend({
-    type: z.enum(OPPORTUNITY_TYPES),
+    type: z.enum(POSTABLE_OPPORTUNITY_TYPES),
     title: z.string().trim().min(1).max(120),
     description: z.string().trim().min(1).max(5000),
 });

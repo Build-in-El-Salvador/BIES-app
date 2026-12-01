@@ -44,6 +44,11 @@ export const FEATURE_SLUGS = [
 ] as const;
 
 export type FeatureSlug = (typeof FEATURE_SLUGS)[number];
+/**
+ * Retired on 1 Dec 2026 (Mike): always off, and can't be switched on. Kept in
+ * the list so older apps, which treat a missing switch as on, read them as off.
+ */
+export const RETIRED_SLUGS: ReadonlySet<FeatureSlug> = new Set(['media', 'news', 'cowork', 'bounties', 'investors']);
 export type FeatureFlags = Record<FeatureSlug, boolean>;
 
 const SLUG_SET: ReadonlySet<string> = new Set(FEATURE_SLUGS);
@@ -53,7 +58,7 @@ const SLUG_SET: ReadonlySet<string> = new Set(FEATURE_SLUGS);
 /** Release defaults for a new installation or a newly added slug. */
 export function defaultFlags(): FeatureFlags {
     const flags = {} as FeatureFlags;
-    for (const slug of FEATURE_SLUGS) flags[slug] = slug !== 'hub';
+    for (const slug of FEATURE_SLUGS) flags[slug] = slug !== 'hub' && !RETIRED_SLUGS.has(slug);
     return flags;
 }
 
@@ -76,6 +81,7 @@ export function parseStoredFlags(raw: string | null | undefined): FeatureFlags {
     for (const slug of FEATURE_SLUGS) {
         if (!stored || Object.prototype.hasOwnProperty.call(stored, slug)) flags[slug] = stored?.[slug] === true;
     }
+    for (const slug of RETIRED_SLUGS) flags[slug] = false;
     return flags;
 }
 
@@ -89,7 +95,7 @@ export function mergeFlags(current: FeatureFlags, partial: Partial<FeatureFlags>
     for (const [key, value] of Object.entries(partial)) {
         if (!isValidSlug(key)) throw new Error(`Unknown feature slug: ${key}`);
         if (typeof value !== 'boolean') throw new Error(`Flag "${key}" must be a boolean`);
-        merged[key] = value;
+        merged[key] = value && !RETIRED_SLUGS.has(key);
     }
     return merged;
 }

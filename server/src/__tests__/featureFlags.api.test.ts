@@ -109,8 +109,9 @@ describe('GET /api/flags', () => {
         expect(res.status).toBe(200);
         const flags = (await res.json()) as Record<string, boolean>;
         expect(flags.directories).toBe(true);
-        expect(flags.cowork).toBe(true);
-        expect(Object.entries(flags).every(([slug,v]) => v === (slug !== 'hub'))).toBe(true);
+        // Retired features read as off, so older apps hide them.
+        expect(flags.cowork).toBe(false);
+        expect(Object.entries(flags).every(([slug,v]) => v === (slug !== 'hub' && !['media','news','cowork','bounties','investors'].includes(slug)))).toBe(true);
     });
 
     it('reflects a disabled flag from storage', async () => {
@@ -118,7 +119,7 @@ describe('GET /api/flags', () => {
         const res = await fetch(`${base}/api/flags`);
         const flags = (await res.json()) as Record<string, boolean>;
         expect(flags.points).toBe(false);
-        expect(flags.news).toBe(true);
+        expect(flags.talent).toBe(true);
     });
 });
 
@@ -164,7 +165,7 @@ describe('PUT /api/admin/flags', () => {
         const flags = (await res.json()) as Record<string, boolean>;
         expect(flags.points).toBe(false);
         expect(flags.zaps).toBe(false);
-        expect(flags.news).toBe(true);
+        expect(flags.talent).toBe(true);
         expect(mockedSettingsUpsert).toHaveBeenCalledTimes(1);
     });
 
@@ -247,8 +248,9 @@ describe('featureGate — marketplace & bounties (runtime toggle)', () => {
         expect((await fetch(`${base}/api/marketplace`)).status).toBe(404);
     });
 
-    it('bounties passes through when enabled (default)', async () => {
-        expect((await fetch(`${base}/api/bounties`)).status).toBe(200);
+    it('bounties is retired: 404 even when storage says on', async () => {
+        mockedSettingsFind.mockResolvedValue({ featureFlags: '{"bounties":true}' });
+        expect((await fetch(`${base}/api/bounties`)).status).toBe(404);
     });
 
     it('bounties 404s while disabled', async () => {

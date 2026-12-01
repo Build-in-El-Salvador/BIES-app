@@ -18,7 +18,7 @@ vi.mock('../../lib/prisma', () => ({
 import prisma from '../../lib/prisma';
 import { cache, cacheKey } from '../redis.service';
 import {
-    FEATURE_SLUGS,
+    FEATURE_SLUGS, RETIRED_SLUGS,
     defaultFlags,
     parseStoredFlags,
     mergeFlags,
@@ -41,7 +41,7 @@ describe('parseStoredFlags (pure)', () => {
         for (const raw of [null, undefined, '', '{}']) {
             const flags = parseStoredFlags(raw as string | null | undefined);
             expect(flags).toEqual(defaultFlags());
-            for (const slug of FEATURE_SLUGS) expect(flags[slug]).toBe(slug !== 'hub');
+            for (const slug of FEATURE_SLUGS) expect(flags[slug]).toBe(slug !== 'hub' && !RETIRED_SLUGS.has(slug));
         }
     });
 
@@ -50,7 +50,12 @@ describe('parseStoredFlags (pure)', () => {
         expect(flags.points).toBe(false);
         expect(flags.zaps).toBe(false);
         expect(flags.directories).toBe(true);
-        expect(flags.cowork).toBe(true);
+        expect(flags.talent).toBe(true);
+    });
+
+    it('keeps retired features off whatever is stored, and refuses to switch them on', () => {
+        expect(parseStoredFlags('{"cowork":true,"news":true,"bounties":true}')).toMatchObject({ cowork: false, news: false, bounties: false });
+        expect(mergeFlags(defaultFlags(), { media: true, investors: true })).toMatchObject({ media: false, investors: false });
     });
 
     it('ignores unknown slugs in storage (old rows never break)', () => {
@@ -77,7 +82,7 @@ describe('mergeFlags (pure)', () => {
     it('overlays the partial onto the current map', () => {
         const merged = mergeFlags(defaultFlags(), { points: false });
         expect(merged.points).toBe(false);
-        expect(merged.news).toBe(true);
+        expect(merged.talent).toBe(true);
     });
 
     it('throws on unknown slugs', () => {

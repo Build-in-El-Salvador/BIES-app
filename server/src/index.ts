@@ -294,8 +294,12 @@ if (memberTestServer()) {
     app.use('/api/membership', membershipRoutes);
     if (!liveMemberServer()) app.use('/api/satlantis-wallet', satlantisWalletRoutes);
     app.get('/api/satlantis-calendar', publicSatlantisCalendar);
+    // The original address (build 19, the old website) stays open to any
+    // account until BIES_GATE_LEGACY_API=1, set once the member app is in the
+    // stores (Mike, 1 Dec 2026). Then membership is required there too.
     app.use('/api', (req,res,next) => {
-        if (!liveMemberServer() || res.locals.liveMemberApp || /^\/community(?:\/|$)/i.test(req.path)) return memberTestGate(req,res,next);
+        if (!liveMemberServer() || res.locals.liveMemberApp || process.env.BIES_GATE_LEGACY_API === '1' ||
+            /^\/community(?:\/|$)/i.test(req.path)) return memberTestGate(req,res,next);
         next();
     });
     app.use('/api/community/discovery', discoveryRoutes);
