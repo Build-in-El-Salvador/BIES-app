@@ -76,5 +76,11 @@
     },
     "directory": {
         "iconAuto": "Ícono automático"
+    },
+    "marketplace": {
+        "categories": {
+            "real-estate": "Bienes raíces",
+            "electronics": "Electrónica"
+        }
     }
 }

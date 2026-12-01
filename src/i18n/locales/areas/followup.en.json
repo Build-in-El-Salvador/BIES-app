@@ -76,5 +76,11 @@
     },
     "directory": {
         "iconAuto": "Auto icon"
+    },
+    "marketplace": {
+        "categories": {
+            "real-estate": "Real estate",
+            "electronics": "Electronics"
+        }
     }
 }
