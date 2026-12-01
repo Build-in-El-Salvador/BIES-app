@@ -22,6 +22,22 @@
             "emptyTitle": "No hay miembros bloqueados",
             "emptyBody": "Los miembros que bloquee aparecerán aquí.",
             "meta": "Oculto para usted"
+        },
+        "navbar": {
+            "title": "Personalizar navegación",
+            "hint": "Arrastre los iconos para ordenarlos o cambiarlos. También puede tocar un icono y luego una posición.",
+            "pickedHint": "Elija una posición para {{page}}.",
+            "slotHint": "Elija un icono para esta posición.",
+            "trayTitle": "Su barra inferior",
+            "count": "{{count}} de {{max}}",
+            "positions": "Posiciones de los accesos",
+            "available": "Páginas disponibles",
+            "reset": "Restablecer",
+            "empty": "Vacía",
+            "emptyAria": "Posición {{position}}, vacía",
+            "slotAria": "Posición {{position}}, {{page}}",
+            "pickAria": "Seleccionar {{page}}",
+            "remove": "Quitar {{page}}"
         }
     },
     "moderation": {

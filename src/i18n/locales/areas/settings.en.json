@@ -22,6 +22,22 @@
             "emptyTitle": "No blocked members",
             "emptyBody": "Members you block will appear here.",
             "meta": "Hidden from you"
+        },
+        "navbar": {
+            "title": "Customize navigation",
+            "hint": "Drag icons to reorder or replace them. You can also tap an icon, then a position.",
+            "pickedHint": "Choose a position for {{page}}.",
+            "slotHint": "Choose an icon for this position.",
+            "trayTitle": "Your bottom bar",
+            "count": "{{count}} of {{max}}",
+            "positions": "Shortcut positions",
+            "available": "Available pages",
+            "reset": "Reset",
+            "empty": "Empty",
+            "emptyAria": "Position {{position}}, empty",
+            "slotAria": "Position {{position}}, {{page}}",
+            "pickAria": "Select {{page}}",
+            "remove": "Remove {{page}}"
         }
     },
     "moderation": {

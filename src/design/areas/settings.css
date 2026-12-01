@@ -93,3 +93,140 @@
 }
 @keyframes st-spin { to { transform: rotate(360deg); } }
 .st-npub { font-family: Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0; }
+
+/* ---------- Customize navigation (design-css.css 347-381) ---------- */
+
+.st-navbar .st-edit-hint { min-height: 2.8em; }
+.st-desktop-note { display: none; }
+@media (min-width: 769px) {
+    .st-desktop-note { display: block; }
+}
+.st-edit-tray {
+    position: sticky;
+    top: calc(var(--lk-page-top) - min(3.07vw, 13.2px));
+    z-index: 2;
+    border: 1px solid #e8cdbd;
+    border-radius: 17px;
+    background: linear-gradient(145deg, #fffaf4fa, #e8f0faf9);
+    padding: 9px 4px 6px;
+    margin: 12px 0 16px;
+    box-shadow: 0 4px 12px #4a332110;
+}
+.st-tray-head,
+.st-editor-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.st-tray-head { padding: 0 6px 5px; font-size: 12px; }
+.st-tray-head span { font-size: 10px; color: var(--lk-muted); }
+.lk-page .st-editor-section h2 { font-size: 16px; }
+.st-editor-section .lk-textlink { min-height: 44px; margin: -13px 0; }
+.st-edit-slots {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1px;
+}
+.st-edit-palette {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 9px 4px;
+    padding: 8px 0 13px;
+    border-radius: 14px;
+}
+.st-edit-palette.st-drop-out { background: #f9eadd; outline: 1px dashed #df9e72; }
+.st-edit-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 5px 1px 3px;
+    border-radius: 10px;
+    border: 1.5px solid transparent;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: grab;
+    /* pan-y keeps the page scrolling on touch; the drag hook claims the
+       gesture only after its lift hold. */
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.st-edit-tile:active { cursor: grabbing; }
+.st-edit-tile .lk-app-tile { width: 39px; height: 39px; border-radius: 12px; }
+.st-edit-tile .lk-app-tile .app-glyph { --glyph-size: 23px; }
+.st-in-slot .lk-app-tile,
+.st-empty-tile { width: clamp(30px, min(9vw, 38.7px), 41px); height: clamp(30px, min(9vw, 38.7px), 41px); }
+.st-in-slot .lk-app-tile .app-glyph { --glyph-size: 21px; }
+.st-empty-tile {
+    display: grid;
+    place-items: center;
+    color: #887c73;
+    border: 1px dashed #a4968b;
+    border-radius: 10px;
+    box-sizing: border-box;
+}
+.st-empty-tile svg { width: 16px; height: 16px; }
+.st-tile-label {
+    font-size: clamp(10px, min(2.85vw, 12.25px), 12px);
+    line-height: 1.15;
+    font-weight: 600;
+    color: #514d4e;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+.st-in-slot .st-tile-label {
+    font-size: clamp(9px, min(2.5vw, 10.75px), 11px);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: -0.015em;
+}
+.st-edit-tile.st-picked { border-color: #7696ba; background: #edf3f9; }
+.st-edit-tile.st-over-slot { border-color: #dd864e; background: #fff3e8; }
+.st-edit-tile.st-origin { border-color: #dd864e; }
+.st-dragging .st-edit-tile { transition: transform 0.2s ease; }
+.st-edit-footer {
+    display: flex;
+    gap: 7px;
+    justify-content: flex-end;
+    align-items: center;
+    position: sticky;
+    z-index: 3;
+    bottom: calc(min(5vw, 21.5px) + env(safe-area-inset-bottom, 0px));
+    padding: 8px;
+    margin-top: 4px;
+    background: #fffdfbf5;
+    border: 1px solid var(--lk-rule);
+    border-radius: 14px;
+    box-shadow: 0 5px 16px #31272b12;
+}
+.st-edit-footer .lk-btn { font-size: 12px; min-height: 36px; }
+.st-drag-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 10001;
+    pointer-events: none;
+    will-change: transform;
+    transform: translate3d(-1000px, -1000px, 0);
+    /* top-left origin so the grab offset and scale line up */
+    transform-origin: top left;
+    filter: drop-shadow(0 5px 6px #332a3830);
+}
+.st-drag-ghost .lk-app-tile { width: 45px; height: 45px; border-radius: 13px; }
+.st-drag-ghost .lk-app-tile .app-glyph { --glyph-size: 25px; }
+@media (prefers-reduced-motion: reduce) {
+    .st-dragging .st-edit-tile { transition: none; }
+}
+:root[data-theme='dark'] .st-edit-tray { background: linear-gradient(145deg, #1e293bfa, #253349fa); border-color: var(--lk-rule); }
+:root[data-theme='dark'] .st-edit-footer { background: var(--lk-panel); }
+:root[data-theme='dark'] .st-tile-label { color: var(--lk-ink); }
+:root[data-theme='dark'] .st-edit-tile:is(.st-over-slot, .st-picked) { background: var(--lk-wash); }
