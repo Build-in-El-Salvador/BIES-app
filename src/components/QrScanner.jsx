@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Camera } from 'lucide-react';
+import { Camera, PenLine, RotateCcw, ScanLine } from 'lucide-react';
 import ModerationSheet from './moderation/ModerationSheet';
+import { Btn, PageTitle } from '../design/kit';
 import './wallet/ScanPayment.css';
 
-export default function QrScanner({ title, scanningHint, unsupportedHint, parse, onClose, onRead, onEnter }) {
+/** `page` ({ lede }): the member app's page (the design study's scan) instead of a sheet. */
+export default function QrScanner({ title, scanningHint, unsupportedHint, parse, onClose, onRead, onEnter, page }) {
     const es = useTranslation().i18n.language.startsWith('es');
     const video = useRef(null);
     const [state, setState] = useState('starting');
@@ -72,6 +74,16 @@ export default function QrScanner({ title, scanningHint, unsupportedHint, parse,
         denied: 'Allow camera access in your device settings.', unavailable: 'The camera is unavailable.',
         unsupported: unsupportedHint,
     };
+    const retry = () => { setState('starting'); setAttempt(n => n+1); };
+    if (page) return <div className="wa-scan">
+        <PageTitle title={title} lede={page.lede} />
+        <div className={'scan-view wa-scan-view' + (state === 'scanning' ? ' wa-live' : '')}>
+            <video ref={video} autoPlay playsInline muted />{state === 'scanning' ? <span className="scan-frame" />
+                : error ? <Camera aria-hidden="true" /> : <ScanLine aria-hidden="true" />}</div>
+        <p role="status" className="lk-meta wa-scan-status">{hints[state]}</p>
+        <Btn block icon={PenLine} onClick={onEnter}>{page.enter}</Btn>
+        {error && <Btn block variant="secondary" icon={RotateCcw} onClick={retry}>{es ? 'Reintentar' : 'Retry camera'}</Btn>}
+    </div>;
     return <ModerationSheet title={title} onClose={onClose}>
         <div className="scan-view"><video ref={video} autoPlay playsInline muted />{error ? <Camera size={36} /> : <span className="scan-frame" />}</div>
         <p role="status" className="mod-muted">{hints[state]}</p>

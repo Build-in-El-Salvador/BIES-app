@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { QRCodeSVG } from 'qrcode.react';
+import { ArrowUpRight, Calendar, Link as LinkIcon, LogIn, MapPin, Plus, Ticket, Trash2, Zap } from 'lucide-react';
 import { LIVE_MEMBERS } from '../config/featureFlags';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { secureGet, secureSet } from '../services/secureStore';
-import { QRCodeSVG } from 'qrcode.react';
 import { eventsApi } from '../services/api';
 import { openExternal } from '../utils/openExternal';
-import { Zap, Bitcoin, ChevronRight, Plus, Ticket, Trash2, Wallet as WalletIcon } from 'lucide-react';
-import ModerationSheet from '../components/moderation/ModerationSheet';
+import { dayLine, timeOf } from '../utils/eventFormat';
+import { ticketsOnly } from '../utils/storeBuild';
+import { Btn, Empty, Field, PageTitle, Row, Seg, STROKE, Tag } from '../design/kit';
+import { BottomSheet } from '../design/sheets';
 import Wallet from './Wallet';
 import { SatlantisBitcoin } from '../components/wallet/SatlantisBitcoin';
-import './VisitorPages.css';
+import '../design/areas/wallet.css';
 
 function readSaved() {
     try {
@@ -21,93 +24,166 @@ function readSaved() {
     } catch { return {}; }
 }
 
-function SavedPasses({ id, es, member }) {
-    const [issued, setIssued] = useState([]);
-    const [selected, setSelected] = useState(null);
+/** A Satlantis ticket link, or null: HTTPS on satlantis.io only. */
+function satlantisLink(value) {
+    try {
+        const u = new URL(String(value).trim());
+        if (!['www.satlantis.io', 'satlantis.io', 'app.satlantis.io'].includes(u.hostname) ||
+            u.protocol !== 'https:' || u.port || u.username || u.password) return null;
+        return u.href;
+    } catch { return null; }
+}
+
+/** Back to the page before (the tickets list), or there when opened by a link. */
+function useLeave() {
+    const navigate = useNavigate();
+    return () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/wallet?tab=tickets', { replace: true }));
+}
+
+/** The design study's saveTicket: a page of its own. */
+function SaveTicket({ links, save }) {
+    const { t } = useTranslation();
+    const leave = useLeave();
+    const [title, setTitle] = useState('');
+    const [url, setUrl] = useState('');
+    const [error, setError] = useState(false);
+    function submit(e) {
+        e.preventDefault();
+        const href = satlantisLink(url);
+        if (!title.trim()) { e.currentTarget.elements[0]?.focus(); return; }
+        if (!href) { setError(true); return; }
+        save([{ url: href, title: title.trim() }, ...links.filter(item => item.url !== href)].slice(0, 40));
+        leave();
+    }
+    return <form onSubmit={submit} noValidate>
+        <PageTitle title={t('wa.tickets.saveTitle')} />
+        <Field label={t('wa.tickets.eventName')} required value={title} maxLength={120} onChange={e => setTitle(e.target.value)} />
+        <Field label={t('wa.tickets.link')} required type="url" inputMode="url" autoCapitalize="none" autoComplete="off" placeholder="https://www.satlantis.io/…"
+            value={url} maxLength={4096} aria-invalid={error || undefined} onChange={e => { setUrl(e.target.value); setError(false); }} />
+        {error && <p className="wa-alert" role="alert">{t('wa.tickets.linkError')}</p>}
+        <Btn block type="submit">{t('wa.tickets.save')}</Btn>
+    </form>;
+}
+
+/** An issued BIES ticket: the pass and its QR for the door (the design study's ticket). */
+function TicketPass({ ticket }) {
+    const { t, i18n } = useTranslation();
+    const leave = useLeave();
+    const event = ticket.event || {};
+    const when = event.startDate ? [dayLine(event.startDate, i18n.language), timeOf(event.startDate, i18n.language)].join(' · ') : '';
+    return <>
+        <PageTitle title={t('wa.tickets.yourTicket')} />
+        <div className="wa-pass wa-ticket">
+            <Tag tone={ticket.checkedInAt ? undefined : 'good'}>{t(ticket.checkedInAt ? 'wa.tickets.checkedIn' : 'wa.tickets.paid')}</Tag>
+            <strong className="wa-pass-title">{event.title}</strong>
+            {when && <span className="lk-meta"><Calendar strokeWidth={STROKE} aria-hidden="true" />{when}</span>}
+            {event.locationName && <span className="lk-meta"><MapPin strokeWidth={STROKE} aria-hidden="true" />{event.locationName}</span>}
+            <div className="wa-stub"><strong>{t('wa.tickets.biesTicket')}</strong><Ticket strokeWidth={STROKE} aria-hidden="true" /></div>
+        </div>
+        <div className="wa-qr-card">
+            <QRCodeSVG value={ticket.id} size={184} level="M" marginSize={2} title={t('wa.tickets.qrLabel')} />
+        </div>
+        <p className="wa-hint">{t(ticket.checkedInAt ? 'wa.tickets.used' : 'wa.tickets.atTheDoor')}</p>
+        <Btn block icon={Ticket} onClick={leave}>{t('wa.tickets.mine')}</Btn>
+    </>;
+}
+
+/** Tickets: BIES tickets bought here, and Satlantis ticket links kept on this device. */
+function SavedPasses({ id, member, view, pick, title, nav }) {
+    const { t, i18n } = useTranslation();
+    const navigate = useNavigate();
+    const [issued, setIssued] = useState(null);
     const [ticketsError, setTicketsError] = useState(false);
+    const [open, setOpen] = useState(null);
     useEffect(() => {
-        if (!member) return;
+        if (!member) { setIssued([]); return undefined; }
         let active = true;
         eventsApi.myTickets().then(({data}) => {
             if (active) setIssued(data.filter(ticket => ticket.status === 'PAID'));
-        }).catch(() => { if (active) setTicketsError(true); });
+        }).catch(() => { if (active) { setIssued([]); setTicketsError(true); } });
         return () => { active = false; };
     }, [id, member]);
     const [links, setLinks] = useState(() => readSaved()[id] || []);
-    const [url, setUrl] = useState('');
-    const [title, setTitle] = useState('');
-    const [error, setError] = useState(false);
-    const [adding, setAdding] = useState(false);
     function save(value) {
         secureSet('ticketLinks', JSON.stringify({ ...readSaved(), [id]: value }));
         setLinks(value);
     }
-    function add(e) {
-        e.preventDefault();
-        try {
-            const u = new URL(url.trim());
-            if (!['www.satlantis.io', 'satlantis.io', 'app.satlantis.io'].includes(u.hostname) ||
-                u.protocol !== 'https:' || u.port || u.username || u.password) throw new Error();
-            save([{ url: u.href, title: title.trim() }, ...links.filter(item => item.url !== u.href)].slice(0, 40));
-            setTitle(''); setUrl(''); setError(false); setAdding(false);
-        } catch { setError(true); }
+    if (view === 'save') return <SaveTicket links={links} save={save} />;
+    if (view === 'ticket') {
+        const ticket = issued?.find(item => item.id === pick);
+        if (ticket) return <TicketPass ticket={ticket} />;
+        if (issued) return <>
+            <PageTitle title={t('wa.tickets.noTicket')} />
+            <Btn block icon={Calendar} to="/events">{t('wa.tickets.browse')}</Btn>
+        </>;
     }
-    const addLabel = es ? 'Guardar entrada' : 'Save ticket';
-    return <section aria-labelledby="passes-title">
-        <div className="pass-heading">
-            <h2 id="passes-title">{es ? 'Mis entradas' : 'My tickets'}</h2>
-            {!!links.length && <button className="pass-add" onClick={() => setAdding(true)}><Plus size={16} />{addLabel}</button>}
-        </div>
-        {issued.length > 0 && <ul className="pass-list">{issued.map(ticket => <li key={ticket.id}>
-            <button onClick={() => setSelected(ticket)}><Ticket size={19}/><span><strong>{ticket.event?.title}</strong><small>{es ? 'Mostrar código QR' : 'Show ticket QR'}</small></span><ChevronRight size={18}/></button>
-        </li>)}</ul>}
-        {ticketsError && <p role="status">{es ? 'No se pudieron cargar las entradas de BIES.' : 'BIES tickets could not be loaded.'}</p>}
-        {selected && <ModerationSheet title={selected.event?.title} onClose={() => setSelected(null)}>
-            <QRCodeSVG value={selected.id} size={200} level="M" marginSize={2}/>
-            <p>{selected.checkedInAt ? (es ? 'Entrada utilizada' : 'Checked in') : (es ? 'Muestra este código en la entrada.' : 'Show this code at the door.')}</p>
-        </ModerationSheet>}
-        {links.length ? <ul className="pass-list">{links.map(item => <li className="pass-row" key={item.url}>
-            <button className="pass-open" onClick={() => openExternal(item.url)}>
-                <span className="pass-stub"><Ticket size={27} /></span><span><strong>{item.title}</strong><small>{es ? 'Abrir entrada' : 'Open ticket'}</small></span><ChevronRight size={18} />
-            </button>
-            <button className="pass-remove" aria-label={(es ? 'Quitar ' : 'Remove ') + item.title} onClick={() => save(links.filter(l => l.url !== item.url))}><Trash2 size={17}/></button>
-        </li>)}</ul> : !issued.length && <div className="pass-empty">
-            <span className="pass-icon"><Ticket size={30} /></span>
-            <h3>{es ? 'Aún no tienes entradas guardadas' : 'No saved tickets yet'}</h3>
-            <p>{es ? 'Guarda el enlace de tu confirmación de Satlantis para abrirlo en la puerta.' : 'Save the ticket link from your Satlantis confirmation to open it at the door.'}</p>
-            <button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={17}/>{addLabel}</button>
-        </div>}
-        {adding && <ModerationSheet title={addLabel} onClose={() => setAdding(false)}>
-        <form className="visitor-pass-form" onSubmit={add}>
-            <label>{es ? 'Evento' : 'Event name'}<input required value={title} maxLength={120} onChange={e => setTitle(e.target.value)} /></label>
-            <label>{es ? 'Enlace de la entrada' : 'Satlantis ticket link'}<input required type="url" autoCapitalize="none" autoComplete="off" value={url} maxLength={4096} onChange={e => setUrl(e.target.value)} /></label>
-            {error && <p role="alert">{es ? 'Usa un enlace HTTPS de Satlantis.' : 'Use an HTTPS link from Satlantis.'}</p>}
-            <button className="btn btn-primary" type="submit">{es ? 'Guardar entrada' : 'Save ticket'}</button>
-        </form></ModerationSheet>}</section>;
+    const push = (params) => navigate('/wallet?' + new URLSearchParams({ tab: 'tickets', ...params }));
+    const rows = [
+        ...(issued || []).map(ticket => <Row key={ticket.id} icon={Ticket} tone="fig" title={ticket.event?.title}
+            meta={[t('wa.tickets.biesTicket'), ticket.event?.startDate && dayLine(ticket.event.startDate, i18n.language)].filter(Boolean).join(' · ')}
+            onClick={() => push({ view: 'ticket', id: ticket.id })} />),
+        ...links.map(item => <Row key={item.url} icon={LinkIcon} tone="gold" title={item.title || t('wa.tickets.untitled')}
+            meta={t('wa.tickets.savedLink')} onClick={() => setOpen(item)} />),
+    ];
+    return <>
+        <PageTitle title={title} />
+        {nav}
+        {ticketsError && <p className="lk-meta" role="status">{t('wa.tickets.loadFailed')}</p>}
+        {issued === null ? <p className="lk-meta" role="status">{t('common.loading')}</p>
+            : rows.length ? <div className="lk-list">{rows}</div>
+            : <Empty icon={Ticket} title={t('wa.tickets.none')}>{t('wa.tickets.noneBody')}</Empty>}
+        <Btn block variant="secondary" icon={Plus} onClick={() => push({ view: 'save' })}>{t('wa.tickets.saveTitle')}</Btn>
+        <Btn block variant="secondary" icon={Calendar} to="/events">{t('wa.tickets.browse')}</Btn>
+        {open && <BottomSheet title={open.title || t('wa.tickets.untitled')} onClose={() => setOpen(null)}>
+            <Btn block icon={ArrowUpRight} onClick={() => openExternal(open.url)}>{t('wa.tickets.openSaved')}</Btn>
+            <Btn block variant="secondary" icon={Trash2} onClick={() => { save(links.filter(l => l.url !== open.url)); setOpen(null); }}>
+                {t('wa.tickets.remove')}</Btn>
+        </BottomSheet>}
+    </>;
 }
 
+/**
+ * /wallet in the member app: Bitcoin (the Satlantis wallet) and Tickets, or
+ * Tickets alone in the store apps (utils/storeBuild.js). A guest sees what
+ * signing in opens. Steps are pages of their own (?view=…), so back works.
+ */
 export default function AttendeeWallet() {
     const { user } = useAuth();
-    const { i18n } = useTranslation();
-    const es = i18n.language?.startsWith('es');
+    const { t } = useTranslation();
     const { flags } = useFeatureFlags();
-    const [selectedBitcoin, setBitcoin] = useState(true);
-    const bitcoinAvailable = flags.wallet !== false;
-    const bitcoin = bitcoinAvailable && selectedBitcoin;
-    return <main className="attendee-wallet">
-        <h1 className="wallet-heading"><WalletIcon />{es ? 'Billetera' : 'Wallet'}</h1>
-        {bitcoinAvailable && <div className="wallet-sections" aria-label={es ? 'Secciones' : 'Wallet sections'}>
-            <button className="wallet-bitcoin" aria-pressed={bitcoin} onClick={() => setBitcoin(true)}><Bitcoin size={18} />Bitcoin</button>
-            <button aria-pressed={!bitcoin} onClick={() => setBitcoin(false)}><Ticket size={18} />{es ? 'Entradas' : 'Tickets'}</button>
-        </div>}
-        {!user ? <section className="guest-panel guest-wallet-panel">
-            <div aria-hidden="true" className={'guest-wallet-art ' + (bitcoin ? 'lightning' : 'ticket')}>
-                {bitcoin ? <><Zap/><b>Lightning</b><i>₿</i></> : <><Ticket/><b>{es ? 'Entrada' : 'Event ticket'}</b><i/></>}
-            </div>
-            <h2>{bitcoin ? (es ? 'Tu billetera Bitcoin' : 'Your Bitcoin wallet') : (es ? 'Mis entradas' : 'My tickets')}</h2>
-            <p>{bitcoin ? (es ? 'Inicia sesión para abrir tu billetera Lightning.' : 'Sign in to open your Lightning wallet.')
-                : (es ? 'Inicia sesión para guardar tus entradas de Satlantis en este dispositivo.' : 'Sign in to keep your Satlantis tickets on this device.')}</p>
-            <Link className="guest-primary" state={{ from: { pathname: '/wallet' } }} to="/login">{bitcoin ? (es ? 'Inicia sesión para abrir la billetera' : 'Sign in to open wallet') : (es ? 'Inicia sesión para guardar entradas' : 'Sign in to save tickets')}</Link>
-        </section> : bitcoin ? (LIVE_MEMBERS ? <Wallet nwcOnly personalOnly /> : <SatlantisBitcoin />) : <SavedPasses key={user.id} id={user.id} es={es} member={!!user.communityAccess} />}
+    const [params, setParams] = useSearchParams();
+    const bitcoinAvailable = flags.wallet !== false && !ticketsOnly();
+    const bitcoin = bitcoinAvailable && params.get('tab') !== 'tickets';
+    const view = params.get('view') || '';
+    // A guest's sections carry icons; a member's are words, as in the study.
+    const visitor = !user?.communityAccess;
+    const choose = (tab) => setParams(tab === 'tickets' ? { tab } : {}, { replace: true });
+    const nav = bitcoinAvailable && <div className={visitor ? 'wa-sections' : undefined}>
+        <Seg label={t('wa.wallet.sections')} value={bitcoin ? 'bitcoin' : 'tickets'} onChange={choose} items={[
+            ['bitcoin', <>{visitor && <Zap strokeWidth={STROKE} aria-hidden="true" />}Bitcoin</>],
+            ['tickets', <>{visitor && <Ticket strokeWidth={STROKE} aria-hidden="true" />}{t('lk.sections.tickets')}</>],
+        ]} />
+    </div>;
+    const walletTitle = bitcoinAvailable ? t('nav.wallet') : t('lk.sections.tickets');
+
+    if (!user) return <main className="lk-page wa-page">
+        <PageTitle title={walletTitle} />
+        {nav}
+        <section className="wa-visitor">
+            {bitcoin
+                ? <div className="wa-sample-wallet" aria-hidden="true"><span><Zap strokeWidth={STROKE} /></span><b>Lightning</b><i>₿</i></div>
+                : <div className="wa-sample-pass" aria-hidden="true"><div><Ticket strokeWidth={STROKE} /><b>BIES</b></div><span>{t('wa.tickets.eventTicket')}</span><i /></div>}
+            <h2>{t(bitcoin ? 'wa.wallet.guestTitle' : 'wa.tickets.mine')}</h2>
+            <p>{t(bitcoin ? 'wa.wallet.guestBody' : 'wa.tickets.guestBody')}</p>
+            <Btn block icon={LogIn} to="/login" state={{ from: { pathname: '/wallet' } }}>
+                {t(bitcoin ? 'wa.wallet.guestSignIn' : 'wa.tickets.guestSignIn')}</Btn>
+        </section>
+    </main>;
+
+    return <main className="lk-page wa-page">
+        {bitcoin
+            ? (LIVE_MEMBERS ? <><PageTitle title={walletTitle} />{nav}<Wallet nwcOnly personalOnly /></> : <SatlantisBitcoin title={walletTitle} nav={nav} />)
+            : <SavedPasses key={user.id} id={user.id} member={!!user.communityAccess} view={view} pick={params.get('id')}
+                title={visitor || !bitcoinAvailable ? walletTitle : t('wa.tickets.mine')} nav={nav} />}
     </main>;
 }

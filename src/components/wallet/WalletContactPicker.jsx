@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Search } from 'lucide-react';
+import { Search, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Avatar from '../Avatar';
 import InitialAvatar from '../InitialAvatar';
 import { satlantisWalletApi } from '../../services/api';
+import { Btn, Empty, Row, SearchField } from '../../design/kit';
+import '../../design/areas/wallet.css';
 import './WalletContacts.css';
 
 const searchable = value => value.toLocaleLowerCase().normalize('NFD').replace(/\p{Mark}/gu, '');
 
-export default function WalletContactPicker({ owner, onSelect, onBack }) {
+/**
+ * Payment contacts (the design study's walletContacts): BIES friends who
+ * share a Lightning receiving address, as person rows. `page`: the member
+ * app's page, whose app bar back key closes it; otherwise a Back button.
+ */
+export default function WalletContactPicker({ owner, onSelect, onBack, page = false }) {
     const { t } = useTranslation();
     const [query, setQuery] = useState('');
     const [contacts, setContacts] = useState(null);
@@ -31,28 +38,18 @@ export default function WalletContactPicker({ owner, onSelect, onBack }) {
         ?.filter(contact => searchable(contact.name).includes(searchable(query.trim())))
         .sort((a, b) => a.name.localeCompare(b.name));
 
-    return <div className="wallet-contact-picker">
-        <label className="wallet-contact-search">
-            <Search size={17} aria-hidden="true" />
-            <input type="search" aria-label={t('wallet.contacts.search', 'Search contacts by name')}
-                placeholder={t('wallet.contacts.search', 'Search contacts by name')}
-                value={query} onChange={event => setQuery(event.target.value)} />
-        </label>
-        {error ? <div role="alert">
-            <p>{t('wallet.contacts.loadFailed', 'Could not load your wallet contacts.')}</p>
-            <button type="button" className="sm-btn-ghost" onClick={() => setAttempt(attempt + 1)}>{t('common.tryAgain', 'Retry')}</button>
-        </div> : !contacts ? <p role="status">{t('wallet.contacts.loading', 'Loading contacts…')}</p> : matches.length === 0 ? <p role="status">
-            {contacts.length ? t('wallet.contacts.noMatch', 'No contacts match that name.')
-                : t('wallet.contacts.empty', 'Friends appear here when they share a Lightning receiving address.')}
-        </p> : <ul className="wallet-contact-list">
-            {matches.map(contact => <li key={contact.id}>
-                <button type="button" onClick={() => onSelect(contact)}>
-                    <span className="wallet-contact-avatar"><Avatar src={contact.avatar} size={36} fallback={<InitialAvatar name={contact.name} />} /></span>
-                    <span className="wallet-contact-identity"><strong>{contact.name}</strong><small>{contact.address}</small></span>
-                    <ChevronRight size={16} aria-hidden="true" />
-                </button>
-            </li>)}
-        </ul>}
-        <button type="button" className="sm-btn-ghost" data-swipe-back="" onClick={onBack}>{t('common.back', 'Back')}</button>
+    return <div className="wa-contacts">
+        <SearchField value={query} onChange={setQuery} placeholder={t('wa.send.findMember')} />
+        {error ? <Empty icon={Users} title={t('wallet.contacts.loadFailed', 'Could not load your wallet contacts.')}>
+            <Btn block variant="secondary" onClick={() => setAttempt(attempt + 1)}>{t('wa.events.retry')}</Btn>
+        </Empty> : !contacts ? <p className="lk-meta" role="status">{t('wallet.contacts.loading', 'Loading contacts…')}</p>
+            : matches.length === 0 ? (contacts.length
+                ? <Empty icon={Search} title={t('wa.send.noMatch')}>{t('wa.send.noMatchBody')}</Empty>
+                : <Empty icon={Users} title={t('wa.send.noContacts')}>{t('wallet.contacts.empty', 'Friends appear here when they share a Lightning receiving address.')}</Empty>)
+            : <div className="lk-list">
+                {matches.map(contact => <Row key={contact.id} title={contact.name} meta={contact.address} onClick={() => onSelect(contact)}
+                    lead={<span className="lk-avatar"><Avatar src={contact.avatar} size={38} fallback={<InitialAvatar name={contact.name} />} /></span>} />)}
+            </div>}
+        {!page && <Btn block variant="secondary" data-swipe-back="" onClick={onBack}>{t('common.back', 'Back')}</Btn>}
     </div>;
 }

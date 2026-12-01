@@ -6,6 +6,7 @@ import {
     ArrowDownLeft, ArrowUpRight, AlertCircle,
 } from 'lucide-react';
 import { useWallet } from '../hooks/useWallet';
+import WalletHome from '../components/wallet/WalletHome';
 import { useAuth } from '../context/AuthContext';
 import { COINOS_ENABLED } from '../config/featureFlags';
 import WalletConnect from '../components/WalletConnect';
@@ -42,7 +43,7 @@ const Wallet = props => {
     return <WalletView {...props} wallet={wallet} />;
 };
 
-export function WalletView({ nwcOnly = false, personalOnly = false, wallet }) {
+export function WalletView({ nwcOnly = false, personalOnly = false, wallet, title, nav }) {
     const { t, i18n } = useTranslation();
     const { user } = useAuth();
     const {
@@ -184,6 +185,13 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet }) {
     const usdLabel = Number.isFinite(usdValue)
         ? new Intl.NumberFormat(es ? 'es-SV' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(usdValue) + ' USD'
         : (es ? 'Valor en USD no disponible' : 'USD value unavailable');
+
+    // The member app (every nwcOnly use): the design study's wallet, with
+    // Send, Receive and Scan as pages of their own (components/wallet/WalletHome).
+    if (nwcOnly) return <WalletHome wallet={wallet} title={title} nav={nav} restoring={restoring}
+        usdLabel={usdLabel} caps={caps} showReceive={showReceiveBtn} personalOnly={personalOnly}
+        tx={{ status: txStatus, items: txItems, retry: fetchTxs, visible: showTxSection }} sessionExpired={sessionExpired}
+        onPaid={handlePaid} onDisconnect={disconnect || null} />;
 
     return (
         <div className={nwcOnly ? "wallet-page wallet-embedded" : "wallet-page"} data-testid="wallet-page">
