@@ -611,7 +611,8 @@ div.lk-row { cursor: default; }
     color: var(--lk-empty-text);
     margin: 12px 0;
 }
-.lk-empty svg {
+/* Its own icon only, not the icons of buttons inside it. */
+.lk-empty > svg {
     display: block;
     width: 18px;
     height: 18px;
