@@ -334,6 +334,9 @@
         },
         "noPosts": "Aún no hay publicaciones",
         "removeMember": "Quitar del grupo",
-        "confirmRemove": "¿Quitar a {{name}}? Toca de nuevo para confirmar"
+        "confirmRemove": "¿Quitar a {{name}}? Toca de nuevo para confirmar",
+        "loadEarlier": "Cargar mensajes anteriores",
+        "loadingEarlier": "Cargando…",
+        "earlierFailed": "No se pudieron cargar los mensajes anteriores."
     }
 }

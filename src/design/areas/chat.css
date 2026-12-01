@@ -985,3 +985,6 @@ button.lk-bubble { cursor: default; }
 
 /* Owner: take someone out of a private group (under their role). */
 .lk-textlink.lk-group-remove { margin-top: 8px; color: var(--lk-danger, #b42318); }
+
+/* Earlier messages of the open conversation (FP-5). */
+.lk-chat-earlier { display: flex; justify-content: center; margin: 4px 0 12px; }

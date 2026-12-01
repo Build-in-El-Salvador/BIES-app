@@ -165,6 +165,18 @@ describe('live member mode', () => {
         const history = await call('GET', `/api/member/community/history?view=channels&room=${room.id}`, { token: admin.token });
         const byId = new Map(history.body.messages.map((m: any) => [m.id, m.content]));
         expect(ids.map(id => byId.get(id))).toEqual(typed);
+        expect(history.body.more).toBe(false);
+
+        // Earlier messages: a page before the newest one shown, for the open channel only.
+        const shown = history.body.messages.filter((m: any) => m.room === room.id)
+            .sort((a: any, b: any) => b.time - a.time || (a.id < b.id ? 1 : -1));
+        const page = await call('GET', `/api/member/community/history?view=channels&room=${room.id}&before=${shown[0].time}:${shown[0].id}`, { token: admin.token });
+        expect(page.status).toBe(200);
+        expect(page.body.messages.map((m: any) => m.id)).toEqual(shown.slice(1).map((m: any) => m.id));
+        expect(page.body.more).toBe(false);
+        for (const bad of [`room=${room.id}&before=soon`, `before=${shown[0].time}:${shown[0].id}`]) {
+            expect((await call('GET', `/api/member/community/history?view=channels&${bad}`, { token: admin.token })).status).toBe(400);
+        }
     });
 
     it('the older direct-message endpoint never sends, even with Messages switched on', async () => {

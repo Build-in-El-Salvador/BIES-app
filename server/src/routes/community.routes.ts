@@ -307,9 +307,14 @@ router.get('/history',route(async(req,res)=>{
     const selection:Prisma.CommunityMessageWhereInput|undefined=!directOnly ? (channels.includes(selected) ? {channel:selected} : undefined)
         : joined.includes(selected) ? {channel:selected} : authors.includes(selected)
         ? {channel:'direct',OR:[{author:me.nostrPubkey,recipient:selected},{author:selected,recipient:me.nostrPubkey}]} : undefined;
+    // Earlier messages of the open conversation (?before=<ms>:<id>, its oldest shown): that page only.
+    const cursor=typeof req.query.before==='string' ? /^(\d{1,15}):([A-Za-z0-9_-]{1,200})$/.exec(req.query.before) : null;
+    if (req.query.before!==undefined && (!cursor || !selection)) {res.status(400).json({error:'Earlier messages need an open conversation.'});return;}
+    const at=cursor ? new Date(Number(cursor[1])) : null;
+    const older:Prisma.CommunityMessageWhereInput[]=at ? [{OR:[{createdAt:{lt:at}},{createdAt:at,id:{lt:cursor![2]}}]}] : [];
     const [recent,thread,inbox]=await Promise.all([
-        latest(visible),selection ? latest({AND:[visible,selection]}) : [],
-        directOnly && req.query.groups==='1' ? directInbox(me.id,me.nostrPubkey,people,groups.map(g=>g.id)) : undefined,
+        at ? [] : latest(visible),selection ? latest({AND:[visible,selection,...older]}) : [],
+        !at && directOnly && req.query.groups==='1' ? directInbox(me.id,me.nostrPubkey,people,groups.map(g=>g.id)) : undefined,
     ]);
     res.set('Cache-Control','private, no-store');
     const rows=[...new Map([...recent,...thread].map(row=>[row.id,row])).values()];
@@ -332,7 +337,8 @@ router.get('/history',route(async(req,res)=>{
                 return [{...info,room,group,attachmentId:row.attachmentId || undefined,recipient:row.recipient,attachmentSaved:!!row.attachmentSavedAt,unread:unread.has(directNoticeId(row.id)), ...(key ? openHostedDM(key,envelope,row.author,row.recipient!,group) : {envelope})}];}
             catch {return [];}
         });
-        res.json({messages,directory:{...directory,people,groups,inbox}});
+        // `more`: the open conversation has earlier messages than these.
+        res.json({messages,directory:{...directory,people,groups,inbox},more:thread.length===250});
     } finally {key?.fill(0);}
 }));
 export default router;

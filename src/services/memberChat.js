@@ -26,16 +26,59 @@ export async function readDirect(row, pubkey) {
     return rumor.kind===15 ? {...row,fileTags:rumor.tags} : {...row,content:rumor.content};
 }
 
+// The oldest message (time, then id, as the server orders them).
+const older = (a, b) => (b.time < a.time || (b.time === a.time && b.id < a.id) ? b : a);
+
 export function memberTransport(user, direct, onDirectory, onMessage, onStatus, replace) {
-    let closed = false, timer, inFlight, activeRoom;
+    let closed = false, timer, inFlight, activeRoom, latest = [], latestMore = false;
     const decoded = new Map();
     const pending = new Map();
+    // Earlier pages of a conversation (FP-5), kept while the newest messages
+    // still reach the message they were loaded from (`anchor`).
+    const pages = new Map();
     const deliveries = direct && phoneDeliveryQueue(user.nostrPubkey);
+    const view = () => (direct ? {view:'direct',groups:'1'} : {view:'channels'});
+    function withPages(next) {
+        const ids = new Set(next.map(m => m.id));
+        const out = [...next];
+        for (const [room, page] of pages) {
+            if (!ids.has(page.anchor)) { pages.delete(room); continue; }
+            for (const m of page.list) if (!ids.has(m.id)) out.push(m);
+        }
+        return out;
+    }
+    const moreFor = (room) => (pages.has(room) ? pages.get(room).more : latestMore);
     async function fetchHistory() {
-        const { messages, directory } = await communityApi.read('history', {...(direct ? {view:'direct',groups:'1'} : {view:'channels'}),...(activeRoom && {room:activeRoom})});
+        const { messages, directory, more } = await communityApi.read('history', {...view(),...(activeRoom && {room:activeRoom})});
+        const next = await decode(messages);
+        if (closed || !next) return;
+        latest = next; latestMore = Boolean(more);
+        if (deliveries) deliveries.update(next);
+        if (directory) onDirectory(directory);
+        replace(withPages(next), activeRoom ? {room:activeRoom, more:moreFor(activeRoom)} : null);
+        onStatus('ready');
+    }
+    // The open conversation's earlier messages, a page at a time. True while there are more.
+    async function loadOlder(room) {
+        if (closed || room !== activeRoom) return false;
+        const page = pages.get(room);
+        const shown = latest.filter(m => m.room === room);
+        const pool = [...shown, ...(page?.list || [])];
+        if (!pool.length) return false;
+        const oldest = pool.reduce(older);
+        const { messages, more } = await communityApi.read('history', {...view(), room, before:oldest.time+':'+oldest.id});
+        const list = await decode(messages);
+        if (closed || !list) return false;
+        const anchor = page?.anchor ?? (shown.length ? shown.reduce(older).id : null);
+        if (!anchor) return false;
+        pages.set(room, {anchor, list:[...(page?.list || []), ...list], more:Boolean(more)});
+        replace(withPages(latest), {room, more:Boolean(more)});
+        return Boolean(more);
+    }
+    async function decode(messages) {
         const next = [];
         for (const row of messages) {
-            if (closed) return;
+            if (closed) return null;
             let msg = row.envelope ? decoded.get(row.id) : row;
             if (!msg) {
                 try { msg = row.envelope ? await readDirect(row,user.nostrPubkey) : row; }
@@ -50,14 +93,14 @@ export function memberTransport(user, direct, onDirectory, onMessage, onStatus, 
             }
             next.push(row.envelope ? { ...msg, unread:row.unread, attachmentSaved:row.attachmentSaved } : msg);
         }
-        if (!closed) { if (deliveries) deliveries.update(next); if (directory) onDirectory(directory); replace(next); onStatus('ready'); }
+        return next;
     }
     async function sync() {
         if (closed) return;
         clearTimeout(timer);
         if (inFlight) return inFlight;
         inFlight = fetchHistory().catch(err => {
-            if (!closed) { if (err.status === 401 || err.status === 403) {decoded.clear(); replace([]);} onStatus('offline'); }
+            if (!closed) { if (err.status === 401 || err.status === 403) {decoded.clear(); pages.clear(); latest = []; replace([], null);} onStatus('offline'); }
         }).finally(() => {
             inFlight = null;
             if (!closed) timer = setTimeout(sync,12000);
@@ -141,7 +184,7 @@ export function memberTransport(user, direct, onDirectory, onMessage, onStatus, 
         activeRoom=id;
         if (id) refresh();
     }
-    return {refresh, markDirectRead, setRoom, setDirectRoom:setRoom, close() {closed=true; if (deliveries) deliveries.close(); clearTimeout(timer); decoded.clear(); pending.clear(); document.removeEventListener('visibilitychange',focus); window.removeEventListener('bies:direct-message',focus);},
+    return {refresh, markDirectRead, setRoom, setDirectRoom:setRoom, loadOlder, close() {closed=true; if (deliveries) deliveries.close(); clearTimeout(timer); decoded.clear(); pending.clear(); pages.clear(); document.removeEventListener('visibilitychange',focus); window.removeEventListener('bies:direct-message',focus);},
         sendCommunity:(room,content,parent,file)=>send(room,content,parent,false,file),
         sendPrivate:(room,content,file)=>send(room,content,null,true,file)};
 }

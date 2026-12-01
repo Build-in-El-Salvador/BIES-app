@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Ban, Copy, Flag, Folder, Info, Lock, Mail, MessageCircle, Paperclip, Phone, Pin, Reply, Settings2, Shield, User, Users, X } from 'lucide-react';
-import { STROKE, Empty } from '../../design/kit';
+import { STROKE, Btn, Empty } from '../../design/kit';
 import { MoreSheet } from '../../design/AppChrome';
 import { usePageActions } from '../../design/chrome';
 import { useFeature } from '../../context/FeatureFlagsContext';
@@ -123,6 +123,9 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
     const [toast, setToast] = useState('');
     const [linkError, setLinkError] = useState(false);
     const [groupDraft, setGroupDraft] = useState([]);
+    // Whether the open conversation has earlier messages to load (FP-5).
+    const [earlier, setEarlier] = useState(null);
+    const [loadingEarlier, setLoadingEarlier] = useState(false);
     const { dialogs, openReport, openBlock } = useModerationDialogs({ onBlocked: ({ pubkey }) => {
         setBlockedSenders((keys) => [...keys, pubkey]);
         if (direct && view?.id === pubkey) resetTo(null);
@@ -134,7 +137,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
     useEffect(() => { hideLaunchScreen(); }, []);
     useEffect(() => {
         const connection = connectChat((message) => setMessages((prior) => ({ ...prior, [message.id]: message })), setStatus,
-            (list) => setMessages(Object.fromEntries(list.map((item) => [item.id, item]))));
+            (list, more) => { setMessages(Object.fromEntries(list.map((item) => [item.id, item]))); setEarlier(more); });
         transport.current = connection;
         return () => connection.close();
     }, [connectChat, attempt]);
@@ -144,6 +147,16 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
 
     const sorted = useMemo(() => Object.values(messages).filter((m) => !blockedSenders.includes(m.author)).sort(byTime), [messages, blockedSenders]);
     const conversation = useMemo(() => (room ? sorted.filter((m) => m.room === room.id) : []), [sorted, room]);
+    async function loadEarlier() {
+        if (loadingEarlier || !room) return;
+        setLoadingEarlier(true);
+        try { await transport.current?.loadOlder?.(room.id); }
+        catch { setToast(t('lkChat.earlierFailed')); }
+        finally { setLoadingEarlier(false); }
+    }
+    const earlierKey = room && earlier?.room === room.id && earlier.more && conversation.length > 0
+        && <div className="lk-chat-earlier"><Btn variant="secondary" disabled={loadingEarlier} onClick={loadEarlier}>
+            {loadingEarlier ? t('lkChat.loadingEarlier') : t('lkChat.loadEarlier')}</Btn></div>;
     const authorOf = useAuthors(privateRooms, ownPubkey, ownName, ownAvatar);
 
     // ---------- Links in: ?contact= / ?group= (alerts), ?channel= (shared links) ----------
@@ -336,7 +349,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                 ...report] };
         return <>
             <PageActions actions={actions} />
-            <RoomFrame key={room.id} className="lk-channel-room" label={channelName(room.name)} count={conversation.length} lastOwn={conversation.at(-1)?.author === ownPubkey} jumpId={view?.jump}
+            <RoomFrame key={room.id} className="lk-channel-room" label={channelName(room.name)} count={conversation.length} firstId={conversation[0]?.id} lastOwn={conversation.at(-1)?.author === ownPubkey} jumpId={view?.jump}
                 head={<>
                     {view && <PageBack onBack={goUp} />}
                     <h1 className="lk-title lk-room-title"><button type="button" onClick={() => open('details', room.id)} aria-haspopup="false">{channelName(room.name)}</button></h1>
@@ -348,6 +361,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
                     </button>}
                 </>}
                 entry={composer()}>
+                {earlierKey}
                 <ChannelThread messages={conversation} authorOf={authorOf} ownPubkey={ownPubkey} jumpId={view?.jump} menuFor={menuFor}
                     onMenu={(m) => setActionFor(m.id)} onReply={canPost ? startReply : undefined}
                     onJump={(id) => { const el = document.getElementById('post-' + id); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); }} />
@@ -400,8 +414,9 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         </>;
         return <>
             <PageActions actions={actions} />
-            <RoomFrame key={room.id} className={'lk-dm-room' + (group ? ' lk-group-room' : '')} label={notes ? t('lkChat.notesToSelf') : room.name} count={conversation.length} lastOwn={conversation.at(-1)?.author === ownPubkey}
+            <RoomFrame key={room.id} className={'lk-dm-room' + (group ? ' lk-group-room' : '')} label={notes ? t('lkChat.notesToSelf') : room.name} count={conversation.length} firstId={conversation[0]?.id} lastOwn={conversation.at(-1)?.author === ownPubkey}
                 head={head} entry={composer()}>
+                {earlierKey}
                 <DirectThread messages={conversation} authorOf={authorOf} notes={notes} group={group} ownPubkey={ownPubkey} menuFor={menuFor}
                     onMenu={(m) => setActionFor(m.id)} onReply={canPost ? startReply : undefined} onMarkUnread={!group && !notes ? markUnread : undefined} />
                 {status === 'ready' && !conversation.length && canPost && <Empty icon={MessageCircle} title={notes ? t('lkChat.notesEmpty') : t('lkChat.sayHello', { name: room.name })} />}

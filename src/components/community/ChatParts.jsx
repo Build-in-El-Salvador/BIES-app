@@ -245,11 +245,13 @@ export function DirectThread({ messages, authorOf, notes, group, onMenu, menuFor
  * floats 15px above the dock, as in the study (#chat-entry). On a desktop
  * it's a column with the composer at its foot.
  */
-export function RoomFrame({ label, className, head, children, entry, count, lastOwn, jumpId }) {
+export function RoomFrame({ label, className, head, children, entry, count, firstId, lastOwn, jumpId }) {
     const frame = useRef(null);
     const scroller = useRef(null);
     const entryBox = useRef(null);
     const pinned = useRef(true);
+    // Earlier messages loaded above (firstId changed): keep the reader where they were.
+    const before = useRef({ firstId, height: 0 });
 
     useLayoutEffect(() => {
         const el = frame.current;
@@ -291,10 +293,17 @@ export function RoomFrame({ label, className, head, children, entry, count, last
     // Open at the newest message; follow new ones while the reader is at the bottom.
     useLayoutEffect(() => {
         const el = scroller.current;
-        if (!el || jumpId) return;
+        if (!el) return;
+        const prior = before.current;
+        before.current = { firstId, height: el.scrollHeight };
+        if (jumpId) return;
+        if (prior.firstId && firstId !== prior.firstId && !pinned.current && prior.height) {
+            el.scrollTop += el.scrollHeight - prior.height;
+            return;
+        }
         // Your own message always shows; others' follow while you're at the bottom.
         if (pinned.current || lastOwn) { el.scrollTop = el.scrollHeight; pinned.current = true; }
-    }, [count, label, jumpId]); // lastOwn is read with the new count
+    }, [count, label, jumpId]); // lastOwn and firstId are read with the new count
     useEffect(() => {
         if (!jumpId) return;
         const target = document.getElementById('post-' + jumpId);

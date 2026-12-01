@@ -334,6 +334,9 @@
         },
         "noPosts": "No posts yet",
         "removeMember": "Remove from group",
-        "confirmRemove": "Remove {{name}}? Tap again to confirm"
+        "confirmRemove": "Remove {{name}}? Tap again to confirm",
+        "loadEarlier": "Load earlier messages",
+        "loadingEarlier": "Loading…",
+        "earlierFailed": "Earlier messages could not be loaded."
     }
 }
