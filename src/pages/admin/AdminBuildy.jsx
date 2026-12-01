@@ -1,156 +1,166 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronRight, Clock, MapPin, MessageCircle } from 'lucide-react';
 import { adminApi } from '../../services/api';
-import BuildyJobs from './BuildyJobs';
-import './AdminBuildy.css';
+import { Btn, Field, GroupBox, PageTitle, Row, STROKE } from '../../design/kit';
+import buildyArt from '../../assets/buildy.webp';
+import { BuildyJobPage, BuildyJobsPage } from './BuildyJobs';
+import { StaffError, StaffNote } from './staffParts';
 
-function PolicyEditor({entry, category, creating, onSaved, onCancel, reload, scopes}) {
+/** Buildy's channels and welcome policies (community → category → channel). */
+function useBuildyDirectory() {
+    const [data, setData] = useState(null);
+    const [error, setError] = useState(false);
+    const load = useCallback(async () => {
+        setError(false);
+        try { setData(await adminApi.buildy()); } catch { setError(true); }
+    }, []);
+    useEffect(() => { load(); }, [load]);
+    return { data, error, load, setData };
+}
+
+/**
+ * Staff → Buildy, as the design study has it: Buildy's page links to its
+ * welcome policy and its jobs, each a page of its own
+ * (/admin/buildy/policy, /admin/buildy/jobs, /admin/buildy/jobs/new and
+ * /admin/buildy/jobs/:id). Older links (?job=…, ?scope=…) still land.
+ */
+export default function AdminBuildy() {
     const { t } = useTranslation();
-    const label = key => t('buildyAdmin.' + key);
-    const {policy, inherited} = entry;
+    const directory = useBuildyDirectory();
+    const wait = (title) => <><PageTitle title={title} />
+        {directory.error ? <StaffError onRetry={directory.load}>{t('buildyAdmin.failed')}</StaffError>
+            : <p className="lk-meta lks-status" role="status">{t('buildyAdmin.loading')}</p>}</>;
+    const ready = (title, page) => (directory.data ? page : wait(title));
+    return <Routes>
+        <Route index element={<BuildyHome />} />
+        <Route path="jobs" element={ready(t('lks.buildy.jobs'), <BuildyJobsPage directory={directory.data} />)} />
+        <Route path="jobs/new" element={ready(t('lks.buildy.create'), <BuildyJobPage directory={directory.data} />)} />
+        <Route path="jobs/:id" element={ready(t('lks.buildy.edit'), <BuildyJobPage directory={directory.data} />)} />
+        <Route path="policy" element={ready(t('lks.buildy.policy'), <PolicyPage directory={directory} />)} />
+        <Route path="*" element={<Navigate to="/admin/buildy" replace />} />
+    </Routes>;
+}
+
+function BuildyHome() {
+    const { t } = useTranslation();
+    const [params] = useSearchParams();
+    // Links from before Buildy's pages had their own addresses.
+    const job = params.get('job');
+    const scope = params.get('scope');
+    if (scope || job === 'welcome') return <Navigate to={'/admin/buildy/policy' + (scope ? '?scope=' + encodeURIComponent(scope) : '')} replace />;
+    if (job) return <Navigate to={job === 'new' ? '/admin/buildy/jobs/new' : '/admin/buildy/jobs/' + encodeURIComponent(job)} replace />;
+    return <>
+        <div className="lks-cover"><img src={buildyArt} alt={t('lks.buildy.art')} /></div>
+        <PageTitle title={t('lks.pages.buildy')} lede={t('lks.buildy.lede')} />
+        <GroupBox>
+            <Row icon={MessageCircle} tone="rose" title={t('lks.buildy.policy')} to="/admin/buildy/policy" />
+            <Row icon={Clock} tone="rose" title={t('lks.buildy.jobs')} to="/admin/buildy/jobs" />
+        </GroupBox>
+    </>;
+}
+
+/**
+ * Buildy welcome policy: where Buildy welcomes new members, in which words
+ * (English and Spanish), and notes for the planned moderation worker. Each
+ * category (and each channel, and the community as a whole) has its own;
+ * "Where this applies" picks which one this page edits.
+ */
+function PolicyPage({ directory }) {
+    const { t } = useTranslation();
+    const [params, setParams] = useSearchParams();
+    const [saved, setSaved] = useState('');
+    const data = directory.data;
+    const cats = data.categories;
+    const usual = (cats.find((cat) => cat.destination) || cats.find((cat) => cat.rooms.some((room) => !room.staffOnly && !room.readOnly)))?.policy.scope || 'default';
+    const scope = params.get('scope') || usual;
+    const category = cats.find((cat) => cat.policy.scope === scope || cat.rooms.some((room) => room.policy.scope === scope));
+    const entry = category?.rooms.find((room) => room.policy.scope === scope) || category || (scope === 'default' ? data.community : null);
+    const choose = (next) => { setSaved(''); setParams({ scope: next }, { replace: true }); };
+    return <>
+        <PageTitle title={t('lks.buildy.policy')} />
+        {!entry ? <StaffError>{t('lks.buildy.policyMissing')}</StaffError>
+            : <PolicyEditor key={scope + ':' + entry.policy.revision} entry={entry} category={category} cats={cats} scope={scope} saved={saved}
+                onScope={choose} reload={directory.load} onSaved={(result) => { directory.setData(result); setSaved(scope); }} />}
+    </>;
+}
+
+function PolicyEditor({ entry, category, cats, scope, saved, onScope, reload, onSaved }) {
+    const { t } = useTranslation();
+    const a = (key, options) => t('buildyAdmin.' + key, options);
+    const { policy, inherited } = entry;
     const [changes, setChanges] = useState({});
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [language, setLanguage] = useState('welcomeEn');
     const isCategory = entry === category;
-    const draft = {...policy, destination:category?.destination ?? '', ...changes};
+    const draft = { ...policy, destination: category?.destination ?? '', ...changes };
     const dirty = Object.keys(changes).length > 0;
-    function edit(key,value) {
-        setChanges(previous => ({...previous,[key]:value}));
-        setNotice('');
-    }
+    const edit = (key, value) => { setChanges((previous) => ({ ...previous, [key]: value })); setNotice(''); };
+    const target = category?.rooms.find((room) => room.id === draft.destination);
+    const where = scope === 'default' ? t('lks.buildy.community') : isCategory ? category.name : entry.name;
+
     async function save(event) {
         event.preventDefault();
-        if (busy) return;
+        if (busy || !dirty) return;
         setBusy(true);
         try {
             const texts = {};
-            for (const key of ['welcomeEn','welcomeEs']) {
+            for (const key of ['welcomeEn', 'welcomeEs']) {
+                // The inherited text, unchanged, isn't an override.
                 texts[key] = key in changes ? (changes[key].trim() === inherited[key] ? '' : changes[key].trim()) : policy[key];
             }
-            const result = await adminApi.saveBuildy({scope:policy.scope,revision:policy.revision,...texts,instructions:draft.instructions,
-                ...(isCategory && {destination:draft.destination})});
-            onSaved(result);
-        } catch (err) { setNotice(err.status === 409 ? 'conflict' : 'failed'); }
-        finally { setBusy(false); }
+            onSaved(await adminApi.saveBuildy({ scope: policy.scope, revision: policy.revision, ...texts, instructions: draft.instructions,
+                ...(isCategory && { destination: draft.destination }) }));
+        } catch (err) {
+            setNotice(err.status === 409 ? 'conflict' : 'failed');
+            setBusy(false);
+        }
     }
-    const target = category?.rooms.find(room => room.id === draft.destination);
-    return <form className="buildy-job-editor" onSubmit={save}>
-        <fieldset className="buildy-policy-fields" disabled={busy} aria-labelledby="buildy-welcome-title">
-            <h2 id="buildy-welcome-title">{label('welcome')}</h2>
-            {isCategory && <label>{label('destination')}
-                <select aria-label={label('destination')} required={creating} value={draft.destination} onChange={e=>edit('destination',e.target.value)}>
-                    <option value="">{creating ? t('buildyJobs.choose') : label('off')}</option>
-                    {category.rooms.filter(room=>!room.staffOnly && !room.readOnly).map(room=><option key={room.id} value={room.id}>#{room.name}</option>)}
+
+    return <form className="lks-form" onSubmit={save}>
+        <fieldset disabled={busy}>
+            {isCategory ? <Field label={t('lks.buildy.channel')} hint={category.name}>
+                <select value={draft.destination} onChange={(e) => edit('destination', e.target.value)}>
+                    <option value="">{t('lks.buildy.welcomeOffOption')}</option>
+                    {category.rooms.filter((room) => !room.staffOnly && !room.readOnly).map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
                 </select>
-            </label>}
-            {!isCategory && category && <p>{target?.id === entry.id ? label('here') :
-                (target ? t('buildyAdmin.elsewhere',{channel:'#'+target.name}) : label('noDestination'))}</p>}
-            <label>{label('language')}
-                <select aria-label={label('language')} value={language} onChange={e=>setLanguage(e.target.value)}>
+            </Field> : <StaffNote>{scope === 'default' ? t('lks.buildy.communityNote')
+                : target?.id === entry.id ? a('here') : target ? a('elsewhere', { channel: target.name }) : a('noDestination')}</StaffNote>}
+            <Field label={t('lks.buildy.welcomeMessage')} hint={a('mention')} as="textarea" rows={5} maxLength={1000}
+                value={changes[language] ?? entry.effective[language]} onChange={(e) => edit(language, e.target.value)} />
+            {isCategory && target?.policy[language] && <StaffNote>{t('lks.buildy.channelOverride', { channel: target.name })}</StaffNote>}
+            {policy[language] && <button type="button" className="lk-textlink" onClick={() => edit(language, inherited[language])}>{a('inherit')}</button>}
+            <Field label={t('lks.buildy.language')}>
+                <select value={language} onChange={(e) => setLanguage(e.target.value)}>
                     <option value="welcomeEn">English</option><option value="welcomeEs">Español</option>
                 </select>
-            </label>
-            <label>{label('message')}
-                <textarea aria-label={label('message')} maxLength={1000} rows={5}
-                    value={changes[language] ?? entry.effective[language]} onChange={e=>edit(language,e.target.value)}/>
-            </label>
-            <small>{label('mention')}</small>
-            {isCategory && target?.policy[language] && <p>{t('buildyAdmin.channelOverride',{channel:'#'+target.name})}</p>}
-            {policy[language] && <button type="button" onClick={()=>edit(language,inherited[language])}>{label('inherit')}</button>}
+            </Field>
+            <Field label={t('lks.buildy.moderationNotes')} hint={t('lks.buildy.moderationHint')} as="textarea" rows={3} maxLength={2000}
+                value={draft.instructions} placeholder={a('instructionExample')} onChange={(e) => edit('instructions', e.target.value)} />
+            {entry.rules?.map((rule) => <StaffNote key={rule.id}><strong>{rule.name}</strong>: {rule.body}</StaffNote>)}
+            {inherited.instructions && <StaffNote><strong>{a('inheritedRules')}</strong>: {inherited.instructions}</StaffNote>}
         </fieldset>
-        <details>
-            <summary>{label('advanced')}</summary>
-            {scopes(busy || dirty)}
-            <fieldset className="buildy-policy-fields" disabled={busy} aria-labelledby="buildy-moderation-title">
-                <h2 id="buildy-moderation-title">{label('moderation')}</h2>
-                <p>{label('planned')}</p>
-                {entry.rules?.map(rule=><div key={rule.id} className="buildy-example"><strong>{rule.name}</strong><p>{rule.body}</p></div>)}
-                {inherited.instructions && <div className="buildy-example"><strong>{label('inheritedRules')}</strong><p>{inherited.instructions}</p></div>}
-                <label>{label('instructions')}
-                    <textarea aria-label={label('instructions')} maxLength={2000} rows={3} value={draft.instructions} placeholder={label('instructionExample')}
-                        onChange={e=>edit('instructions',e.target.value)}/>
-                </label>
-            </fieldset>
+        {notice && <StaffError onRetry={notice === 'conflict' ? reload : undefined}>{a(notice)}</StaffError>}
+        {saved === scope && !dirty && <StaffNote role="status">{a('saved')}</StaffNote>}
+        <Btn type="submit" block disabled={busy || !dirty}>{t('lks.buildy.savePolicy')}</Btn>
+        <StaffNote>{t('lks.buildy.newOnly')}</StaffNote>
+        <details className="lk-disclosure lks-where">
+            <summary><MapPin strokeWidth={STROKE} aria-hidden="true" /><strong>{t('lks.buildy.where')}</strong><small>{where}</small>
+                <ChevronRight className="lk-disclosure-chevron" strokeWidth={STROKE} aria-hidden="true" /></summary>
+            <div>
+                <Field label={a('scope')} hint={dirty ? t('lks.buildy.saveFirst') : undefined}>
+                    <select value={scope} disabled={busy || dirty} onChange={(e) => onScope(e.target.value)}>
+                        <option value="default">{t('lks.buildy.community')}</option>
+                        {cats.map((cat) => <optgroup key={cat.id} label={cat.name}>
+                            <option value={cat.policy.scope}>{a('category', { name: cat.name })}</option>
+                            {cat.rooms.map((room) => <option key={room.id} value={room.policy.scope}>{room.name}</option>)}
+                        </optgroup>)}
+                    </select>
+                </Field>
+            </div>
         </details>
-        {notice && <p role="alert">{label(notice)} {notice === 'conflict' && <button type="button" onClick={reload}>{label('reload')}</button>}</p>}
-        <div className="buildy-actions"><button type="submit" className="btn-primary" disabled={!dirty || busy}>{t('buildyJobs.save')}</button>
-            <button type="button" disabled={busy} onClick={onCancel}>{t('buildyJobs.cancel')}</button></div>
+        {dirty && <Btn variant="secondary" block disabled={busy} onClick={() => setChanges({})}>{a('discard')}</Btn>}
     </form>;
-}
-
-export default function AdminBuildy() {
-    const { t } = useTranslation();
-    const label = key => t('buildyAdmin.' + key);
-    const [data,setData] = useState(null);
-    const [error,setError] = useState(false);
-    const [params,setParams] = useSearchParams();
-    const navigate = useNavigate();
-    const {state} = useLocation();
-    const openJob = query=>setParams(query,{state:{fromBuildyJobs:true}});
-    const selected = params.get('scope');
-    const job = params.get('job');
-    const creating = job === 'new';
-    const type = params.get('type') || '';
-    const welcome = !!selected || job === 'welcome' || (creating && type === 'welcome');
-    const editing = !!job || welcome;
-    const section = useRef(null);
-    useLayoutEffect(()=>{
-        window.scrollTo({top:0,behavior:'instant'});
-        section.current?.closest('main')?.scrollTo({top:0,behavior:'instant'});
-    },[editing,job]);
-    const load = useCallback(async () => {
-        setError(false);
-        try { setData(await adminApi.buildy()); }
-        catch { setError(true); }
-    },[]);
-    useEffect(()=>{load();},[load]);
-    const cats = data?.categories || [];
-    const available = cats.filter(cat=>!cat.destination && cat.rooms.some(room=>!room.staffOnly && !room.readOnly));
-    const category = cats.find(cat=>cat.policy.scope===selected || cat.rooms.some(room=>room.policy.scope===selected));
-    const entry = category?.rooms.find(room=>room.policy.scope===selected) || category || (selected==='default' && data?.community);
-    const close = ()=>state?.fromBuildyJobs ? navigate(-1) : setParams({},{replace:true});
-    function selectScope(scope) {
-        setParams(creating ? {job:'new',type:'welcome',scope} : {job:'welcome',scope},{replace:true,state});
-    }
-    function scopes(disabled) {
-        if(creating) return null;
-        return <label>{label('scope')}<select aria-label={label('scope')} value={selected} disabled={disabled} onChange={e=>selectScope(e.target.value)}>
-            <option value="default">{label('community')}</option>
-            {cats.map(cat=><optgroup key={cat.id} label={cat.name}>
-                <option value={cat.policy.scope}>{t('buildyAdmin.category',{name:cat.name})}</option>
-                {cat.rooms.map(room=><option key={room.id} value={room.policy.scope}>#{room.name}</option>)}
-            </optgroup>)}
-        </select></label>;
-    }
-    return <section ref={section} className="admin-buildy">
-        {editing && <button type="button" className="buildy-back" data-swipe-back onClick={close}><ArrowLeft size={18}/>{t('buildyJobs.jobs')}</button>}
-        <div className="buildy-jobs-heading"><h1>{editing ? t('buildyJobs.'+(creating?'new':'edit')) : 'Buildy'}</h1>
-            {data && !editing && <button type="button" className="btn btn-primary" onClick={()=>openJob({job:'new'})}>
-                <Plus size={18} aria-hidden="true"/>{t('buildyJobs.new')}
-            </button>}
-        </div>
-        {error && <p role="alert">{label('failed')} <button type="button" onClick={load}>{label('retry')}</button></p>}
-        {!data && !error && <p role="status">{label('loading')}</p>}
-        {data && creating && <label>{t('buildyJobs.type')}<select aria-label={t('buildyJobs.type')} value={type} onChange={e=>setParams({job:'new',type:e.target.value},{replace:true,state})}>
-            <option value="" disabled>{t('buildyJobs.chooseType')}</option>
-            {['scheduled','reply','moderation'].map(k=><option key={k} value={k}>{t('buildyJobs.'+k)}</option>)}
-            <option value="welcome">{label('welcome')}</option>
-        </select></label>}
-        {data && !welcome && (!creating || type) && <BuildyJobs directory={data} newType={type} openJob={openJob} close={close}/>}
-        {data && welcome && <>
-            {creating && <label>{t('buildyJobs.category')}<select aria-label={t('buildyJobs.category')} value={selected || ''} onChange={e=>selectScope(e.target.value)}>
-                <option value="" disabled>{t('buildyJobs.chooseCategory')}</option>
-                {available.map(cat=><option key={cat.id} value={cat.policy.scope}>{cat.name}</option>)}
-            </select></label>}
-            {creating && !available.length && <p>{t('buildyJobs.noCategories')}</p>}
-            {!creating && entry && <p className="buildy-scope-name">{entry===category ? category.name : (category ? '#'+entry.name : label('community'))}</p>}
-            {entry && (!creating || available.includes(entry)) && <PolicyEditor key={entry.policy.scope+':'+entry.policy.revision}
-                entry={entry} category={category} creating={creating} scopes={scopes} onCancel={close}
-                onSaved={result=>{setData(result);close();}} reload={load}/>}
-            {!creating && !entry && <p>{t('buildyJobs.missing')}</p>}
-        </>}
-    </section>;
 }

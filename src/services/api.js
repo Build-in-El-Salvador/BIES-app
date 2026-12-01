@@ -771,6 +771,8 @@ export const adminApi = {
     reviewProject: (id, action) => put(`/admin/projects/${id}/review`, { action }),
     listEvents: (params = {}) => get('/admin/events', params),
     featureEvent: (id, featured) => put(`/admin/events/${id}/feature`, { featured }),
+    // A host's invitation for BIES to co-host: accept names BIES's own page as a co-host.
+    answerCohost: (id, accept) => post(`/admin/events/${id}/cohost`, { accept }),
     deleteUser: (id) => del(`/admin/users/${id}`),
     trashedUsers: (params = {}) => get('/admin/users/trash', params),
     restoreUser: (id) => put(`/admin/users/${id}/restore`, {}),

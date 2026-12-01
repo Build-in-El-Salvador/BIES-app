@@ -682,7 +682,7 @@ const AppContent = () => {
                         </AdminRoute>
                     }>
                         <Route index element={<AdminOverview />} />
-                        {MEMBER_TEST && <Route path="buildy" element={<AdminBuildy />} />}
+                        {MEMBER_TEST && <Route path="buildy/*" element={<AdminBuildy />} />}
                         <Route path="projects" element={<AdminProjects />} />
                         <Route path="events" element={<AdminEvents />} />
                         <Route path="users" element={<AdminUsers />} />

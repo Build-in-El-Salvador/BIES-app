@@ -1,0 +1,213 @@
+/*
+ * The Staff area of the member app, from the design study: the staff home,
+ * member management, the moderation queues, feature controls and Buildy.
+ * Built on the kit (luma-kit.css); `lks-` classes are this area's own.
+ * Sizes in the study's container units are `min(Nvw, N*4.3px)`, as in the kit.
+ */
+
+/* ---------- The staff home's numbers (the study's .stats, design-css.css 215-217) ---------- */
+
+.lks-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin: 12px 0;
+}
+.lks-stat {
+    display: block;
+    min-width: 0;
+    border: 1px solid #e9e3df;
+    border-radius: 12px;
+    padding: 10px 6px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: #736b68;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.lks-stat strong {
+    display: block;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1.45;
+    color: #302c2c;
+}
+a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2px; }
+:root[data-theme='dark'] .lks-stat { border-color: var(--lk-rule); color: var(--lk-muted); }
+:root[data-theme='dark'] .lks-stat strong { color: var(--lk-ink); }
+
+/* Rows straight on the page (the study's autoLinks): a little more air. */
+.lks-links > .lk-row,
+.lks-list > .lk-row { padding: 11px 0; }
+/* As in the study, a bare row keeps its rule when more of the page follows. */
+.lks-links:not(:last-child) > .lk-row:last-child { border-bottom: 1px solid var(--lk-divider); }
+.lks-list > .lk-row .lk-tag { flex: none; max-width: 42%; text-align: center; }
+
+/* Feature controls: a page's tile, its name and its switch (the study's .release-row, design-css.css 873-879). */
+.lks-release { gap: 10px; cursor: pointer; }
+.lks-release > span:not(.lk-app-tile) { flex: 1; min-width: 0; font-weight: 550; font-size: 13px; line-height: 1.3; }
+.lks-release .lk-app-tile { width: 32px; height: 32px; border-radius: 10px; }
+.lks-release .lk-app-tile .app-glyph { --glyph-size: 20px; }
+.lks-release .lk-app-tile > svg { width: 20px; height: 20px; }
+.lks-release:has(input:disabled) { cursor: default; }
+
+/* ---------- Notes, errors, "Show more" ---------- */
+
+.lk-page .lks-note,
+.lk-sheet .lks-note {
+    margin: 8px 0 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--lk-muted);
+}
+.lks-status { margin: 12px 0; }
+.lks-error {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 !important;
+    font-size: 12px;
+    line-height: 1.4;
+    color: #a84132;
+}
+.lks-error svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.lks-error > span { flex: 1 1 12em; min-width: 0; }
+.lks-error .lk-textlink { margin-left: auto; padding: 0 4px; color: inherit; }
+:root[data-theme='dark'] .lks-error { color: #fca5a5; }
+.lks-more { display: flex; margin: 6px auto 0; min-height: 44px; }
+
+/* ---------- Sheets: a record's details ---------- */
+
+.lks-point { margin: 0 0 8px; align-items: flex-start; font-size: 13px; }
+.lks-point svg { margin-top: 2px; flex: none; }
+.lks-point > span { min-width: 0; overflow-wrap: anywhere; }
+.lks-part { margin: 14px 0 0; }
+.lks-part h3 {
+    font-size: 15px !important;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 0 0 4px !important;
+}
+.lks-part p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lks-part pre {
+    margin: 0;
+    padding: 10px;
+    border-radius: 10px;
+    background: var(--lk-wash);
+    font-size: 11px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.lks-sheet .lk-tag { margin: 2px 0 4px; }
+.lks-sheet .lk-btn.lk-block { margin-top: 10px; }
+.lks-sheet .lk-actions .lk-btn { flex: 1 1 10em; min-height: 44px; }
+.lks-sheet .lk-field { margin: 12px 0 0; }
+.lks-quiet {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    color: #a84132;
+}
+:root[data-theme='dark'] .lks-quiet { color: #fca5a5; }
+
+/* What a report is about, at the top of its sheet (the study's subject card). */
+.lks-sheet .lks-subject { padding: 0 0 8px; border-bottom: 0; }
+.lks-sheet > p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.lks-sheet .lk-section-head { margin: 14px 0 5px; }
+.lks-sheet .lk-section-head h2 { font-size: 16px !important; }
+.lks-quote { white-space: pre-wrap; }
+.lks-post p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lks-post ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere; }
+
+/* A long title (a feedback message) keeps to two lines in its list. */
+.lks-clamp .lk-rowtext strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.lks-message { margin: 10px 0 !important; font-size: 14px !important; }
+.lks-shot {
+    display: block;
+    width: 100%;
+    margin: 8px 0 0;
+    padding: 0;
+    border: 1px solid var(--lk-border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--lk-wash);
+    cursor: zoom-in;
+}
+.lks-shot img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
+
+.lks-clamp-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* A member's points in their sheet, and their badges. */
+.lks-stats-sheet { margin: 4px 0 6px; }
+.lks-badge { gap: 4px; font-size: 11px; }
+.lks-badge img { width: 16px; height: 16px; }
+.lks-badge small { color: var(--lk-muted); }
+.lks-badge button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin: -4px -4px -4px 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+}
+.lks-badge button svg { width: 12px; height: 12px; }
+
+/* A member at the top of their sheet. */
+.lks-person { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.lks-person .lk-avatar { width: 48px; height: 48px; }
+.lks-person .lk-rowtext strong { font-size: 16px; }
+.lks-person .lk-rowtext small { overflow-wrap: anywhere; }
+.lks-facts { display: grid; gap: 4px; margin: 10px 0 0; font-size: 12px; color: var(--lk-muted); }
+.lks-facts > span { overflow-wrap: anywhere; }
+.lks-box { margin: 12px 0 0 !important; font-size: 13px; }
+.lks-box .membership-details { display: grid; gap: 2px; }
+.lks-box .membership-details strong { font-weight: 650; }
+
+/* ---------- Co-host invitations (the study's .cohost-request, design-css.css 1361) ---------- */
+
+.lks-cohost { margin: 12px 0 16px; }
+.lks-cohost .lk-artcard { margin: 0; }
+.lks-cohost .lk-actions { margin: 10px 0 0; }
+.lks-cohost .lk-actions .lk-btn { min-height: 44px; }
+
+/* ---------- Buildy ---------- */
+
+/* The study's .cover (design-css.css 144-145). */
+.lks-cover {
+    position: relative;
+    overflow: hidden;
+    border-radius: 17px;
+    margin: 13px 0 12px;
+    background: #e4ebef;
+}
+.lks-cover img { display: block; width: 100%; height: auto; max-height: min(54vw, 232px); object-fit: cover; }
+.lks-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.lks-form .lk-textlink { margin-top: 4px; }
+.lks-toggle { margin-top: 6px; border-bottom: 0; }
+.lks-toggle label { flex: 1; font-weight: 550; font-size: 13px; cursor: pointer; }
+.lks-where { margin-top: 14px; }
+
+/* Desktop: the page keeps the study's column, under the site's navbar. */
+@media (min-width: 769px) {
+    .lks-page { padding-bottom: 48px; }
+}
