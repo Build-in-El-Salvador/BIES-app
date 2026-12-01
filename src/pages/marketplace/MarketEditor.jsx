@@ -10,6 +10,7 @@ import { getAssetUrl } from '../../utils/assets';
 import { marketCategoryLabel } from '../../components/marketplace/MarketListingCard';
 import { Btn, Empty, Field, STROKE } from '../../design/kit';
 import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
+import { CheckList, DetailsGroup, MoreDetailsPage, MoreDetailsRow, useMoreDetails } from '../directory/moreDetails';
 import '../../design/areas/directory.css';
 
 const MAX_IMAGES = 5;
@@ -28,8 +29,10 @@ const toAbsoluteUrl = (url) => {
  * Sell an item, or edit a market listing: the design study's listing form
  * (Mike's choice, 1 Dec 2026): the title, one category, the price (with
  * its currency, which NIP-99 listings carry), the description, the Listing
- * actions and up to five photos, then Save. It's published to Nostr, so
- * Shopstr and other Nostr marketplaces show it too, as the note says.
+ * actions and up to five photos, then Save. More details
+ * (directory/moreDetails.jsx) lists it under other categories as well, as
+ * the old form could. It's published to Nostr, so Shopstr and other Nostr
+ * marketplaces show it too, as the note says.
  */
 export default function MarketEditor({ editMode = false }) {
     const { t } = useTranslation();
@@ -44,6 +47,8 @@ export default function MarketEditor({ editMode = false }) {
     const [errors, setErrors] = useState({});
     const [submitError, setSubmitError] = useState('');
     const [busy, setBusy] = useState('');
+    const [alsoIn, setAlsoIn] = useState([]); // More details: its other categories
+    const more = useMoreDetails();
 
     useEffect(() => {
         if (!editMode) return undefined;
@@ -66,6 +71,8 @@ export default function MarketEditor({ editMode = false }) {
                 });
                 setImages(Array.isArray(listing.images) ? listing.images.filter(Boolean).slice(0, MAX_IMAGES) : []);
                 setKept({ dTag: listing.dTag || '', publishedAt: listing.publishedAt || null, status: listing.status === 'sold' ? 'sold' : 'active', categories });
+                const first = categories.find((c) => MARKETPLACE_CATEGORIES.includes(c)) || 'other';
+                setAlsoIn([...new Set(categories.filter((c) => c !== first && MARKETPLACE_CATEGORIES.includes(c)))]);
             } catch (err) {
                 if (!cancelled) setLoadError(err.message || t('marketplace.loadError'));
             } finally {
@@ -116,8 +123,10 @@ export default function MarketEditor({ editMode = false }) {
         const first = Object.keys(problems)[0];
         if (first) { focus('lkd-' + first); return; }
         const description = form.description.trim();
-        // The category picked first; an older listing's other topics stay.
-        const categories = [form.category, ...kept.categories.filter((c) => c !== form.category && !MARKETPLACE_CATEGORIES.includes(c))];
+        // The category picked first, then the others from More details; an
+        // older listing's other topics (not categories here) stay.
+        const categories = [...new Set([form.category, ...alsoIn.filter((c) => c !== form.category),
+            ...kept.categories.filter((c) => !MARKETPLACE_CATEGORIES.includes(c))])];
         const payload = {
             title: form.title.trim(),
             summary: description.slice(0, 160),
@@ -150,6 +159,13 @@ export default function MarketEditor({ editMode = false }) {
         <Btn block to="/market">{t('marketplace.title')}</Btn>
     </div>;
 
+    if (more.open) return <MoreDetailsPage more={more}>
+        <DetailsGroup title={t('lkf.market.categories')} hint={t('lkf.market.categoriesHint', { category: marketCategoryLabel(t, form.category) })}>
+            <CheckList columns options={MARKETPLACE_CATEGORIES.filter((c) => c !== form.category).map((c) => [c, marketCategoryLabel(t, c)])}
+                value={alsoIn.filter((c) => c !== form.category)} onChange={setAlsoIn} />
+        </DetailsGroup>
+    </MoreDetailsPage>;
+
     const fieldProps = (key) => ({
         id: 'lkd-' + key, value: form[key], onChange: (e) => set(key, e.target.value),
         'aria-invalid': errors[key] ? true : undefined, 'aria-describedby': errors[key] ? 'lkd-' + key + '-error' : undefined,
@@ -174,6 +190,7 @@ export default function MarketEditor({ editMode = false }) {
             <Field as="textarea" label={t('lkd.form.description')} maxLength={5000} {...fieldProps('description')} />
 
             <ListingActionsFields fields={ACTION_FIELDS} values={form} onChange={set} open={open} onToggle={toggleGroup} errors={errors} />
+            <MoreDetailsRow more={more} count={alsoIn.filter((c) => c !== form.category).length} />
             <PhotosField photos={images} max={MAX_IMAGES} busy={busy === 'photos'} onAdd={addPhotos} onChange={setImages} />
 
             {submitError && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{submitError}</p>}
