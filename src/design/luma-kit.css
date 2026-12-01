@@ -70,6 +70,7 @@
     --lk-tag-text: #5a5350;
     --lk-scrim: #24243349;
     --lk-sheet-bg: #fffdfb;
+    --lk-avatar-end: #fffcf5;
     /* The six tile tones (the study's `colors`). */
     --lk-wash-fig: #f0e6f6; --lk-tone-fig: #755384;
     --lk-wash-leaf: #e5efe4; --lk-tone-leaf: #46744a;
@@ -126,6 +127,7 @@
     --lk-tag-text: #cbd5e1;
     --lk-scrim: #02061799;
     --lk-sheet-bg: #1e293b;
+    --lk-avatar-end: #1e293b;
     --lk-wash-fig: #2e2a4a; --lk-tone-fig: #a78bfa;
     --lk-wash-leaf: #064e3b; --lk-tone-leaf: #6ee7b7;
     --lk-wash-sky: #1e3a5f; --lk-tone-sky: #93c5fd;
