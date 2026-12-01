@@ -339,7 +339,9 @@
                 "SETTINGS_UPDATE": "Settings changed",
                 "ACCOUNT_DELETED": "Account deleted by its owner",
                 "ACCOUNT_KEY_SHOWN": "Nostr key shown",
-                "ACCOUNT_KEY_TAKEN": "Nostr key taken over"
+                "ACCOUNT_KEY_TAKEN": "Nostr key taken over",
+                "EVENT_COHOST_ACCEPTED": "Co-host invitation accepted",
+                "EVENT_COHOST_DECLINED": "Co-host invitation declined"
             }
         },
         "courses": {
@@ -565,6 +567,35 @@
             "where": "Where this applies",
             "saveFirst": "Save or discard your edits first",
             "policyMissing": "This channel or category is gone."
+        },
+        "events": {
+            "lede": "Invitations for Build in El Salvador to co-host an event.",
+            "accept": "Accept invitation",
+            "decline": "Decline",
+            "accepted": "BIES is now a co-host.",
+            "declined": "Invitation declined.",
+            "answerFailed": {
+                "noPage": "BIES's own page isn't set up in the Directory, so BIES can't be named as a co-host yet.",
+                "other": "The invitation wasn't answered. Try again."
+            },
+            "none": "No pending invitations",
+            "noneHint": "Invitations from event organizers appear here.",
+            "official": "Official events",
+            "noOfficial": "No upcoming official events.",
+            "all": "All events",
+            "create": "Create event",
+            "search": "Find an event",
+            "noEvents": "No events found.",
+            "featured": "Featured",
+            "someone": "A member",
+            "going_one": "{{count}} going",
+            "going_other": "{{count}} going",
+            "unpublished": "Not published",
+            "view": "View event",
+            "feature": "Feature it",
+            "unfeature": "Stop featuring",
+            "delete": "Delete this event",
+            "confirmDelete": "Delete \"{{title}}\" for good? This can't be undone."
         }
     }
 }

@@ -27,6 +27,7 @@ import {
     isUniqueViolation,
 } from '../services/points.service';
 import { BADGES } from '../services/badges.catalog';
+import { MAX_PARTNERS } from '../services/eventPeople.service';
 import { publishProfileUpdate } from '../services/nostr.service';
 import { nostrProfileFor, privacyOf } from '../services/profilePrivacy';
 import { recordReleasedNip05 } from '../services/releasedNip05';
@@ -1247,12 +1248,19 @@ export async function reviewProject(req: Request, res: Response): Promise<void> 
  */
 export async function listAdminEvents(req: Request, res: Response): Promise<void> {
     try {
-        const { search, category, page = '1', limit = '20' } = req.query;
+        const { search, category, invited, page = '1', limit = '20' } = req.query;
         const skip = (parseInt(page as string, 10) - 1) * parseInt(limit as string, 10);
         const take = Math.min(parseInt(limit as string, 10), 100);
 
         const where: any = {};
         if (category && typeof category === 'string') where.category = category.toUpperCase();
+        // invited=true: Co-host invitations, the events whose hosts asked BIES
+        // to co-host and that haven't ended (answered ones aren't asking any more).
+        if (invited === 'true') {
+            const now = new Date();
+            where.endorsementRequested = true;
+            where.AND = [{ OR: [{ endDate: { gte: now } }, { endDate: null, startDate: { gte: new Date(now.getTime() - 6 * 3_600_000) } }] }];
+        }
         if (search && typeof search === 'string') {
             where.OR = [
                 { title: { contains: search } },
@@ -1291,6 +1299,55 @@ export async function listAdminEvents(req: Request, res: Response): Promise<void
     } catch (error) {
         console.error('Admin list events error:', error);
         res.status(500).json({ error: 'Failed to list events' });
+    }
+}
+
+/**
+ * POST /admin/events/:id/cohost { accept }
+ * Answer a host's invitation for BIES to co-host their event (the event's
+ * endorsementRequested). Accepting names BIES's own page (the official
+ * listing) as a co-host, which makes it a BIES event; either way the
+ * invitation is answered.
+ */
+export async function answerCohostInvite(req: Request, res: Response): Promise<void> {
+    try {
+        const { accept } = req.body || {};
+        if (typeof accept !== 'boolean') {
+            res.status(400).json({ error: '"accept" must be a boolean' }); return;
+        }
+        const event = await prisma.event.findUnique({
+            where: { id: req.params.id },
+            select: { id: true, endorsementRequested: true, hostListingId: true, partners: { select: { role: true, listingId: true, position: true } } },
+        });
+        if (!event) { res.status(404).json({ error: 'Event not found' }); return; }
+        if (!event.endorsementRequested) { res.status(409).json({ error: 'This event has no open invitation', reason: 'not_invited' }); return; }
+        if (accept) {
+            const bies = await prisma.directoryListing.findFirst({
+                where: { isOfficial: true, status: 'active', isPublished: true }, orderBy: { createdAt: 'asc' }, select: { id: true },
+            });
+            if (!bies) { res.status(409).json({ error: "BIES's own page isn't set up", reason: 'no_official_listing' }); return; }
+            const named = event.hostListingId === bies.id || event.partners.some((p) => p.role === 'COHOST' && p.listingId === bies.id);
+            if (!named && event.partners.length >= MAX_PARTNERS) {
+                res.status(409).json({ error: `At most ${MAX_PARTNERS} co-hosts and sponsors`, reason: 'too_many_partners' }); return;
+            }
+            await prisma.$transaction([
+                ...(named ? [] : [prisma.eventPartner.create({ data: {
+                    eventId: event.id, role: 'COHOST', listingId: bies.id,
+                    position: event.partners.reduce((top, p) => Math.max(top, p.position + 1), 0),
+                } })]),
+                prisma.event.update({ where: { id: event.id }, data: { endorsementRequested: false, isEndorsed: true } }),
+            ]);
+        } else {
+            await prisma.event.update({ where: { id: event.id }, data: { endorsementRequested: false } });
+        }
+        await prisma.auditLog.create({
+            data: { userId: req.user!.id, action: accept ? 'EVENT_COHOST_ACCEPTED' : 'EVENT_COHOST_DECLINED', resource: `event:${event.id}` },
+        });
+        await Promise.all([cache.delPattern('events:'), cache.delPattern('preview:events:')]);
+        res.json({ id: event.id, accepted: accept });
+    } catch (error) {
+        console.error('Answer co-host invitation error:', error);
+        res.status(500).json({ error: 'Failed to answer the invitation' });
     }
 }
 

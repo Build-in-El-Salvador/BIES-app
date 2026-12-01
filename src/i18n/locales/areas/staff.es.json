@@ -339,7 +339,9 @@
                 "SETTINGS_UPDATE": "Ajustes cambiados",
                 "ACCOUNT_DELETED": "Cuenta eliminada por su dueño",
                 "ACCOUNT_KEY_SHOWN": "Clave de Nostr mostrada",
-                "ACCOUNT_KEY_TAKEN": "Clave de Nostr asumida"
+                "ACCOUNT_KEY_TAKEN": "Clave de Nostr asumida",
+                "EVENT_COHOST_ACCEPTED": "Invitación a coorganizar aceptada",
+                "EVENT_COHOST_DECLINED": "Invitación a coorganizar rechazada"
             }
         },
         "courses": {
@@ -565,6 +567,35 @@
             "where": "Dónde se aplica",
             "saveFirst": "Primero guarda o descarta tus cambios",
             "policyMissing": "Este canal o categoría ya no existe."
+        },
+        "events": {
+            "lede": "Invitaciones para que Build in El Salvador coorganice un evento.",
+            "accept": "Aceptar invitación",
+            "decline": "Rechazar",
+            "accepted": "BIES ya es coorganizador.",
+            "declined": "Invitación rechazada.",
+            "answerFailed": {
+                "noPage": "La página propia de BIES no está configurada en el Directorio, así que aún no se puede nombrar a BIES como coorganizador.",
+                "other": "No se respondió la invitación. Inténtalo de nuevo."
+            },
+            "none": "No hay invitaciones pendientes",
+            "noneHint": "Las invitaciones de los organizadores de eventos aparecen aquí.",
+            "official": "Eventos oficiales",
+            "noOfficial": "No hay eventos oficiales próximos.",
+            "all": "Todos los eventos",
+            "create": "Crear evento",
+            "search": "Buscar un evento",
+            "noEvents": "No se encontraron eventos.",
+            "featured": "Destacado",
+            "someone": "Un miembro",
+            "going_one": "{{count}} asiste",
+            "going_other": "{{count}} asisten",
+            "unpublished": "Sin publicar",
+            "view": "Ver el evento",
+            "feature": "Destacarlo",
+            "unfeature": "Dejar de destacar",
+            "delete": "Eliminar este evento",
+            "confirmDelete": "¿Eliminar «{{title}}» para siempre? No se puede deshacer."
         }
     }
 }

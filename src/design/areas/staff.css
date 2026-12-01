@@ -183,6 +183,13 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-box .membership-details { display: grid; gap: 2px; }
 .lks-box .membership-details strong { font-weight: 650; }
 
+/* ---------- Co-host invitations (the study's .cohost-request, design-css.css 1361) ---------- */
+
+.lks-cohost { margin: 12px 0 16px; }
+.lks-cohost .lk-artcard { margin: 0; }
+.lks-cohost .lk-actions { margin: 10px 0 0; }
+.lks-cohost .lk-actions .lk-btn { min-height: 44px; }
+
 /* ---------- Buildy ---------- */
 
 /* The study's .cover (design-css.css 144-145). */

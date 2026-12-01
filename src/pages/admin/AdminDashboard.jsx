@@ -8,9 +8,6 @@ import '../../design/areas/staff.css';
 // there (as a member page whose feature is off), and nothing links to it.
 export const STAFF_FEATURES = { points: 'points', courses: 'courses', projects: 'projects', events: 'events', feedback: 'feedback' };
 
-// Staff pages on the design kit; the rest keep the older staff styles until rebuilt.
-const KIT_PAGES = new Set(['', 'users', 'reports', 'feedback', 'audit-log', 'courses', 'projects', 'points', 'features', 'buildy']);
-
 export default function AdminDashboard() {
     const { user } = useAuth();
     const { pathname } = useLocation();
@@ -20,5 +17,5 @@ export default function AdminDashboard() {
     const flag = STAFF_FEATURES[page];
     if (flag && !ready) return null;
     if (flag && flags[flag] === false) return <NotFound />;
-    return <main className={KIT_PAGES.has(page) ? 'lk-page lks-page' : 'luma-staff'}><Outlet/></main>;
+    return <main className="lk-page lks-page"><Outlet/></main>;
 }

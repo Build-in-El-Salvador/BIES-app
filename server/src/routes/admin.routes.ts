@@ -22,6 +22,7 @@ import {
     reviewProject,
     listAdminEvents,
     featureEvent,
+    answerCohostInvite,
     getAuditLogs,
     broadcastMessage,
     clearCache,
@@ -98,6 +99,7 @@ router.delete('/projects/:id', adminOnly, hardDeleteProject);
 // Events
 router.get('/events', adminOnly, listAdminEvents);
 router.put('/events/:id/feature', adminOnly, featureEvent);
+router.post('/events/:id/cohost', adminOnly, answerCohostInvite);
 
 // Points & badges (gamification)
 router.post('/points/adjust', adminOnly, validate(adjustPointsSchema), adjustPoints);
