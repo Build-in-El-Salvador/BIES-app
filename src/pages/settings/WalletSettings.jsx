@@ -2,19 +2,22 @@ import { useEffect, useState } from 'react';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AtSign, Check, Copy, KeyRound, Users, Wallet as WalletIcon } from 'lucide-react';
+import { AtSign, Check, Copy, Key, Link as LinkIcon, Shield, Users, Wallet as WalletIcon } from 'lucide-react';
 import { useSatlantisWallet } from '../../context/SatlantisWalletContext';
 import { useAuth } from '../../context/AuthContext';
 import { satlantisWalletApi } from '../../services/api';
 import { secureGet } from '../../services/secureStore';
-import { SettingsGroup, SettingsPage, SettingsRow, Switch } from '../../components/settings/SettingsUI';
+import BackButton from '../../components/BackButton';
+import { GroupBox, PageTitle, Row, STROKE, Switch, TileIcon } from '../../design/kit';
+import '../../design/areas/wallet.css';
 
-function WalletContactSharing({ owner, address, open, es }) {
+function WalletContactSharing({ owner, address, open }) {
+    const { t } = useTranslation();
     const [enabled, setEnabled] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
-    const label = es ? 'Compartir con amigos' : 'Share with friends';
+    const label = t('wa.walletSettings.share');
 
     useEffect(() => {
         let active = true;
@@ -39,20 +42,20 @@ function WalletContactSharing({ owner, address, open, es }) {
     }
 
     return <>
-        <SettingsRow icon={Users} label={label} desc={es
-            ? 'Tus amigos de BIES podrán elegir tu dirección Satlantis al enviar sats.'
-            : 'BIES friends can select your Satlantis receiving address when sending sats.'}>
-            <Switch checked={enabled === true} onChange={change} disabled={enabled === null || busy || (!address && !enabled)} label={label} />
-        </SettingsRow>
-        {error && <div role="alert" className="set-pad">
-            {es ? 'No se pudo actualizar el ajuste.' : 'Could not update address sharing.'}
-            {enabled === null && <button type="button" className="btn" onClick={() => setAttempt(attempt + 1)}>{es ? 'Reintentar' : 'Retry'}</button>}
-        </div>}
+        <div className="lk-row lk-setting-row">
+            <TileIcon icon={Users} tone="gold" />
+            <span className="lk-rowtext"><strong id="wa-share-label">{label}</strong><small>{t('wa.walletSettings.shareMeta')}</small></span>
+            <Switch checked={enabled === true} onChange={change} aria-labelledby="wa-share-label"
+                disabled={enabled === null || busy || (!address && !enabled)} />
+        </div>
+        {error && <p role="alert" className="wa-alert">{t('wa.walletSettings.shareFailed')}
+            {enabled === null && <button type="button" className="lk-textlink" onClick={() => setAttempt(attempt + 1)}>{t('wa.events.retry')}</button>}</p>}
     </>;
 }
 
+/** Wallet settings (the design study's walletSettings): the Satlantis wallet, its address, sharing and backup. */
 export default function WalletSettings() {
-    const es = useTranslation().i18n.language.startsWith('es');
+    const { t } = useTranslation();
     const { user } = useAuth();
     const { state } = useLocation();
     const { flags } = useFeatureFlags();
@@ -61,30 +64,31 @@ export default function WalletSettings() {
     const [copied, setCopied] = useState('');
     const address = wallet.receiveCapabilities.lightningAddress;
     const back = state?.fromWallet || !user?.communityAccess ? '/wallet' : '/settings';
-    const title = es ? 'Ajustes de billetera' : 'Wallet settings';
     const copy = async () => {
         try { await navigator.clipboard.writeText(address); setCopied(address); }
         catch { setCopied('error'); }
     };
-    return <SettingsPage title={title} back={back}>
-        {enabled && <SettingsGroup title={es ? 'Billetera Lightning' : 'Lightning wallet'}>
-            <SettingsRow icon={WalletIcon} label={es ? 'Proveedor' : 'Provider'} value={es ? 'Satlantis · Desarrollo' : 'Satlantis · Development'} />
-            {address ? <SettingsRow icon={AtSign} label={es ? 'Dirección para recibir' : 'Receiving address'} desc={address} onClick={copy}>
-                {copied === address ? <Check size={17} /> : <Copy size={17} />}
-            </SettingsRow> : <SettingsRow icon={AtSign} label={es ? 'Dirección para recibir' : 'Receiving address'}
-                desc={status === 'loading' ? (es ? 'Cargando…' : 'Loading…') : (es ? 'Actualizar dirección' : 'Refresh address')} onClick={() => open(true).catch(() => {})} />}
-            {copied === address && address && <div role="status" className="set-pad">{es ? 'Dirección copiada' : 'Address copied'}</div>}
-            {user?.communityAccess && <WalletContactSharing key={user.nostrPubkey} owner={user.nostrPubkey} address={address} open={open} es={es} />}
-            {copied === 'error' && <div className="set-pad"><input readOnly value={address} aria-label={es ? 'Dirección para copiar' : 'Address to copy'} onFocus={e => e.target.select()} /></div>}
-        </SettingsGroup>}
-        <SettingsGroup title={es ? 'Recuperación' : 'Recovery'} footer={es
-            ? 'Satlantis custodia los fondos. Guarda una copia de la clave de tu cuenta Nostr para volver a acceder a tu billetera.'
-            : 'Satlantis holds the wallet keys. Back up the Nostr account you use to access your wallet.'}>
-            <SettingsRow icon={KeyRound} label={es ? 'Respaldo de la cuenta Nostr' : 'Nostr account backup'}
-                to={user?.hostedKey ? '/settings/wallet/backup' : '/settings/wallet/recovery'} />
-        </SettingsGroup>
-        {secureGet('nwc') && <SettingsGroup title={es ? 'Otras billeteras' : 'Other wallets'}>
-            <SettingsRow icon={WalletIcon} label={es ? 'Billetera NWC conectada' : 'Connected NWC wallet'} to="/settings/wallet/connected" />
-        </SettingsGroup>}
-    </SettingsPage>;
+    const hosted = !!user?.hostedKey;
+    return <div className="lk-page wa-page">
+        <BackButton fallback={back} />
+        <PageTitle title={t('wa.walletSettings.title')} lede={t('wa.walletSettings.lede')} />
+        <GroupBox>
+            {secureGet('nwc') && <Row icon={LinkIcon} tone="gold" title={t('wa.connected.title')} meta={t('wa.walletSettings.connectedMeta')} to="/settings/wallet/connected" />}
+            <Row icon={hosted ? Shield : Key} tone="gold" title={t(hosted ? 'wa.backup.title' : 'wa.recovery.title')}
+                meta={t('wa.walletSettings.backupMeta')} to={hosted ? '/settings/wallet/backup' : '/settings/wallet/recovery'} />
+            {enabled && <>
+                <Row icon={WalletIcon} tone="gold" title={t('nav.wallet')} meta={t('wa.walletSettings.provider')} to="/wallet" />
+                {address
+                    ? <Row icon={AtSign} tone="gold" title={t('wa.walletSettings.address')} meta={address} onClick={copy}
+                        end={copied === address ? <Check className="lk-arrow" strokeWidth={STROKE} aria-hidden="true" /> : <Copy className="lk-arrow" strokeWidth={STROKE} aria-hidden="true" />} />
+                    : <Row icon={AtSign} tone="gold" title={t('wa.walletSettings.address')}
+                        meta={status === 'loading' ? t('common.loading') : t('wa.walletSettings.refreshAddress')} onClick={() => open(true).catch(() => {})} />}
+                {user?.communityAccess && <WalletContactSharing key={user.nostrPubkey} owner={user.nostrPubkey} address={address} open={open} />}
+            </>}
+        </GroupBox>
+        {copied === address && address && <p role="status" className="lk-meta">{t('wa.walletSettings.copied')}</p>}
+        {copied === 'error' && <label className="lk-field">{t('wa.walletSettings.address')}
+            <input readOnly value={address} onFocus={e => e.target.select()} /></label>}
+        <p className="lk-meta wa-note">{t('wa.walletSettings.custody')}</p>
+    </div>;
 }

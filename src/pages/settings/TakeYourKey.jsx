@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { nip19 } from 'nostr-tools';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertCircle, AlertTriangle, CheckCircle, Copy, Download, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle, Copy, Download, Eye, EyeOff, KeyRound, Loader2, Mail, Shield } from 'lucide-react';
 import BackButton from '../../components/BackButton';
+import { Btn, PageTitle, STROKE, TileIcon } from '../../design/kit';
+import '../../design/areas/wallet.css';
 import { useAuth } from '../../context/AuthContext';
 import { accountApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
@@ -343,12 +345,38 @@ const TakeYourKey = ({ back = "/settings" }) => {
         );
     }
 
+    // Opened from wallet settings, it's the design study's Wallet backup.
+    const walletMode = back === '/settings/wallet';
     const head = (
         <div className="back-head acct-head">
             {step !== 'finishing' && <BackButton to={back} label={t('account.backToSettings')} />}
-            <h1 className="acct-title">{t('account.key.title')}</h1>
+            <h1 className="acct-title">{walletMode ? t('wa.backup.title') : t('account.key.title')}</h1>
         </div>
     );
+
+    if (walletMode && step === 'intro' && user?.hostedKey) {
+        return (
+            <div className="lk-page wa-page" ref={stepRef} tabIndex={-1}>
+                <BackButton to={back} label={t('account.backToSettings')} />
+                <PageTitle title={t('wa.backup.title')} />
+                <div className="lk-over wa-state-tile"><TileIcon icon={Shield} tone="gold" /></div>
+                <div className="lk-box wa-state-box"><p>{t('account.key.backupIntro')}</p></div>
+                <div className="lk-box wa-state-box">
+                    <h2 className="wa-box-title">{t('account.key.transferHeading')}</h2>
+                    <ul className="wa-list">
+                        <li>{t('account.key.same')}</li>
+                        <li>{t('account.key.signIn')}</li>
+                        <li>{t('account.key.deleted')}</li>
+                    </ul>
+                </div>
+                <p className="wa-warm"><AlertTriangle strokeWidth={STROKE} aria-hidden="true" /><span>{t('account.key.noRecovery')}</span></p>
+                <p className="lk-meta">{t('account.key.backups')}</p>
+                {errorBox}
+                <Btn block icon={busy ? Loader2 : Mail} disabled={busy} onClick={sendCode}>
+                    {busy ? t('account.code.sending') : t('account.key.start')}</Btn>
+            </div>
+        );
+    }
 
     if (!user?.hostedKey && step !== 'finishing') {
         return (

@@ -19,6 +19,7 @@ import { authApi, preferencesApi } from '../services/api';
 import { CUSTOM_BOTTOM_NAV_ENABLED, MEMBER_TEST } from '../config/featureFlags';
 import { legalPage, SUPPORT_EMAIL } from '../config/legal';
 import { isNativePlatform } from '../utils/platform';
+import { ticketsOnly } from '../utils/storeBuild';
 import { appVersionInfo } from '../utils/deviceInfo';
 
 /**
@@ -134,7 +135,7 @@ const Settings = () => {
                 <Row icon={Bell} tone="sand" title={t('lk.settings.notifications')} to="/settings/notifications" data-testid="settings-notifications" />
                 {MEMBER_TEST && user?.communityAccess && communityOn && <Row icon={Volume2} tone="sand" title={t('lk.settings.communityAlerts')} to="/settings/community-notifications" />}
                 {CUSTOM_BOTTOM_NAV_ENABLED && <Row icon={PanelBottom} tone="sand" title={t('lk.settings.navigation')} to="/settings/navbar" data-testid="customize-nav-link" />}
-                {MEMBER_TEST && walletOn && <Row icon={SettingsIcon} tone="gold" title={es ? 'Ajustes de billetera' : 'Wallet settings'} to="/settings/wallet" />}
+                {MEMBER_TEST && walletOn && !ticketsOnly() && <Row icon={SettingsIcon} tone="gold" title={es ? 'Ajustes de billetera' : 'Wallet settings'} to="/settings/wallet" />}
                 {user?.nostrPubkey && <Row icon={Radio} tone="sand" title={t('lk.settings.nostr')} to="/settings/nostr" data-testid="settings-nostr" />}
                 {feedbackOn && <Row icon={MessageSquare} tone="sand" title={t('lk.settings.feedback')} to="/feedback" />}
                 <Row icon={Ban} tone="sand" title={t('moderation.blocked.title')} to="/settings/blocked" />

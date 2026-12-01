@@ -8,6 +8,9 @@ const states = {
 };
 const periods = {monthly:['Monthly','Mensual'],annual:['Annual','Anual'],quarterly:['Quarterly','Trimestral']};
 
+/** A membership status in words ("Active", "Expired"…). */
+export const membershipStatus = (status, lang) => (states[status] || states.unavailable)[Number(String(lang).startsWith('es'))];
+
 export default function MembershipDetails({membership}) {
     const { i18n } = useTranslation();
     const es = i18n.language.startsWith('es');

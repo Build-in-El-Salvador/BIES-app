@@ -206,3 +206,51 @@
 .wa-connect .btn { min-height: 40px; border-radius: 12px; font-size: 13px; font-weight: 650; }
 .wa-connect .wallet-budget-note,
 .wa-connect .wallet-instructions { font-size: 12px; color: var(--lk-muted); margin: 0; }
+
+/* ---------- State pages, membership and member access ---------- */
+
+/* The study's state page: the tile in the title's meta slot, then the box. */
+.wa-state-tile .lk-tileicon,
+.wa-page > .lk-over .lk-tileicon { margin: 2px 0 0; }
+.lk-page .wa-state-box p,
+.set-page .wa-state-box p { margin: 0; }
+.wa-box-title { font-size: 15px !important; font-weight: 700; margin: 0 0 6px !important; letter-spacing: -0.03em; }
+.wa-list { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; color: var(--lk-ink); }
+.wa-warm {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin: 12px 0 !important;
+    padding: 11px 13px;
+    border-radius: 13px;
+    background: #fcf0dc;
+    color: #7e5928;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.wa-warm svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+:root[data-theme='dark'] .wa-warm { background: #422006; color: #fde68a; }
+.lk-page .wa-note { display: block; margin: 12px 0 0; }
+.wa-membership small { display: block; margin-top: 4px; font-size: 12px; }
+.lk-page .wa-membership p { margin: 0; font-size: 14px; }
+.wa-membership .wa-pass-title { margin: 15px 0 8px; }
+.wa-access-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 16px;
+    border: 1px solid var(--lk-rule);
+    border-radius: 16px;
+    background: #faf7f2;
+    margin: 12px 0;
+}
+.wa-access-panel .lk-tileicon { flex-shrink: 0; }
+.lk-page .wa-access-panel h2 { font-size: 16px; margin: 2px 0 4px; font-weight: 700; }
+.lk-page .wa-access-panel p,
+.lk-page .wa-access-copy { font-size: 13px; line-height: 1.5; }
+.lk-page .wa-access-copy { margin: 0 0 4px; max-width: none; }
+:root[data-theme='dark'] .wa-access-panel { background: var(--lk-panel); }
+.wa-check { margin: 4px 0 0; }
+.lk-page .wa-check > p { margin: 10px 0 0; }
+.wa-code input { letter-spacing: 0.28em; }
+.wa-page[tabindex='-1']:focus { outline: none; }

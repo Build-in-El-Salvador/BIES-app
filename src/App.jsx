@@ -28,6 +28,7 @@ import SystemBarsSync from './components/SystemBarsSync';
 import BootSplash from './components/BootSplash';
 import { hideLaunchScreen } from './utils/launchScreen';
 import { isNativePlatform } from './utils/platform';
+import { ticketsOnly } from './utils/storeBuild';
 import { lazyPage } from './utils/lazyPage';
 import { rememberPage } from './utils/lastPage';
 import { Loader2 } from 'lucide-react';
@@ -56,6 +57,8 @@ const GuestChrome = lazyPage(() => import('./components/GuestChrome'));
 const CalendarAction = lazyPage(() => import('./pages/CalendarAction'));
 const WalletSettings = lazyPage(() => import('./pages/settings/WalletSettings'));
 const MembershipSettings = lazyPage(() => import('./pages/settings/MembershipSettings'));
+const MemberAccess = lazyPage(() => import('./pages/settings/MemberAccess'));
+const WalletRecovery = lazyPage(() => import('./pages/settings/WalletRecovery'));
 const AttendeeWallet = lazyPage(() => import('./pages/AttendeeWallet'));
 const MemberChat = lazyPage(() => import('./pages/MemberChat'));
 const ChatPilot = import.meta.env.MODE === 'chat-pilot' ? lazyPage(() => import('./pilots/chat/ChatPilot')) : null;
@@ -209,14 +212,19 @@ const FeatureRoute = ({ flag, children }) => {
 };
 
 /** An event's page, started afresh for each event (a link from one event to another). */
+// Membership, and the wallet's settings: none of those in the store apps,
+// where the wallet is Tickets (utils/storeBuild.js).
 function walletSettingsRoutes(signedIn) {
     const guard = page => signedIn ? page : <Navigate to="/login" replace />;
     return <>
         <Route path="/settings/membership" element={guard(<MembershipSettings />)} />
-        <Route path="/settings/wallet" element={guard(LIVE_MEMBERS ? <Wallet personalOnly /> : <WalletSettings />)} />
-        <Route path="/settings/wallet/recovery" element={guard(<NostrKeys back="/settings/wallet" />)} />
-        <Route path="/settings/wallet/backup" element={guard(<TakeYourKey back="/settings/wallet" />)} />
-        <Route path="/settings/wallet/connected" element={guard(<Wallet nwcOnly />)} />
+        <Route path="/settings/membership/access" element={guard(<MemberAccess />)} />
+        {!ticketsOnly() && <>
+            <Route path="/settings/wallet" element={guard(LIVE_MEMBERS ? <Wallet personalOnly /> : <WalletSettings />)} />
+            <Route path="/settings/wallet/recovery" element={guard(<WalletRecovery />)} />
+            <Route path="/settings/wallet/backup" element={guard(<TakeYourKey back="/settings/wallet" />)} />
+            <Route path="/settings/wallet/connected" element={guard(<Wallet nwcOnly />)} />
+        </>}
     </>;
 }
 

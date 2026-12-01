@@ -25,7 +25,18 @@
             "ticketsMeta": "Your saved event tickets"
         },
         "walletSettings": {
-            "title": "Wallet settings"
+            "title": "Wallet settings",
+            "lede": "Connections, recovery and backup for your wallet.",
+            "share": "Share with friends",
+            "shareMeta": "BIES friends can pick your receiving address when they send sats.",
+            "shareFailed": "Could not update address sharing.",
+            "connectedMeta": "Nostr Wallet Connect",
+            "backupMeta": "The Nostr key that opens your wallet",
+            "provider": "Satlantis · Development",
+            "address": "Receiving address",
+            "refreshAddress": "Refresh address",
+            "copied": "Address copied.",
+            "custody": "Satlantis holds the wallet keys. Back up the Nostr account you use to open your wallet."
         },
         "events": {
             "search": "Search public events",
@@ -158,6 +169,67 @@
             "title": "Scan a payment",
             "lede": "Point your camera at a Lightning invoice or address.",
             "enter": "Enter it instead"
+        },
+        "recovery": {
+            "title": "Wallet recovery",
+            "body": "Your Satlantis wallet opens with the Nostr key you sign in with. Make sure you hold a copy of it before you reconnect your wallet."
+        },
+        "backup": {
+            "title": "Wallet backup"
+        },
+        "membership": {
+            "title": "Membership",
+            "managed": "Membership managed by Satlantis",
+            "details": "Membership details",
+            "identity": "Member identity",
+            "access": "Community access",
+            "byAdminRole": "App access: BIES admin",
+            "byModerator": "App access: BIES moderator",
+            "byGrant": "App access given by an admin",
+            "creator": "Community creator",
+            "coAdmin": "Community co-admin",
+            "period": "Billing",
+            "period_monthly": "Monthly",
+            "period_annual": "Annual",
+            "period_quarterly": "Quarterly",
+            "start": "Membership start",
+            "expiry": "Expiry",
+            "graceUntil": "Access until {{date}}",
+            "notProvided": "Not provided",
+            "noDate": "No date listed",
+            "manage": "Manage membership on Satlantis"
+        },
+        "access": {
+            "title": "Member access",
+            "status": "Satlantis membership · {{status}}",
+            "member": "Your Satlantis membership gives you access to BIES.",
+            "pending": "Your membership application is under review.",
+            "check": "Check your membership with Satlantis to continue.",
+            "openDirectory": "Open Directory",
+            "openEvents": "Open Events",
+            "join": "Join BIES on Satlantis",
+            "events": "Explore public events"
+        },
+        "check": {
+            "verified": "Membership verified.",
+            "notPaid": "This account has no active Builder or Pioneer membership. You can still use Events and Tickets.",
+            "badCode": "Check the code or request a new one.",
+            "wrongOrganizer": "Satlantis opened a different account. Use the Build In El Salvador owner account.",
+            "alreadyLinked": "This membership is already linked to another account.",
+            "failed": "Could not check your membership with Satlantis. Please try again.",
+            "rosterSync": "Satlantis roster sync",
+            "automatic": "BIES checks memberships automatically every minute. You can sign out.",
+            "syncActive": "Roster sync is active.",
+            "disconnect": "Disconnect",
+            "disconnectFailed": "Could not disconnect.",
+            "organizerBody": "Connect the Build In El Salvador owner account. The testing server will use its organizer session to read memberships for up to 24 hours. You can disconnect here.",
+            "emailBody": "Satlantis will send a code to {{email}}.",
+            "keyBody": "Use your Nostr key to check your BIES membership on Satlantis.",
+            "code": "Satlantis code",
+            "sendCode": "Send code",
+            "connectOwner": "Connect owner account",
+            "verify": "Verify membership",
+            "newCode": "Request a new code"
         }
     }
 }

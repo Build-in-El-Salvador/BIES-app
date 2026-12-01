@@ -1,12 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BadgeCheck, Mail, RotateCcw } from 'lucide-react';
 import { membershipApi } from '../services/api';
 import { nostrSigner } from '../services/nostrSigner';
+import { Btn, Field } from '../design/kit';
 
 export const isRosterOwner = user => user?.email?.toLowerCase() === 'admin@buildinelsalvador.com' ||
     user?.nostrPubkey === '17fb34867c73b6319d9eb4e2bc9492d42754a7373fe110e23b7478fc4d3f91ec';
 
-export default function MembershipCheck({ user, es, organizer = false }) {
-    const [opened, setOpened] = useState(false);
+/**
+ * Check a BIES membership with Satlantis: an emailed Satlantis code (email
+ * accounts) or a signature (Nostr accounts). `organizer`: the roster owner
+ * connects the community's member list. `open`: start with the form shown.
+ */
+export default function MembershipCheck({ user, organizer = false, open = false, onResult }) {
+    const { t } = useTranslation();
+    const [opened, setOpened] = useState(open);
     const [challenge, setChallenge] = useState('');
     const [code, setCode] = useState('');
     const [message, setMessage] = useState('');
@@ -39,41 +48,34 @@ export default function MembershipCheck({ user, es, organizer = false }) {
                 }), organizer);
             setChallenge(''); setCode('');
             if (organizer) { setStatus(result); return; }
-            setMessage(result.paid ? (es ? 'Membresía verificada.' : 'Membership verified.') :
-                (es ? 'Esta cuenta no tiene una membresía Builder o Pioneer activa. Puedes seguir usando Eventos y Billetera.' :
-                    'This account has no active Builder or Pioneer membership. You can still use Events and Wallet.'));
+            setMessage(t(result.paid ? 'wa.check.verified' : 'wa.check.notPaid'));
+            onResult?.(result);
             window.dispatchEvent(new Event('bies:membership-checked'));
         } catch (err) {
             const reason = err.data?.reason || err.reason;
-            setMessage(reason === 'invalid_code' ? (es ? 'Revisa el código o solicita uno nuevo.' : 'Check the code or request a new one.') :
-                reason === 'wrong_organizer' ? (es ? 'Satlantis abrió otra cuenta. Usa la cuenta propietaria de Build In El Salvador.' : 'Satlantis opened a different account. Use the Build In El Salvador owner account.') :
-                reason === 'already_linked' ? (es ? 'Esta membresía ya está vinculada a otra cuenta.' : 'This membership is already linked to another account.') :
-                    (es ? 'No se pudo consultar Satlantis. Inténtalo de nuevo.' : 'Could not verify membership with Satlantis. Please try again.'));
+            setMessage(t(reason === 'invalid_code' ? 'wa.check.badCode' : reason === 'wrong_organizer' ? 'wa.check.wrongOrganizer'
+                : reason === 'already_linked' ? 'wa.check.alreadyLinked' : 'wa.check.failed'));
         } finally { pending.current = false; setBusy(false); }
     };
-    if (!opened) return <button type="button" className="mod-button secondary" onClick={() => setOpened(true)}>
-        {organizer ? (es ? 'Sincronizar membresías de Satlantis' : 'Satlantis roster sync') : (es ? 'Verificar membresía de BIES' : 'Check BIES membership')}</button>;
-    if (organizer && status?.automatic) return <p role="status">{es ? 'BIES actualiza las membresías automáticamente cada minuto. Puedes cerrar sesión.' :
-        'BIES checks memberships automatically every minute. You can sign out.'}</p>;
-    if (organizer && status?.connected) return <div><p role="status">{es ? 'La sincronización está activa.' : 'Roster sync is active.'}</p>
-        <button type="button" className="mod-button secondary" disabled={busy} onClick={async () => {
+    if (!opened) return <Btn block variant={organizer ? 'secondary' : 'primary'} icon={BadgeCheck} onClick={() => setOpened(true)}>
+        {t(organizer ? 'wa.check.rosterSync' : 'wa.account.check')}</Btn>;
+    if (organizer && status?.automatic) return <p className="lk-meta" role="status">{t('wa.check.automatic')}</p>;
+    if (organizer && status?.connected) return <div><p className="lk-meta" role="status">{t('wa.check.syncActive')}</p>
+        <Btn block variant="secondary" disabled={busy} onClick={async () => {
             setBusy(true);
             try { setStatus(await membershipApi.disconnect()); }
-            catch { setMessage(es ? 'No se pudo desconectar.' : 'Could not disconnect.'); }
+            catch { setMessage(t('wa.check.disconnectFailed')); }
             finally { setBusy(false); }
-        }}>{es ? 'Desconectar' : 'Disconnect'}</button>{message && <p role="alert">{message}</p>}</div>;
-    return <form className="visitor-pass-form" onSubmit={run}>
-        {organizer && <p>{es ? 'Conecta la cuenta propietaria de Build In El Salvador. El servidor de pruebas usará su sesión de organizador para leer las membresías durante un máximo de 24 horas. Puedes desconectarla aquí.' :
-            'Connect the Build In El Salvador owner account. The testing server will use its organizer session to read memberships for up to 24 hours. You can disconnect here.'}</p>}
-        <p>{user.hostedKey ? (es ? 'Satlantis enviará un código a ' : 'Satlantis will send a code to ') + user.email :
-            (es ? 'Usa tu clave de Nostr para verificar tu membresía de BIES en Satlantis.' : 'Use your Nostr key to check your BIES membership on Satlantis.')}</p>
-        {challenge && <label>{es ? 'Código de Satlantis' : 'Satlantis code'}
-            <input required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8}
-                value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>}
-        <button className="mod-button secondary" disabled={busy}>{user.hostedKey && !challenge ?
-            (es ? 'Enviar código' : 'Send code') : organizer ? (es ? 'Conectar cuenta propietaria' : 'Connect owner account') : (es ? 'Verificar membresía' : 'Verify membership')}</button>
-        {challenge && <button type="button" className="mod-button secondary" disabled={busy} onClick={() => { setChallenge(''); setCode(''); setMessage(''); }}>
-            {es ? 'Solicitar otro código' : 'Request a new code'}</button>}
-        {message && <p role="status">{message}</p>}
+        }}>{t('wa.check.disconnect')}</Btn>{message && <p className="wa-alert" role="alert">{message}</p>}</div>;
+    return <form className="wa-check" onSubmit={run}>
+        {organizer && <p className="lk-meta">{t('wa.check.organizerBody')}</p>}
+        <p className="lk-meta">{user.hostedKey ? t('wa.check.emailBody', { email: user.email }) : t('wa.check.keyBody')}</p>
+        {challenge && <Field label={t('wa.check.code')} required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8}
+            className="wa-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />}
+        <Btn block type="submit" icon={user.hostedKey && !challenge ? Mail : BadgeCheck} disabled={busy}>
+            {t(user.hostedKey && !challenge ? 'wa.check.sendCode' : organizer ? 'wa.check.connectOwner' : 'wa.check.verify')}</Btn>
+        {challenge && <Btn block variant="secondary" icon={RotateCcw} disabled={busy} onClick={() => { setChallenge(''); setCode(''); setMessage(''); }}>
+            {t('wa.check.newCode')}</Btn>}
+        {message && <p className="lk-meta" role="status">{message}</p>}
     </form>;
 }

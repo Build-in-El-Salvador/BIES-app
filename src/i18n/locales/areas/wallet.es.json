@@ -25,7 +25,18 @@
             "ticketsMeta": "Tus entradas guardadas"
         },
         "walletSettings": {
-            "title": "Ajustes de billetera"
+            "title": "Ajustes de billetera",
+            "lede": "Conexiones, recuperación y respaldo de tu billetera.",
+            "share": "Compartir con amigos",
+            "shareMeta": "Tus amigos de BIES podrán elegir tu dirección para recibir al enviarte sats.",
+            "shareFailed": "No se pudo actualizar el ajuste.",
+            "connectedMeta": "Nostr Wallet Connect",
+            "backupMeta": "La clave Nostr que abre tu billetera",
+            "provider": "Satlantis · Desarrollo",
+            "address": "Dirección para recibir",
+            "refreshAddress": "Actualizar dirección",
+            "copied": "Dirección copiada.",
+            "custody": "Satlantis custodia los fondos. Guarda una copia de la clave de tu cuenta Nostr para volver a abrir tu billetera."
         },
         "events": {
             "search": "Buscar eventos públicos",
@@ -158,6 +169,67 @@
             "title": "Escanear un pago",
             "lede": "Apunta la cámara a una factura o dirección Lightning.",
             "enter": "Escribirlo"
+        },
+        "recovery": {
+            "title": "Recuperación de la billetera",
+            "body": "Tu billetera Satlantis se abre con la clave Nostr con la que inicias sesión. Asegúrate de tener una copia antes de volver a conectarla."
+        },
+        "backup": {
+            "title": "Respaldo de la billetera"
+        },
+        "membership": {
+            "title": "Membresía",
+            "managed": "Membresía gestionada por Satlantis",
+            "details": "Detalles de la membresía",
+            "identity": "Identidad de miembro",
+            "access": "Acceso a la comunidad",
+            "byAdminRole": "Acceso a la app: administrador de BIES",
+            "byModerator": "Acceso a la app: moderador de BIES",
+            "byGrant": "Acceso a la app dado por un administrador",
+            "creator": "Creador de la comunidad",
+            "coAdmin": "Coadministrador de la comunidad",
+            "period": "Facturación",
+            "period_monthly": "Mensual",
+            "period_annual": "Anual",
+            "period_quarterly": "Trimestral",
+            "start": "Inicio de membresía",
+            "expiry": "Vencimiento",
+            "graceUntil": "Acceso hasta {{date}}",
+            "notProvided": "Sin informar",
+            "noDate": "Sin fecha indicada",
+            "manage": "Administrar membresía en Satlantis"
+        },
+        "access": {
+            "title": "Acceso de miembro",
+            "status": "Membresía de Satlantis · {{status}}",
+            "member": "Tu membresía de Satlantis te da acceso a BIES.",
+            "pending": "Tu solicitud de membresía está en revisión.",
+            "check": "Verifica tu membresía con Satlantis para continuar.",
+            "openDirectory": "Abrir el Directorio",
+            "openEvents": "Abrir Eventos",
+            "join": "Únete a BIES en Satlantis",
+            "events": "Explorar eventos públicos"
+        },
+        "check": {
+            "verified": "Membresía verificada.",
+            "notPaid": "Esta cuenta no tiene una membresía Builder o Pioneer activa. Puedes seguir usando Eventos y Entradas.",
+            "badCode": "Revisa el código o solicita uno nuevo.",
+            "wrongOrganizer": "Satlantis abrió otra cuenta. Usa la cuenta propietaria de Build In El Salvador.",
+            "alreadyLinked": "Esta membresía ya está vinculada a otra cuenta.",
+            "failed": "No se pudo consultar Satlantis. Inténtalo de nuevo.",
+            "rosterSync": "Sincronizar membresías de Satlantis",
+            "automatic": "BIES actualiza las membresías automáticamente cada minuto. Puedes cerrar sesión.",
+            "syncActive": "La sincronización está activa.",
+            "disconnect": "Desconectar",
+            "disconnectFailed": "No se pudo desconectar.",
+            "organizerBody": "Conecta la cuenta propietaria de Build In El Salvador. El servidor de pruebas usará su sesión de organizador para leer las membresías durante un máximo de 24 horas. Puedes desconectarla aquí.",
+            "emailBody": "Satlantis enviará un código a {{email}}.",
+            "keyBody": "Usa tu clave de Nostr para verificar tu membresía de BIES en Satlantis.",
+            "code": "Código de Satlantis",
+            "sendCode": "Enviar código",
+            "connectOwner": "Conectar cuenta propietaria",
+            "verify": "Verificar membresía",
+            "newCode": "Solicitar otro código"
         }
     }
 }

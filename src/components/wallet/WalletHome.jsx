@@ -5,6 +5,7 @@ import {
     AlertCircle, ArrowDownLeft, ArrowUpRight, Link as LinkIcon, Loader2, Receipt, RotateCcw, ScanLine, Settings, Unplug,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import BackButton from '../BackButton';
 import { Btn, Empty, PageTitle, Row, SectionHead, STROKE, Tag, TileIcon } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import WalletConnect from '../WalletConnect';
@@ -24,8 +25,14 @@ const sats = (value, lang) => Number(value || 0).toLocaleString(lang?.startsWith
  * Presentation only: every payment goes through the wallet object and the
  * modals' own logic, as before.
  */
-export default function WalletHome({ wallet, title, nav, restoring, usdLabel, caps, showReceive, personalOnly,
-    tx, sessionExpired, onPaid, onDisconnect }) {
+export default function WalletHome(props) {
+    // On its own route (connected wallet), the page is this; in /wallet, AttendeeWallet's.
+    const connection = useLocation().pathname.startsWith('/settings/wallet/connected');
+    return connection ? <div className="lk-page wa-page"><BackButton fallback="/settings/wallet" /><Home {...props} connection /></div> : <Home {...props} />;
+}
+
+function Home({ wallet, title, nav, restoring, usdLabel, caps, showReceive, personalOnly,
+    tx, sessionExpired, onPaid, onDisconnect, connection = false }) {
     const { t, i18n } = useTranslation();
     const lang = i18n.language;
     const { user } = useAuth();
@@ -33,7 +40,6 @@ export default function WalletHome({ wallet, title, nav, restoring, usdLabel, ca
     const location = useLocation();
     const [params] = useSearchParams();
     const pay = params.get('pay');
-    const connection = location.pathname.startsWith('/settings/wallet/connected');
     const { connected, balance, walletType } = wallet;
     const [receipt, setReceipt] = useState(null);
     const [confirmDisconnect, setConfirmDisconnect] = useState(false);
