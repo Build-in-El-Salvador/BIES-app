@@ -22,6 +22,7 @@ import { COVER_ASPECT } from '../../utils/coverFrame';
 import { getAssetUrl } from '../../utils/assets';
 import { PRODUCE_ICON_KEYS, getProduceIcon } from './produceIcons';
 import BackButton from '../../components/BackButton';
+import { MEMBER_TEST } from '../../config/featureFlags';
 import Avatar from '../../components/Avatar';
 import { cachedDetail, rememberDetail } from '../../utils/detailCache';
 import { listingPage } from '../../utils/detailPages';
@@ -505,9 +506,10 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                         <div className="back-head">
                             <BackButton fallback={isFarm ? '/farms' : '/trusted'} />
                             <h1 className="dir-form-title">
-                                {isFarm
+                                {/* The member app's forms are a plain title (design study F24). */}
+                                {!MEMBER_TEST && (isFarm
                                     ? <Leaf size={24} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
-                                    : <Building2 size={24} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />}
+                                    : <Building2 size={24} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />)}
                                 {pageTitle}
                             </h1>
                         </div>
@@ -990,10 +992,10 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
 
                     {/* Actions */}
                     <div className="dir-form-actions">
-                        <button type="button" onClick={() => navigate(-1)} className="btn btn-outline" disabled={submitting}>
+                        <button type="button" onClick={() => navigate(-1)} className={MEMBER_TEST ? 'lk-btn lk-secondary lk-block' : 'btn btn-outline'} disabled={submitting}>
                             {t('common.cancel')}
                         </button>
-                        <button type="button" onClick={() => handleSubmit()} disabled={isBusy} className="btn btn-primary">
+                        <button type="button" onClick={() => handleSubmit()} disabled={isBusy} className={MEMBER_TEST ? 'lk-btn lk-block' : 'btn btn-primary'}>
                             {submitting && <Loader2 size={16} style={{ animation: 'spin 1s linear infinite', marginRight: 6, verticalAlign: '-3px' }} />}
                             {editMode ? t('directory.saveChanges')
                                 : connection === 'owner' ? t(isFarm ? 'directory.addMyFarm' : 'directory.addMyBusiness')
@@ -1531,6 +1533,94 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     gap: 0.75rem;
                     margin-top: 1.5rem;
                 }
+
+                /* The member app (.lk-app): the design study's one-column form
+                   (GAPS.md F14/F24): no cards, its fields, and the save button
+                   as a dark block with Cancel under it. */
+                :global(.lk-app) .listing-form-page { padding-bottom: 24px; font-family: var(--lk-font); color: var(--lk-ink); }
+                :global(.lk-app) .dir-form-content { max-width: 720px; }
+                :global(.lk-app) .dir-form-header { margin-bottom: 0; }
+                :global(.lk-app) .dir-form-title {
+                    display: block;
+                    margin: 5px 0 8px;
+                    font-size: clamp(27px, min(8.1vw, 34.83px), 36px);
+                    font-weight: 750;
+                    letter-spacing: -0.062em;
+                    line-height: 1.03;
+                    color: var(--lk-ink);
+                    text-wrap: balance;
+                }
+                :global(.lk-app) .dir-form-subtitle {
+                    max-width: 38ch;
+                    font-size: clamp(12px, min(3.65vw, 15.7px), 15px);
+                    line-height: 1.43;
+                    color: var(--lk-muted);
+                }
+                :global(.lk-app) .dir-error-banner { margin: 12px 0; border-radius: 12px; }
+                :global(.lk-app) .dir-form-card {
+                    margin: 18px 0 15px;
+                    padding: 0;
+                    border: 0;
+                    border-radius: 0;
+                    box-shadow: none;
+                    background: none;
+                }
+                :global(.lk-app) .dir-card-heading {
+                    margin: 0 0 4px;
+                    padding: 0;
+                    border: 0;
+                    font-size: 18px;
+                    font-weight: 700;
+                    letter-spacing: -0.04em;
+                }
+                :global(.lk-app) .dir-form-group { margin: 12px 0; }
+                :global(.lk-app) .dir-label {
+                    margin-bottom: 5px;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: var(--lk-field-label);
+                }
+                :global(.lk-app) .dir-input {
+                    min-height: 41px;
+                    padding: 10px;
+                    border: 1px solid var(--lk-field-border);
+                    border-radius: 10px;
+                    background-color: var(--lk-field-bg);
+                    color: var(--lk-ink);
+                    font: 400 14px/1.35 var(--lk-font);
+                }
+                :global(.lk-app) .dir-input:focus { border-color: var(--lk-field-border); box-shadow: none; }
+                :global(.lk-app) .dir-input:focus-visible { outline: 3px solid var(--lk-focus); outline-offset: 2px; }
+                :global(.lk-app) textarea.dir-input { min-height: 76px; }
+                /* One chevron: luma.css draws it, so not the native one too. */
+                :global(.lk-app) select.dir-input { appearance: none; -webkit-appearance: none; }
+                :global(.lk-app) .dir-field-hint { font-size: 12px; color: var(--lk-muted); }
+                :global(.lk-app) .dir-connection { gap: 6px; }
+                :global(.lk-app) .dir-connection-option {
+                    min-height: 43px;
+                    padding: 10px 12px;
+                    border: 1px solid var(--lk-rule);
+                    border-radius: 13px;
+                    background: #fcfaf7;
+                    color: var(--lk-ink);
+                    font-size: 13px;
+                    font-weight: 600;
+                }
+                :global(.lk-app) .dir-connection-option.active { border-color: #9bacbd; background: #eef3f8; color: var(--lk-ink); }
+                :global(.lk-app) .dir-connection-option:focus-within { outline: 3px solid var(--lk-focus); }
+                :global(.lk-app) .dir-more-toggle {
+                    min-height: 43px;
+                    margin: 6px 0 12px;
+                    padding: 10px 12px;
+                    border: 1px solid var(--lk-rule);
+                    border-radius: 13px;
+                    background: #fcfaf7;
+                }
+                :global(.lk-app) .dir-more-title { font-size: 13px; font-weight: 650; color: var(--lk-ink); }
+                :global(.lk-app) .dir-more-hint { font-size: 11px; color: var(--lk-muted); }
+                :global(.lk-app) .dir-chip.active { background: #333131; border-color: #333131; color: #fff; }
+                :global(.lk-app) .dir-form-actions { flex-direction: column-reverse; gap: 0; margin-top: 0; }
+                :global(.lk-app[data-theme='dark']) :is(.dir-connection-option, .dir-more-toggle) { background: var(--lk-panel); border-color: var(--lk-rule); }
 
                 @media (max-width: 600px) {
                     .dir-form-row {
