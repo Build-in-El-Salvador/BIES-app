@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { accessDeadline, day, membershipStatus, readMembership } from '../services/satlantisMembershipPolicy';
 import { renewalPhase } from '../services/satlantisRenewals';
 import { generateSecretKey, getPublicKey, verifyEvent, type Event } from 'nostr-tools/pure';
-import { communityId, createRosterReader, setRenewalTerms, ProviderError, fetchRoster, paidUntil, satlantisAccess, verifyPersonalMembership } from '../services/satlantisMemberships';
+import { communityId, createRosterReader, setRenewalTerms, ProviderError, fetchRoster, paidUntil, satlantisAccess, verifyPersonalMembership,
+    forgetMember, ownAccount, rememberMembershipLink, setMembershipLinks } from '../services/satlantisMemberships';
 
 const now = Date.parse('2026-11-24T15:00:00Z');
 const end = '2026-12-01T00:00:00Z';
@@ -91,6 +92,23 @@ describe('Satlantis renewal policy', () => {
             {openSubscriptions:[{...term,status:'cancelled',cancellationReason:'member_removed'}]}]) {
             expect(accessDeadline(readMembership({...record,...edit},7,expiry),expiry)).toBe(0);
         }
+    });
+    it('admits one BIES account per membership: a linked Satlantis account stops admitting its own key separately', () => {
+        const keys = new Map([[key, 7]]);
+        const other = 'c'.repeat(64);
+        try {
+            setMembershipLinks([]);
+            expect(ownAccount(keys, key)).toBe(7);
+            setMembershipLinks([{pubkey:other, accountId:7}]);
+            expect(ownAccount(keys, key)).toBeUndefined();
+            rememberMembershipLink(key, 7); // the account's own key links it instead
+            expect(ownAccount(keys, key)).toBe(7);
+            forgetMember(key);
+            expect(ownAccount(keys, key)).toBe(7);
+            rememberMembershipLink(other, 7);
+            forgetMember(other); // a deleted linked account frees it again
+            expect(ownAccount(keys, key)).toBe(7);
+        } finally { setMembershipLinks([]); }
     });
     it('uses a verified closed subscription after natural expiry and rejects other termination reasons', async () => {
         setRenewalTerms([{accountId:7,subscriptionId:12,tierId:1000084,expiresAt:end}]);

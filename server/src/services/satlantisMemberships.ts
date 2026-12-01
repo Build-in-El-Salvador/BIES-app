@@ -38,12 +38,37 @@ type Roster = { keys: Map<string, number>; accounts: Map<number, Membership>; or
 let roster: Roster | undefined;
 // Only store links after Satlantis has authenticated the account. No organizer emails or profile data are indexed.
 let linkedKeys = new Map<string, number>();
+// The other way round: which BIES key holds each linked Satlantis account (one each: the table's unique accountId).
+let linkedAccounts = new Map<number, string>();
 export function setMembershipLinks(links: {pubkey: string; accountId: number}[]) {
     linkedKeys = new Map(links.map(l => [l.pubkey, l.accountId]));
+    linkedAccounts = new Map(links.map(l => [l.accountId, l.pubkey]));
 }
-export function rememberMembershipLink(pubkey: string, accountId: number) { linkedKeys.set(pubkey, accountId); }
+export function rememberMembershipLink(pubkey: string, accountId: number) {
+    const before = linkedKeys.get(pubkey);
+    if (before !== undefined && linkedAccounts.get(before) === pubkey) linkedAccounts.delete(before);
+    const holder = linkedAccounts.get(accountId);
+    if (holder && holder !== pubkey) linkedKeys.delete(holder);
+    linkedKeys.set(pubkey, accountId);
+    linkedAccounts.set(accountId, pubkey);
+}
 /** A deleted account: its link and any Satlantis session it proved stop counting at once. */
-export function forgetMember(pubkey: string) { linkedKeys.delete(pubkey); self.delete(pubkey); }
+export function forgetMember(pubkey: string) {
+    const id = linkedKeys.get(pubkey);
+    if (id !== undefined && linkedAccounts.get(id) === pubkey) linkedAccounts.delete(id);
+    linkedKeys.delete(pubkey);
+    self.delete(pubkey);
+}
+/**
+ * The Satlantis account a key signs in as, unless a different BIES account
+ * has linked that Satlantis account: one membership admits one BIES account.
+ */
+export function ownAccount(keys: Map<string, number>, key: string) {
+    const id = keys.get(key);
+    if (id === undefined) return undefined;
+    const holder = linkedAccounts.get(id);
+    return holder && holder !== key ? undefined : id;
+}
 
 export type RenewalTerm = {accountId:number; subscriptionId:number; tierId:number; expiresAt:string};
 let priorTerms = new Map<number,RenewalTerm>();
@@ -167,7 +192,7 @@ function rosterUsable(now:number): Roster | undefined {
 export function membershipForKey(key:string, now:number): Membership | undefined {
     const roster = rosterUsable(now);
     if (roster) {
-        const direct = roster.accounts.get(roster.keys.get(key) ?? 0);
+        const direct = roster.accounts.get(ownAccount(roster.keys, key) ?? 0);
         const linked = roster.accounts.get(linkedKeys.get(key) ?? 0);
         return accessDeadline(direct,now) ? direct : linked ?? direct;
     }
@@ -177,7 +202,7 @@ export function membershipForKey(key:string, now:number): Membership | undefined
 export function organizerForKey(key:string, now:number) {
     const roster = rosterUsable(now);
     if (!roster) return;
-    for (const id of [linkedKeys.get(key),roster.keys.get(key)]) {
+    for (const id of [linkedKeys.get(key),ownAccount(roster.keys, key)]) {
         if (id !== undefined && roster.organizers.has(id) && roster.accounts.get(id)?.status !== 'suspended')
             return roster.organizers.get(id);
     }
