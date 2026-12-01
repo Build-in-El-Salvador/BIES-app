@@ -88,13 +88,6 @@ const Overview = () => {
 
     return (
         <div className="page-content">
-            <div className="header page-title-block">
-                <div>
-                    <h1>Overview</h1>
-                    <p className="subtitle">Welcome back, {user?.name || user?.email || 'Builder'}</p>
-                </div>
-            </div>
-
             {/* Analytics Preview Row */}
             <div className="section-header">
                 <h2>Analytics Overview</h2>

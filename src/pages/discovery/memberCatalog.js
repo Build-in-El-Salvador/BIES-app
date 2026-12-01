@@ -25,7 +25,7 @@ async function pages(read, params, active) {
 }
 function listing(row, kind) {
     const category = kind === 'listing' ? (row.type === 'FARM' ? 'farm' : 'business') : kind;
-    const tags = category === 'business' && ['restaurant','cafe','bar'].includes(row.category) ? ['food'] : category === 'business' && row.category === 'food' ? [] : [category];
+    const tags = category === 'business' && ['restaurant','cafe','bar'].includes(row.category) ? ['food'] : [category];
     const photo =
         kind === 'listing' ? row.photo : kind === 'talent' ? coverOf(row) : row.thumbnail || row.photos?.[0];
     const title = row.name || row.title;

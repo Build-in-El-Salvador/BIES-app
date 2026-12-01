@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { AlertCircle, Loader2, Key, KeyRound, Globe, FileText, FileKey, Smartphone, QrCode } from 'lucide-react';
+import { AlertCircle, Loader2, Key, KeyRound, Globe, FileText, FileKey, Smartphone, QrCode, ChevronRight, Radio } from 'lucide-react';
 import { nip19, getPublicKey } from 'nostr-tools';
 import { privateKeyFromSeedWords, validateWords } from 'nostr-tools/nip06';
 import { MEMBER_TEST, PASSKEY_ENABLED, NIP46_ENABLED, AMBER_NIP55_ENABLED } from '../config/featureFlags';
@@ -12,6 +12,7 @@ import { isNativePlatform } from '../utils/platform';
 import { authService } from '../services/authService';
 import { isMobileUA, isAndroid } from '../utils/device';
 import logoIcon from '../assets/logo-icon.svg';
+import highlands from '../assets/guest-highlands.webp';
 import NostrConnectQR from '../components/NostrConnectQR';
 import EmailSignIn from '../components/EmailSignIn';
 import { readKeyInput, unlockBackup } from '../services/accountKey';
@@ -25,8 +26,9 @@ const INVITE_REASONS = ['invite_required', 'invite_invalid'];
  * Sign-in, on two screens: /login is email, and /login/nostr (`nostr`) holds
  * the Nostr methods, with a Back to the email screen.
  */
-const Login = ({ nostr = false, onPaired }) => {
-    const { t } = useTranslation();
+const Login = ({ nostr = false, onPaired, guest = false }) => {
+    const { t, i18n } = useTranslation();
+    const es = i18n.language.startsWith('es');
     const { user: authedUser, loading: authLoading, loginWithNostr, loginWithNsec, loginWithSeedPhrase, loginWithBunker, loginWithPasskey } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
@@ -375,16 +377,16 @@ const Login = ({ nostr = false, onPaired }) => {
     return (
         <div className="login-container">
             <div className="login-card">
-                {nostr && !onPaired && !offer && (
+                {nostr && !guest && !onPaired && !offer && (
                     <BackButton onClick={backToEmail} label={t('common.back')} className="login-back" />
                 )}
 
-                <div className={nostr ? "logo mb-6" : "welcome-logo"}>
+                {guest && !nostr && !offer ? <div className="guest-login-art"><img src={highlands} alt=""/><span><img src={logoIcon} alt="BIES"/></span></div> : <div className={nostr ? "logo mb-6" : "welcome-logo"}>
                     <img src={logoIcon} alt="BIES" style={{ height: nostr ? '64px' : '48px', width: 'auto' }} />
-                </div>
+                </div>}
 
                 <h2 className="login-heading" style={{ fontSize: '1.5rem', textAlign: 'center' }}>
-                    {offer ? t('savedKey.offerTitle') : nostr ? t('emailSignIn.useNostr') : t('login.welcomeBack')}
+                    {offer ? t('savedKey.offerTitle') : nostr ? t('emailSignIn.useNostr') : guest ? (es ? 'Te damos la bienvenida a BIES' : 'Welcome to BIES') : t('login.welcomeBack')}
                 </h2>
                 {MEMBER_TEST && !nostr && !offer && <p className="membership-signin-note">{t('login.satlantisIdentity')}</p>}
                 {(nostr || offer) && <p className="login-subtext" style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
@@ -423,7 +425,7 @@ const Login = ({ nostr = false, onPaired }) => {
                 <div className="quick-login-buttons">
                 <button type="button" onClick={() => navigate('/login/private', { state: { from } })}
                     className="w-full btn-nostr flex items-center justify-center gap-3 py-3 rounded-full">
-                    <KeyRound size={20} /><span>{t('privateAccount.continue')}</span>
+                    <KeyRound size={20} /><span>{t('privateAccount.continue')}{guest && <small>{es ? 'Cuenta privada sin correo electrónico' : 'Private account · No email needed'}</small>}</span>{guest && <ChevronRight size={17}/>}
                 </button>
 
                 <button
@@ -431,11 +433,13 @@ const Login = ({ nostr = false, onPaired }) => {
                     onClick={openNostr}
                     className="w-full btn-nostr flex items-center justify-center gap-3 py-3 rounded-full"
                 >
-                    <KeyRound size={20} color="#8b5cf6" />
-                    <span>{t('emailSignIn.useNostr')}</span>
+                    <Radio size={20} />
+                    <span>{t('emailSignIn.useNostr')}{guest && <small>{es ? 'Conecta un firmante o usa tu clave' : 'Connect a signer or use an existing key'}</small>}</span>{guest && <ChevronRight size={17}/>}
                 </button>
                 </div>
                 </>)}
+
+                {guest && !nostr && !offer && <Link className="guest-browse" to="/events">{es ? 'Explorar como invitado' : 'Browse as a guest'}</Link>}
 
                 {nostr && !offer && (<>
                 {error && (
@@ -586,7 +590,7 @@ const Login = ({ nostr = false, onPaired }) => {
                             disabled={loading || !keyFileText.trim()}
                             className="w-full btn-login flex items-center justify-center gap-3 py-3 rounded-full"
                         >
-                            {loading ? <Loader2 size={20} className="spin" /> : <KeyRound size={20} color="#8b5cf6" />}
+                            {loading ? <Loader2 size={20} className="spin" /> : <Radio size={20} />}
                             <span>{loading ? t('login.keyFileUnlocking') : t('login.keyFileSignIn')}</span>
                         </button>
                     </form>
@@ -629,7 +633,7 @@ const Login = ({ nostr = false, onPaired }) => {
                             {loading && nsecInput.trim() ? (
                                 <Loader2 size={20} className="spin" />
                             ) : (
-                                <KeyRound size={20} color="#8b5cf6" />
+                                <Radio size={20} />
                             )}
                             <span>{loading && nsecInput.trim() ? t('login.connecting') : t('login.loginWithNsec')}</span>
                         </button>
@@ -655,7 +659,7 @@ const Login = ({ nostr = false, onPaired }) => {
                             {loading && seedInput.trim() ? (
                                 <Loader2 size={20} className="spin" />
                             ) : (
-                                <KeyRound size={20} color="#8b5cf6" />
+                                <Radio size={20} />
                             )}
                             <span>{loading && seedInput.trim() ? t('login.connecting') : t('login.loginWithSeed')}</span>
                         </button>
@@ -710,7 +714,7 @@ const Login = ({ nostr = false, onPaired }) => {
                                     {loading && bunkerInput.trim() ? (
                                         <Loader2 size={20} className="spin" />
                                     ) : (
-                                        <KeyRound size={20} color="#8b5cf6" />
+                                        <Radio size={20} />
                                     )}
                                     <span>{loading && bunkerInput.trim() ? t('login.connectingToSigner') : t('login.loginWithRemoteSigner')}</span>
                                 </button>

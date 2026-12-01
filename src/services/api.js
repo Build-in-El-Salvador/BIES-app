@@ -1026,7 +1026,7 @@ export class BiesWebSocket {
         if (!token || !this.shouldReconnect || generation !== sessionGeneration()) return;
 
         // The token travels as a subprotocol, not in the URL, which proxies log.
-        const wsUrl = BASE_URL.replace(/^http/, 'ws').replace('/api', '') + '/ws';
+        const wsUrl = BASE_URL.replace(/^http/, 'ws').replace(/\/api(?:\/member)?\/?$/, '') + '/ws';
 
         try {
             const socket = new WebSocket(wsUrl, ['bies.v1', token]);

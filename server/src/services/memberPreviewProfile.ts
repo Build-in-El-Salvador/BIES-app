@@ -1,5 +1,5 @@
 import prisma from '../lib/prisma';
-import { directVisibility, grantedDisplayName, memberTestServer } from './memberAccess';
+import { directVisibility, grantedDisplayName, liveMemberServer, memberTestServer } from './memberAccess';
 
 const PUBLIC_BIES_ORIGIN = 'https://app.buildinelsalvador.com';
 const CACHE_MS = 5 * 60_000;
@@ -42,7 +42,7 @@ async function readPublicProfile(pubkey: string): Promise<PreviewProfile | null>
 // Public, signed-out lookup by the same Nostr public key. The preview's
 // sessions, membership grants, and saved profile data stay on staging.
 export function memberPreviewProfile(pubkey: string, load: boolean) {
-    if (!/^[0-9a-f]{64}$/.test(pubkey)) return null;
+    if (liveMemberServer() || !/^[0-9a-f]{64}$/.test(pubkey)) return null;
     const now = Date.now();
     const entry = cachedProfiles.get(pubkey);
     if (entry && entry.expires > now) return entry.result;

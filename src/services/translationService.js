@@ -10,7 +10,7 @@ import { isNativePlatform } from '../utils/platform.js';
 const cache = new Map();
 
 // The app has no same-origin server: it reaches the API's host (VITE_API_URL).
-const LIBRE_URL = `${(import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '')}/translate/translate`;
+const LIBRE_URL = `${(import.meta.env.VITE_API_URL || '').replace(/\/api(?:\/member)?\/?$/, '')}/translate/translate`;
 
 async function callTranslateApi(text, source, target, format = 'text') {
     const token = await freshAccessToken();

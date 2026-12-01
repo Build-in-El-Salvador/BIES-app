@@ -279,7 +279,7 @@ export async function listListings(req: Request, res: Response): Promise<void> {
         if (saved === 'true') where.saves = { some: { userId: req.user?.id ?? '' } };
         const dining = ['restaurant', 'cafe', 'bar'];
         if (req.query.section === 'dining') and.push({ category: { in: dining } });
-        if (req.query.section === 'services') and.push({ category: { notIn: [...dining, 'food'] } });
+        if (req.query.section === 'services') and.push({ category: { notIn: dining } });
         if (category && typeof category === 'string') where.category = category;
         if (btc === 'true') where.btcAccepted = true;
         if (language && typeof language === 'string') {

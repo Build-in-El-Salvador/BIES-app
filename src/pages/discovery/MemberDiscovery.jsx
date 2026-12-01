@@ -75,7 +75,7 @@ const labels = {
     listingFriends: ['Listings your friends follow', 'Listados que siguen tus amigos'],
     followedBy: ['Followed by', 'Seguido por'],
     recommended: ['Recommended by', 'Recomendado por'],
-    going: ['going', 'asisten'],
+    going: ['going', 'asisten'], goingTab: ['Going', 'Asistiré'],
     attended: ['attended', 'asistieron'],
     attendees: ['Attendees', 'Asistentes'],
     browse: ['Browse by location', 'Explorar por ubicación'],
@@ -514,6 +514,8 @@ export default function MemberDiscovery({ events = false }) {
     for (const x of highlightPool) if (highlights.length < 3 && !highlights.includes(x)) highlights.push(x);
     const myEvents = pool.filter((x) => x.attending || meta(x).followed);
     const lead = myEvents[0];
+    const agenda = shown.filter(x => ui.period === 'saved' ? meta(x).saved : ui.period === 'goingTab' ? x.attending : true);
+    const featuredEvent = ui.period === 'upcoming' && !ui.query && !ui.sort && (agenda.find(x => x.official || x.featured) || agenda[0]);
     const friendItems = shown
         .filter((x) => meta(x).friends?.length)
         .sort((a, b) => meta(b).friends.length - meta(a).friends.length)
@@ -578,8 +580,14 @@ export default function MemberDiscovery({ events = false }) {
                         <span>{spotlight.isOfficial && <small>{es ? 'Evento oficial de BIES' : 'Official BIES event'}</small>}<strong>{spotlight.title}</strong><small>{whenShort(spotlight.startDate, lang)} · {spotlight.locationName || spotlight.location}</small></span>
                     </Link></>}
             </>}
-            {events && <nav className="md-views" aria-label={text('events')}>{views.map(v => <button key={v} aria-current={v === ui.view ? 'page' : undefined} onClick={() => update({view:v})}>{text(v)}</button>)}</nav>}
-            {(!ui.query && (events || ui.view !== 'overview' || highlights.length > 0)) && heading(text(ui.view === 'overview' ? events ? 'yourEvents' : 'highlights' : ui.view))}
+            {events && ui.view === 'overview' && <>
+                <Group items={['upcoming','goingTab','saved','past']} label={text('events')} text={text} value={ui.period} select={period => update({period,category:'all',day:''})}/>
+                {featuredEvent && cover(featuredEvent)}
+                {agenda.filter(x => x !== featuredEvent).map(x => row(x))}
+                {items && !agenda.length && <p className="md-empty">{text('empty')}</p>}
+            </>}
+            {events && <details className="luma-explore" open={ui.view !== 'overview' || undefined}><summary>{es ? 'Explorar' : 'Explore'}</summary><nav className="md-views" aria-label={text('events')}>{views.map(v => <button key={v} aria-current={v === ui.view ? 'page' : undefined} onClick={() => update({view:v})}>{text(v)}</button>)}</nav></details>}
+            {(!ui.query && (!events || ui.view !== 'overview') && (events || ui.view !== 'overview' || highlights.length > 0)) && heading(text(ui.view === 'overview' ? events ? 'yourEvents' : 'highlights' : ui.view))}
             {(data.error || data.partial || data.socialError) && (
                 <p className="md-error" role="status">
                     {text(data.error ? 'failed' : 'partial')}{' '}
@@ -590,7 +598,7 @@ export default function MemberDiscovery({ events = false }) {
             {!items && !data.error && <p role="status">{text('wait')}</p>}
             {items && (
                 <>
-                    {ui.view === 'overview' && (
+                    {!events && ui.view === 'overview' && (
                         <>
                             {events && (lead ? cover(lead) : <p className="md-empty">{text('noPlans')}</p>)}
                             {events && myEvents.slice(1).map((x) => row(x))}
@@ -693,7 +701,7 @@ export default function MemberDiscovery({ events = false }) {
                             {!network.length && <p className="md-empty">{text('emptyNetwork')}</p>}
                         </>
                     )}
-                    {ui.view !== 'places' && (
+                    {ui.view !== 'places' && (!events || ui.view !== 'overview') && (
                         <>
                             {ui.view !== 'calendar' && friendItems.length > 0 && (!events || !past) && (
                                 <section>

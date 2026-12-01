@@ -1,7 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import fs from 'node:fs';
 import { membershipSourceUnavailable, satlantisAccess } from './satlantisMemberships';
-export function memberTestServer(): boolean { return process.env.BIES_MEMBER_TEST === '1'; }
+export function liveMemberServer(): boolean { return process.env.BIES_MEMBER_LIVE === '1'; }
+export function memberTestServer(): boolean { return liveMemberServer() || process.env.BIES_MEMBER_TEST === '1'; }
 
 type Identity = { nostrPubkey: string; email?: string | null };
 type Grant = { email?: string; pubkey?: string; kind: string; until?: string; communityAdmin?: boolean; displayName?: string };
@@ -9,7 +10,7 @@ type Grant = { email?: string; pubkey?: string; kind: string; until?: string; co
 // The staging operator supplies a roster, separate from app roles and login credentials.
 function readGrants(): Grant[] | null {
     const file = process.env.BIES_MEMBER_GRANTS_FILE;
-    if (!file || !memberTestServer()) return [];
+    if (!file || liveMemberServer() || !memberTestServer()) return [];
     try {
         const data = JSON.parse(fs.readFileSync(file, 'utf8'));
         return Array.isArray(data) && data.every(g => g && typeof g.kind === 'string') ? data : null;

@@ -59,7 +59,7 @@ function withinTime(promise, ms) {
  * isn't accepted here (auth.controller.ts isBiesLoginRequest).
  */
 function loginTags() {
-    return [['u', new URL(`${API_BASE}/auth/nostr-login`, window.location.origin).href], ['method', 'POST']];
+    return [['u', new URL(`${API_BASE}/auth/nostr-login`, window.location.href || window.location.origin).href], ['method', 'POST']];
 }
 
 export const authService = {

@@ -42,12 +42,10 @@ Absolute production URLs must be baked in at build time:
 
 ```bash
 cp .env.native.example .env.native
-# Edit .env.native:
-#   VITE_API_URL=https://YOUR-PROD-HOST/api
-#   VITE_NOSTR_RELAY=wss://YOUR-PROD-HOST/relay
+# Public builds use VITE_MEMBER_LIVE=1, the live /api/member URL and the BIES relay.
 ```
 
-> `.env.native` is **not** in `.gitignore` yet — add it there (or name your copy `.env.native.local`, which Vite also loads for `--mode native` and which the existing `*.local` ignore rule covers).
+The packaged web bundle records its environment. Capacitor uses that marker when copying the bundle so the native sign-in origin matches the API.
 
 ### 0.2 Server CORS
 

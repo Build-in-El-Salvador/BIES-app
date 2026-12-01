@@ -13,8 +13,9 @@ The Android app is the same React bundle as the web app, wrapped by Capacitor 8
   `https://localhost` and fails.
 
   ```
-  VITE_API_URL=https://app.buildinelsalvador.com/api
-  VITE_NOSTR_RELAY=wss://app.buildinelsalvador.com/relay
+  VITE_MEMBER_LIVE=1
+  VITE_API_URL=https://app.buildinelsalvador.com/api/member
+  VITE_NOSTR_RELAY=wss://relay.buildinelsalvador.com
   ```
 
 ## Build

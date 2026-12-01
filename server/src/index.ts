@@ -34,7 +34,7 @@ const appVersion: string = fs.existsSync(versionFile)
 
 // ─── Route imports ────────────────────────────────────────────────────────────
 import { startMemberTestRelay } from './services/relayWhitelist.service';
-import { memberTestServer } from './services/memberAccess';
+import { liveMemberServer, memberTestServer } from './services/memberAccess';
 import { membershipRoutes, startMembershipVerification } from './routes/membership.routes';
 import { authenticate } from './middleware/auth';
 import { memberTestGate } from './middleware/memberTest';
@@ -83,6 +83,16 @@ import moderationRoutes from './routes/moderation.routes';
 import { servableUploadsOnly } from './middleware/uploads';
 
 const app = express();
+// Keep build 19 and website integrations on their existing API contract. The
+// new native release uses the same database and authenticated relay through
+// a membership-gated entry point. Only the server sets this request marker.
+app.use((req, res, next) => {
+    if (liveMemberServer() && req.url.startsWith('/api/member/')) {
+        res.locals.liveMemberApp = true;
+        req.url = '/api/' + req.url.slice('/api/member/'.length);
+    }
+    next();
+});
 
 // ─── Trust proxy (for correct IP behind Nginx / load balancer) ───────────────
 // Must match the number of proxies in front of the server, or every visitor
@@ -263,9 +273,12 @@ app.use(auditLog);
 // matches to investors, and articles (`/api/content`) to news.
 if (memberTestServer()) {
     app.use('/api/membership', membershipRoutes);
-    app.use('/api/satlantis-wallet', satlantisWalletRoutes);
+    if (!liveMemberServer()) app.use('/api/satlantis-wallet', satlantisWalletRoutes);
     app.get('/api/satlantis-calendar', publicSatlantisCalendar);
-    app.use('/api', memberTestGate);
+    app.use('/api', (req,res,next) => {
+        if (!liveMemberServer() || res.locals.liveMemberApp || /^\/community(?:\/|$)/i.test(req.path)) return memberTestGate(req,res,next);
+        next();
+    });
     app.use('/api/community/discovery', discoveryRoutes);
     app.use('/api/community', communityRoutes);
 } else {
@@ -351,7 +364,10 @@ server.listen(config.port, () => {
 
     // Both the store app and the isolated member service register iPhones.
     initApns();
-    if (memberTestServer()) { startBuildyJobs(); startChatDeliverySweep(); startMembershipVerification(); startMemberTestRelay(); return; }
+    if (memberTestServer()) {
+        startBuildyJobs(); startChatDeliverySweep(); startMembershipVerification();
+        if (!liveMemberServer()) { startMemberTestRelay(); return; }
+    }
 
     // Start background Twitter feed refresh
     startTwitterRefreshLoop();

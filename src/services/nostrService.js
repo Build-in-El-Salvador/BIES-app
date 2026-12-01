@@ -61,7 +61,7 @@ export const BIES_RELAY = import.meta.env.VITE_NOSTR_RELAY || (
 );
 
 // Public relays for fetching external profiles/content
-export const PUBLIC_RELAYS = import.meta.env?.VITE_MEMBER_TEST === '1' ? [] : [
+export const PUBLIC_RELAYS = (import.meta.env?.VITE_MEMBER_TEST === '1' || import.meta.env?.VITE_MEMBER_LIVE === '1') ? [] : [
     'wss://relay.damus.io',
     'wss://relay.primal.net',
     'wss://relay.nostr.band',

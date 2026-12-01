@@ -122,8 +122,8 @@ const Discover = () => {
   // Most viewed (''), or another order (utils/listSorts.js), picked in the layout menu.
   const [sortChoice, setSort] = useVisitState('members.sort', '');
   const sort = sortOf(MEMBER_SORTS, sortChoice);
-  // Icons until a member picks another layout, here or in Settings.
-  const [memberViewType, setMemberViewType] = useState(() => localStorage.getItem('bies_members_view') || 'icons');
+  // Use the compact list until the member chooses a layout.
+  const [memberViewType, setMemberViewType] = useState(() => localStorage.getItem('bies_members_view') || 'list');
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
 
   // A layout choice: kept on this device and in the account (as Settings does).
@@ -243,16 +243,16 @@ const Discover = () => {
   }, [buildersHasMore, buildersLoading, buildersPage, loadBuilders]);
 
   return (
-    <div className="discover-page container">
+    <div className="discover-page container luma-people">
       {/* Header */}
-      <h1 className="page-header" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>{t('discover.members', 'Members')}</h1>
+      <h1 className="page-header" >{t('discover.members', 'Members')}</h1>
 
       <div className="search-row">
         <div style={{ display: 'flex', flex: 1, gap: '0.75rem', alignItems: 'center', minWidth: 0, maxWidth: '100%' }}>
           <div className="search-bar">
             <Search size={20} className="search-icon" />
             <input
-              type="text"
+              type="search"
               placeholder={t('discover.searchMembers')}
               aria-label={t('discover.searchMembers')}
               autoCapitalize="none" autoCorrect="off" spellCheck={false}

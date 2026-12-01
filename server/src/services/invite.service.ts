@@ -118,7 +118,7 @@ function unseal(sealed: string | null): string | null {
 
 /** Whether new accounts need an invite code. Read fresh every time: never a stale "off". */
 export async function isInviteOnly(): Promise<boolean> {
-    if (process.env.BIES_MEMBER_TEST === '1') return false;
+    if (process.env.BIES_MEMBER_TEST === '1' || process.env.BIES_MEMBER_LIVE === '1') return false;
     const settings = await prisma.siteSettings.findUnique({ where: { id: 'default' }, select: { inviteOnly: true } });
     return settings?.inviteOnly === true;
 }

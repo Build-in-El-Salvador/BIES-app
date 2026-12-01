@@ -19,13 +19,16 @@ export async function nativeFetch(url, { method = 'GET', headers = {}, body, tim
         timer = setTimeout(() => reject(new DOMException('The request timed out', 'TimeoutError')), timeoutMs);
     });
     try {
+        const location = globalThis.location;
+        const origin = location?.origin === 'null' && location.protocol === 'capacitor:' && location.host
+            ? location.protocol + '//' + location.host : location?.origin;
         const result = await Promise.race([
             CapacitorHttp.request({
                 url,
                 method,
                 // The app's own origin, which the server knows (CORS_NATIVE_ORIGIN):
                 // it tells the server this is the phone app, as fetch does.
-                headers: { ...(globalThis.location?.origin ? { Origin: globalThis.location.origin } : {}), ...headers },
+                headers: { ...(origin && origin !== 'null' ? { Origin: origin } : {}), ...headers },
                 data: asData(body, headers),
                 responseType: 'text',
                 connectTimeout: timeoutMs,

@@ -25,7 +25,7 @@ import { blockedEitherWay } from './moderation.service';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-import { hasMembership } from './memberAccess';
+import { hasMembership, memberTestServer } from './memberAccess';
 interface AuthenticatedWebSocket extends WebSocket {
     identity?: {email:string|null;nostrPubkey:string};
     /** Closes the socket (4001) when its access token expires; the app refreshes and reconnects. */
@@ -139,7 +139,7 @@ export function attachWebSocketServer(httpServer: Server): void {
                 ws.close(CLOSE_SESSION_ENDED, session.reason);
                 return;
             }
-            if (session.user.role === 'ATTENDEE') { ws.close(1008, 'membership_required'); return; }
+            if (!memberTestServer() && session.user.role === 'ATTENDEE') { ws.close(1008, 'membership_required'); return; }
             // Closed meanwhile, by the client or because the session ended.
             if (ws.readyState !== WebSocket.OPEN) return;
             if (!hasMembership(session.user)) { ws.close(1008, 'Membership required'); return; }

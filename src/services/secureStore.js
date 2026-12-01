@@ -14,7 +14,7 @@
  * the remote signer and wallet in localStorage.
  */
 
-import { MEMBER_TEST } from '../config/featureFlags.js';
+import { LIVE_MEMBERS, MEMBER_TEST } from '../config/featureFlags.js';
 import { isNativePlatform } from '../utils/platform.js';
 
 const FALLBACK = {
@@ -53,7 +53,7 @@ function fallback(name) {
 
 async function openKeychain() {
     const { SecureStorage, KeychainAccess } = await import('@aparajita/capacitor-secure-storage');
-    await SecureStorage.setKeyPrefix(MEMBER_TEST ? 'bies_member_test_' : 'bies_');
+    await SecureStorage.setKeyPrefix(MEMBER_TEST && !LIVE_MEMBERS ? 'bies_member_test_' : 'bies_');
     await SecureStorage.setSynchronize(false);
     await SecureStorage.setDefaultKeychainAccess(KeychainAccess.afterFirstUnlockThisDeviceOnly);
     if (!localStorage.getItem(INSTALL_MARK)) {

@@ -11,7 +11,7 @@ import { BottomNavProvider, useBottomNav } from './context/BottomNavContext';
 import { FeatureFlagsProvider, useFeature, useFeatureFlags } from './context/FeatureFlagsContext';
 import { createPoll } from './utils/recoveringPoll';
 import AudioCall from './components/community/AudioCall';
-import { BOUNTIES_ENABLED, COWORK_ENABLED, CUSTOM_BOTTOM_NAV_ENABLED, COURSES_ENABLED, MARKETPLACE_ENABLED, MEMBER_TEST, hasCommunityAccess } from './config/featureFlags';
+import { BOUNTIES_ENABLED, COWORK_ENABLED, CUSTOM_BOTTOM_NAV_ENABLED, COURSES_ENABLED, MARKETPLACE_ENABLED, LIVE_MEMBERS, MEMBER_TEST, hasCommunityAccess } from './config/featureFlags';
 import { preferencesApi, authApi } from './services/api';
 import useScrollMemory from './hooks/useScrollMemory';
 import i18n from './i18n';
@@ -40,7 +40,6 @@ import Landing from './pages/Landing';
 const Feed = lazyPage(() => import('./pages/Feed'));
 import BuildersHub from './pages/BuildersHub';
 const Discover = lazyPage(() => import('./pages/Discover'));
-const Members = lazyPage(() => import('./pages/Members'));
 const Events = lazyPage(() => import('./pages/Events'));
 const ProposeForm = lazyPage(() => import('./pages/ProposeForm'));
 const EventDetail = lazyPage(() => import('./pages/EventDetail'));
@@ -51,6 +50,8 @@ const FollowList = lazyPage(() => import('./pages/FollowList'));
 const Profile = lazyPage(() => import('./pages/Profile'));
 const ProfileEdit = lazyPage(() => import('./pages/ProfileEdit'));
 const Messages = lazyPage(() => import('./pages/Messages'));
+const GuestEvents = lazyPage(() => import('./pages/GuestEvents'));
+const GuestAccount = lazyPage(() => import('./pages/GuestAccount'));
 const GuestChrome = lazyPage(() => import('./components/GuestChrome'));
 const CalendarAction = lazyPage(() => import('./pages/CalendarAction'));
 const WalletSettings = lazyPage(() => import('./pages/settings/WalletSettings'));
@@ -212,7 +213,7 @@ function walletSettingsRoutes(signedIn) {
     const guard = page => signedIn ? page : <Navigate to="/login" replace />;
     return <>
         <Route path="/settings/membership" element={guard(<MembershipSettings />)} />
-        <Route path="/settings/wallet" element={guard(<WalletSettings />)} />
+        <Route path="/settings/wallet" element={guard(LIVE_MEMBERS ? <Wallet personalOnly /> : <WalletSettings />)} />
         <Route path="/settings/wallet/recovery" element={guard(<NostrKeys back="/settings/wallet" />)} />
         <Route path="/settings/wallet/backup" element={guard(<TakeYourKey back="/settings/wallet" />)} />
         <Route path="/settings/wallet/connected" element={guard(<Wallet nwcOnly />)} />
@@ -221,7 +222,7 @@ function walletSettingsRoutes(signedIn) {
 
 function calendarRoutes(member, fallback) {
     return <>
-        <Route path="/events" element={member ? <MemberDiscovery events /> : <Events />} />
+        <Route path="/events" element={member ? <MemberDiscovery events /> : <GuestEvents />} />
         <Route path="/events/create" element={member ? <EventForm key="new" /> : <CalendarAction member={false} />} />
         <Route path="/events/propose" element={member ? <ProposeForm key="new" /> : <CalendarAction member={false} />} />
         {member && <Route path="/events/edit/:id" element={<EventForm key="edit" />} />}
@@ -460,15 +461,18 @@ const AppContent = () => {
             <button type="button" onClick={() => membershipCheck.current?.()}>{i18n.t('buildyAdmin.retry')}</button>
         </aside>}
         <Routes>
-            {calendarRoutes(false, access?.pending ? <Events /> : undefined)}
+            {calendarRoutes(false, access?.pending ? <GuestEvents /> : undefined)}
             {walletSettingsRoutes(!!user)}
+            <Route path="/account" element={<GuestAccount />} />
+            <Route path="/settings" element={<GuestAccount settings />} />
+            <Route path="/settings/delete-account" element={user ? <DeleteAccount /> : <Navigate to="/login" replace />} />
             <Route path="/wallet" element={<AttendeeWallet key={user?.id || 'visitor'} />} />
-            <Route path="/membership-connect" element={<MembershipConnect />} /><Route path="/invite" element={<Navigate to="/login" replace />} /><Route path="/login" element={<Login />} /><Route path="/login/nostr" element={<Login nostr />} />
+            <Route path="/membership-connect" element={<MembershipConnect />} /><Route path="/invite" element={<Navigate to="/login" replace />} /><Route path="/login" element={<Login guest />} /><Route path="/login/nostr" element={<Login nostr guest />} />
             <Route path="/login/private" element={<PrivateAccount />} />
             <Route path="/signup" element={<Signup />} /><Route path="/amber-callback" element={<AmberCallback />} />
         </Routes></GuestChrome></Suspense><SignerToast />
     </>;
-    if (user?.role === 'ATTENDEE') return <AttendeeApp />;
+    if (!MEMBER_TEST && user?.role === 'ATTENDEE') return <AttendeeApp />;
 
     return (
         <>
@@ -480,7 +484,7 @@ const AppContent = () => {
             {user && <Navbar />}
             <SwipeContent key={user?.id || 'guest'}>
                 <Suspense fallback={<PageLoading />}>
-                {MEMBER_TEST && (/^\/events(?:\/|$)/.test(location.pathname) || ['/dashboard/events','/admin/events','/wallet','/community','/messages'].includes(location.pathname)) ?
+                {MEMBER_TEST && (/^\/events(?:\/|$)/.test(location.pathname) || ['/wallet','/community','/messages'].includes(location.pathname)) ?
                     (location.pathname === '/wallet' ? <FeatureRoute flag="wallet"><AttendeeWallet key={user.id}/></FeatureRoute> : ['/community','/messages'].includes(location.pathname) ? <FeatureRoute flag={location.pathname.slice(1)}><MemberChat/></FeatureRoute> : <FeatureRoute flag="events"><Routes>{calendarRoutes(true)}</Routes></FeatureRoute>) :
                 <Routes>
                     {/* Public Routes */}
@@ -753,7 +757,7 @@ function AppScreens() {
     return <Routes>
         <Route path="/logout" element={<Suspense fallback={<PageLoading />}><SessionExit /></Suspense>} />
         <Route path="/settings/delete-account" element={<AccountDeletionScreen />} />
-        <Route path="*" element={MEMBER_TEST ? <SatlantisWalletProvider><AppContent /></SatlantisWalletProvider> : <AppContent />} />
+        <Route path="*" element={MEMBER_TEST && !LIVE_MEMBERS ? <SatlantisWalletProvider><AppContent /></SatlantisWalletProvider> : <AppContent />} />
     </Routes>;
 }
 

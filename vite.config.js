@@ -49,11 +49,20 @@ const proxy = {
  */
 function contentSecurityPolicy() {
     let local = false
+    let nativeFlavor
     return {
         name: 'bies-content-security-policy',
         apply: 'build',
         configResolved(config) {
             if (config.mode === 'native') {
+                if (config.env.VITE_MEMBER_LIVE === '1' && config.env.VITE_MEMBER_TEST === '1') throw new Error('Select one native environment.');
+                nativeFlavor = config.env.VITE_MEMBER_LIVE === '1' ? 'live' : config.env.VITE_MEMBER_TEST === '1' ? 'member' : 'public'
+                const liveApi = 'https://app.buildinelsalvador.com/api/member'
+                const selectedApi = config.env.VITE_API_URL?.replace(/\/+$/, '')
+                if ((nativeFlavor === 'live' || selectedApi === liveApi || selectedApi === 'https://app.buildinelsalvador.com/api') &&
+                    (nativeFlavor !== 'live' || selectedApi !== liveApi || config.env.VITE_NOSTR_RELAY?.replace(/\/+$/, '') !== 'wss://relay.buildinelsalvador.com')) {
+                    throw new Error('Use the public release configuration in .env.native.example for the live backend.')
+                }
                 for (const [key, scheme] of [['VITE_API_URL', 'https:'], ['VITE_NOSTR_RELAY', 'wss:']]) {
                     const value = config.env[key];
                     let url;
@@ -95,7 +104,8 @@ function contentSecurityPolicy() {
                 // fail the build rather than ship without the policy.
                 const marker = '<meta charset="UTF-8" />'
                 if (!html.includes(marker)) throw new Error(`contentSecurityPolicy: ${marker} not found in index.html`)
-                return html.replace(marker, `${marker}\n  <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
+                const flavor = nativeFlavor ? `\n  <meta name="bies-native-flavor" content="${nativeFlavor}" />` : ''
+                return html.replace(marker, `${marker}${flavor}\n  <meta http-equiv="Content-Security-Policy" content="${policy}" />`)
             },
         },
     }

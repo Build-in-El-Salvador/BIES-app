@@ -1,5 +1,6 @@
 {
   "luma": {
+    "staff": "Equipo",
     "onlineCheckoutUnavailable": "Las entradas para este evento en línea no están a la venta en la app móvil.",
     "courseCheckoutUnavailable": "Este curso requiere acceso. Las compras de cursos no están disponibles en la app móvil.",
     "confirmingTicket": "Confirmando tu entrada…",

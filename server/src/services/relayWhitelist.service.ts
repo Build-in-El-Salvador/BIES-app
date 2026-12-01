@@ -12,7 +12,7 @@
 
 import fs from 'fs';
 import prisma from '../lib/prisma';
-import { hasMembership, memberTestServer } from './memberAccess';
+import { hasMembership } from './memberAccess';
 import path from 'path';
 
 export const HEX_PUBKEY_RE = /^[0-9a-f]{64}$/;
@@ -80,7 +80,7 @@ export function markVanished(pubkey: string): void {
  * owner is rejoining. Returns whether the pubkey is on the whitelist.
  */
 export function addToRelayWhitelist(pubkey: string, { proven = false }: { proven?: boolean } = {}): boolean {
-    if (memberTestServer()) return false; // Staging admissions come exclusively from the verified roster.
+    if (process.env.BIES_MEMBER_TEST === '1') return false; // Staging admissions come exclusively from the verified roster.
     try {
         // Validate pubkey format to prevent injection into whitelist file
         if (!HEX_PUBKEY_RE.test(pubkey)) {

@@ -116,7 +116,7 @@ const MAX_CHALLENGES = 10_000;
  * NIP-98: a sign-in names this endpoint (its `u` tag) and POST. A login event
  * signed for another site, or with no tags, isn't a BIES sign-in.
  */
-function isBiesLoginRequest(tags: unknown): boolean {
+function isBiesLoginRequest(tags: unknown, liveMemberApp: boolean): boolean {
     if (!Array.isArray(tags)) return false;
     const only = (name: string) => {
         const found = tags.filter((t) => Array.isArray(t) && t[0] === name);
@@ -128,7 +128,7 @@ function isBiesLoginRequest(tags: unknown): boolean {
     const basePath = (process.env.BASE_PATH || '').replace(/\/+$/, '');
     const origins = [config.appPublicUrl, process.env.API_PUBLIC_URL || '', ...config.corsOrigin.split(',')]
         .map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
-    return origins.includes(url.origin) && url.pathname === `${basePath}/api/auth/nostr-login` && !url.search;
+    return origins.includes(url.origin) && url.pathname === `${basePath}/api/${liveMemberApp ? 'member/' : ''}auth/nostr-login` && !url.search;
 }
 
 // A BIES address (NIP-05) is not given at sign-up: a member claims one in
@@ -357,7 +357,7 @@ async function completeEmailSignIn(req: Request, res: Response, user: any, isNew
 
     // Relay access, re-granted on every sign-in as Nostr login does, once
     // the member has accepted the terms of use (acceptTerms grants it then).
-    if (user.role !== 'ATTENDEE' && user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
+    if ((user.role !== 'ATTENDEE' || memberTestServer()) && user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
 
     if (isNewUser && user.role !== 'ATTENDEE') {
         // Attribute the signup to an onboarding voucher (fire-and-forget — never blocks signup)
@@ -452,7 +452,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
         // ...for this endpoint, so a signature another site asked for fails.
         // No tags at all: a BIES app from before this check (a tab left open
         // across an update, or an old build), which only a reload fixes.
-        if (!isBiesLoginRequest(signedEvent.tags)) {
+        if (!isBiesLoginRequest(signedEvent.tags, res.locals.liveMemberApp === true)) {
             const untagged = Array.isArray(signedEvent.tags)
                 && !signedEvent.tags.some((t: unknown) => Array.isArray(t) && (t[0] === 'u' || t[0] === 'method'));
             res.status(400).json(untagged
@@ -567,7 +567,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
         // Signing in proves the key, so a member rejoining after deleting
         // their account gets access back. Not before they've accepted the
         // terms of use: acceptTerms grants it then.
-        if (user.role !== 'ATTENDEE' && user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(pubkey, { proven: true });
+        if ((user.role !== 'ATTENDEE' || memberTestServer()) && user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(pubkey, { proven: true });
 
         res.locals.auditUserId = user.id;
         res.json({ user: publicUser(user), ...session });

@@ -107,7 +107,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
     if (path.startsWith('/settings')) return t('pageTitles.settings');
     if (path.startsWith('/albums')) return t('albums.title');
     if (path.startsWith('/feedback')) return t('pageTitles.feedback');
-    if (path.startsWith('/admin')) return t('pageTitles.adminPanel');
+    if (path.startsWith('/admin')) return t('luma.staff');
     return '';
   };
 
@@ -119,7 +119,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
           {!guestActions && <button className="luma-menu" onClick={() => {setEditingPins(false); setIsMenuOpen(true);}} aria-expanded={isMenuOpen} aria-label={t('nav.openMenu')}><Menu size={22}/></button>}
-          {location.state?.fromPage && <button className="luma-header-back" onClick={() => navigate(-1)} aria-label={t('common.back')}><ChevronLeft size={22}/></button>}
+          {(location.state?.fromPage || location.pathname.startsWith('/admin/')) && <button className="luma-header-back" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate(location.pathname.startsWith('/admin/') ? '/admin' : location.state?.fromPage || '/directory', { replace: true })} aria-label={t('common.back')}><ChevronLeft size={22}/></button>}
           <Link to={guestActions ? "/events" : isAuthenticated ? "/directory" : "/"} className="logo">
             <img src={logoHorizontalWhite} alt="Build in El Salvador" className="logo-desktop" style={{ height: '40px' }} />
             <img src={logoIconDark} alt="BIES" className="logo-mobile-pwa" style={{ height: '36px', display: 'none' }} />

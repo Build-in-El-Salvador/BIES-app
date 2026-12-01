@@ -13,7 +13,7 @@ import useKeyboardOpen from '../hooks/useKeyboardOpen';
 // How long after sign-in (the first page being up) the bar's lists are fetched.
 const PREFETCH_AFTER_MS = 1500;
 
-const MobileBottomNav = ({ preview = false, guestOnly = false, onAccount }) => {
+const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
   const location = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { t } = useTranslation();
@@ -65,9 +65,8 @@ const MobileBottomNav = ({ preview = false, guestOnly = false, onAccount }) => {
         <span>{locked ? t('common.login') : t(tab.labelKey)}</span>
       </Link>;
     })}
-    {guestOnly && (onAccount
-      ? <button type="button" onClick={onAccount}><User size={21}/><span>{t('luma.account')}</span></button>
-      : <Link to={isAuthenticated ? '/settings' : '/login'}><User size={21}/><span>{t('luma.account')}</span></Link>)}
+    {guestOnly && <Link to="/account" state={{sectionEntry: true}} aria-current={!isActive('/events') && !isActive('/wallet') && !isActive('/settings/wallet') ? 'page' : undefined}>
+      <User size={21}/><span>{t('luma.account')}</span></Link>}
   </nav>;
 };
 export default MobileBottomNav;

@@ -102,8 +102,10 @@ test('a guest opens Wallet, Account and the private sign-in option', async ({pag
     await page.getByRole('link', {name: 'Wallet', exact:true}).last().click();
     await expect(page).toHaveURL(/\/wallet$/);
     await page.getByRole('link', {name: /Account|Sign in|Log in/i}).last().click();
+    await expect(page).toHaveURL(/\/account$/);
+    await page.getByRole('link', {name: 'Sign in', exact: true}).click();
     await expect(page).toHaveURL(/\/login$/);
-    await page.getByRole('button', {name:'Use a BIES key'}).click();
+    await page.getByRole('button', {name:/Use a BIES key/}).click();
     await expect(page).toHaveURL(/\/login\/private$/);
 });
 
@@ -128,15 +130,16 @@ test('an administrator changes a feature and the server value survives a reload'
     await expect(toggle).not.toBeChecked();
 });
 
-test('Members desktop search submits the current query with the button or Enter', async ({page}) => {
+test('Members searches the directory as the query changes', async ({page}) => {
     await page.setViewportSize({width:1280,height:800});
     await page.goto('/members');
-    const query = page.getByRole('textbox', {name:'Name, npub or email'});
-    await query.fill('fixture member');
-    const search = () => page.waitForRequest(r => new URL(r.url()).pathname === '/api/profiles' &&
-        new URL(r.url()).searchParams.get('search') === 'fixture member');
-    await Promise.all([search(), page.locator('button.search-btn-desktop').click()]);
-    await Promise.all([search(), query.press('Enter')]);
+    const query = page.getByRole('searchbox', {name:'Name, npub or email'});
+    await Promise.all([
+        page.waitForRequest(r => new URL(r.url()).pathname === '/api/profiles' &&
+            new URL(r.url()).searchParams.get('search') === 'fixture member'),
+        query.fill('fixture member'),
+    ]);
+    await expect(query).toHaveValue('fixture member');
 });
 
 test('one directory from the Hub, toggle filters, save, search, and return from the full listing', async ({
@@ -183,8 +186,9 @@ test('event calendar and network preserve app chrome, attending members and full
 }) => {
     await page.goto('/events');
     const view = page.locator('.md-view');
-    await expect(view.getByRole('heading', { name: 'Your events' })).toBeVisible();
+    await expect(view.getByRole('button', { name: 'Upcoming', exact:true })).toBeVisible();
     await expect(view.getByRole('searchbox', { name: 'Search' })).toBeVisible();
+    await view.locator('summary').filter({hasText:'Explore'}).click();
     await view.getByRole('button', { name: 'Calendar', exact: true }).click();
     const dates = view.locator('[data-rail="dates"]');
     await expect(dates.locator('button')).toHaveCount(13);

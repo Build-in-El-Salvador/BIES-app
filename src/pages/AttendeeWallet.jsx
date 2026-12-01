@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { LIVE_MEMBERS } from '../config/featureFlags';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { secureGet, secureSet } from '../services/secureStore';
 import { QRCodeSVG } from 'qrcode.react';
 import { eventsApi } from '../services/api';
 import { openExternal } from '../utils/openExternal';
-import { Bitcoin, ChevronRight, Plus, Ticket, Trash2, Wallet as WalletIcon } from 'lucide-react';
+import { Zap, Bitcoin, ChevronRight, Plus, Ticket, Trash2, Wallet as WalletIcon } from 'lucide-react';
 import ModerationSheet from '../components/moderation/ModerationSheet';
+import Wallet from './Wallet';
 import { SatlantisBitcoin } from '../components/wallet/SatlantisBitcoin';
 import './VisitorPages.css';
 
@@ -90,19 +92,22 @@ export default function AttendeeWallet() {
     const es = i18n.language?.startsWith('es');
     const { flags } = useFeatureFlags();
     const [selectedBitcoin, setBitcoin] = useState(true);
-    const bitcoin = flags.wallet !== false && selectedBitcoin;
+    const bitcoinAvailable = flags.wallet !== false;
+    const bitcoin = bitcoinAvailable && selectedBitcoin;
     return <main className="attendee-wallet">
         <h1 className="wallet-heading"><WalletIcon />{es ? 'Billetera' : 'Wallet'}</h1>
-        {flags.wallet !== false && <div className="wallet-sections" aria-label={es ? 'Secciones' : 'Wallet sections'}>
+        {bitcoinAvailable && <div className="wallet-sections" aria-label={es ? 'Secciones' : 'Wallet sections'}>
             <button className="wallet-bitcoin" aria-pressed={bitcoin} onClick={() => setBitcoin(true)}><Bitcoin size={18} />Bitcoin</button>
             <button aria-pressed={!bitcoin} onClick={() => setBitcoin(false)}><Ticket size={18} />{es ? 'Entradas' : 'Tickets'}</button>
         </div>}
-        {!user ? <section className="pass-empty">
-            <span className="pass-icon">{bitcoin ? <Bitcoin size={30}/> : <Ticket size={30}/>}</span>
+        {!user ? <section className="guest-panel guest-wallet-panel">
+            <div aria-hidden="true" className={'guest-wallet-art ' + (bitcoin ? 'lightning' : 'ticket')}>
+                {bitcoin ? <><Zap/><b>Lightning</b><i>₿</i></> : <><Ticket/><b>{es ? 'Entrada' : 'Event ticket'}</b><i/></>}
+            </div>
             <h2>{bitcoin ? (es ? 'Tu billetera Bitcoin' : 'Your Bitcoin wallet') : (es ? 'Mis entradas' : 'My tickets')}</h2>
             <p>{bitcoin ? (es ? 'Inicia sesión para abrir tu billetera Lightning.' : 'Sign in to open your Lightning wallet.')
                 : (es ? 'Inicia sesión para guardar tus entradas de Satlantis en este dispositivo.' : 'Sign in to keep your Satlantis tickets on this device.')}</p>
-            <Link className="btn btn-primary" state={{ from: { pathname: '/wallet' } }} to="/login">{es ? 'Iniciar sesión' : 'Sign in'}</Link>
-        </section> : bitcoin ? <SatlantisBitcoin /> : <SavedPasses key={user.id} id={user.id} es={es} member={!!user.communityAccess} />}
+            <Link className="guest-primary" state={{ from: { pathname: '/wallet' } }} to="/login">{bitcoin ? (es ? 'Inicia sesión para abrir la billetera' : 'Sign in to open wallet') : (es ? 'Inicia sesión para guardar entradas' : 'Sign in to save tickets')}</Link>
+        </section> : bitcoin ? (LIVE_MEMBERS ? <Wallet nwcOnly personalOnly /> : <SatlantisBitcoin />) : <SavedPasses key={user.id} id={user.id} es={es} member={!!user.communityAccess} />}
     </main>;
 }
