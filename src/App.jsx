@@ -326,6 +326,7 @@ const AppContent = () => {
     const { setDefaultView } = useViewPreference();
     const { applyServerTabs } = useBottomNav();
     const pointsEnabled = useFeature('points');
+    const messagesOn = useFeature('messages');
     const [access, setAccess] = useState(null);
     const membershipCheck = useRef(null);
     useEffect(() => {
@@ -480,7 +481,8 @@ const AppContent = () => {
             <AppLinkListener />
             <BackButtonListener />
             <SystemBarsSync />
-            {MEMBER_TEST && user && <AudioCall key={'calls-'+user.id}/>}
+            {/* Calls belong to Messages: nothing polls or rings while it's off. */}
+            {MEMBER_TEST && user && messagesOn && <AudioCall key={'calls-'+user.id}/>}
             {user && <Navbar />}
             <SwipeContent key={user?.id || 'guest'}>
                 <Suspense fallback={<PageLoading />}>

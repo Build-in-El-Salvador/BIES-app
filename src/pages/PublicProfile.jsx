@@ -293,7 +293,7 @@ const PublicProfile = ({ type }) => {
                 {isFollowing ? <UserCheck size={18} /> : <UserPlus size={18} />}
                 {isFollowing ? t('publicProfile.following', 'Following') : t('publicProfile.follow', 'Follow')}
             </button>
-            {(messagesEnabled || MEMBER_TEST) && (
+            {messagesEnabled && (
                 <Link to="/messages" state={{ pubkey: profile.user?.nostrPubkey }} className="pv-btn primary">
                     <MessageSquare size={18} /> {t('profileView.message')}
                 </Link>

@@ -4222,7 +4222,7 @@
     "saveFailed": "No se pudo guardar. Inténtelo de nuevo.",
     "objectionable": "Ese texto no cumple las normas de la comunidad. Cámbielo e inténtelo de nuevo.",
     "unavailable": "Este álbum no está disponible. Puede que se haya eliminado o que sea privado.",
-    "goHome": "Ir al Hub",
+    "goHome": "Abrir el Directorio",
     "noPhotos": "Aún no hay fotos.",
     "noPhotosOwn": "Aún no hay fotos. Agregue algunas para empezar el álbum.",
     "photo": "Foto",
@@ -4270,7 +4270,7 @@
     "errorTooBig": "Esa captura es muy grande (15 MB como máximo).",
     "errorSend": "No se envió. Inténtalo de nuevo.",
     "pages": {
-      "hub": "Hub",
+      "hub": "Hub", "directory": "Directorio", "dining": "Dónde comer", "market": "Mercado", "community": "Comunidad", "wallet": "Billetera",
       "home": "Inicio",
       "feed": "Feed",
       "members": "Miembros y sus perfiles",

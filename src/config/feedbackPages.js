@@ -2,21 +2,26 @@
 // in the order the form lists them, with the paths that are part of each. The
 // form starts on the page the member came from (pageFromPath); admins see
 // the page by the same name (AdminFeedback.jsx). Labels: feedback.pages.<id>.
-// `flag:` pages show only while their feature is on (in this copy of the app).
+// `flags:` pages show only while every one of those features is on (in this copy of the app).
 // The server takes any id of this shape (feedback.controller.ts), so a page
 // added here needs nothing there.
 export const FEEDBACK_PAGES = [
-    { id: 'hub', paths: ['/hub', '/home'] },
-    { id: 'feed', paths: ['/feed'] },
-    { id: 'members', paths: ['/members', '/discover', '/builder', '/builders', '/investor', '/investors'] },
+    { id: 'hub', paths: ['/hub', '/home'], flags: ['hub'] },
+    { id: 'directory', paths: ['/directory'], flags: ['directory'] },
+    { id: 'feed', paths: ['/feed'], flags: ['feed'] },
+    { id: 'members', paths: ['/members', '/discover', '/builder', '/builders', '/investor', '/investors'], flags: ['members'] },
     { id: 'profile', paths: ['/profile', '/albums'] },
-    { id: 'farms', paths: ['/farms', '/discover/farms'], flag: 'directories' },
-    { id: 'trusted', paths: ['/trusted', '/discover/trusted', '/discover/certified'], flag: 'directories' },
-    { id: 'talent', paths: ['/talents'], flag: 'talent' },
-    { id: 'opportunities', paths: ['/opportunities', '/project'], flag: 'projects' },
-    { id: 'events', paths: ['/events'], flag: 'events' },
-    { id: 'messages', paths: ['/messages'], flag: 'messages' },
-    { id: 'notifications', paths: ['/notifications'] },
+    { id: 'farms', paths: ['/farms', '/discover/farms'], flags: ['directories', 'farms'] },
+    { id: 'trusted', paths: ['/trusted', '/discover/trusted', '/discover/certified'], flags: ['directories', 'services'] },
+    { id: 'dining', paths: ['/dining'], flags: ['directories', 'dining'] },
+    { id: 'talent', paths: ['/talents'], flags: ['talent'] },
+    { id: 'opportunities', paths: ['/opportunities', '/project'], flags: ['projects'] },
+    { id: 'market', paths: ['/market'], flags: ['marketplace'] },
+    { id: 'events', paths: ['/events'], flags: ['events'] },
+    { id: 'community', paths: ['/community'], flags: ['community'] },
+    { id: 'messages', paths: ['/messages'], flags: ['messages'] },
+    { id: 'wallet', paths: ['/wallet', '/settings/wallet'], flags: ['wallet'] },
+    { id: 'notifications', paths: ['/notifications'], flags: ['notifications'] },
     { id: 'settings', paths: ['/settings'] },
     { id: 'signin', paths: ['/login', '/signup', '/invite', '/join', '/access'] },
     { id: 'other', paths: [] },

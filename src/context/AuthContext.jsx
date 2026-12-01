@@ -419,7 +419,7 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
     const completeExternalLogin = (user) => {
         setUser(user);
         initWebSocket(user);
-        return '/hub';
+        return '/directory';
     };
 
     /**

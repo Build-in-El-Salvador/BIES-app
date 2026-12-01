@@ -114,7 +114,7 @@ const NotificationSettings = () => {
         { key: 'notifyComments', Icon: MessageCircle, label: t('notificationSettings.comments'), desc: t('notificationSettings.commentsDesc') },
         { key: 'notifyFollows', Icon: UserPlus, label: t('notificationSettings.follows') },
         { key: 'notifyProfileViews', Icon: Eye, label: t('notificationSettings.profileViews'), desc: t('notificationSettings.profileViewsDesc') },
-        (MEMBER_TEST || flags.messages) && { key: 'notifyMessages', Icon: Mail, label: t('notificationSettings.messages'), desc: MEMBER_TEST ? t('notificationSettings.messagesDesc') : undefined },
+        flags.messages && { key: 'notifyMessages', Icon: Mail, label: t('notificationSettings.messages'), desc: MEMBER_TEST ? t('notificationSettings.messagesDesc') : undefined },
         flags.zaps && { key: 'notifyZaps', Icon: Zap, label: t('notificationSettings.zaps') },
         flags.events && { key: 'notifyEvents', Icon: CalendarDays, label: t('notificationSettings.events'), desc: t('notificationSettings.eventsDesc') },
         // Opportunities: pitch deck requests and answers, on projects. Not in

@@ -4351,7 +4351,7 @@
     "saveFailed": "Couldn't save that. Try again.",
     "objectionable": "That text breaks the community rules. Change it and try again.",
     "unavailable": "This album isn't available. It may have been deleted, or it's private.",
-    "goHome": "Go to Hub",
+    "goHome": "Open Directory",
     "noPhotos": "No photos yet.",
     "noPhotosOwn": "No photos yet. Add some to start the album.",
     "photo": "Photo",
@@ -4399,7 +4399,7 @@
     "errorTooBig": "That screenshot is too big (15 MB at most).",
     "errorSend": "It didn't send. Please try again.",
     "pages": {
-      "hub": "Hub",
+      "hub": "Hub", "directory": "Directory", "dining": "Dining", "market": "Marketplace", "community": "Community", "wallet": "Wallet",
       "home": "Home",
       "feed": "Feed",
       "members": "Members and their profiles",

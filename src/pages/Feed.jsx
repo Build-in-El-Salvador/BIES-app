@@ -1698,7 +1698,7 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                                 </button>
                                 {exploreDropdownOpen && (
                                     <div className="primal-explore-dropdown-menu">
-                                        {EXPLORE_VIEWS.map(view => {
+                                        {EXPLORE_VIEWS.filter(view => zapsOn || view.key !== 'mostzapped').map(view => {
                                             const Icon = EXPLORE_ICONS[view.key];
                                             return (
                                                 <button

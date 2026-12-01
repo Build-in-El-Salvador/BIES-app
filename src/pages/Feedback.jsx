@@ -29,7 +29,7 @@ const Feedback = () => {
     const { t, i18n } = useTranslation();
     const { flags } = useFeatureFlags();
     const cameFrom = useRef(lastPage());
-    const pages = FEEDBACK_PAGES.filter((page) => !page.flag || flags[page.flag] !== false);
+    const pages = FEEDBACK_PAGES.filter((page) => (page.flags || []).every((flag) => flags[flag] !== false));
     const startPage = () => {
         const id = pageFromPath(cameFrom.current);
         return pages.some((page) => page.id === id) ? id : '';
