@@ -75,10 +75,13 @@ export function sectionOf(pathname, isOn = () => true) {
 
 /**
  * The i18n key of a section's crumb. `ticketsOnly`: a store build, where the
- * wallet is Tickets (utils/storeBuild.js).
+ * wallet is Tickets (utils/storeBuild.js); there, membership (and a wallet
+ * settings link, which is unavailable) are in Settings, not Tickets.
  */
-export const crumbKey = (section, { ticketsOnly = false } = {}) =>
-    section === 'wallet' && ticketsOnly ? 'lk.sections.tickets' : 'lk.sections.' + (SECTIONS[section] ? section : 'settings');
+export function crumbKey(section, { ticketsOnly = false, pathname = '' } = {}) {
+    if (section === 'wallet' && ticketsOnly) return String(pathname).startsWith('/settings/') ? 'lk.sections.settings' : 'lk.sections.tickets';
+    return 'lk.sections.' + (SECTIONS[section] ? section : 'settings');
+}
 
 /** A section's own page (one path segment): no back key unless it was pushed. */
 export const isSectionHome = (pathname) => String(pathname || '/').split('/').filter(Boolean).length <= 1;

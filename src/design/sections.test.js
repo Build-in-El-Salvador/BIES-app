@@ -44,6 +44,8 @@ test('feedback, staff, courses and unknown pages', () => {
     assert.equal(crumbKey('wallet'), 'lk.sections.wallet');
     assert.equal(crumbKey('wallet', { ticketsOnly: true }), 'lk.sections.tickets');
     assert.equal(crumbKey('events', { ticketsOnly: true }), 'lk.sections.events');
+    assert.equal(crumbKey('wallet', { ticketsOnly: true, pathname: '/settings/membership' }), 'lk.sections.settings');
+    assert.equal(crumbKey('wallet', { pathname: '/settings/membership' }), 'lk.sections.wallet');
 });
 
 test('a switched-off feature is never named in the crumb', () => {

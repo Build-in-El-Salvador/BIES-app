@@ -85,7 +85,7 @@ export default function AppBar({ guest = false, crumb }) {
                     {pushed && <button type="button" className="lk-key lk-back" data-lk-key="back" aria-label={t('lk.back')} onClick={goBack}>
                         <ChevronLeft strokeWidth={STROKE} aria-hidden="true" /></button>}
                 </div>
-                <span className="lk-crumb">{crumb ?? t(crumbKey(section, { ticketsOnly: ticketsOnly() }))}</span>
+                <span className="lk-crumb">{crumb ?? t(crumbKey(section, { ticketsOnly: ticketsOnly(), pathname: location.pathname }))}</span>
                 <div className="lk-app-actions">
                     {showBell && <NostrNotifications appBar />}
                     {showMore && <button type="button" className="lk-key lk-more" data-lk-key="more"
