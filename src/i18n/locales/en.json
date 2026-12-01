@@ -1,4 +1,49 @@
 {
+  "lk": {
+    "close": "Close",
+    "back": "Back",
+    "openMenu": "Open shortcut menu",
+    "notifications": "Notifications",
+    "unread": "Notifications, {{count}} unread",
+    "sections": {
+      "directory": "Directory",
+      "services": "Services",
+      "farms": "Farms",
+      "dining": "Dining",
+      "talents": "Talents",
+      "opportunities": "Opportunities",
+      "marketplace": "Marketplace",
+      "events": "Events",
+      "wallet": "Wallet",
+      "members": "Members",
+      "profile": "Profile",
+      "feed": "Feed",
+      "notifications": "Notifications",
+      "leaderboard": "Leaderboard",
+      "community": "Community",
+      "messages": "Messages",
+      "courses": "Courses",
+      "dashboard": "Dashboard",
+      "hub": "Hub",
+      "staff": "Staff",
+      "settings": "Settings"
+    },
+    "actions": {
+      "more": "More actions",
+      "savedListings": "Saved listings",
+      "savedEvents": "Saved events",
+      "findMembers": "Find members",
+      "report": "Report something"
+    },
+    "drawer": {
+      "title": "Menu",
+      "viewProfile": "View my profile",
+      "shortcuts": "Your shortcuts",
+      "edit": "Edit",
+      "done": "Done",
+      "pin": "Pin {{page}}"
+    }
+  },
   "luma": {
     "staff": "Staff",
     "onlineCheckoutUnavailable": "Tickets for this online event aren’t sold in the mobile app.",

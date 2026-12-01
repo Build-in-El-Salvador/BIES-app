@@ -1,4 +1,49 @@
 {
+  "lk": {
+    "close": "Cerrar",
+    "back": "Volver",
+    "openMenu": "Abrir el menú de accesos",
+    "notifications": "Notificaciones",
+    "unread": "Notificaciones, {{count}} sin leer",
+    "sections": {
+      "directory": "Directorio",
+      "services": "Servicios",
+      "farms": "Fincas",
+      "dining": "Dónde comer",
+      "talents": "Talentos",
+      "opportunities": "Oportunidades",
+      "marketplace": "Mercado",
+      "events": "Eventos",
+      "wallet": "Billetera",
+      "members": "Miembros",
+      "profile": "Perfil",
+      "feed": "Feed",
+      "notifications": "Notificaciones",
+      "leaderboard": "Clasificación",
+      "community": "Comunidad",
+      "messages": "Mensajes",
+      "courses": "Cursos",
+      "dashboard": "Panel",
+      "hub": "Hub",
+      "staff": "Equipo",
+      "settings": "Configuración"
+    },
+    "actions": {
+      "more": "Más acciones",
+      "savedListings": "Listados guardados",
+      "savedEvents": "Eventos guardados",
+      "findMembers": "Buscar miembros",
+      "report": "Reportar algo"
+    },
+    "drawer": {
+      "title": "Menú",
+      "viewProfile": "Ver mi perfil",
+      "shortcuts": "Tus accesos",
+      "edit": "Editar",
+      "done": "Listo",
+      "pin": "Fijar {{page}}"
+    }
+  },
   "luma": {
     "staff": "Equipo",
     "onlineCheckoutUnavailable": "Las entradas para este evento en línea no están a la venta en la app móvil.",
