@@ -3,9 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, ChevronRight, Info, ListChecks } from 'lucide-react';
 import { coursesApi, uploadApi } from '../../services/api';
-import { isNativePlatform } from '../../utils/platform';
 import { useAuth } from '../../context/AuthContext';
-import { useFeature } from '../../context/FeatureFlagsContext';
 import { Btn, Empty, Field, STROKE } from '../../design/kit';
 import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
 import { CATEGORIES, FORMATS, LEVELS, categoryLabel, formatLabel, levelLabel } from '../courses/courseParts';
@@ -21,27 +19,26 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * New course, or a course's details (?edit=:id), as the design study's
  * form: the course title, its summary and level, the team and photos (the
  * first photo is the cover), then "Create draft". The app's other details
- * (topic, format, the longer description and, on the website, a price) and
- * how to reach the instructor are in optional groups underneath. The store
- * apps never ask for a price.
+ * (topic, format, the longer description) and how to reach the instructor
+ * are in optional groups underneath.
+ *
+ * Courses are free for now, so there's no price. A course priced from before
+ * is saved free, and the form says so.
  */
 export default function NewCourse() {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const editId = searchParams.get('edit');
-    const native = isNativePlatform();
-    // A price only where a course can be bought: the website, with Zaps on.
-    const zapsOn = useFeature('zaps');
-    const priced = !native && zapsOn;
     const { user } = useAuth();
 
     const [loading, setLoading] = useState(!!editId);
     const [loadError, setLoadError] = useState('');
     const [status, setStatus] = useState(null);
     const [authorId, setAuthorId] = useState('');
+    const [wasPriced, setWasPriced] = useState(false);
     const [details, setDetails] = useState({});
-    const [form, setForm] = useState({ title: '', summary: '', level: 'BEGINNER', category: 'OTHER', format: 'SELF_PACED', description: '', price: '',
+    const [form, setForm] = useState({ title: '', summary: '', level: 'BEGINNER', category: 'OTHER', format: 'SELF_PACED', description: '',
         phone: '', whatsapp: '', email: '', location: '', website: '', social: '' });
     const [team, setTeam] = useState([]);
     const [photos, setPhotos] = useState([]);
@@ -59,9 +56,9 @@ export default function NewCourse() {
             setForm({
                 title: course.title || '', summary: course.summary || '', level: course.level || 'BEGINNER',
                 category: course.category || 'OTHER', format: course.format || 'SELF_PACED', description: course.description || '',
-                price: course.priceSats ? String(course.priceSats) : '',
                 ...Object.fromEntries(ACTION_FIELDS.map((k) => [k, info[k] || ''])),
             });
+            setWasPriced(course.priceSats > 0);
             setDetails(info);
             setTeam((course.team || []).map((m) => ({ id: m.id, name: m.name, avatar: m.avatar, role: m.role || '' })));
             setPhotos(photosOf(course));
@@ -130,7 +127,7 @@ export default function NewCourse() {
             coverImage,
             listingDetails: { ...details, ...contact, photos: gallery, team: teamPayload(team) },
         };
-        if (priced) payload.priceSats = Math.max(0, parseInt(form.price, 10) || 0);
+        if (wasPriced) payload.priceSats = 0;
         setBusy('saving');
         try {
             if (editId) {
@@ -158,10 +155,11 @@ export default function NewCourse() {
         id: 'lkd-' + key, value: form[key], onChange: (e) => set(key, e.target.value),
         'aria-invalid': errors[key] ? true : undefined, 'aria-describedby': errors[key] ? 'lkd-' + key + '-error' : undefined,
     });
-    const more = [form.category !== 'OTHER', form.format !== 'SELF_PACED', form.description.trim(), form.price.trim()].filter(Boolean).length;
+    const more = [form.category !== 'OTHER', form.format !== 'SELF_PACED', form.description.trim()].filter(Boolean).length;
     return <div className="lk-page lkco-page lkd-form lkco-form">
         <h1 className="lk-title">{t(editId ? 'lkco.form.editTitle' : 'lkco.form.newTitle')}</h1>
         {editId && status === 'active' && <p className="lk-box lkco-notice"><Info strokeWidth={STROKE} aria-hidden="true" />{t('lkco.form.backToReview')}</p>}
+        {wasPriced && <p className="lk-box lkco-notice"><Info strokeWidth={STROKE} aria-hidden="true" />{t('lkco.form.nowFree')}</p>}
         <form className="lkd-editor" onSubmit={submit} noValidate>
             <Field label={t('lkco.form.title')} maxLength={200} autoComplete="off" required {...fieldProps('title')} />
             <FieldError id="lkd-title-error">{errors.title}</FieldError>
@@ -189,8 +187,6 @@ export default function NewCourse() {
                             <select {...fieldProps('format')}>{FORMATS.map((f) => <option key={f} value={f}>{formatLabel(t, f)}</option>)}</select>
                         </Field>
                         <Field as="textarea" label={t('lkco.course.about')} hint={t('lkco.form.aboutHint')} maxLength={50000} rows={6} {...fieldProps('description')} />
-                        {priced && <Field label={t('lkco.form.price')} hint={t('lkco.form.priceHint')} type="number" inputMode="numeric" min="0" step="1"
-                            {...fieldProps('price')} />}
                     </div>
                 </details>
             </div>

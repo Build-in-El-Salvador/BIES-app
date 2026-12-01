@@ -49,8 +49,6 @@
             "continue": "Seguir aprendiendo",
             "review": "Repasar lecciones",
             "toBuilder": "Volver al editor del curso",
-            "unlock": "Desbloquear por {{n}} sats",
-            "notInApp": "Este curso no está disponible en la app.",
             "done": "{{n}} de {{total}} completadas",
             "complete": "Curso completado",
             "lessons": "Lecciones",
@@ -61,7 +59,8 @@
             "report": "Reportar curso",
             "notFound": "Curso no disponible",
             "notFoundHint": "Es posible que este curso se haya eliminado o aún no esté publicado.",
-            "unavailable": "Este curso aún no se puede abrir aquí."
+            "unavailable": "Este curso no está disponible",
+            "unavailableHint": "Busca otro en Cursos."
         },
         "lesson": {
             "markComplete": "Marcar lección como completada",
@@ -69,13 +68,11 @@
             "next": "Siguiente lección",
             "back": "Volver al curso",
             "locked": "Esta lección está bloqueada",
-            "lockedHint": "Desbloquea el curso para leer todas las lecciones.",
-            "lockedApp": "Esta lección no está disponible en la app.",
             "notFound": "Lección no disponible",
             "notFoundHint": "Es posible que esta lección se haya eliminado.",
             "certificate": "Obtuviste un certificado",
             "certificateHint": "Terminaste todas las lecciones de este curso.",
-            "lockedClosed": "Esta lección aún no está disponible."
+            "enrollFirst": "Inscríbete en el curso para abrir sus lecciones."
         },
         "quiz": {
             "submit": "Revisar respuestas",
@@ -209,9 +206,8 @@
             "category": "Tema",
             "format": "Formato",
             "aboutHint": "(admite Markdown)",
-            "price": "Precio en sats",
-            "priceHint": "(0 o vacío: gratis)",
-            "backToReview": "Los cambios en un curso publicado lo devuelven a revisión antes de aparecer."
+            "backToReview": "Los cambios en un curso publicado lo devuelven a revisión antes de aparecer.",
+            "nowFree": "Por ahora los cursos son gratuitos, así que al guardar este curso será gratuito."
         },
         "extras": {
             "title": "Equipo y fotos"

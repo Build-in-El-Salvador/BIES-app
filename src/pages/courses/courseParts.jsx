@@ -1,7 +1,7 @@
 // What the course pages share on the design kit: the labels of a course's
 // level and format, its lessons' length, the catalog's photo card and a
 // lesson row. Styles: design/areas/courses.css.
-import { BookOpen, Check, Lock } from 'lucide-react';
+import { BookOpen, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Row, STROKE } from '../../design/kit';
 import { getAssetUrl } from '../../utils/assets';
@@ -45,10 +45,8 @@ export function CourseFeature({ course, over }) {
 
 /**
  * A lesson in a course's list: the study's row with a green book (a tick
- * once done, a lock when it isn't open to this member), "Lesson N · M min"
- * and a chevron when it opens.
+ * once done), "Lesson N · M min" and a chevron when it opens.
  */
-export function LessonRow({ t, lesson, index, to, done, locked }) {
-    return <Row icon={done ? Check : locked ? Lock : BookOpen} tone={locked ? 'sand' : 'leaf'} title={lesson.title}
-        meta={lessonMeta(t, index, lesson)} to={to} />;
+export function LessonRow({ t, lesson, index, to, done }) {
+    return <Row icon={done ? Check : BookOpen} tone="leaf" title={lesson.title} meta={lessonMeta(t, index, lesson)} to={to} />;
 }

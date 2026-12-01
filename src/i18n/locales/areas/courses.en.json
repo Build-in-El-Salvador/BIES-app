@@ -49,8 +49,6 @@
             "continue": "Continue learning",
             "review": "Review lessons",
             "toBuilder": "Back to course builder",
-            "unlock": "Unlock for {{n}} sats",
-            "notInApp": "This course isn't open in the app.",
             "done": "{{n}} of {{total}} done",
             "complete": "Course complete",
             "lessons": "Lessons",
@@ -61,7 +59,8 @@
             "report": "Report course",
             "notFound": "Course unavailable",
             "notFoundHint": "This course may have been removed or isn't published yet.",
-            "unavailable": "This course can't be opened here yet."
+            "unavailable": "This course isn't available",
+            "unavailableHint": "Find another one in Courses."
         },
         "lesson": {
             "markComplete": "Mark lesson complete",
@@ -69,13 +68,11 @@
             "next": "Next lesson",
             "back": "Back to course",
             "locked": "This lesson is locked",
-            "lockedHint": "Unlock the course to read every lesson.",
-            "lockedApp": "This lesson isn't open in the app.",
             "notFound": "Lesson unavailable",
             "notFoundHint": "This lesson may have been removed.",
             "certificate": "You earned a certificate",
             "certificateHint": "You finished every lesson in this course.",
-            "lockedClosed": "This lesson isn't open yet."
+            "enrollFirst": "Enroll in the course to open its lessons."
         },
         "quiz": {
             "submit": "Check answers",
@@ -209,9 +206,8 @@
             "category": "Topic",
             "format": "Format",
             "aboutHint": "(Markdown works)",
-            "price": "Price in sats",
-            "priceHint": "(0 or empty: free)",
-            "backToReview": "Edits to a published course send it back to review before they appear."
+            "backToReview": "Edits to a published course send it back to review before they appear.",
+            "nowFree": "Courses are free for now, so saving makes this course free."
         },
         "extras": {
             "title": "Team & photos"

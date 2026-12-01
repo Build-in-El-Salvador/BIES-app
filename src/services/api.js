@@ -830,7 +830,7 @@ export const flagsApi = {
 
 export const coursesApi = {
     list: (params = {}) => get('/courses', params),
-    // params: { category, level, priced: 'free'|'paid', search, sort: 'recent'|'popular', page, limit }
+    // params: { category, level, search, sort: 'recent'|'popular', page, limit } — free courses only
     get: (id) => get(`/courses/${id}`),
     listMine: () => get('/courses/my'),
     listEnrolled: () => get('/courses/enrolled'),
@@ -855,10 +855,8 @@ export const coursesApi = {
         put(`/courses/${courseId}/lessons/${lessonId}/progress`, { completed: true, meta }),
     submitQuiz: (courseId, lessonId, answers) =>
         post(`/courses/${courseId}/lessons/${lessonId}/quiz`, { answers }),
-
-    // Paid unlock
-    purchaseStatus: (id) => get(`/courses/${id}/purchase`),
-    claimPurchase: (id, data = {}) => post(`/courses/${id}/purchase/claim`, data),
+    // Courses are free for now: the app never calls the server's purchase routes
+    // (they stay for older app builds).
 };
 
 // ─── Content (Media / Blog / Resources) ──────────────────────────────────────

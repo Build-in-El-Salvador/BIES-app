@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowRight, Check, Clock, Lock, SearchX } from 'lucide-react';
 import { coursesApi } from '../../services/api';
 import { getAssetUrl } from '../../utils/assets';
-import { isNativePlatform } from '../../utils/platform';
-import { useFeature } from '../../context/FeatureFlagsContext';
+import { useAuth } from '../../context/AuthContext';
 import MarkdownView from '../../components/courses/MarkdownView';
 import VideoEmbed from '../../components/courses/VideoEmbed';
 import QuizRunner from '../../components/courses/QuizRunner';
@@ -19,12 +18,13 @@ import { lessonMinutes } from './courseParts';
  * N", its length and course, the course's cover, the lesson itself (reading,
  * video or quiz), then "Mark lesson complete" (or the next lesson once it's
  * done) and "Back to course". Finishing the course shows its certificate.
+ * A lesson opens once the member is enrolled (the course page's Enroll).
  */
 const LessonPlayer = () => {
     const { id, lessonId } = useParams();
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const zapsOn = useFeature('zaps');
+    const { user, isAdmin } = useAuth();
 
     const [course, setCourse] = useState(null);
     const [lesson, setLesson] = useState(null);
@@ -119,6 +119,13 @@ const LessonPlayer = () => {
             <Btn block to={course ? `/courses/${id}` : '/courses'}>{t(course ? 'lkco.lesson.back' : 'lkco.courses.title')}</Btn>
         </div>;
     }
+    // Courses are free for now: one with a price is only its author's and staff's to open.
+    if (course.priceSats > 0 && user?.id !== course.authorId && !isAdmin) {
+        return <div className="lk-page lkco-page lkco-lesson">
+            <Empty icon={SearchX} title={t('lkco.course.unavailable')}>{t('lkco.course.unavailableHint')}</Empty>
+            <Btn block to="/courses">{t('lkco.courses.title')}</Btn>
+        </div>;
+    }
 
     const minutes = lessonMinutes(meta);
     const content = lesson?.content || {};
@@ -138,7 +145,7 @@ const LessonPlayer = () => {
 
             {lessonLoading ? <p className="lk-status" role="status">{t('lkco.loading')}</p>
                 : locked ? <div className="lkco-locked">
-                    <Empty icon={Lock} title={t('lkco.lesson.locked')}>{t(isNativePlatform() ? 'lkco.lesson.lockedApp' : zapsOn ? 'lkco.lesson.lockedHint' : 'lkco.lesson.lockedClosed')}</Empty>
+                    <Empty icon={Lock} title={t('lkco.lesson.locked')}>{t('lkco.lesson.enrollFirst')}</Empty>
                     {back}
                 </div>
                     : <>
