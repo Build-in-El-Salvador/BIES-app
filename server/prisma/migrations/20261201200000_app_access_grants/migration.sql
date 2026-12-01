@@ -13,3 +13,8 @@ UPDATE "profiles" SET "visibility_chosen" = true WHERE "is_public" = false AND "
 -- days, so a stored "on" is not a choice anyone made: clear it.
 UPDATE "profiles" SET "privacy" = json_remove("privacy", '$.emailLookup')
 WHERE json_valid("privacy") AND json_extract("privacy", '$.emailLookup') = 'MEMBERS';
+
+-- Buildy welcomes only people new to BIES (Mike, 1 Dec 2026): accounts that
+-- exist now count as already welcomed, so launch day doesn't fill the channel.
+INSERT OR IGNORE INTO "buildy_welcomes" ("user_id", "message_id")
+SELECT "id", NULL FROM "users" WHERE "deleted_at" IS NULL;

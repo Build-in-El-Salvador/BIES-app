@@ -49,11 +49,11 @@ export function trustPercent(vouches, downvotes) {
  */
 export function TrustPanel({ listing, onRecommend }) {
     const { t } = useTranslation();
-    const threshold = listing.trustedThreshold || 6;
+    const threshold = listing.trustedThreshold || 5;
     const score = listing.reputationScore ?? 0;
     const vouches = listing.vouchCount ?? 0;
     const downvotes = listing.downvoteCount ?? 0;
-    const progress = Math.max(0, Math.min(1, (listing.vouchCount || 0) / threshold));
+    const progress = Math.max(0, Math.min(1, score / threshold));
     const percent = trustPercent(vouches, downvotes);
 
     return (

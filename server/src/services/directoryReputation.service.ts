@@ -13,8 +13,9 @@
  */
 
 import prisma from '../lib/prisma';
+import { hasMembership } from './memberAccess';
 
-export const TRUSTED_THRESHOLD = 6;
+export const TRUSTED_THRESHOLD = 5;
 
 /** Recompute one listing's counts, score and BIES Trusted status. Missing listings are ignored. */
 export async function recomputeListingScore(listingId: string): Promise<void> {
@@ -24,7 +25,7 @@ export async function recomputeListingScore(listingId: string): Promise<void> {
             status: true, isCertified: true, ownerId: true, memberUserId: true, isOwnBusiness: true,
             endorsements: {
                 where: { user: { isBanned: false, deletedAt: null } },
-                select: { userId: true, vote: true },
+                select: { userId: true, vote: true, user: { select: { nostrPubkey: true, email: true, isAdmin: true } } },
             },
             team: { select: { userId: true } },
         },
@@ -36,11 +37,14 @@ export async function recomputeListingScore(listingId: string): Promise<void> {
     ].filter(Boolean));
     // Its own people can't vouch for it. Their downvotes still count: adding
     // a critic to the team mustn't make their downvote go away.
-    const vouchCount = listing.endorsements.filter((e) => e.vote > 0 && !itsOwn.has(e.userId)).length;
+    // On the member server only members' vouches count, so a handful of new
+    // accounts can't make a listing Trusted (Mike, 1 Dec 2026: back to
+    // vouches minus downvotes, at 5).
+    const vouchCount = listing.endorsements.filter((e) => e.vote > 0 && !itsOwn.has(e.userId) && hasMembership(e.user)).length;
     const downvoteCount = listing.endorsements.filter((e) => e.vote < 0).length;
     const score = vouchCount - downvoteCount;
 
-    const isCertified = listing.status === 'active' && vouchCount >= TRUSTED_THRESHOLD;
+    const isCertified = listing.status === 'active' && score >= TRUSTED_THRESHOLD;
     const data: {
         reputationScore: number; vouchCount: number; downvoteCount: number;
         isCertified: boolean; certifiedAt?: Date | null;
