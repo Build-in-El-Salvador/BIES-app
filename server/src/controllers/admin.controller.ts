@@ -1882,7 +1882,7 @@ export async function reviewCourse(req: Request, res: Response): Promise<void> {
 
         const existing = await prisma.course.findUnique({
             where: { id: req.params.id },
-            select: { id: true, authorId: true, title: true, coverImage: true, status: true },
+            select: { id: true, authorId: true, title: true, coverImage: true, status: true, priceSats: true },
         });
         if (!existing) {
             res.status(404).json({ error: 'Course not found' }); return;
@@ -1890,6 +1890,11 @@ export async function reviewCourse(req: Request, res: Response): Promise<void> {
         // Moderation integrity: no self-approval, even for full admins.
         if (existing.authorId === req.user!.id) {
             res.status(403).json({ error: 'You cannot review your own course' }); return;
+        }
+        // Courses are free for now: one priced from before goes live only once
+        // its author has saved it free (courses.controller FREE_ONLY).
+        if (action === 'approve' && existing.priceSats > 0) {
+            res.status(400).json({ error: 'Courses are free for now, so a course with a price cannot be approved' }); return;
         }
 
         const data: any = action === 'approve'
