@@ -27,17 +27,23 @@ export default function AppLinkListener() {
     const navigate = useNavigate();
     const navigateRef = useRef(navigate);
     useEffect(() => { navigateRef.current = navigate; }, [navigate]);
-    const { flags } = useFeatureFlags();
+    const { flags, ready } = useFeatureFlags();
     const flagsRef = useRef(flags);
     useEffect(() => { flagsRef.current = flags; }, [flags]);
+    const readyRef = useRef(ready);
+    const openRef = useRef(() => {});
 
     useEffect(() => {
         const open = () => {
+            // Before the first switches arrive (a first launch), the tapped
+            // path stays retained; it opens once they do (below).
+            if (!readyRef.current) return;
             const path = takeTappedPath();
             if (path) navigateRef.current(pathOrNotifications(path, flagsRef.current), { state: { sectionEntry: true } });
         };
         // Let the launch route finish its initial redirect before following a
         // notification retained while the session and membership were restored.
+        openRef.current = open;
         const launch = window.setTimeout(open, 0);
         window.addEventListener(OPEN_PATH_EVENT, open);
         return () => {
@@ -45,6 +51,11 @@ export default function AppLinkListener() {
             window.removeEventListener(OPEN_PATH_EVENT, open);
         };
     }, []);
+
+    useEffect(() => {
+        readyRef.current = ready;
+        if (ready) openRef.current();
+    }, [ready]);
 
     useEffect(() => {
         const app = isNativePlatform() ? window.Capacitor?.Plugins?.App : null;

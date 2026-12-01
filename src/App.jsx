@@ -206,6 +206,9 @@ const AdminRoute = ({ children }) => {
 // Admin routes are never wrapped: staff must always reach the toggles.
 const FeatureRoute = ({ flag, children }) => {
     const enabled = useFeature(flag);
+    const { ready } = useFeatureFlags();
+    // First launch: wait for the switches rather than say "unavailable".
+    if (!ready) return <PageLoading />;
     if (!enabled) {
         return <ProtectedRoute><NotFound /></ProtectedRoute>;
     }
