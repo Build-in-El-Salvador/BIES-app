@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { isNativePlatform } from '../utils/platform';
 import { useFeature } from '../context/FeatureFlagsContext';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { publicUrl } from '../utils/publicUrl';
 import { Loader2, Send, Globe, Lock, Zap, MessageSquare, CloudOff, TrendingUp, Flame, Clock, Calendar, X, ImagePlus, Smile, RefreshCw, Heart, ChevronDown } from 'lucide-react';
 import { nostrService, BIES_RELAY, profileCache } from '../services/nostrService';
@@ -32,6 +32,12 @@ import { mute } from '../services/muteStore';
 import { useModerationDialogs } from '../components/moderation/useModerationDialogs';
 import { findObjectionable } from '../utils/contentFilter';
 import { copyText } from '../utils/clipboard';
+import { ArrowUp, Ban, Edit, Film, Flag, Gift, Store, Trash2 } from 'lucide-react';
+import { Actions, Btn, Empty, PageTitle, SectionHead, STROKE, TileIcon } from '../design/kit';
+import { BottomSheet, TopSheet } from '../design/sheets';
+import { useRegisterBack } from '../design/chrome';
+import { clockTime, dateLocale, dayLabel } from '../components/community/chatFormat';
+import '../design/areas/courses.css';
 
 const EXPLORE_ICONS = {
     trending_24h: TrendingUp,
@@ -89,7 +95,7 @@ function readMemberNames() {
         const since = Date.now() - MEMBER_NAMES_TTL;
         return Object.fromEntries(Object.entries(stored)
             .filter(([, m]) => m && m.ts > since && typeof m.name === 'string')
-            .map(([pk, m]) => [pk, { name: m.name, avatar: m.avatar || '' }]));
+            .map(([pk, m]) => [pk, { name: m.name, avatar: m.avatar || '', place: m.place || '' }]));
     } catch {
         return {};
     }
@@ -99,7 +105,7 @@ function keepMemberNames(found) {
     try {
         const stored = JSON.parse(localStorage.getItem(MEMBER_NAMES_KEY) || '{}');
         const now = Date.now();
-        for (const [pk, m] of Object.entries(found)) stored[pk] = { name: m.name, avatar: m.avatar, ts: now };
+        for (const [pk, m] of Object.entries(found)) stored[pk] = { name: m.name, avatar: m.avatar, place: m.place || '', ts: now };
         for (const pk of Object.keys(stored)) if (!(stored[pk]?.ts > now - MEMBER_NAMES_TTL)) delete stored[pk];
         localStorage.setItem(MEMBER_NAMES_KEY, JSON.stringify(stored));
     } catch { /* storage full or off: they're looked up each time */ }
@@ -120,8 +126,13 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
     const accountId = user?.id;
     // Members this member blocked: their posts and comments are hidden here.
     const blocks = useBlocks();
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const location = useLocation();
+    const navigate = useNavigate();
+    // The Feed's pushed screens are entries in its history (the study's
+    // pages): ?compose=1 is Write a post, ?post=<id> (a shared link, or a
+    // post's replies) is Post & replies. Back steps out of them.
+    const composing = !embedded && new URLSearchParams(location.search).get('compose') === '1';
     const [posts, setPosts] = useState([]);
     // Nostr profiles (kind 0) of who appears here, from the relays or the cache.
     const [nostrProfiles, setProfiles] = useState({});
@@ -135,8 +146,8 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
         if (keys.length === 0) return nostrProfiles;
         const merged = { ...nostrProfiles };
         for (const pk of keys) {
-            const { name, avatar } = members[pk];
-            merged[pk] = { ...nostrProfiles[pk], name, display_name: name, ...(avatar ? { picture: getAssetUrl(avatar) } : {}) };
+            const { name, avatar, place } = members[pk];
+            merged[pk] = { ...nostrProfiles[pk], name, display_name: name, place: place || '', ...(avatar ? { picture: getAssetUrl(avatar) } : {}) };
         }
         return merged;
     }, [nostrProfiles, members]);
@@ -844,18 +855,18 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
     };
 
     const handlePost = async () => {
-        if ((!composeText.trim() && attachedFiles.length === 0) || posting || uploading) return;
+        if ((!composeText.trim() && attachedFiles.length === 0) || posting || uploading) return false;
 
         if (!nostrSigner.hasKey && nostrSigner.mode !== 'extension' && !nostrSigner.storedMethod && !window.nostr) {
-            setPostError('Nostr signing not available. Please log in with your Nostr account to post.');
-            return;
+            setPostError(t('lkco.feed.noSigner'));
+            return false;
         }
 
         // The community rules' words, checked before anything is signed or
         // sent (the BIES relay refuses them too: relay-proxy/noteFilter.js).
         if (findObjectionable(composeText)) {
             setPostError(t('moderation.objectionable'));
-            return;
+            return false;
         }
 
         setPosting(true);
@@ -905,10 +916,12 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
             setComposeText('');
             attachedFiles.forEach(a => URL.revokeObjectURL(a.previewUrl));
             setAttachedFiles([]);
+            return true;
         } catch (err) {
             console.error('[Feed] Post failed:', err);
             const msg = err?.errors?.[0]?.message || err?.message || String(err);
             setPostError(/objectionable/i.test(msg) ? t('moderation.objectionable') : t('feed.postFailed'));
+            return false;
         } finally {
             setPosting(false);
             setUploading(false);
@@ -1536,6 +1549,11 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
     // notification does in any social app.
     const focusTarget = embedded ? null : (location.state?.scrollToPost || sharedPostId(location.search));
     const focusHandled = useRef(null);
+    // The post Post & replies is about: the one the link names, or the post
+    // a reply it names belongs to.
+    const [threadRoot, setThreadRoot] = useState(null);
+    const thread = composing ? null : focusTarget;
+    const threadId = thread ? (threadRoot?.target === thread ? threadRoot.id : thread) : null;
     // The post a shared link opened, kept: a reload (coming back to the app,
     // a relay reconnect) fetches only the newest posts, so it's put back.
     const sharedPost = useRef(null);
@@ -1564,16 +1582,9 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                     }
                 } catch { /* not found: just show the feed */ }
             }
+            setThreadRoot({ target: focusTarget, id });
             setOpenComments(prev => new Set(prev).add(id));
             loadComments(id);
-            setTimeout(() => {
-                const el = document.querySelector(`[data-post-id="${CSS.escape(id)}"]`);
-                if (!el) return;
-                el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                el.style.transition = 'box-shadow 0.3s';
-                el.style.boxShadow = '0 0 0 2px var(--color-secondary)';
-                setTimeout(() => { el.style.boxShadow = ''; }, 2000);
-            }, 400);
         })();
     }, [focusTarget, loading, feedMode, posts, loadComments, ensureProfiles]);
     // After a reload: the shared post again, with its replies open, without
@@ -1585,6 +1596,30 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
         setOpenComments(prev => new Set(prev).add(kept.id));
         loadComments(kept.id);
     }, [loading, posts, feedMode]);
+
+    // Back from Write a post or Post & replies: to where the member came
+    // from, or the Feed when they opened it from a link.
+    const inList = !composing && !thread;
+    useRegisterBack(() => {
+        if (window.history.state?.idx > 0) navigate(-1);
+        else navigate('/feed', { replace: true });
+    }, !embedded && !inList);
+    // The list stays where it was while a post or the form is open.
+    const listScroll = useRef(0);
+    useEffect(() => {
+        if (embedded || !inList) return undefined;
+        const onScroll = () => { listScroll.current = window.scrollY; };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
+    }, [embedded, inList]);
+    const firstView = useRef(true);
+    useEffect(() => {
+        if (embedded) return;
+        if (firstView.current) { firstView.current = false; return; }
+        window.scrollTo(0, inList ? listScroll.current : 0);
+    }, [embedded, inList, threadId]);
+    const [replySheet, setReplySheet] = useState(null); // the reply whose actions are open
+    const openThread = (post) => navigate(`/feed?post=${post.id}`);
 
     // Close repost menu and post menu on outside click
     useEffect(() => {
@@ -1637,19 +1672,269 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
         );
     };
 
-    return (
-        <div className={embedded ? 'primal-feed-embedded' : 'primal-feed-page'}>
-            {copyToast && <div className="primal-copy-toast">{copyToast}</div>}
-            <div className={embedded ? undefined : 'primal-feed-container'}>
-                {/* Feed header: the website only. The app has one feed, so no tabs, and
-                    its posts arrive live (it reloads when the app comes back), so no
-                    refresh button; the app's top bar already reads "BIES Feed". */}
-                {!embedded && exploreAllowed && (
-                    <div className="primal-feed-header">
-                        <div className="primal-feed-title">
-                            <MessageSquare size={22} />
-                            <span>{t('feed.biesFeed', 'BIES Feed')}</span>
+    // A post card's data and actions, in the list and on Post & replies.
+    const notePropsFor = (post) => {
+        const isReposted = repostedNotes.has(post.id) || post._reposters?.some(r => r.pubkey === myPubkey);
+        return {
+            // Don't name blocked or muted reposters over it.
+            post: post._reposters?.some(r => isHidden(r.pubkey)) ? { ...post, _reposters: post._reposters.filter(r => !isHidden(r.pubkey)) } : post,
+            profiles,
+            stats: getStats(post.id),
+            isLiked: likedNotes.has(post.id),
+            isReposted,
+            isCommentsOpen: openComments.has(post.id),
+            isOwnPost: myPubkey && post.pubkey === myPubkey,
+            myPubkey,
+            postMenuOpen: postMenu === post.id,
+            repostMenuOpen: repostMenu === post.id,
+            onToggleComments: () => (embedded ? toggleComments(post.id) : openThread(post)),
+            onLike: () => handleLike(post),
+            onRepostMenuToggle: () => {
+                if (isReposted) return;
+                setRepostMenu(repostMenu === post.id ? null : post.id);
+            },
+            onRepost: (relay) => handleRepost(post, relay),
+            allowPublicRepost: exploreAllowed && feedMode === 'explore',
+            onZap: zapsOn ? () => setZapTarget({
+                pubkey: post.pubkey,
+                name: getDisplayName(post.pubkey),
+                avatar: getAvatar(post.pubkey),
+                lud16: profiles[post.pubkey]?.lud16,
+                eventId: post.id,
+            }) : undefined,
+            onShare: () => handleShare(post),
+            onPostMenuToggle: () => setPostMenu(postMenu === post.id ? null : post.id),
+            onDeletePost: () => { setPostMenu(null); handleDeletePost(post); },
+            onMuteUser: () => { handleMuteUser(post.pubkey); setPostMenu(null); },
+            onBlockUser: () => handleBlockUser(post.pubkey),
+            onReport: () => { handleReport(post); setPostMenu(null); },
+            onCopyLink: async () => { setPostMenu(null); if (await copyText(postUrl(post))) showToast(t('feed.linkCopied', 'Link copied')); },
+            onCopyText: async () => { setPostMenu(null); if (await copyText(post.content || '')) showToast(t('feed.textCopied', 'Text copied')); },
+            onCopyId: exploreAllowed ? async () => { setPostMenu(null); if (await copyText(post.id)) showToast(t('feed.idCopied', 'Note ID copied')); } : undefined,
+            onCopyRaw: exploreAllowed ? async () => { setPostMenu(null); if (await copyText(JSON.stringify(post, null, 2))) showToast(t('feed.rawCopied', 'Raw data copied')); } : undefined,
+            parseNoteContent,
+            formatTime,
+            formatCount,
+            getDisplayName,
+            getAvatar,
+            onImageClick: openLightbox,
+            renderOtherMedia: renderOtherMediaInline,
+            t,
+        };
+    };
+
+    // People found for an @mention, under the field being typed in.
+    const mentionList = (field) => mentionAnchor?.field === field && (mentionResults.length > 0 || mentionLoading) && (
+        <div className="primal-mention-dropdown lkco-mentions">
+            {mentionLoading && mentionResults.length === 0 && <p className="lk-status" role="status">{t('feed.searching', 'Searching...')}</p>}
+            {mentionResults.map(p => (
+                <button key={p.pubkey} type="button" className="primal-mention-item" onMouseDown={(e) => { e.preventDefault(); handleMentionSelect(p); }}>
+                    {p.picture ? <img src={p.picture} className="primal-mention-avatar" alt="" />
+                        : <div className="primal-mention-avatar-placeholder"><InitialAvatar name={p.display_name || p.name} /></div>}
+                    <span className="lkco-mention-name">
+                        <span className="primal-mention-name">{p.display_name || p.name || p.pubkey.slice(0, 10)}</span>
+                        {p.nip05 && <span className="primal-mention-nip05">{p.nip05}</span>}
+                    </span>
+                </button>
+            ))}
+        </div>
+    );
+
+    // Write a post (the study's form): the post, its pictures, then Post.
+    const leaveCompose = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/feed', { replace: true }));
+    const composeView = composing && (
+        <form className="lkco-compose" onSubmit={async (e) => { e.preventDefault(); if (await handlePost()) leaveCompose(); }}>
+            <h1 className="lk-title">{t('lkco.feed.writeTitle')}</h1>
+            <label className="lk-field">
+                <span>{t('lkco.feed.postLabel')}</span>
+                <textarea
+                    ref={composeInputRef}
+                    value={composeText}
+                    onChange={(e) => {
+                        setComposeText(e.target.value);
+                        if (postError) setPostError('');
+                        handleMentionInput(e.target.value, e.target.selectionStart, 'compose');
+                    }}
+                    onBlur={() => setTimeout(() => setMentionAnchor(null), 150)}
+                    rows={2}
+                    data-testid="compose-input"
+                />
+            </label>
+            {mentionList('compose')}
+            {attachedFiles.length > 0 && (
+                <div className="primal-compose-media-preview lkco-compose-media">
+                    {attachedFiles.map((item, i) => (
+                        <div key={i} className="primal-compose-media-item">
+                            {item.type.startsWith('image/') ? <img src={item.previewUrl} alt="" /> : <video src={item.previewUrl} muted />}
+                            <button type="button" className="primal-compose-media-remove x-remove" onClick={() => removeAttachment(i)} aria-label={t('feed.removeAttachment', 'Remove')}>
+                                <X size={14} />
+                            </button>
                         </div>
+                    ))}
+                </div>
+            )}
+            <div className="lkco-compose-tools">
+                <button type="button" className="lk-mini-action" onClick={() => fileInputRef.current?.click()}
+                    disabled={attachedFiles.length >= mediaService.MAX_ATTACHMENTS || posting || uploading}>
+                    <ImagePlus strokeWidth={STROKE} aria-hidden="true" />{t('lkco.feed.photo')}
+                </button>
+                <input ref={fileInputRef} type="file" accept="image/*,video/*" multiple hidden onChange={handleFileSelect} />
+                <span className="picker-anchor">
+                    <button type="button" className="lk-mini-action" aria-expanded={showEmojiPicker} onClick={() => { setShowEmojiPicker(!showEmojiPicker); setShowGifPicker(false); }}>
+                        <Smile strokeWidth={STROKE} aria-hidden="true" />{t('lkco.feed.emoji')}
+                    </button>
+                    {showEmojiPicker && <EmojiPicker onSelect={(emoji) => handleComposeEmoji(emoji)} onClose={() => setShowEmojiPicker(false)} below />}
+                </span>
+                <span className="picker-anchor">
+                    <button type="button" className="lk-mini-action" aria-expanded={showGifPicker} onClick={() => { setShowGifPicker(!showGifPicker); setShowEmojiPicker(false); }}>
+                        <Gift strokeWidth={STROKE} aria-hidden="true" />{t('lkco.feed.gif')}
+                    </button>
+                    {showGifPicker && <NostrGifPicker onSelect={handleComposeGif} onClose={() => setShowGifPicker(false)} below />}
+                </span>
+                {/* In the app, posts go to the BIES feed (like a group's posts); no public option */}
+                {exploreAllowed && <button type="button" className="lk-mini-action" aria-pressed={broadcastPublic}
+                    onClick={() => { manualRelayToggle.current = true; setBroadcastPublic(!broadcastPublic); }}
+                    title={broadcastPublic ? t('feed.broadcastingPublic', 'Broadcasting to all relays') : t('feed.privateRelayOnly', 'Private relay only')}>
+                    {broadcastPublic ? <Globe strokeWidth={STROKE} aria-hidden="true" /> : <Lock strokeWidth={STROKE} aria-hidden="true" />}
+                    {broadcastPublic ? t('feed.public', 'Public') : t('feed.private', 'Private')}
+                </button>}
+            </div>
+            {postError && <p className="lkco-error" role="alert">{postError}</p>}
+            <Btn type="submit" block data-testid="post-btn" disabled={(!composeText.trim() && attachedFiles.length === 0) || posting || uploading}>
+                {uploading ? t('feed.uploading', 'Uploading...') : posting ? t('feed.posting', 'Posting...') : t('lkco.feed.submit')}
+            </Btn>
+        </form>
+    );
+
+    // Post & replies: the post, then its replies as a conversation, then a reply box.
+    const threadPost = threadId ? (posts.find(p => p.id === threadId) || (sharedPost.current?.id === threadId ? sharedPost.current : null)) : null;
+    const threadReplies = threadId ? (comments[threadId] || []).filter(c => !isHidden(c.pubkey)).sort((a, b) => a.created_at - b.created_at) : [];
+    const locale = dateLocale(i18n.language);
+    const sheetReply = replySheet && threadReplies.find(c => c.id === replySheet);
+    const threadView = thread && (
+        <div className="lkco-thread-page">
+            <h1 className="lk-title">{t('lkco.feed.thread')}</h1>
+            {threadPost && isHidden(threadPost.pubkey) ? <Empty icon={MessageSquare} title={t('lkco.feed.threadGone')}>{t('lkco.feed.threadGoneHint')}</Empty>
+                : threadPost ? <>
+                    <Note {...notePropsFor(threadPost)} detail />
+                    <SectionHead title={t('lkco.feed.repliesTitle')} />
+                    <div className="lkco-thread" role="log" aria-label={t('lkco.feed.repliesTitle')}>
+                        {loadingComments[threadId] && threadReplies.length === 0 && <p className="lk-status" role="status">{t('feed.loadingComments', 'Loading comments...')}</p>}
+                        {!loadingComments[threadId] && threadReplies.length === 0 && <p className="lkco-thread-empty">{t('lkco.feed.noReplies')}</p>}
+                        {threadReplies.map((c, i) => {
+                            const day = dayLabel(c.created_at * 1000, Date.now(), { today: t('lkco.feed.today'), yesterday: t('lkco.feed.yesterday'), locale });
+                            const newDay = i === 0 || day !== dayLabel(threadReplies[i - 1].created_at * 1000, Date.now(), { today: t('lkco.feed.today'), yesterday: t('lkco.feed.yesterday'), locale });
+                            const { text: ct, images: ci } = parseNoteContent(c.content);
+                            const mine = c.pubkey === myPubkey;
+                            return <div key={c.id} className="lkco-thread-item">
+                                {newDay && <span className="lkco-thread-date">{day}</span>}
+                                {/* Tapping a reply opens its actions (like, reply, report…), as a message's do in Community. */}
+                                <div className={'lkco-reply' + (mine ? ' lkco-mine' : '')}>
+                                    <div className="lkco-bubble" role="button" tabIndex={0} aria-haspopup="dialog"
+                                        aria-label={t('lkco.feed.replyFrom', { name: mine ? t('lkco.feed.you') : getDisplayName(c.pubkey) })}
+                                        onClick={(e) => { if (!e.target.closest('button')) setReplySheet(c.id); }}
+                                        onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setReplySheet(c.id); } }}>
+                                        {ct && <span className="lkco-bubble-text">{renderContent(ct)}</span>}
+                                        {ci.length > 0 && <span className="lkco-bubble-images">{ci.map((src, idx) =>
+                                            <button key={idx} type="button" onClick={() => openLightbox(src, ci)} aria-label={t('lkco.feed.openPhoto')}><img src={src} alt="" /></button>)}</span>}
+                                        <small><span>{mine ? t('lkco.feed.you') : getDisplayName(c.pubkey)}</span>
+                                            {likedComments.has(c.id) && <Heart className="lkco-liked" strokeWidth={STROKE} fill="currentColor" aria-label={t('lkco.feed.liked')} />}
+                                            <span>{clockTime(c.created_at * 1000, locale)}</span></small>
+                                    </div>
+                                </div>
+                            </div>;
+                        })}
+                    </div>
+                    {replyError?.postId === threadId && <p className="lkco-error" role="alert">{replyError.text}</p>}
+                    {mentionList('reply')}
+                    <div className="lkco-composer">
+                        <button type="button" className="lkco-composer-key" aria-label={t('luma.addAttachment')} aria-haspopup="dialog" disabled={replyMediaBusy}
+                            onClick={() => { if (activeReply.current !== threadId) { setReplyText(''); setReplyTarget({ id: threadId, pubkey: threadPost.pubkey }); } setReplyMenu(threadId); }}>
+                            <AddReplyMedia strokeWidth={STROKE} aria-hidden="true" />
+                        </button>
+                        <input
+                            ref={el => { commentInputRefs.current[threadId] = el; }}
+                            value={replyTarget?.id === threadId ? replyText : ''}
+                            placeholder={t('lkco.feed.writeReply')}
+                            aria-label={t('lkco.feed.writeReply')}
+                            onChange={(e) => {
+                                setReplyTarget((prev) => (prev?.id === threadId ? prev : { id: threadId, pubkey: threadPost.pubkey }));
+                                setReplyText(e.target.value);
+                                if (replyError) setReplyError(null);
+                                handleMentionInput(e.target.value, e.target.selectionStart, 'reply');
+                            }}
+                            onFocus={() => setReplyTarget((prev) => (prev?.id === threadId ? prev : { id: threadId, pubkey: threadPost.pubkey }))}
+                            onBlur={() => setTimeout(() => setMentionAnchor(null), 150)}
+                            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleReply(threadPost); } }}
+                        />
+                        <button type="button" className="lkco-composer-key lkco-send" aria-label={t('lkco.feed.send')}
+                            disabled={replyTarget?.id !== threadId || !replyText.trim() || replyPosting} onClick={() => handleReply(threadPost)}>
+                            <ArrowUp strokeWidth={STROKE} aria-hidden="true" />
+                        </button>
+                    </div>
+                    {replyMenu === threadId && <BottomSheet title={t('luma.addAttachment')} onClose={() => setReplyMenu(null)}>
+                        <div className="lk-list">
+                            <label className="lk-row lkco-file-row">
+                                <TileIcon icon={Film} tone="sky" /><span className="lk-rowtext"><strong>{t('luma.photoVideo')}</strong></span>
+                                <input type="file" accept="image/*,video/*" className="lk-sr" onChange={async (e) => {
+                                    const file = e.target.files[0]; if (!file) return;
+                                    const postId = threadId, postPubkey = threadPost.pubkey;
+                                    setReplyMenu(null); setReplyMediaBusy(true);
+                                    try {
+                                        const error = mediaService.validateFile(file, 0) || await mediaService.validateVideoLength(file);
+                                        if (error) throw Error(error);
+                                        const result = await mediaService.uploadFile(file);
+                                        if (activeReply.current === postId) handleCommentGif(postId, postPubkey, result.url);
+                                    } catch (error) { setReplyError({ postId, text: error.message }); }
+                                    finally { setReplyMediaBusy(false); }
+                                }} />
+                            </label>
+                            <button type="button" className="lk-row" onClick={() => { setReplyMenu(null); setCommentGifPicker(threadId); }}>
+                                <TileIcon icon={Gift} tone="fig" /><span className="lk-rowtext"><strong>{t('luma.gifSticker')}</strong></span></button>
+                            <button type="button" className="lk-row" onClick={() => { setReplyMenu(null); setReplyRecommendation(threadId); }}>
+                                <TileIcon icon={Store} tone="leaf" /><span className="lk-rowtext"><strong>{t('luma.recommend')}</strong></span></button>
+                        </div>
+                    </BottomSheet>}
+                    {commentGifPicker === threadId && <NostrGifPicker onSelect={url => handleCommentGif(threadId, threadPost.pubkey, url)} onClose={() => setCommentGifPicker(null)} />}
+                    {replyRecommendation === threadId && <ListingRecommendation onClose={() => setReplyRecommendation(null)}
+                        onChoose={value => { handleCommentGif(threadId, threadPost.pubkey, value); setReplyRecommendation(null); }} />}
+                    {sheetReply && <TopSheet title={t('lkco.feed.replyActions')} onClose={() => setReplySheet(null)} className="lk-actions-sheet">
+                        <button type="button" className="lk-menu-command" onClick={() => { setReplySheet(null); handleCommentLike(sheetReply); }}>
+                            <Heart strokeWidth={STROKE} aria-hidden="true" /><span>{t(likedComments.has(sheetReply.id) ? 'lkco.feed.unlike' : 'lkco.feed.like')}</span></button>
+                        <button type="button" className="lk-menu-command" onClick={() => { setReplySheet(null); handleCommentReply(threadId, sheetReply); }}>
+                            <MessageSquare strokeWidth={STROKE} aria-hidden="true" /><span>{t('lkco.feed.answer')}</span></button>
+                        {zapsOn && <button type="button" className="lk-menu-command" onClick={() => { setReplySheet(null); setZapTarget({ pubkey: sheetReply.pubkey, name: getDisplayName(sheetReply.pubkey), avatar: getAvatar(sheetReply.pubkey), eventId: sheetReply.id }); }}>
+                            <Zap strokeWidth={STROKE} aria-hidden="true" /><span>{t('lkco.feed.zap')}</span></button>}
+                        <div className="lk-safety-actions">
+                            {sheetReply.pubkey === myPubkey
+                                ? <button type="button" className="lk-menu-command lk-report-option" onClick={() => { setReplySheet(null); handleDeleteComment(threadId, sheetReply); }}>
+                                    <Trash2 strokeWidth={STROKE} aria-hidden="true" /><span>{t('lkco.feed.deleteReply')}</span></button>
+                                : <>
+                                    <button type="button" className="lk-menu-command lk-report-option" onClick={() => { setReplySheet(null); handleReport(sheetReply); }}>
+                                        <Flag strokeWidth={STROKE} aria-hidden="true" /><span>{t('lkco.feed.reportReply')}</span></button>
+                                    <button type="button" className="lk-menu-command lk-report-option" onClick={() => { setReplySheet(null); handleBlockUser(sheetReply.pubkey); }}>
+                                        <Ban strokeWidth={STROKE} aria-hidden="true" /><span>{t('lkco.feed.block', { name: getDisplayName(sheetReply.pubkey) })}</span></button>
+                                </>}
+                        </div>
+                    </TopSheet>}
+                </>
+                    : loading || !threadRoot ? <p className="lk-status" role="status">{t('lkco.loading')}</p>
+                        : <Empty icon={MessageSquare} title={t('lkco.feed.threadGone')}>{t('lkco.feed.threadGoneHint')}</Empty>}
+        </div>
+    );
+
+    return (
+        <div className={embedded ? 'primal-feed-embedded' : 'lk-page lkco-page lkco-feed'}>
+            {copyToast && <div className="primal-copy-toast" role="status">{copyToast}</div>}
+            <div className={embedded ? undefined : 'lkco-feed-body'}>
+                {!embedded && inList && <>
+                    <PageTitle title={t('lkco.feed.title')} browse />
+                    <Actions><Btn icon={Edit} to="/feed?compose=1">{t('lkco.feed.write')}</Btn></Actions>
+                </>}
+                {composing && composeView}
+                {thread && threadView}
+                {!embedded && inList && exploreAllowed && (
+                    <div className="primal-feed-header">
                         <div className="primal-feed-tabs">
                             <button
                                 className={`primal-feed-tab ${feedMode === 'private' ? 'active' : ''}`}
@@ -1722,7 +2007,7 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                 )}
 
                 {/* Compose box */}
-                {showCompose && (
+                {embedded && showCompose && (
                     <div className="primal-compose">
                         <div className="primal-compose-row">
                             <div className="primal-compose-avatar">
@@ -1862,107 +2147,43 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                     </div>
                 )}
 
-                {/* Feed content */}
+                {/* Feed content (kept while a post or the form is open, so Back finds it as it was) */}
+                <div hidden={!embedded && !inList}>
                 {loading && rootPosts.length === 0 ? (
                     <FeedSkeleton count={embedded ? 2 : 5} />
                 ) : rootPosts.length === 0 && relayTrouble ? (
-                    <div className="primal-feed-empty" data-testid="feed-unreachable">
-                        <CloudOff size={40} />
-                        <h3>{t('feed.unreachableTitle')}</h3>
-                        <p>{t('feed.unreachableText')}</p>
-                        <button className="primal-try-public-btn" onClick={handleRefreshFeed} disabled={refreshing}>
-                            <RefreshCw size={14} /> {t('common.tryAgain', 'Try again')}
-                        </button>
+                    <div data-testid="feed-unreachable">
+                        <Empty icon={CloudOff} title={t('feed.unreachableTitle')}>{t('feed.unreachableText')}</Empty>
+                        <Btn block variant="secondary" icon={RefreshCw} onClick={handleRefreshFeed} disabled={refreshing}>{t('common.tryAgain', 'Try again')}</Btn>
                     </div>
                 ) : rootPosts.length === 0 ? (
-                    <div className="primal-feed-empty" data-testid="feed-empty">
-                        <MessageSquare size={40} />
-                        <h3>{t('feed.noPostsTitle', 'No posts yet')}</h3>
-                        <p>
-                            {emptyText || (feedMode === 'private'
-                                ? t('feed.noPostsPrivate', 'Be the first to post on the private relay!')
-                                : t('feed.noPostsExplore', 'Nothing to show right now.'))}
-                        </p>
+                    <div data-testid="feed-empty">
+                        <Empty icon={MessageSquare} title={t('feed.noPostsTitle', 'No posts yet')}>
+                            {emptyText || (feedMode === 'private' ? t('lkco.feed.noPostsHint') : t('feed.noPostsExplore', 'Nothing to show right now.'))}
+                        </Empty>
                         {!embedded && feedMode === 'private' && exploreAllowed && (
-                            <button className="primal-try-public-btn" onClick={() => setFeedMode('explore')}>
-                                <Globe size={14} /> {t('feed.exploreNostr', 'Explore Nostr')}
-                            </button>
+                            <Btn block variant="secondary" icon={Globe} onClick={() => setFeedMode('explore')}>{t('feed.exploreNostr', 'Explore Nostr')}</Btn>
                         )}
                         {/* The app has no refresh button (no header): a stalled
                             connection (a network switch) can be retried here. */}
                         {!embedded && !exploreAllowed && (
-                            <button className="primal-try-public-btn" onClick={handleRefreshFeed} disabled={refreshing}>
-                                <RefreshCw size={14} /> {t('common.tryAgain', 'Try again')}
-                            </button>
+                            <Btn block variant="secondary" icon={RefreshCw} onClick={handleRefreshFeed} disabled={refreshing}>{t('common.tryAgain', 'Try again')}</Btn>
                         )}
                     </div>
                 ) : (
                     <div data-testid="feed-list">
                         {shownPosts.map(post => {
-                            const stats = getStats(post.id);
-                            const isLiked = likedNotes.has(post.id);
-                            const isReposted = repostedNotes.has(post.id) || post._reposters?.some(r => r.pubkey === myPubkey);
                             const isReplying = replyTarget?.id === post.id;
                             const isCommentsOpen = openComments.has(post.id);
                             const postComments = (comments[post.id] || []).filter(c => !isHidden(c.pubkey));
-                            const isOwnPost = myPubkey && post.pubkey === myPubkey;
-                            // Don't name blocked or muted reposters in the repost header.
-                            const shownPost = post._reposters?.some(r => isHidden(r.pubkey))
-                                ? { ...post, _reposters: post._reposters.filter(r => !isHidden(r.pubkey)) }
-                                : post;
 
                             return (
                                 <Note
                                     key={post.id}
-                                    post={shownPost}
-                                    profiles={profiles}
-                                    stats={stats}
-                                    isLiked={isLiked}
-                                    isReposted={isReposted}
-                                    isCommentsOpen={isCommentsOpen}
-                                    isOwnPost={isOwnPost}
-                                    myPubkey={myPubkey}
-                                    postMenuOpen={postMenu === post.id}
-                                    repostMenuOpen={repostMenu === post.id}
-                                    onToggleComments={() => toggleComments(post.id)}
-                                    onLike={() => handleLike(post)}
-                                    onRepostMenuToggle={() => {
-                                        if (isReposted) return;
-                                        setRepostMenu(repostMenu === post.id ? null : post.id);
-                                    }}
-                                    onRepost={(relay) => handleRepost(post, relay)}
-                                    allowPublicRepost={exploreAllowed && feedMode === 'explore'}
-                                    onZap={zapsOn ? () => setZapTarget({
-                                        pubkey: post.pubkey,
-                                        name: getDisplayName(post.pubkey),
-                                        avatar: getAvatar(post.pubkey),
-                                        lud16: profiles[post.pubkey]?.lud16,
-                                        eventId: post.id,
-                                    }) : undefined}
-                                    onShare={() => handleShare(post)}
-                                    onPostMenuToggle={() => {
-                                        setPostMenu(postMenu === post.id ? null : post.id);
-                                    }}
-                                    onDeletePost={() => handleDeletePost(post)}
-                                    onMuteUser={() => { handleMuteUser(post.pubkey); setPostMenu(null); }}
-                                    onBlockUser={() => handleBlockUser(post.pubkey)}
-                                    onReport={() => { handleReport(post); setPostMenu(null); }}
-                                    onCopyLink={async () => { setPostMenu(null); if (await copyText(postUrl(post))) showToast(t('feed.linkCopied', 'Link copied')); }}
-                                    onCopyText={async () => { setPostMenu(null); if (await copyText(post.content || '')) showToast(t('feed.textCopied', 'Text copied')); }}
-                                    onCopyId={exploreAllowed ? async () => { setPostMenu(null); if (await copyText(post.id)) showToast(t('feed.idCopied', 'Note ID copied')); } : undefined}
-                                    onCopyRaw={exploreAllowed ? async () => { setPostMenu(null); if (await copyText(JSON.stringify(post, null, 2))) showToast(t('feed.rawCopied', 'Raw data copied')); } : undefined}
-                                    parseNoteContent={parseNoteContent}
-                                    formatTime={formatTime}
-                                    formatCount={formatCount}
-                                    formatSats={formatSats}
-                                    getDisplayName={getDisplayName}
-                                    getAvatar={getAvatar}
-                                    onImageClick={openLightbox}
-                                    renderOtherMedia={renderOtherMediaInline}
-                                    t={t}
+                                    {...notePropsFor(post)}
                                 >
-                                    {/* Comment section — rendered as children inside Note */}
-                                    {isCommentsOpen && (
+                                    {/* Replies, on a member's profile (the Feed opens Post & replies) */}
+                                    {embedded && isCommentsOpen && (
                                         <div className="primal-comments">
                                             {/* Reply compose */}
                                             <div className="primal-comment-compose">
@@ -2162,6 +2383,8 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                         )}
                     </div>
                 )}
+
+                </div>
 
                 {moderationDialogs}
 

@@ -118,7 +118,7 @@ export async function unfollowUser(req: Request, res: Response): Promise<void> {
     }
 }
 
-type Listed = { profile: { location: string; privacy: unknown } | null };
+type Listed = { profile: { location: string; privacy: unknown; title?: string } | null };
 /**
  * A member as a follow list shows them: what they do, and where only if
  * their privacy setting lets members see it (the list is cached for every
@@ -128,7 +128,9 @@ type Listed = { profile: { location: string; privacy: unknown } | null };
 function listed<T extends Listed>(member: T) {
     if (!member.profile) return member;
     const { privacy, location, ...profile } = member.profile;
-    return { ...member, profile: { ...profile, location: privacyOf(privacy).location === 'MEMBERS' ? location : '' } };
+    return { ...member, profile: { ...profile,
+        ...(typeof profile.title === 'string' && { title: profile.title.trim() }),
+        location: privacyOf(privacy).location === 'MEMBERS' ? (location || '').trim() : '' } };
 }
 
 /**

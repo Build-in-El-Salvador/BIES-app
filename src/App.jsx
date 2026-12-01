@@ -118,6 +118,7 @@ const Analytics = lazyPage(() => import('./pages/builder/Analytics'));
 const MyCourses = lazyPage(() => import('./pages/educator/MyCourses'));
 const NewCourse = lazyPage(() => import('./pages/educator/NewCourse'));
 const CourseBuilder = lazyPage(() => import('./pages/educator/CourseBuilder'));
+const CourseExtras = lazyPage(() => import('./pages/educator/CourseExtras'));
 const LessonEditor = lazyPage(() => import('./pages/educator/LessonEditor'));
 const CourseCatalog = lazyPage(() => import('./pages/courses/CourseCatalog'));
 const CourseDetail = lazyPage(() => import('./pages/courses/CourseDetail'));
@@ -667,6 +668,7 @@ const AppContent = () => {
                             <>
                                 <Route path="builder/new-course" element={<NewCourse />} />
                                 <Route path="builder/course/:id" element={<CourseBuilder />} />
+                                <Route path="builder/course/:id/extras" element={<CourseExtras />} />
                                 <Route path="builder/course/:courseId/lesson/new" element={<LessonEditor />} />
                                 <Route path="builder/course/:courseId/lesson/:lessonId" element={<LessonEditor />} />
                             </>

@@ -107,3 +107,21 @@ describe('GET /api/profiles/me/following-ids', () => {
         expect((await call('GET', '/api/profiles/me/following-ids')).status).toBe(401);
     });
 });
+
+describe('GET /api/profiles/:id/following', () => {
+    it("gives what each member does, and where only as their privacy allows", async () => {
+        const me = await member('Viewer');
+        const open = await member('Open');
+        const shut = await member('Shut');
+        await prisma.profile.update({ where: { userId: open.id }, data: { title: 'Coffee grower', location: 'Santa Ana' } });
+        await prisma.profile.update({ where: { userId: shut.id }, data: { title: 'Designer', location: 'San Salvador', privacy: JSON.stringify({ location: 'ONLY_ME' }) } });
+        await prisma.follow.createMany({ data: [{ followerId: me.id, followingId: open.id }, { followerId: me.id, followingId: shut.id }] });
+
+        const res = await call('GET', `/api/profiles/${me.id}/following`, me.token);
+        expect(res.status).toBe(200);
+        const byName = Object.fromEntries(res.body.data.map((u: any) => [u.profile.name, u.profile]));
+        expect(byName.Open).toMatchObject({ title: 'Coffee grower', location: 'Santa Ana' });
+        expect(byName.Shut).toMatchObject({ title: 'Designer', location: '' });
+        expect(byName.Shut.privacy).toBeUndefined();
+    });
+});

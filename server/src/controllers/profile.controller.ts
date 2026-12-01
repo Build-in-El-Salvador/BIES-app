@@ -434,14 +434,16 @@ export async function lookupProfiles(req: Request, res: Response): Promise<void>
                 deletedAt: null,
                 ...(hidden.length ? { id: { notIn: hidden } } : {}),
             },
-            select: { nostrPubkey: true, profile: { select: { name: true, avatar: true } } },
+            select: { nostrPubkey: true, profile: { select: { name: true, avatar: true, location: true, privacy: true } } },
         });
-        const data: Record<string, { name: string; avatar: string }> = {};
+        const data: Record<string, { name: string; avatar: string; place?: string }> = {};
         for (const user of users) {
             const name = user.profile?.name?.trim();
             // Unnamed: the app's own stand-in ("nostr:…"); their Nostr profile shows instead.
             if (!name || name.startsWith('nostr:')) continue;
-            data[user.nostrPubkey] = { name, avatar: user.profile?.avatar || '' };
+            // Where they are, under their name on a post, as their Settings → Privacy allows.
+            const place = privacyOf(user.profile?.privacy).location === 'MEMBERS' ? (user.profile?.location || '').trim() : '';
+            data[user.nostrPubkey] = { name, avatar: user.profile?.avatar || '', ...(place && { place }) };
         }
         res.json({ data });
     } catch (error) {

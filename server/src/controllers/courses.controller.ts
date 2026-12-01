@@ -25,6 +25,7 @@ import {
 import { claimZapPurchase } from '../services/coursePurchase.service';
 import { mirrorCourseToNostr, unpublishCourseFromNostr } from '../services/courses.service';
 import { nestedProfileForViewer } from '../services/profilePrivacy';
+import { hiddenFromIds } from '../services/moderation.service';
 
 // ─── Constants / helpers ─────────────────────────────────────────────────────
 
@@ -71,7 +72,45 @@ const listingDetailsSchema = z.object({
     social: z.string().max(500).regex(/^https?:\/\//i).or(z.literal('')).optional(),
     location: z.string().max(300).optional(),
     photos: z.array(z.string().max(2000).regex(/^(?:https:\/\/|\/uploads\/)/)).max(6).optional(),
+    // Its team: members who work on the course beside its author, each with
+    // an optional role ("Course photography").
+    team: z.array(z.object({ userId: z.string().min(1).max(64), role: z.string().trim().max(70).optional() })).max(12).optional(),
 });
+
+type ListingDetails = z.infer<typeof listingDetailsSchema>;
+
+/**
+ * A course's details as stored: its team only of members who exist and
+ * aren't its author, each once.
+ */
+async function cleanListingDetails(details: ListingDetails, authorId: string): Promise<ListingDetails> {
+    if (!details.team) return details;
+    const wanted = details.team.filter((m, i, all) => m.userId !== authorId && all.findIndex((x) => x.userId === m.userId) === i);
+    const known = new Set((await prisma.user.findMany({
+        where: { id: { in: wanted.map((m) => m.userId) }, deletedAt: null },
+        select: { id: true },
+    })).map((u) => u.id));
+    return { ...details, team: wanted.filter((m) => known.has(m.userId)).map((m) => (m.role ? { userId: m.userId, role: m.role } : { userId: m.userId })) };
+}
+
+/**
+ * The team as members see it, by name: none signed out, and none the viewer
+ * blocked or who blocked them.
+ */
+async function teamForViewer(details: Record<string, unknown>, req: Request) {
+    const team = Array.isArray(details.team) ? (details.team as { userId: string; role?: string }[]) : [];
+    if (!req.user || !team.length) return [];
+    const hidden = new Set(await hiddenFromIds(req.user.id, { staff: isCourseAdmin(req) }));
+    const users = await prisma.user.findMany({
+        where: { id: { in: team.map((m) => m.userId) }, deletedAt: null, isBanned: false },
+        select: { id: true, nostrPubkey: true, profile: { select: { name: true, avatar: true } } },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return team.filter((m) => byId.has(m.userId) && !hidden.has(m.userId)).map((m) => {
+        const u = byId.get(m.userId)!;
+        return { id: u.id, nostrPubkey: u.nostrPubkey, name: u.profile?.name || '', avatar: u.profile?.avatar || '', role: m.role || '' };
+    });
+}
 
 export const createCourseSchema = z.object({
     listingDetails: listingDetailsSchema.optional(),
@@ -504,9 +543,15 @@ export async function getCourse(req: Request, res: Response): Promise<void> {
         }
 
         const { lessons, _count, ...courseFields } = course;
+        const shown = serializeCourse({ ...courseFields, author: nestedProfileForViewer(courseFields.author, req.user?.id) ?? courseFields.author });
+        const details = (shown.listingDetails || {}) as Record<string, unknown>;
+        const team = await teamForViewer(details, req);
+        // Who is on the team, by id, is for its author (and staff) to edit.
+        if (!isOwner && !isCourseAdmin(req)) delete details.team;
         res.json({
             // The author's Lightning address as their Settings → Privacy allows.
-            ...serializeCourse({ ...courseFields, author: nestedProfileForViewer(courseFields.author, req.user?.id) ?? courseFields.author }),
+            ...shown,
+            team,
             lessons: lessons.map(serializeLessonMeta),
             lessonCount: lessons.length,
             studentCount: _count.enrollments,
@@ -606,7 +651,7 @@ export async function createCourse(req: Request, res: Response): Promise<void> {
             data: {
                 authorId: req.user!.id,
                 title: body.title,
-                listingDetails: JSON.stringify(body.listingDetails || {}),
+                listingDetails: JSON.stringify(await cleanListingDetails(body.listingDetails || {}, req.user!.id)),
                 summary: body.summary ?? '',
                 description: body.description ?? '',
                 category: body.category,
@@ -651,7 +696,7 @@ export async function updateCourse(req: Request, res: Response): Promise<void> {
         ] as const) {
             if (body[field] !== undefined) data[field] = body[field];
         }
-        if (body.listingDetails !== undefined) data.listingDetails = JSON.stringify(body.listingDetails);
+        if (body.listingDetails !== undefined) data.listingDetails = JSON.stringify(await cleanListingDetails(body.listingDetails, existing.authorId));
         if (body.tags !== undefined) data.tags = JSON.stringify(body.tags);
         Object.assign(data, moderationResetPatch(existing, req));
 
