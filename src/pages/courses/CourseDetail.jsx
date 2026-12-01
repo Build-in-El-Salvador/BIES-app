@@ -13,6 +13,7 @@ import { publicUrl } from '../../utils/publicUrl';
 import { isAppleDevice } from '../../utils/mapApps';
 import { isPlaceholderName } from '../../utils/profileComplete';
 import { useAuth } from '../../context/AuthContext';
+import { useFeature } from '../../context/FeatureFlagsContext';
 import { useLightbox } from '../../context/LightboxContext';
 import MarkdownView from '../../components/courses/MarkdownView';
 import CertificateCard from '../../components/courses/CertificateCard';
@@ -34,7 +35,8 @@ import { courseMinutes, LessonRow, lessonsLine, levelLabel } from './courseParts
  * instructor, report and block are in the app bar's "…" sheet.
  *
  * The store apps sell nothing: a paid course shows no price there, and its
- * locked lessons say only that they aren't open in the app.
+ * locked lessons say only that they aren't open in the app. On the website
+ * a course is bought with a zap, so only while Zaps is on.
  */
 const CourseDetail = () => {
     const { id } = useParams();
@@ -42,6 +44,9 @@ const CourseDetail = () => {
     const { user } = useAuth();
     const lightbox = useLightbox();
     const native = isNativePlatform();
+    // Paying for a course is a zap: it needs Zaps on, and never in the store apps.
+    const zapsOn = useFeature('zaps');
+    const selling = !native && zapsOn;
 
     const [course, setCourse] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -108,7 +113,7 @@ const CourseDetail = () => {
         }
     };
     const openUnlock = async () => {
-        if (native) return;
+        if (!selling) return;
         setUnlockLoading(true);
         setProblem('');
         try {
@@ -200,7 +205,7 @@ const CourseDetail = () => {
     } else if (enrolled && completedAt && lessons[0]) {
         action = <Btn variant="secondary" icon={BookOpen} to={`/courses/${course.id}/lesson/${lessons[0].id}`}>{t('lkco.course.review')}</Btn>;
     } else if (isPaid && !purchased) {
-        if (native) note = t('lkco.course.notInApp');
+        if (!selling) note = t(native ? 'lkco.course.notInApp' : 'lkco.course.unavailable');
         else {
             const canPay = !!author.profile?.lightningAddress;
             action = <Btn icon={Zap} onClick={openUnlock} disabled={unlockLoading || !canPay}>{t('lkco.course.unlock', { n: course.priceSats })}</Btn>;
@@ -219,9 +224,9 @@ const CourseDetail = () => {
                 onOpen={course.coverImage ? () => lightbox.open(getAssetUrl(course.coverImage)) : undefined} />
             <PlaceHeader credit={<CreditPill role={t('lkco.course.instructor')} person={author} name={authorName} to={authorPath} />}
                 title={course.title} lede={course.summary}>
-                {(level || (isPaid && !native)) && <div className="lkco-tagline">
+                {(level || (isPaid && selling)) && <div className="lkco-tagline">
                     {level && <Tag>{level}</Tag>}
-                    {isPaid && !native && <Tag tone="warm">{t('courses.priceSats', { n: course.priceSats })}</Tag>}
+                    {isPaid && selling && <Tag tone="warm">{t('courses.priceSats', { n: course.priceSats })}</Tag>}
                 </div>}
                 <p className="lk-meta lkco-meta"><Clock strokeWidth={STROKE} aria-hidden="true" />
                     <span>{lessonsLine(t, lessonCount, minutes)}{enrolled && !completedAt && lessonCount > 0 ? ' · ' + t('lkco.course.done', { n: completedIds.length, total: lessonCount }) : ''}</span></p>
@@ -266,7 +271,7 @@ const CourseDetail = () => {
                 <GroupBox>{contactRows.map(({ key, ...row }) => <Row key={key} {...row} />)}</GroupBox>
             </BottomSheet>}
             {emailOpen && <EmailSheet email={info.email} onClose={() => setEmailOpen(false)} />}
-            {unlockInfo && !native && <CourseUnlockModal course={course} purchaseInfo={unlockInfo}
+            {unlockInfo && selling && <CourseUnlockModal course={course} purchaseInfo={unlockInfo}
                 instructorName={authorName}
                 instructorAvatar={author.profile?.avatar ? getAssetUrl(author.profile.avatar) : undefined}
                 onClose={() => setUnlockInfo(null)}

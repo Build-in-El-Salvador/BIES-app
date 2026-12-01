@@ -5,6 +5,7 @@ import { AlertCircle, ChevronRight, Info, ListChecks } from 'lucide-react';
 import { coursesApi, uploadApi } from '../../services/api';
 import { isNativePlatform } from '../../utils/platform';
 import { useAuth } from '../../context/AuthContext';
+import { useFeature } from '../../context/FeatureFlagsContext';
 import { Btn, Empty, Field, STROKE } from '../../design/kit';
 import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
 import { CATEGORIES, FORMATS, LEVELS, categoryLabel, formatLabel, levelLabel } from '../courses/courseParts';
@@ -30,6 +31,9 @@ export default function NewCourse() {
     const [searchParams] = useSearchParams();
     const editId = searchParams.get('edit');
     const native = isNativePlatform();
+    // A price only where a course can be bought: the website, with Zaps on.
+    const zapsOn = useFeature('zaps');
+    const priced = !native && zapsOn;
     const { user } = useAuth();
 
     const [loading, setLoading] = useState(!!editId);
@@ -126,7 +130,7 @@ export default function NewCourse() {
             coverImage,
             listingDetails: { ...details, ...contact, photos: gallery, team: teamPayload(team) },
         };
-        if (!native) payload.priceSats = Math.max(0, parseInt(form.price, 10) || 0);
+        if (priced) payload.priceSats = Math.max(0, parseInt(form.price, 10) || 0);
         setBusy('saving');
         try {
             if (editId) {
@@ -185,7 +189,7 @@ export default function NewCourse() {
                             <select {...fieldProps('format')}>{FORMATS.map((f) => <option key={f} value={f}>{formatLabel(t, f)}</option>)}</select>
                         </Field>
                         <Field as="textarea" label={t('lkco.course.about')} hint={t('lkco.form.aboutHint')} maxLength={50000} rows={6} {...fieldProps('description')} />
-                        {!native && <Field label={t('lkco.form.price')} hint={t('lkco.form.priceHint')} type="number" inputMode="numeric" min="0" step="1"
+                        {priced && <Field label={t('lkco.form.price')} hint={t('lkco.form.priceHint')} type="number" inputMode="numeric" min="0" step="1"
                             {...fieldProps('price')} />}
                     </div>
                 </details>

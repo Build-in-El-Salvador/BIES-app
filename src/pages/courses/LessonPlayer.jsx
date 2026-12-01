@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Check, Clock, Lock, SearchX } from 'lucide-react
 import { coursesApi } from '../../services/api';
 import { getAssetUrl } from '../../utils/assets';
 import { isNativePlatform } from '../../utils/platform';
+import { useFeature } from '../../context/FeatureFlagsContext';
 import MarkdownView from '../../components/courses/MarkdownView';
 import VideoEmbed from '../../components/courses/VideoEmbed';
 import QuizRunner from '../../components/courses/QuizRunner';
@@ -23,6 +24,7 @@ const LessonPlayer = () => {
     const { id, lessonId } = useParams();
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const zapsOn = useFeature('zaps');
 
     const [course, setCourse] = useState(null);
     const [lesson, setLesson] = useState(null);
@@ -136,7 +138,7 @@ const LessonPlayer = () => {
 
             {lessonLoading ? <p className="lk-status" role="status">{t('lkco.loading')}</p>
                 : locked ? <div className="lkco-locked">
-                    <Empty icon={Lock} title={t('lkco.lesson.locked')}>{t(isNativePlatform() ? 'lkco.lesson.lockedApp' : 'lkco.lesson.lockedHint')}</Empty>
+                    <Empty icon={Lock} title={t('lkco.lesson.locked')}>{t(isNativePlatform() ? 'lkco.lesson.lockedApp' : zapsOn ? 'lkco.lesson.lockedHint' : 'lkco.lesson.lockedClosed')}</Empty>
                     {back}
                 </div>
                     : <>

@@ -60,7 +60,8 @@
             "call": "Call",
             "report": "Report course",
             "notFound": "Course unavailable",
-            "notFoundHint": "This course may have been removed or isn't published yet."
+            "notFoundHint": "This course may have been removed or isn't published yet.",
+            "unavailable": "This course can't be opened here yet."
         },
         "lesson": {
             "markComplete": "Mark lesson complete",
@@ -73,7 +74,8 @@
             "notFound": "Lesson unavailable",
             "notFoundHint": "This lesson may have been removed.",
             "certificate": "You earned a certificate",
-            "certificateHint": "You finished every lesson in this course."
+            "certificateHint": "You finished every lesson in this course.",
+            "lockedClosed": "This lesson isn't open yet."
         },
         "quiz": {
             "submit": "Check answers",

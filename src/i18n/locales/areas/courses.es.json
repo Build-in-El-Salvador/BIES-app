@@ -60,7 +60,8 @@
             "call": "Llamar",
             "report": "Reportar curso",
             "notFound": "Curso no disponible",
-            "notFoundHint": "Es posible que este curso se haya eliminado o aún no esté publicado."
+            "notFoundHint": "Es posible que este curso se haya eliminado o aún no esté publicado.",
+            "unavailable": "Este curso aún no se puede abrir aquí."
         },
         "lesson": {
             "markComplete": "Marcar lección como completada",
@@ -73,7 +74,8 @@
             "notFound": "Lección no disponible",
             "notFoundHint": "Es posible que esta lección se haya eliminado.",
             "certificate": "Obtuviste un certificado",
-            "certificateHint": "Terminaste todas las lecciones de este curso."
+            "certificateHint": "Terminaste todas las lecciones de este curso.",
+            "lockedClosed": "Esta lección aún no está disponible."
         },
         "quiz": {
             "submit": "Revisar respuestas",
