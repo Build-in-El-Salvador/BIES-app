@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     dayTile, timeOf, whenShort, fullDay, timeRange, dayKey, monthKey, monthHeading,
-    toFormFields, fromFormFields, ticketProvider, hostOf, partnerPath, isFree, bothTicketLinks, needsStoreBilling,
+    toFormFields, fromFormFields, ticketProvider, hostOf, partnerPath, isFree, bothTicketLinks, needsStoreBilling, dayLine,
 } from './eventFormat.js';
 
 // Sat 14 Nov 2026, 7:00 PM in El Salvador = 01:00 UTC on the 15th.
@@ -93,4 +93,9 @@ test('both ticket links: a ticket page and a bitcoin one', () => {
 test('a host without a chosen name has no name to show', () => {
     assert.equal(hostOf({ host: { id: 'u1', profile: { name: 'nostr:1a2b3c4d' } } }).name, '');
     assert.equal(hostOf({ host: { id: 'u1', profile: { name: ' Ana ' } } }).name, 'Ana');
+});
+
+test('day lines read as the design study writes them, in El Salvador time', () => {
+    assert.equal(dayLine(NIGHT, 'en'), 'Sat, Nov 14');
+    assert.match(dayLine(NIGHT, 'es'), /^sáb, 14 nov/);
 });

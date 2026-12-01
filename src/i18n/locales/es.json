@@ -59,6 +59,43 @@
       "nostr": "Ajustes de Nostr",
       "feedback": "Enviar comentarios",
       "preferences": "Preferencias"
+    },
+    "discovery": {
+      "eventHighlights": "Eventos destacados",
+      "officialEvent": "Evento oficial de BIES",
+      "communityHighlight": "Destacado de la comunidad",
+      "hostedByBies": "Organizado por BIES",
+      "coHostedByBies": "Coorganizado por BIES",
+      "going": "{{count}} asistirán",
+      "searchEvents": "Buscar eventos, anfitriones o tipos",
+      "noMatches": "Sin resultados",
+      "noListingsPlace": "Ningún listado coincide con «{{place}}»",
+      "tryNameOrLocation": "Prueba con otro nombre o ubicación.",
+      "directoryHighlight": "Destacado del directorio",
+      "seeAll": "Ver todo",
+      "explore": "Explorar",
+      "interests": "Intereses de descubrimiento",
+      "noEvents": "Todavía no hay eventos aquí",
+      "noEventsPlace": "Ningún evento coincide con «{{place}}»",
+      "tryAnotherSearch": "Prueba con otra búsqueda.",
+      "tryAnotherPlace": "Prueba con otra ubicación u otra pestaña.",
+      "calendarLive": "Satlantis · Calendario en vivo",
+      "calendarPartial": "Satlantis · Algunos eventos no están disponibles",
+      "refresh": "Actualizar",
+      "noSaved": "Todavía no tienes listados guardados",
+      "noSavedHint": "Guarda un listado para encontrarlo aquí.",
+      "createEvent": "Crear un evento",
+      "addListing": "Añadir un listado",
+      "addListingLabel": "Añadir al directorio",
+      "kinds": {
+        "event": "Evento",
+        "service": "Servicio",
+        "farm": "Finca",
+        "opportunity": "Oportunidad",
+        "talent": "Talento",
+        "market": "Anuncio del mercado",
+        "dining": "Dónde comer"
+      }
     }
   },
   "luma": {

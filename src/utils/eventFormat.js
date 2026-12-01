@@ -36,6 +36,11 @@ export function whenShort(date, lang) {
     return `${weekday} ${day} ${month} · ${timeOf(date, lang)}`;
 }
 
+/** "Wed, Dec 16" (English) or "mié, 16 dic" (Spanish): the design study's day lines. */
+export function dayLine(date, lang) {
+    return new Intl.DateTimeFormat(localeOf(lang), { timeZone: EVENT_TIME_ZONE, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(date));
+}
+
 /** "Saturday 14 November". */
 export function fullDay(date, lang) {
     const p = parts(date, lang, { weekday: 'long', day: 'numeric', month: 'long' });

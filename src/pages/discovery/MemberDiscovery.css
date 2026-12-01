@@ -5,21 +5,19 @@
     padding: 0 clamp(14px, 4vw, 32px) 5rem;
     color: var(--color-gray-900);
 }
-.md-view button,
-.md-sheet button {
+/* :where(): no weight, so the design kit's buttons (lk-) keep their own look. */
+:where(.md-view, .md-sheet) button {
     font: inherit;
     cursor: pointer;
     color: inherit;
     border: 0;
     background: transparent;
 }
-.md-view a,
-.md-sheet a {
+:where(.md-view, .md-sheet) a {
     text-decoration: none;
     color: inherit;
 }
-.md-view :focus-visible,
-.md-sheet :focus-visible {
+:where(.md-view, .md-sheet) :focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
 }

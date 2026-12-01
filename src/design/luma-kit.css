@@ -667,7 +667,7 @@ div.lk-row { cursor: default; }
     padding: 9px 7px;
     font-weight: 650;
     font-size: clamp(12px, min(3.4vw, 14.62px), 15px);
-    line-height: 1.24;
+    line-height: 1.45;
     color: var(--lk-ink);
     text-decoration: none;
 }
@@ -1481,3 +1481,91 @@ html.keyboard-open .lk-bottommist { display: none; }
     font-size: 12px;
     color: var(--lk-muted);
 }
+
+/* A community highlight: a dark photo card. */
+.lk-community-pick { margin: 0; background: #28352f; }
+.lk-community-pick img { height: min(41vw, 176.3px); }
+.lk-community-pick .lk-pick-body {
+    position: absolute;
+    inset: 0;
+    align-content: end;
+    padding: 12px 14px;
+    background: linear-gradient(0deg, #15221cf2, #18261d86 55%, transparent);
+}
+.lk-community-pick .lk-pick-label { color: #e6f4cc; }
+.lk-community-pick .lk-pick-body strong { font-size: clamp(19px, min(6vw, 25.8px), 26px); color: #fff; }
+.lk-community-pick .lk-pick-body small { color: #fff; }
+
+/* Browse filters (the study's #browseFilters, in a top sheet). */
+.lk-browse-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    gap: 8px;
+    padding-top: 8px;
+}
+.lk-browse-filters .lk-field {
+    margin: 6px 0 4px;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--lk-ink);
+}
+.lk-filter-label {
+    display: grid;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--lk-ink);
+}
+.lk-browse-filters .lk-searchbox { margin: 0; font-weight: 400; }
+.lk-browse-filters .lk-searchbox input { height: 44px; font-size: 16px; }
+.lk-browse-filters select { min-height: 44px; font-size: 16px !important; }
+.lk-place-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 0 5px;
+}
+.lk-place-suggestions:empty { display: none; }
+.lk-place-suggestions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-height: 38px;
+    padding: 4px 6px;
+    border: 0;
+    background: none;
+    color: var(--lk-muted);
+    font: 400 12px var(--lk-font);
+    cursor: pointer;
+}
+.lk-place-suggestions svg { flex: none; width: 14px; height: 14px; }
+.lk-place-suggestions span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-place-suggestions button[aria-pressed='true'] { color: var(--lk-blue); font-weight: 600; }
+.lk-filter-actions {
+    display: grid;
+    grid-template-columns: minmax(64px, 1fr) 2fr;
+    gap: 8px;
+    margin-top: 6px;
+}
+.lk-filter-actions .lk-btn { min-height: 44px; }
+
+/* A chooser of kinds (Add a listing, Create an event). */
+.lk-kind-list { margin-top: 14px; border-top: 1px solid var(--lk-rule); }
+.lk-kind-list .lk-row { padding: 12px 0; min-height: 54px; }
+
+/* Pictures through Avatar (a thumbnail first, a fallback icon). */
+.lk-art {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    color: var(--lk-muted);
+    background: var(--lk-wash);
+}
+.lk-row-pic.lk-art img { border-radius: 0; }
+
+/* Directory and Events (pages/discovery/MemberDiscovery.jsx). */
+.md-view.container.lk-page { padding-bottom: 24px; }
+.lk-discovery .lk-status { margin: 12px 0; color: var(--lk-muted); font-size: 13px; }
+.lk-discovery .lk-status button { color: var(--lk-blue); font-weight: 600; text-decoration: underline; min-height: 0; }

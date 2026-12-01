@@ -59,6 +59,43 @@
       "nostr": "Nostr settings",
       "feedback": "Send feedback",
       "preferences": "Preferences"
+    },
+    "discovery": {
+      "eventHighlights": "Event highlights",
+      "officialEvent": "Official BIES event",
+      "communityHighlight": "Community highlight",
+      "hostedByBies": "Hosted by BIES",
+      "coHostedByBies": "Co-hosted by BIES",
+      "going": "{{count}} going",
+      "searchEvents": "Search events, hosts or types",
+      "noMatches": "No matches",
+      "noListingsPlace": "No listings match “{{place}}”",
+      "tryNameOrLocation": "Try another name or location.",
+      "directoryHighlight": "Directory highlight",
+      "seeAll": "See all",
+      "explore": "Explore",
+      "interests": "Discovery interests",
+      "noEvents": "No events here yet",
+      "noEventsPlace": "No events match “{{place}}”",
+      "tryAnotherSearch": "Try another search.",
+      "tryAnotherPlace": "Try another location or tab.",
+      "calendarLive": "Satlantis · Live calendar",
+      "calendarPartial": "Satlantis · Some events are unavailable",
+      "refresh": "Refresh",
+      "noSaved": "No saved listings yet",
+      "noSavedHint": "Save a listing to find it here.",
+      "createEvent": "Create an event",
+      "addListing": "Add a listing",
+      "addListingLabel": "Add directory listing",
+      "kinds": {
+        "event": "Event",
+        "service": "Service",
+        "farm": "Farm",
+        "opportunity": "Opportunity",
+        "talent": "Talent",
+        "market": "Market listing",
+        "dining": "Dining"
+      }
     }
   },
   "luma": {

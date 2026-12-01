@@ -4,7 +4,7 @@
 // 1.8 stroke.
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronRight, ListFilter, Plus, Search } from 'lucide-react';
+import { ArrowRight, BadgeCheck, ChevronRight, ListFilter, Plus, Search, TrendingUp } from 'lucide-react';
 
 export const STROKE = 1.8;
 export const TONES = ['fig', 'leaf', 'sky', 'rose', 'gold', 'sand'];
@@ -178,6 +178,23 @@ export function FeatureCard({ pic, over, title, to, onClick, state }) {
         {pic && <img src={pic} alt="" loading="lazy" />}
         <span className="lk-shade" />
         <span className="lk-feature-copy">{over && <small>{over}</small>}<strong>{title}</strong></span>
+    </Action>;
+}
+
+/**
+ * An event highlight. `official`: the light card with "Official BIES event";
+ * otherwise the dark photo card of a community highlight.
+ */
+export function EventPick({ official, pic, label, title, meta, reason, to, onClick, state }) {
+    const Icon = official ? BadgeCheck : TrendingUp;
+    return <Action className={cx('lk-event-pick', official ? 'lk-official-pick' : 'lk-feature lk-community-pick')} to={to} onClick={onClick} state={state}>
+        {pic && <img src={pic} alt="" loading="lazy" />}
+        <span className="lk-pick-body">
+            {label && <span className="lk-pick-label"><Icon strokeWidth={STROKE} aria-hidden="true" />{label}</span>}
+            <strong>{title}</strong>
+            {meta && <small>{meta}</small>}
+            {reason && <small>{reason}</small>}
+        </span>
     </Action>;
 }
 

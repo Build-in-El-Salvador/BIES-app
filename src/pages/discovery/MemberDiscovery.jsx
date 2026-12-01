@@ -1,27 +1,36 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
     Bookmark,
-    CalendarDays,
-    Check,
-    ChevronDown,
+    Briefcase,
+    Calendar,
+    CalendarPlus,
     Image as ImageIcon,
+    Lightbulb,
     MapPin,
-    Plus,
+    MessageCircle,
+    RotateCcw,
     Search,
-    SlidersHorizontal,
-    UserPlus,
-    X,
+    ShoppingBag,
+    Sliders,
+    Sprout,
+    Store,
+    UserCheck,
+    Users,
+    Utensils,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
-import { addBackHandler } from '../../utils/backHandlers';
 import { cachedList, rememberList } from '../../utils/listCache';
-import { whenShort, EVENT_TIME_ZONE } from '../../utils/eventFormat';
+import { whenShort, timeOf, dayLine, hostOf, EVENT_TIME_ZONE } from '../../utils/eventFormat';
+import { getAssetUrl } from '../../utils/assets';
 import { eventsApi } from '../../services/api';
 import Avatar from '../../components/Avatar';
-import { dayKey, directoryCategories, getSocial, loadCatalog, mark, normalize } from './memberCatalog';
+import { Actions, ArtCard, Btn, Empty, EventPick, FeatureCard, Field, GroupBox, PageTitle, QuickGrid, Row, SearchField, SectionHead, Seg, SettingRow, STROKE } from '../../design/kit';
+import { BottomSheet, TopSheet } from '../../design/sheets';
+import { useRegisterBack } from '../../design/chrome';
+import { directoryCategories, getSocial, loadCatalog, mark, normalize } from './memberCatalog';
 import './MemberDiscovery.css';
 
 const labels = {
@@ -141,41 +150,8 @@ function Group({ items, value, select, label, text, rail }) {
         </div>
     );
 }
-function Sheet({ title, close, children }) {
-    const ref = useRef(null),
-        closeRef = useRef(close);
-    closeRef.current = close;
-    useEffect(() => {
-        const dialog = ref.current;
-        // showModal arrived in Safari 15.4; the app supports iOS 15.0.
-        if (!dialog.open) { if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', ''); }
-        return addBackHandler(() => closeRef.current());
-    }, []);
-    return (
-        <dialog
-            className="md-sheet"
-            ref={ref}
-            aria-labelledby="md-sheet-title"
-            onCancel={(e) => {
-                e.preventDefault();
-                close();
-            }}
-            onClick={(e) => {
-                if (e.target === ref.current) close();
-            }}
-        >
-            <section>
-                <header>
-                    <h2 id="md-sheet-title">{title}</h2>
-                    <button type="button" onClick={close} aria-label={title + ' ×'}>
-                        <X size={20} />
-                    </button>
-                </header>
-                {children}
-            </section>
-        </dialog>
-    );
-}
+// The study's sheets hang from the top edge for filters and choosers.
+const Sheet = ({ title, close, children }) => <TopSheet title={title} onClose={close}>{children}</TopSheet>;
 const cleanInterest = (x) => (Array.isArray(x) ? x.filter((v) => typeof v === 'string') : []);
 function readInterests(key) {
     try {
@@ -208,7 +184,7 @@ function Faces({ people }) {
 export default function MemberDiscovery({ events = false }) {
     const { user } = useAuth(),
         { flags } = useFeatureFlags(),
-        { i18n } = useTranslation(),
+        { t, i18n } = useTranslation(),
         loc = useLocation();
     const lang = i18n.language || 'en',
         es = lang.startsWith('es');
@@ -222,7 +198,20 @@ export default function MemberDiscovery({ events = false }) {
             : {}),
         ...(events && new URLSearchParams(loc.search).get('past') === '1' ? { period: 'past' } : {}),
         ...old?.ui,
+        ...linked(loc.search),
     }));
+    // A link to a part of the page (the app bar's "…" sheet): ?saved=1 for
+    // saved listings, ?tab=saved|going|past for an events tab.
+    function linked(search) {
+        const q = new URLSearchParams(search);
+        if (!events && q.get('saved') === '1') return { collection: 'saved', view: 'overview' };
+        const tab = { saved: 'saved', going: 'goingTab', past: 'past', upcoming: 'upcoming' }[q.get('tab')];
+        return events && tab ? { period: tab, view: 'overview', category: 'all', day: '' } : {};
+    }
+    useEffect(() => {
+        const changes = linked(loc.search);
+        if (Object.keys(changes).length) setUi((v) => ({ ...v, ...changes }));
+    }, [loc.search]);
     const [filter, setFilter] = useState({ place: '', sort: '' });
     const [spotlight, setSpotlight] = useState(null);
     useEffect(() => {
@@ -373,12 +362,6 @@ export default function MemberDiscovery({ events = false }) {
     const views = events ? ['overview', 'calendar', 'places', 'network'] : ['overview', 'places', 'network'];
     const categoryStrip = (
         <div className="md-filters">
-            {!events && (
-                <span>
-                    <SlidersHorizontal size={14} />
-                    {text('filters')}
-                </span>
-            )}
             <Group
                 rail="categories"
                 items={categories}
@@ -389,117 +372,19 @@ export default function MemberDiscovery({ events = false }) {
             />
         </div>
     );
-    const controls = (
-        <div className="md-actions">
-            <Group
-                items={events ? ['upcoming', 'past'] : ['personal', 'saved']}
-                value={events ? ui.period : ui.collection}
-                select={(k) => update(events ? { period: k, day: '', category: 'all' } : { collection: k })}
-                label={text(events ? 'events' : 'directory')}
-                text={text}
-            />
-            <button
-                className="md-round"
-                aria-label={text('search')}
-                onClick={() => update({ sheet: 'search', query: '', searchCategory: 'all' })}
-            >
-                <Search size={18} />
-            </button>
-        </div>
+    // What kind of listing an item is: "Service", "Farm", "Dining", …
+    const kindOf = (x) => text(x.tags[0] === 'food' ? 'food' : x.tags[0] + 'Tag');
+    const art = (x, cls) => (
+        <span className={'lk-art ' + cls}>
+            <Avatar src={x.photo} fallback={<ImageIcon size={18} strokeWidth={STROKE} aria-hidden="true" />} />
+        </span>
     );
-    function tags(x) {
-        return (
-            !events && (
-                <span className="md-tags">
-                    {x.tags.map((k) => (
-                        <small key={k}>{text(k === 'food' ? k : k + 'Tag')}</small>
-                    ))}
-                </span>
-            )
-        );
-    }
-    function button(x, field, compact = false) {
-        const isSave = field === 'saved',
-            on = !!meta(x)[field],
-            label = text(isSave ? (on ? 'unsave' : 'save') : on ? 'following' : 'follow');
-        return (
-            <button
-                className={isSave || compact ? 'md-icon' : 'md-follow'}
-                title={isSave ? label : text('followHint')}
-                aria-label={label + ' · ' + x.title}
-                aria-pressed={on}
-                disabled={!data.socialReady || busy.has(x.key)}
-                onClick={() => setMark(x, field)}
-            >
-                {isSave ? (
-                    <Bookmark size={15} fill={on ? 'currentColor' : 'none'} />
-                ) : on ? (
-                    <Check size={15} />
-                ) : (
-                    <UserPlus size={15} />
-                )}
-                {!compact && !isSave && label}
-            </button>
-        );
-    }
-    function row(x, options = {}) {
-        return (
-            <article className="md-row" key={x.key}>
-                <Link to={x.path} onClick={remember}>
-                    {image(x)}
-                    <span>
-                        <b>{x.title}</b>
-                        {tags(x)}
-                        <small>
-                            {options.note || (events ? whenShort(x.date, lang) : x.detail)}
-                            {x.place && !options.note ? ' · ' + x.place : ''}
-                        </small>
-                    </span>
-                </Link>
-                {!options.search && (
-                    <div className="md-row-actions">
-                        {!options.highlight && button(x, 'followed', events)}
-                        {button(x, 'saved')}
-                    </div>
-                )}
-            </article>
-        );
-    }
     const people = (x) => x.people || meta(x).people || [];
     const morePeople = (x) => update({ sheet: 'people', peopleKey: x.key });
-    function cover(x, network = false) {
-        const roster = people(x);
-        return (
-            <article className="md-card" key={x.key}>
-                <div className="md-cover">
-                    <Link to={x.path} aria-label={x.title} onClick={remember}>
-                        {image(x)}
-                    </Link>
-                    {network && roster.length > 0 && (
-                        <button className="md-attending" onClick={() => morePeople(x)}>
-                            <Faces people={roster} />
-                            {x.count || roster.length} {text(past ? 'attended' : 'going')}
-                        </button>
-                    )}
-                    {network && !roster.length && x.count > 0 && (
-                        <span className="md-attending">
-                            {x.count} {text(past ? 'attended' : 'going')}
-                        </span>
-                    )}
-                </div>
-                <div className="md-card-text">
-                    <small>{whenShort(x.date, lang)}</small>
-                    <Link to={x.path} onClick={remember}>
-                        <b>{x.title}</b>
-                    </Link>
-                    <span>
-                        <MapPin size={13} />
-                        {x.place || x.detail}
-                    </span>
-                    {button(x, 'followed', true)}
-                </div>
-            </article>
-        );
+    // A listing or an event as a study row: picture, name, meta line, chevron.
+    function row(x, options = {}) {
+        const note = options.note || (events ? whenShort(x.date, lang) : [x.detail || kindOf(x), x.place].filter(Boolean).join(' · '));
+        return <Row key={x.key} to={x.path} onClick={remember} lead={art(x, 'lk-row-pic')} title={x.title} meta={note} />;
     }
     const interestMatch = (x) => x.tags.some((t) => interests.includes(t));
     const highlightPool = [...pool].sort(
@@ -509,26 +394,18 @@ export default function MemberDiscovery({ events = false }) {
             people(b).length - people(a).length ||
             (b.score || 0) - (a.score || 0),
     );
-    const highlights = [];
-    for (const x of highlightPool)
-        if (!highlights.some((h) => h.tags[0] === x.tags[0]) && highlights.length < 3) highlights.push(x);
-    for (const x of highlightPool) if (highlights.length < 3 && !highlights.includes(x)) highlights.push(x);
-    const myEvents = pool.filter((x) => x.attending || meta(x).followed);
-    const lead = myEvents[0];
+    const highlight = highlightPool.find((x) => x.photo) || highlightPool[0];
     const agenda = shown.filter(x => ui.period === 'saved' ? meta(x).saved : ui.period === 'goingTab' ? x.attending : true);
-    const featuredEvent = ui.period === 'upcoming' && !ui.query && !ui.sort && (agenda.find(x => x.official || x.featured) || agenda[0]);
     const friendItems = shown
         .filter((x) => meta(x).friends?.length)
         .sort((a, b) => meta(b).friends.length - meta(a).friends.length)
         .slice(0, 3);
     const network = shown.filter((x) => people(x).length || (events && x.count > 0));
-    const empty = <p className="md-empty">{text('empty')}</p>;
-    const heading = (title, actions) => (
-        <div className="md-heading">
-            <h2>{title}</h2>
-            {actions}
-        </div>
-    );
+    const networkPick = !events && (friendItems[0] || network[0]);
+    const searching = Boolean(ui.query || ui.place || ui.sort);
+    const subView = ui.view !== 'overview' || savedOnly;
+    // A part of the page (places, network, saved): the app bar's back key returns to the overview.
+    useRegisterBack(() => update({ view: 'overview', collection: 'personal', sheet: '' }), subView);
     const chooser = (
         <div className="md-locations">
             {places.map((p) => (
@@ -561,261 +438,246 @@ export default function MemberDiscovery({ events = false }) {
             /* optional device preference */
         }
     }
+
+    // Event highlights: the official BIES event as the light card, otherwise
+    // the most popular one as a community highlight (the study's eventSpotlights).
+    function spotlightCard(e) {
+        if (!e) return null;
+        const official = !!(e.isOfficial ?? e.featured);
+        const date = e.startDate || e.date;
+        const place = e.locationName || e.location || e.place;
+        const going = e.goingCount ?? e.count ?? 0;
+        const host = e.host || e.hostListing ? hostOf(e) : null;
+        return <section className="lk-event-spotlights" aria-label={t('lk.discovery.eventHighlights')}>
+            <SectionHead title={t('lk.discovery.eventHighlights')} />
+            <EventPick official={official} to={'/events/' + encodeURIComponent(e.id)} onClick={remember}
+                pic={(e.cardImage || e.thumbnail || e.photo) ? getAssetUrl(e.cardImage || e.thumbnail || e.photo) : ''}
+                label={t(official ? 'lk.discovery.officialEvent' : 'lk.discovery.communityHighlight')}
+                title={e.title}
+                meta={[dayLine(date, lang), place].filter(Boolean).join(' · ')}
+                reason={official ? t(host && !host.isOfficial ? 'lk.discovery.coHostedByBies' : 'lk.discovery.hostedByBies')
+                    : going > 0 ? t('lk.discovery.going', { count: going }) : ''} />
+        </section>;
+    }
+    const spotlightEvent = events && ui.period === 'upcoming' && !searching
+        ? agenda.find((x) => x.featured) || [...agenda].sort((a, b) => (b.count || 0) - (a.count || 0)).find((x) => x.count > 0)
+        : null;
+
+    // The agenda: a day line, then each event as an art card on a dashed timeline.
+    function agendaList(list) {
+        let day = '';
+        return list.map((x) => {
+            const stamp = x.day !== day ? <div className="lk-dayline">{dayLine(x.date, lang)}</div> : null;
+            day = x.day;
+            const line = [timeOf(x.date, lang), x.place, x.featured && t('lk.discovery.officialEvent')].filter(Boolean).join(' · ');
+            return <Fragment key={x.key}>{stamp}<div className="lk-timeline">
+                <ArtCard to={x.path} onClick={remember} art={art(x, '')} title={x.title} meta={line} />
+            </div></Fragment>;
+        });
+    }
+
+    const title = subView
+        ? (savedOnly ? text('savedListings') : ui.view === 'places' ? text('browse') : ui.view === 'network' ? text('networkPicks') : text(ui.view))
+        : text(events ? 'events' : 'directory');
+    const addKinds = events
+        ? [['event', '/events/create', CalendarPlus, 'gold', t('lk.discovery.kinds.event')], ['propose', '/events/propose', MessageCircle, 'gold', text('propose')]]
+        : [
+            flags.services !== false && ['service', '/trusted/new', Store, 'leaf', t('lk.discovery.kinds.service')],
+            flags.farms !== false && ['farm', '/farms/new', Sprout, 'leaf', t('lk.discovery.kinds.farm')],
+            flags.projects !== false && ['opportunity', '/opportunities/new', Lightbulb, 'leaf', t('lk.discovery.kinds.opportunity')],
+            flags.talent !== false && ['talent', '/talents/new', Briefcase, 'leaf', t('lk.discovery.kinds.talent')],
+            flags.marketplace !== false && ['market', '/market/new', ShoppingBag, 'sand', t('lk.discovery.kinds.market')],
+            flags.dining !== false && ['dining', '/dining/new', Utensils, 'sand', t('lk.discovery.kinds.dining')],
+        ].filter(Boolean);
+    const status = <>
+        {(data.error || data.partial || data.socialError) && (
+            <p className="lk-status" role="status">
+                {text(data.error ? 'failed' : 'partial')}{' '}
+                <button type="button" onClick={() => setRevision((n) => n + 1)}>{text('retry')}</button>
+            </p>
+        )}
+        {notice && <p className="lk-status" role="status">{notice}</p>}
+        {!items && !data.error && <p className="lk-status" role="status">{text('wait')}</p>}
+    </>;
+
     return (
-        <div ref={area} className="md-view container">
-            <header className="luma-page-head">
-                <h1>{text(events ? 'events' : 'directory')}</h1>
-                <button aria-label={text('filterSort')} aria-pressed={!!(ui.place || ui.sort)} onClick={() => {
-                    setFilter({place: ui.place || '', sort: ui.sort || ''}); update({sheet: 'place'});
-                }}><SlidersHorizontal size={17}/></button>
-                <button className="luma-create" aria-label={text('add')} onClick={() => update({sheet: 'add'})}><Plus size={23}/></button>
-            </header>
-            <label className="luma-search"><Search size={18}/><input type="search" value={ui.query} aria-label={text('search')} placeholder={text(events ? 'searchEvents' : 'searchDirectory')} onChange={e => update({query:e.target.value})}/></label>
-            {!events && !ui.query && ui.view === 'overview' && <>
-                <h2 className="luma-section-title">{text('browseBy')}</h2>
-                <div className="luma-category-grid">{categoryTiles.filter(([, , ,flag]) => flags[flag] !== false).map(([label,photo,to]) =>
-                    <Link key={to} to={to} state={{fromPage: '/directory'}} onClick={remember}><img alt="" src={'/directory-categories/' + photo + '.webp'} /><strong>{text(label)}</strong></Link>)}</div>
-                {flags.events !== false && spotlight && !ui.place && <><h2 className="luma-section-title">{text('eventHighlights')}</h2>
-                    <Link className="luma-event-pick" to={'/events/' + encodeURIComponent(spotlight.id)} onClick={remember}>
-                        {(spotlight.cardImage || spotlight.thumbnail) && <img src={spotlight.cardImage || spotlight.thumbnail} alt=""/>}
-                        <span>{spotlight.isOfficial && <small>{es ? 'Evento oficial de BIES' : 'Official BIES event'}</small>}<strong>{spotlight.title}</strong><small>{whenShort(spotlight.startDate, lang)} · {spotlight.locationName || spotlight.location}</small></span>
-                    </Link></>}
+        <div ref={area} className="md-view container lk-page lk-discovery">
+            <PageTitle
+                title={title}
+                filter={!subView ? {
+                    label: text('filterSort'), active: !!(ui.place || ui.sort), expanded: ui.sheet === 'place',
+                    onClick: () => { setFilter({ place: ui.place || '', sort: ui.sort || '' }); update({ sheet: 'place' }); },
+                } : undefined}
+                add={!subView && addKinds.length ? { label: t(events ? 'lk.discovery.createEvent' : 'lk.discovery.addListingLabel'), onClick: () => update({ sheet: 'add' }) } : undefined}
+                browse
+            />
+            <SearchField value={ui.query} onChange={(query) => update({ query })} label={text('search')}
+                placeholder={events ? t('lk.discovery.searchEvents') : text('searchDirectory')} />
+            {events && !subView && <Seg items={['upcoming', 'goingTab', 'saved', 'past'].map((k) => [k, text(k)])} value={ui.period}
+                label={text('events')} onChange={(period) => update({ period, category: 'all', day: '' })} />}
+            {status}
+
+            {/* Directory: the overview, or results while searching or filtering. */}
+            {!events && !subView && (searching
+                ? (items && (shown.length ? <div className="lk-list">{shown.map((x) => row(x))}</div>
+                    : <Empty icon={Search} title={ui.place ? t('lk.discovery.noListingsPlace', { place: ui.place }) : t('lk.discovery.noMatches')}>
+                        {t('lk.discovery.tryNameOrLocation')}</Empty>))
+                : <>
+                    <SectionHead title={text('browseBy')} />
+                    <div className="lk-directory-categories">{categoryTiles.filter(([, , , flag]) => flags[flag] !== false).map(([label, photo, to]) =>
+                        <Link key={to} className="lk-directory-category" to={to} state={{ fromPage: '/directory' }} onClick={remember}>
+                            <img alt="" src={'/directory-categories/' + photo + '.webp'} /><span className="lk-launch-label">{text(label)}</span>
+                        </Link>)}</div>
+                    {flags.events !== false && spotlightCard(spotlight)}
+                    {highlight && <>
+                        <SectionHead title={t('lk.discovery.directoryHighlight')} />
+                        <FeatureCard to={highlight.path} onClick={remember} pic={highlight.photo ? getAssetUrl(highlight.photo) : ''}
+                            over={[kindOf(highlight), highlight.place].filter(Boolean).join('  ·  ')} title={highlight.title} />
+                    </>}
+                    {networkPick && <>
+                        <SectionHead title={text('networkPicks')} action={{ label: t('lk.discovery.seeAll'), onClick: () => update({ view: 'network' }) }} />
+                        <ArtCard to={networkPick.path} onClick={remember} art={art(networkPick, '')} title={networkPick.title}
+                            meta={[networkPick.detail || kindOf(networkPick), networkPick.place].filter(Boolean).join(' · ')} />
+                    </>}
+                    <SectionHead title={t('lk.discovery.explore')} />
+                    <QuickGrid items={[
+                        { key: 'places', label: text('browse'), icon: MapPin, tone: 'leaf', onClick: () => update({ view: 'places' }) },
+                        { key: 'saved', label: text('savedListings'), icon: Bookmark, tone: 'leaf', onClick: () => update({ collection: 'saved' }) },
+                        { key: 'interests', label: t('lk.discovery.interests'), icon: Sliders, tone: 'leaf', onClick: () => update({ sheet: 'interests' }) },
+                        flags.members !== false && { key: 'members', label: t('mobileNav.members'), icon: Users, tone: 'fig', to: '/members' },
+                    ].filter(Boolean)} />
+                </>)}
+
+            {/* Events: highlights, then the agenda by day. */}
+            {events && !subView && items && <>
+                {spotlightCard(spotlightEvent)}
+                {agenda.length ? agendaList(agenda)
+                    : <Empty icon={Calendar} title={ui.place ? t('lk.discovery.noEventsPlace', { place: ui.place }) : t('lk.discovery.noEvents')}>
+                        {t(ui.place ? 'lk.discovery.tryAnotherPlace' : 'lk.discovery.tryAnotherSearch')}</Empty>}
+                <div className="lk-calendar-source">
+                    <span><Calendar strokeWidth={STROKE} aria-hidden="true" />{t(data.partial ? 'lk.discovery.calendarPartial' : 'lk.discovery.calendarLive')}</span>
+                    <button type="button" className="lk-textlink" onClick={() => setRevision((n) => n + 1)}>
+                        <RotateCcw strokeWidth={STROKE} aria-hidden="true" />{t('lk.discovery.refresh')}</button>
+                </div>
+                <Actions><Btn variant="secondary" icon={Calendar} onClick={() => update({ period: 'goingTab' })}>{text('yourEvents')}</Btn></Actions>
+                <SectionHead title={t('lk.discovery.explore')} />
+                <QuickGrid items={[
+                    { key: 'places', label: text('browse'), icon: MapPin, tone: 'leaf', onClick: () => update({ view: 'places' }) },
+                    { key: 'network', label: text('networkPicks'), icon: UserCheck, tone: 'leaf', onClick: () => update({ view: 'network' }) },
+                ]} />
             </>}
-            {events && ui.view === 'overview' && <>
-                <Group items={['upcoming','goingTab','saved','past']} label={text('events')} text={text} value={ui.period} select={period => update({period,category:'all',day:''})}/>
-                {featuredEvent && cover(featuredEvent)}
-                {agenda.filter(x => x !== featuredEvent).map(x => row(x))}
-                {items && !agenda.length && <p className="md-empty">{text('empty')}</p>}
-            </>}
-            {events && <details className="luma-explore" open={ui.view !== 'overview' || undefined}><summary>{es ? 'Explorar' : 'Explore'}</summary><nav className="md-views" aria-label={text('events')}>{views.map(v => <button key={v} aria-current={v === ui.view ? 'page' : undefined} onClick={() => update({view:v})}>{text(v)}</button>)}</nav></details>}
-            {(!ui.query && (!events || ui.view !== 'overview') && (events || ui.view !== 'overview' || highlights.length > 0)) && heading(text(ui.view === 'overview' ? events ? 'yourEvents' : 'highlights' : ui.view))}
-            {(data.error || data.partial || data.socialError) && (
-                <p className="md-error" role="status">
-                    {text(data.error ? 'failed' : 'partial')}{' '}
-                    <button onClick={() => setRevision((n) => n + 1)}>{text('retry')}</button>
-                </p>
-            )}
-            {notice && <p role="status">{notice}</p>}
-            {!items && !data.error && <p role="status">{text('wait')}</p>}
-            {items && (
+
+            {/* Saved listings. */}
+            {savedOnly && ui.view === 'overview' && items && (shown.length
+                ? <div className="lk-list">{shown.map((x) => row(x))}</div>
+                : <Empty icon={Bookmark} title={t('lk.discovery.noSaved')}>{t('lk.discovery.noSavedHint')}</Empty>)}
+
+            {items && ui.view === 'calendar' && (
                 <>
-                    {!events && ui.view === 'overview' && (
-                        <>
-                            {events && (lead ? cover(lead) : <p className="md-empty">{text('noPlans')}</p>)}
-                            {events && myEvents.slice(1).map((x) => row(x))}
-                            {!events && !savedOnly && highlights.length > 0 && (
-                                <div className="md-panel">
-                                    {highlights.map((x) =>
-                                        row(x, {
-                                            highlight: true,
-                                            note: interestMatch(x)
-                                                ? text('interest')
-                                                : people(x).length
-                                                  ? text('recommended') + ' ' + peopleNames(people(x).slice(0, 1))
-                                                  : x.place || text('top'),
-                                        }),
-                                    )}
-                                </div>
-                            )}
-                            {!savedOnly && heading(text(events ? 'discover' : 'listings'))}
-                            {(events || ui.view !== 'overview') && categoryStrip}
-                            {(events
-                                ? shown.filter((x) => x !== lead || ui.category !== 'all')
-                                : [
-                                      ...shown.filter((x) => !highlights.includes(x)),
-                                      ...shown.filter((x) => highlights.includes(x)),
-                                  ]
-                            ).map((x) => row(x))}
-                            {!shown.length && empty}
-                        </>
-                    )}
-                    {ui.view === 'calendar' && (
-                        <>
-                            {(events || ui.view !== 'overview') && categoryStrip}
-                            <Group
-                                rail="dates"
-                                items={['', ...days]}
-                                value={selectedDay}
-                                select={(k) => update({ day: selectedDay === k ? '' : k })}
-                                label={text('calendar')}
-                                text={(k) => (k ? dayLabel(k) : text('all'))}
-                            />
-                            {days
-                                .filter((k) => !selectedDay || k === selectedDay)
-                                .map((k) => (
-                                    <section key={k}>
-                                        <h3>{dayLabel(k)}</h3>
-                                        {shown.filter((x) => x.day === k).map((x) => row(x))}
-                                    </section>
-                                ))}
-                            {!days.length && empty}
-                        </>
-                    )}
-                    {ui.view === 'places' && (
-                        <>
-                            <div className="md-places-grid">
-                                {places.map((p) => {
-                                    const group = collection.filter(
-                                        (x) =>
-                                            x.place === p &&
-                                            (ui.category === 'all' || x.tags.includes(ui.category)),
-                                    );
-                                    if (!group.length) return null;
-                                    return (
-                                        <button
-                                            key={p}
-                                            aria-pressed={p === ui.place}
-                                            onClick={() => update({ place: p === ui.place ? '' : p })}
-                                        >
-                                            {image(group.find((x) => x.photo) || group[0])}
-                                            <b>{p}</b>
-                                            <small>{group.length}</small>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            {heading(ui.place || text('across'))}
-                            {(events || ui.view !== 'overview') && categoryStrip}
-                            <div className="md-place-items">{shown.map((x) => row(x))}</div>
-                            {!shown.length && empty}
-                        </>
-                    )}
-                    {ui.view === 'network' && (
-                        <>
-                            {(events || ui.view !== 'overview') && categoryStrip}
-                            {network.map((x) =>
-                                events ? (
-                                    cover(x, true)
-                                ) : (
-                                    <article className="md-panel md-recommended" key={x.key}>
-                                        {row(x, { highlight: true })}
-                                        <button onClick={() => morePeople(x)}>
-                                            <Faces people={people(x)} />
-                                            <span>
-                                                {text('recommended')}
-                                                <b>{peopleNames(people(x))}</b>
-                                            </span>
-                                        </button>
-                                    </article>
-                                ),
-                            )}
-                            {!network.length && <p className="md-empty">{text('emptyNetwork')}</p>}
-                        </>
-                    )}
-                    {ui.view !== 'places' && (!events || ui.view !== 'overview') && (
-                        <>
-                            {ui.view !== 'calendar' && friendItems.length > 0 && (!events || !past) && (
-                                <section>
-                                    {heading(text(events ? 'eventFriends' : 'listingFriends'))}
-                                    {friendItems.map((x) =>
-                                        row(x, {
-                                            highlight: true,
-                                            note: text('followedBy') + ' ' + peopleNames(meta(x).friends),
-                                        }),
-                                    )}
-                                </section>
-                            )}
-                            {places.length > 0 && (
-                                <section>
-                                    {heading(text('browse'))}
-                                    {chooser}
-                                </section>
-                            )}
-                            <section>
-                                {heading(
-                                    text('interests'),
-                                    <button onClick={() => update({ sheet: 'interests' })}>{text('edit')}</button>,
-                                )}
-                                <small>{interests.map(text).join(' · ')}</small>
-                            </section>
-                        </>
-                    )}
+                    {categoryStrip}
+                    <Group
+                        rail="dates"
+                        items={['', ...days]}
+                        value={selectedDay}
+                        select={(k) => update({ day: selectedDay === k ? '' : k })}
+                        label={text('calendar')}
+                        text={(k) => (k ? dayLabel(k) : text('all'))}
+                    />
+                    {agendaList(shown.filter((x) => !selectedDay || x.day === selectedDay))}
+                    {!days.length && <Empty icon={Calendar} title={t('lk.discovery.noEvents')}>{t('lk.discovery.tryAnotherSearch')}</Empty>}
                 </>
             )}
-            {ui.sheet === 'search' && (
-                <Sheet title={text('search') + ' · ' + text(events ? 'events' : 'directory')} close={close}>
-                    <input
-                        type="search"
-                        aria-label={text('search')}
-                        placeholder={text('search')}
-                        autoFocus
-                        value={ui.query}
-                        onChange={(e) => update({ query: e.target.value })}
-                    />
-                    <Group
-                        rail="search"
-                        items={categories}
-                        value={ui.searchCategory}
-                        select={(k) => update({ searchCategory: ui.searchCategory === k ? 'all' : k })}
-                        text={text}
-                        label={text('filters')}
-                    />
-                    {results.map((x) => row(x, { search: true }))}
-                    {!results.length && empty}
-                </Sheet>
+            {items && ui.view === 'places' && (
+                <>
+                    <div className="md-places-grid">
+                        {places.map((p) => {
+                            const group = collection.filter(
+                                (x) =>
+                                    x.place === p &&
+                                    (ui.category === 'all' || x.tags.includes(ui.category)),
+                            );
+                            if (!group.length) return null;
+                            return (
+                                <button
+                                    key={p}
+                                    aria-pressed={p === ui.place}
+                                    onClick={() => update({ place: p === ui.place ? '' : p })}
+                                >
+                                    {art(group.find((x) => x.photo) || group[0], 'md-art')}
+                                    <b>{p}</b>
+                                    <small>{group.length}</small>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <SectionHead title={ui.place || text('across')} />
+                    {categoryStrip}
+                    <div className="lk-list">{shown.map((x) => row(x))}</div>
+                    {!shown.length && <Empty icon={MapPin} title={t('lk.discovery.noMatches')}>{t('lk.discovery.tryNameOrLocation')}</Empty>}
+                </>
             )}
+            {items && ui.view === 'network' && (
+                <>
+                    {categoryStrip}
+                    {network.length > 0 && <div className="lk-stack">{network.map((x) => (
+                        <ArtCard key={x.key} to={x.path} onClick={remember} art={art(x, '')} title={x.title}
+                            meta={people(x).length ? text('recommended') + ' ' + peopleNames(people(x).slice(0, 2))
+                                : events ? x.count + ' ' + text(past ? 'attended' : 'going') : x.place} />
+                    ))}</div>}
+                    {friendItems.length > 0 && (!events || !past) && <>
+                        <SectionHead title={text(events ? 'eventFriends' : 'listingFriends')} />
+                        <div className="lk-list">{friendItems.map((x) => row(x, { note: text('followedBy') + ' ' + peopleNames(meta(x).friends) }))}</div>
+                    </>}
+                    {!network.length && <Empty icon={UserCheck} title={text('emptyNetwork')} />}
+                </>
+            )}
+            {items && ui.view === 'places' && places.length > 0 && <>
+                <SectionHead title={text('browse')} />
+                {chooser}
+            </>}
+
             {ui.sheet === 'place' && (
                 <Sheet title={text('filterSort')} close={close}>
-                    <form className="luma-filters" onSubmit={e => { e.preventDefault(); update({...filter, day:'', sheet:''}); }}>
-                        <label>{text('location')}<input type="search" value={filter.place} placeholder={text('placeSearch')} onChange={e => setFilter({...filter,place:e.target.value})}/></label>
-                        <div className="luma-places">{places.filter(p => normalize(p).includes(normalize(filter.place))).slice(0,6).map(p => <button type="button" key={p} onClick={() => setFilter({...filter,place:p})}><MapPin size={13}/>{p}</button>)}</div>
-                        <label>{text('sort')}<select value={filter.sort} onChange={e => setFilter({...filter,sort:e.target.value})}>
-                            <option value="">{text(events ? 'eventOrder' : 'defaultSort')}</option><option value="alphabetical">{text('alphabetical')}</option><option value="popular">{text('popular')}</option>
-                        </select></label>
-                        <div className="luma-filter-buttons"><button type="button" onClick={() => setFilter({place:'',sort:''})}>{text('reset')}</button><button type="submit">{text('apply')}</button></div>
+                    <form className="lk-browse-filters" onSubmit={e => { e.preventDefault(); update({...filter, day:'', sheet:''}); }}>
+                        <label className="lk-filter-label">{text('location')}
+                            <span className="lk-searchbox"><Search strokeWidth={STROKE} aria-hidden="true" />
+                                <input type="search" value={filter.place} placeholder={text('placeSearch')} onChange={e => setFilter({...filter,place:e.target.value})}/></span>
+                        </label>
+                        <div className="lk-place-suggestions">{places.filter(p => normalize(p).includes(normalize(filter.place))).slice(0,6).map(p =>
+                            <button type="button" key={p} aria-pressed={filter.place === p} onClick={() => setFilter({...filter,place:p})}>
+                                <MapPin strokeWidth={STROKE} aria-hidden="true" /><span>{p}</span></button>)}</div>
+                        <Field label={text('sort')}>
+                            <select value={filter.sort} onChange={e => setFilter({...filter,sort:e.target.value})}>
+                                <option value="">{text(events ? 'eventOrder' : 'defaultSort')}</option><option value="alphabetical">{text('alphabetical')}</option><option value="popular">{text('popular')}</option>
+                            </select>
+                        </Field>
+                        <div className="lk-filter-actions">
+                            <Btn variant="secondary" onClick={() => setFilter({place:'',sort:''})}>{text('reset')}</Btn>
+                            <Btn type="submit">{text('apply')}</Btn>
+                        </div>
                     </form>
-                    {controls}
-                    {!events && <Group items={views} value={ui.view} text={text} label={text('directory')} select={view => update({view,sheet:''})}/>}
                 </Sheet>
             )}
             {ui.sheet === 'interests' && (
-                <Sheet title={text('interests')} close={close}>
-                    {categories
-                        .filter((k) => k !== 'all')
-                        .map((k) => (
-                            <button
-                                className="md-option"
-                                key={k}
-                                aria-pressed={interests.includes(k)}
-                                onClick={() => editInterests(k)}
-                            >
-                                {text(k)}
-                                {interests.includes(k) && <Check size={16} />}
-                            </button>
-                        ))}
+                <Sheet title={t('lk.discovery.interests')} close={close}>
+                    <div className="lk-list">{categories.filter((k) => k !== 'all').map((k) =>
+                        <SettingRow key={k} label={text(k)} checked={interests.includes(k)} onChange={() => editInterests(k)} />)}</div>
                 </Sheet>
             )}
             {ui.sheet === 'people' && currentRoster && (
-                <Sheet title={text(events ? 'attendees' : 'recommended')} close={close}>
-                    <strong>{currentRoster.title}</strong>
-                    {people(currentRoster).map((p) => (
-                        <div className="md-person" key={p.id}>
-                            <Faces people={[p]} />
-                            {p.profile?.name || p.name || text('network')}
-                        </div>
-                    ))}
-                </Sheet>
+                <BottomSheet title={text(events ? 'attendees' : 'recommended')} onClose={close}>
+                    <p className="lk-lede">{currentRoster.title}</p>
+                    <div className="lk-list">{people(currentRoster).map((p) => (
+                        <Row key={p.id} title={p.profile?.name || p.name || text('network')}
+                            lead={<span className="lk-avatar"><Avatar src={p.profile?.avatar || p.avatar}
+                                fallback={(p.profile?.name || p.name || '•').slice(0, 1)} /></span>} />
+                    ))}</div>
+                </BottomSheet>
             )}
             {ui.sheet === 'add' && (
-                <Sheet title={text('add')} close={close}>
-                    {(events
-                        ? [
-                              ['event', '/events/create'],
-                              ['propose', '/events/propose'],
-                          ]
-                        : [
-                              ...(flags.services !== false ? [['businessTag','/trusted/new']] : []),
-                              ...(flags.farms !== false ? [['farmTag','/farms/new']] : []),
-                              ...(flags.dining !== false ? [['food','/dining/new']] : []),
-                              ...(flags.marketplace !== false ? [['market','/market/new']] : []),
-                              ...(flags.talent !== false ? [['talentTag', '/talents/new']] : []),
-                              ...(flags.projects !== false ? [['opportunityTag', '/opportunities/new']] : []),
-                          ]
-                    ).map(([label, path]) => (
-                        <Link className="md-option" key={path} to={path} onClick={remember}>
-                            {text(label)}
-                        </Link>
-                    ))}
+                <Sheet title={t(events ? 'lk.discovery.createEvent' : 'lk.discovery.addListing')} close={close}>
+                    <GroupBox>{addKinds.map(([key, path, icon, tone, label]) =>
+                        <Row key={key} to={path} onClick={remember} icon={icon} tone={tone} title={label} />)}</GroupBox>
                 </Sheet>
             )}
         </div>
