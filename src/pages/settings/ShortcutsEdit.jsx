@@ -24,8 +24,9 @@ export default function ShortcutsEdit() {
     const { user } = useAuth();
     const { flags } = useFeatureFlags();
     const { pins, togglePin } = useHubLayout(user?.id);
-    // In Hub, as in the design study, whether the Hub page is on or not.
-    usePageCrumb('lk.sections.hub');
+    // In Hub, as in the design study, while Hub is on; otherwise in Settings
+    // (nothing names a switched-off feature).
+    usePageCrumb(flags.hub !== false ? 'lk.sections.hub' : 'lk.sections.settings');
     const pages = menuPages([...new Set([...STUDY_ORDER, ...pins])].filter(canPin).sort((a, b) => rank(a) - rank(b)),
         (page) => pageEnabled(page, flags, user));
     return <div className="lk-page st-page">
