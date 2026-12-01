@@ -163,6 +163,11 @@
             "location": "Location",
             "check": "Check membership access",
             "save": "Save and continue"
+        },
+        "shortcuts": {
+            "title": "Edit pinned shortcuts",
+            "lede": "Choose the pages that appear in your shortcut menu.",
+            "pinned": "Pinned shortcuts"
         }
     },
     "moderation": {

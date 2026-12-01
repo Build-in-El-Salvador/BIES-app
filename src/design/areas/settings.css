@@ -426,3 +426,7 @@
 .lk-page .st-access-copy { max-width: none; }
 .st-join .lk-btn svg:last-child:not(:first-child) { width: 13px; height: 13px; }
 :root[data-theme='dark'] .st-access-panel { background: var(--lk-panel); }
+
+/* ---------- Edit pinned shortcuts (rows on the page, design-css.css 204-210) ---------- */
+
+.st-pins .lk-setting { border-bottom-color: #ece8e4; }

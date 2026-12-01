@@ -163,6 +163,11 @@
             "location": "Ubicación",
             "check": "Comprobar acceso de miembro",
             "save": "Guardar y continuar"
+        },
+        "shortcuts": {
+            "title": "Editar accesos fijados",
+            "lede": "Elija las páginas que aparecen en su menú de accesos.",
+            "pinned": "Accesos fijados"
         }
     },
     "moderation": {

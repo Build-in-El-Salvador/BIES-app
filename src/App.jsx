@@ -62,6 +62,7 @@ const MemberAccess = lazyPage(() => import('./pages/settings/MemberAccess'));
 const Welcome = lazyPage(() => import('./pages/onboarding/Welcome'));
 const MembershipPending = lazyPage(() => import('./pages/onboarding/MembershipPending'));
 const ProfileSetup = lazyPage(() => import('./pages/onboarding/ProfileSetup'));
+const ShortcutsEdit = lazyPage(() => import('./pages/settings/ShortcutsEdit'));
 const WalletRecovery = lazyPage(() => import('./pages/settings/WalletRecovery'));
 const AttendeeWallet = lazyPage(() => import('./pages/AttendeeWallet'));
 const MemberChat = lazyPage(() => import('./pages/MemberChat'));
@@ -515,6 +516,8 @@ const AppContent = () => {
                     {/* Public Routes */}
                     <Route path="/" element={user ? <Navigate to="/directory" replace /> : <Navigate to="/login" replace />} />
                     <Route path="/hub" element={<FeatureRoute flag="hub"><ProtectedRoute><BuildersHub /></ProtectedRoute></FeatureRoute>} />
+                    {/* The shortcut menu's pins (the design study's hubEdit): the drawer's Edit opens it, Hub or not. */}
+                    {MEMBER_TEST && <Route path="/hub/edit" element={<ProtectedRoute><ShortcutsEdit /></ProtectedRoute>} />}
                     <Route path="/home" element={<Navigate to="/directory" replace />} />
                     <Route path="/feed" element={
                         <FeatureRoute flag="feed"><ProtectedRoute><Feed /></ProtectedRoute></FeatureRoute>
