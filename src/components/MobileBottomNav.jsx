@@ -63,12 +63,13 @@ const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
       const active = !locked && isActive(tab.path);
       return <Link key={tab.id} to={locked ? '/login' : tab.path} state={{sectionEntry: true}}
         data-testid={'bottom-nav-' + tab.id} aria-current={active ? 'page' : undefined}>
-        {locked ? <User size={21} /> : <AppGlyph page={tab} />}
+        {/* A guest's dock draws plain line icons, as in the design study. */}
+        {locked ? <User size={21} /> : guestOnly ? <tab.icon size={21} aria-hidden="true" /> : <AppGlyph page={tab} />}
         <span>{locked ? t('common.login') : t(tab.labelKey)}</span>
       </Link>;
     })}
     {guestOnly && <Link to="/account" state={{sectionEntry: true}} aria-current={!isActive('/events') && !isActive('/wallet') && !isActive('/settings/wallet') ? 'page' : undefined}>
-      <User size={21}/><span>{t('luma.account')}</span></Link>}
+      <User size={21} aria-hidden="true"/><span>{t('luma.account')}</span></Link>}
   </nav></>;
 };
 export default MobileBottomNav;

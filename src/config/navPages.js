@@ -26,8 +26,10 @@ import {
   CircleUser,
   LayoutGrid,
   Shield,
+  Ticket,
 } from 'lucide-react';
 import { MARKETPLACE_ENABLED, CHAT_PILOT_ENABLED, MEMBER_TEST, COURSES_ENABLED } from './featureFlags.js';
+import { ticketsOnly } from '../utils/storeBuild.js';
 
 // `flag:` marks a page as belonging to a runtime feature toggle (see
 // FeatureFlagsContext). Consumers (MobileBottomNav, CustomizeNavbar) must
@@ -61,7 +63,9 @@ export const NAV_PAGES = [
   ...(CHAT_PILOT_ENABLED || MEMBER_TEST ? [{ id: 'community', flag: 'community', path: '/community', icon: Users, labelKey: 'nav.community' }] : []),
   { id: 'messages', path: '/messages', icon: Mail, labelKey: 'nav.messages', auth: true, flag: 'messages' },
   { id: 'notifications', flag: 'notifications', path: '/notifications', icon: Bell, labelKey: 'customNav.pages.notifications', auth: true },
-  { id: 'wallet', path: '/wallet', icon: Wallet, labelKey: 'nav.wallet', auth: true, flag: MEMBER_TEST ? 'wallet' : 'zaps' },
+  // In the store apps the wallet is Tickets (utils/storeBuild.js): read at use, once the native shell is known.
+  { id: 'wallet', path: '/wallet', get icon() { return ticketsOnly() ? Ticket : Wallet; },
+    get labelKey() { return ticketsOnly() ? 'lk.sections.tickets' : 'nav.wallet'; }, auth: true, flag: MEMBER_TEST ? 'wallet' : 'zaps' },
   { id: 'leaderboard', path: '/leaderboard', icon: Trophy, labelKey: 'nav.leaderboard', auth: true, flag: 'points' },
   { id: 'admin', path: '/admin', icon: Shield, labelKey: 'nav.adminPanel', auth: true, staffOnly: true },
   { id: 'settings', path: '/settings', icon: Settings, labelKey: 'nav.settings', auth: true },

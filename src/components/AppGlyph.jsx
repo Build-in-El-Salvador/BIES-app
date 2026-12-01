@@ -1,3 +1,4 @@
+import { ticketsOnly } from '../utils/storeBuild';
 import './AppGlyph.css';
 
 const ORANGE = 'var(--color-secondary)';
@@ -93,6 +94,11 @@ const artwork = {
         <rect x="29" y="22" width="15" height="10" rx="3" fill={ORANGE} />
         <circle cx="34" cy="27" r="1.8" fill="white" />
     </>,
+    // The store apps' Tickets (utils/storeBuild.js): a ticket with an orange stub.
+    tickets: <>
+        <path d="M4 14a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4v5.5a4.5 4.5 0 0 0 0 9V34a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-5.5a4.5 4.5 0 0 0 0-9z" />
+        <path d="M31 13.5v3.5M31 22.25v3.5M31 31v3.5" stroke={ORANGE} strokeWidth="3.4" strokeLinecap="round" />
+    </>,
     notifications: <>
         <path d="M9 34c0-2 4-5 4-9v-5a11 11 0 0 1 22 0v5c0 4 4 7 4 9v2H9z" />
         <circle cx="24" cy="8" r="3" fill={ORANGE} /><path d="M19 39h10a5 5 0 0 1-10 0z" fill={ORANGE} />
@@ -113,11 +119,12 @@ const tints = {
 };
 
 export default function AppGlyph({ page }) {
-    const Illustration = illustrations[page.id];
+    const id = page.id === 'wallet' && ticketsOnly() ? 'tickets' : page.id;
+    const Illustration = illustrations[id];
     const Icon = page.icon;
     return <span aria-hidden="true" className={'app-glyph tint-' + (tints[page.id] || 'blue')}>
-        {Illustration ? <Illustration /> : artwork[page.id]
-            ? <svg viewBox="0 0 48 48" fill="currentColor">{artwork[page.id]}</svg>
+        {Illustration ? <Illustration /> : artwork[id]
+            ? <svg viewBox="0 0 48 48" fill="currentColor">{artwork[id]}</svg>
             : <Icon className="app-line-icon" strokeWidth={2.2} />}
     </span>;
 }

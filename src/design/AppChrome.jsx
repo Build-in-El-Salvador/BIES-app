@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { canPin, menuPages, NAV_PAGES_BY_ID, pageEnabled } from '../config/navPages';
 import { withPreviewProfile } from '../utils/profileComplete';
+import { ticketsOnly } from '../utils/storeBuild';
 import useHubLayout from '../hooks/useHubLayout';
 import Avatar from '../components/Avatar';
 import InitialAvatar from '../components/InitialAvatar';
@@ -84,7 +85,7 @@ export default function AppBar({ guest = false, crumb }) {
                     {pushed && <button type="button" className="lk-key lk-back" data-lk-key="back" aria-label={t('lk.back')} onClick={goBack}>
                         <ChevronLeft strokeWidth={STROKE} aria-hidden="true" /></button>}
                 </div>
-                <span className="lk-crumb">{crumb ?? t(crumbKey(section))}</span>
+                <span className="lk-crumb">{crumb ?? t(crumbKey(section, { ticketsOnly: ticketsOnly() }))}</span>
                 <div className="lk-app-actions">
                     {showBell && <NostrNotifications appBar />}
                     {showMore && <button type="button" className="lk-key lk-more" data-lk-key="more"

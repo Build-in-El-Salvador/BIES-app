@@ -67,3 +67,7 @@
     .guest-shell nav.mobile-bottom-nav { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; justify-content:space-evenly; padding:5px; z-index:100; border:1px solid var(--luma-ring); border-radius:32px; background:var(--luma-glass); backdrop-filter:blur(16px); box-shadow:var(--luma-shadow); }
     .guest-shell nav.mobile-bottom-nav>a { display:grid; justify-items:center; align-content:center; flex:1; font-size:.78rem; text-decoration:none; color:var(--luma-nav); }
 }
+/* The design study's guest dock: three tabs, inset 14cqw from each side. */
+@media (max-width: 768px) {
+    :root.lk-app .guest-shell nav.mobile-bottom-nav { width: calc(100% - min(28vw, 120.4px)); max-width: 340px; }
+}

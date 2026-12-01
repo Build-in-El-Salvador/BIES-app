@@ -1,0 +1,208 @@
+/*
+ * The wallet area of the member app, from the design study: the guest
+ * screens (Events, Wallet, Account), sign-in, the wallet and tickets, and
+ * the wallet's settings. Built on the kit (luma-kit.css); `wa-` classes are
+ * this area's own. Sizes in the study's container units are
+ * `min(Nvw, N*4.3px)`, as in the kit.
+ */
+
+/* A guest page sits where the member pages do, under the app bar. */
+.guest-shell .lk-page.wa-page { padding-top: 0; }
+@media (min-width: 769px) {
+    .guest-shell .lk-page.wa-page { padding-top: 24px; }
+}
+
+/* ---------- Visitor panels (visitor-wallet-panel, visitor-id) ---------- */
+
+.wa-visitor {
+    background: #f6f4f4;
+    border: 1px solid #33283a12;
+    border-radius: 23px;
+    padding: min(6vw, 25.8px) min(5vw, 21.5px);
+    margin-top: 16px;
+}
+.wa-visitor-id { margin-bottom: 16px; }
+.lk-page .wa-visitor h2 {
+    font-size: clamp(19px, min(5.6vw, 24.08px), 27px);
+    font-weight: 700;
+    margin: 15px 0 7px;
+}
+.lk-page .wa-visitor p {
+    color: #605c62;
+    max-width: 34ch;
+    margin: 0 0 18px;
+}
+.wa-visitor .lk-access-emblem { margin-top: 3px; }
+:root[data-theme='dark'] .wa-visitor { background: var(--lk-panel); border-color: var(--lk-rule); }
+:root[data-theme='dark'] .lk-page .wa-visitor p { color: var(--lk-muted); }
+
+/* ---------- Guest events ---------- */
+
+.wa-page .lk-feature-copy small { text-transform: none; }
+.wa-page .lk-stack { gap: 12px; }
+.wa-page .lk-stack .lk-feature { margin: 0; }
+
+/* ---------- Wallet and tickets ---------- */
+
+/* A guest's Bitcoin / Tickets sections carry icons (wallet-sections). */
+.wa-sections .lk-seg button { gap: 0; }
+.wa-sections .lk-seg svg { width: 15px; height: 15px; margin-right: 5px; }
+
+/* The guest panels' art: a Lightning card and a ticket. */
+.wa-sample-wallet,
+.wa-sample-pass {
+    box-sizing: border-box;
+    width: 80%;
+    max-width: 230px;
+    margin: 0 auto 19px;
+    aspect-ratio: 1.85;
+    border-radius: 14px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    box-shadow: 0 7px 16px #39253317;
+}
+.wa-sample-wallet { color: #fff; background: linear-gradient(117deg, #2f516a, #657f97 55%, #92a9bb); }
+.wa-sample-wallet span,
+.wa-sample-wallet b,
+.wa-sample-pass div,
+.wa-sample-pass span { position: absolute; left: 13px; }
+.wa-sample-wallet span,
+.wa-sample-pass div { top: 12px; }
+.wa-sample-wallet span svg,
+.wa-sample-pass div svg { width: 24px; height: 24px; display: block; }
+.wa-sample-wallet b,
+.wa-sample-pass span { bottom: 12px; font-size: 17px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.2; }
+.wa-sample-wallet i { font: italic 82px/1.2 Georgia, serif; position: absolute; right: 2%; top: -5%; opacity: 0.25; }
+.wa-sample-pass { color: #523f60; background: linear-gradient(112deg, #e8ddee, #d2c6e3); border: 1px solid #a99ab551; }
+.wa-sample-pass div { display: flex; align-items: center; gap: 7px; }
+.wa-sample-pass div b { font-size: 14px; }
+.wa-sample-pass i { position: absolute; inset: 0 16% 0 auto; border-left: 2px dashed #978aa3; }
+.wa-sample-pass i::before,
+.wa-sample-pass i::after { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #f6f4f4; left: -7px; }
+.wa-sample-pass i::before { top: -7px; }
+.wa-sample-pass i::after { bottom: -7px; }
+:root[data-theme='dark'] .wa-sample-pass { color: var(--lk-tone-sky); background: linear-gradient(112deg, var(--lk-wash-sky), #00004e); }
+:root[data-theme='dark'] .wa-sample-pass i::before,
+:root[data-theme='dark'] .wa-sample-pass i::after { background: var(--lk-panel); }
+
+/* The balance, ticket and membership cards. */
+.wa-balance,
+.wa-pass {
+    position: relative;
+    border-radius: 19px;
+    margin: 15px 0;
+    padding: 18px;
+    color: #24405c;
+    background: radial-gradient(ellipse at 95% 0%, #fed8ae, transparent 65%), linear-gradient(115deg, #dfecfb, #eee8f4);
+    overflow: hidden;
+}
+.wa-balance {
+    background: radial-gradient(ellipse at 92% 0%, #f9cda5, transparent 65%), linear-gradient(125deg, #f8ebda, #e6e5ef);
+    color: #3a302e;
+}
+.wa-balance .lk-over { color: inherit; }
+.lk-page .wa-balance p,
+.wa-balance p,
+.lk-page .wa-pass p { margin: 8px 0 0; }
+.wa-balance strong {
+    font-size: clamp(30px, min(9vw, 38.7px), 41px);
+    letter-spacing: -0.07em;
+    line-height: 1.2;
+}
+.wa-balance small { display: block; font-size: 0.86em; }
+.wa-balance > small:first-child { margin-top: 0; }
+.wa-pass .lk-meta { color: inherit; opacity: 0.86; margin-top: 4px; }
+.wa-pass-title {
+    display: block;
+    font-size: clamp(21px, min(6.5vw, 27.95px), 31px);
+    letter-spacing: -0.05em;
+    line-height: 1.1;
+    margin: 15px 0;
+}
+.wa-stub {
+    border-top: 1px dashed #705f5880;
+    margin-top: 15px;
+    padding-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.wa-stub svg { width: 18px; height: 18px; }
+:root[data-theme='dark'] :is(.wa-balance, .wa-pass) {
+    background: radial-gradient(ellipse at 95% 0%, #1e3a5f, transparent 65%), linear-gradient(115deg, var(--lk-panel), #00004e);
+    color: var(--lk-ink);
+}
+.wa-qr-card,
+.wa-qr-sample {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    margin: 12px auto;
+    border-radius: 14px;
+    color: #675f58;
+}
+.wa-qr-card { width: fit-content; padding: 10px; background: #fff; border: 1px solid var(--lk-border); }
+.wa-qr-sample { width: fit-content; padding: 12px; border: 1px dashed #837970; }
+.wa-qr-live svg { display: block; width: min(168px, 50vw); height: auto; border-radius: 6px; background: #fff; }
+.wa-hint {
+    font-size: clamp(11px, min(3vw, 12.9px), 13px);
+    color: #68646a;
+    margin: 9px 0 12px !important;
+    text-align: center;
+}
+.wa-alert {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0 !important;
+    font-size: 12px;
+    color: #a84132;
+}
+.wa-alert svg { width: 14px; height: 14px; flex: none; }
+.wa-alert .lk-textlink { margin-left: auto; padding: 0 4px; }
+.lk-meta .wa-spin { width: 14px; height: 14px; }
+.lk-btn svg:is(.lucide-loader-2, .lucide-loader-circle),
+.wa-spin { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .lk-btn svg:is(.lucide-loader-2, .lucide-loader-circle),
+    .wa-spin { animation: wa-spin 1s linear infinite; }
+}
+@keyframes wa-spin { to { transform: rotate(360deg); } }
+.wa-sheet-text { margin: 0 0 4px; color: var(--lk-muted); }
+.wa-recipient { margin: 12px 0 0; }
+.wa-recipient .lk-row { border-bottom: 1px solid var(--lk-divider); }
+.wa-send-tools { margin: 0 0 4px; }
+.wa-send-tools .lk-btn.lk-mini-action { min-height: 30px; padding: 7px 10px; border-radius: 80px; font-size: 11px; }
+.wa-address { display: grid; gap: 8px; }
+.wa-address .lk-meta { color: var(--lk-ink); font-size: 13px; overflow-wrap: anywhere; }
+.wa-address .lk-meta > span,
+.wa-address code { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.wa-address .lk-mini-action { justify-self: start; min-height: 30px; }
+.lk-page .wa-address p { margin: 0; font-size: 12px; color: var(--lk-muted); }
+.lk-page .wa-address p strong { color: var(--lk-ink); font-size: 14px; }
+
+/* Scan: the camera in the study's dashed frame. */
+.wa-scan-view.scan-view {
+    border: 1px dashed #837970;
+    border-radius: 14px;
+    background: #f6f4f1;
+    color: #675f58;
+    margin: 12px 0;
+}
+/* Until the camera is live: the study's small dashed frame with its ScanLine. */
+.wa-scan-view.scan-view:not(.wa-live) { width: 140px; aspect-ratio: auto; padding: 20px; margin: 12px auto; box-sizing: border-box; }
+.wa-scan-view:not(.wa-live) video { opacity: 0; }
+.wa-scan-view > svg { width: 84px; height: 84px; }
+.wa-scan-view.wa-live { background: #121813; }
+.wa-scan-status { justify-content: center; text-align: center; }
+
+/* Connected wallet: WalletConnect's form in the kit's look. */
+.wa-connect .wallet-setup { display: grid; gap: 10px; }
+.wa-connect .wallet-guide-panel { border: 1px solid var(--lk-rule); border-radius: 13px; padding: 10px 12px; background: #fcfaf7; font-size: 13px; }
+.wa-connect .wallet-guide-panel summary { font-weight: 650; cursor: pointer; }
+.wa-connect .wallet-input { box-sizing: border-box; min-height: 41px; border: 1px solid var(--lk-field-border); border-radius: 10px; padding: 10px; font: 400 14px/1.35 var(--lk-font); background: var(--lk-field-bg); color: var(--lk-ink); }
+.wa-connect .btn { min-height: 40px; border-radius: 12px; font-size: 13px; font-weight: 650; }
+.wa-connect .wallet-budget-note,
+.wa-connect .wallet-instructions { font-size: 12px; color: var(--lk-muted); margin: 0; }

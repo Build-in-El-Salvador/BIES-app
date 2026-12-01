@@ -73,8 +73,12 @@ export function sectionOf(pathname, isOn = () => true) {
     return flag && !isOn(flag) ? 'settings' : id;
 }
 
-/** The i18n key of a section's crumb. */
-export const crumbKey = (section) => 'lk.sections.' + (SECTIONS[section] ? section : 'settings');
+/**
+ * The i18n key of a section's crumb. `ticketsOnly`: a store build, where the
+ * wallet is Tickets (utils/storeBuild.js).
+ */
+export const crumbKey = (section, { ticketsOnly = false } = {}) =>
+    section === 'wallet' && ticketsOnly ? 'lk.sections.tickets' : 'lk.sections.' + (SECTIONS[section] ? section : 'settings');
 
 /** A section's own page (one path segment): no back key unless it was pushed. */
 export const isSectionHome = (pathname) => String(pathname || '/').split('/').filter(Boolean).length <= 1;
