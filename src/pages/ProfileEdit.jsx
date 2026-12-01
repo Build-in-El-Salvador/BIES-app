@@ -18,13 +18,13 @@ import { nostrService } from '../services/nostrService';
 import { followUpPublicProfile, keyIsMembers } from '../services/publicNostrProfile';
 import { objectionableMessage } from '../components/moderation/objectionable';
 import { fieldErrorText } from '../utils/fieldErrors';
-import BackButton from '../components/BackButton';
 import ImageCropModal from '../components/ImageCropModal';
 import CoverPhoto from '../components/CoverPhoto';
 import { useCoverFramer } from '../components/CoverFramer';
 import RichTextEditor from '../components/RichTextEditor';
 import TagInput from '../components/TagInput';
-import { Switch } from '../components/settings/SettingsUI';
+import { Btn, SectionHead, STROKE, Switch } from '../design/kit';
+import '../design/areas/events.css';
 import { COVER_ASPECT } from '../utils/coverFrame';
 import { useSectionDrag, reorderArray } from '../hooks/useSectionDrag';
 import { getAssetUrl } from '../utils/assets';
@@ -787,19 +787,18 @@ const ProfileEdit = () => {
     };
 
     return (
-        <div className="profile-form-page">
-            <div className="container">
+        <div className="profile-form-page lke-pe">
+            <div className="lk-page">
                 <div className="pf-content">
-                    <div className="pf-header back-head">
-                        <BackButton fallback="/profile" />
-                        <h1 className="pf-title">{t('profileForm.title')}</h1>
-                        <button type="button" className="pf-head-save" onClick={handleSave} disabled={saving}>{saveLabel}</button>
+                    <div className="lke-edit-title">
+                        <h1 className="lk-title">{t('profileForm.title')}</h1>
+                        <Btn onClick={handleSave} disabled={saving}>{saveLabel}</Btn>
                     </div>
 
-                    {error && <div className="pf-error-banner" role="alert"><AlertCircle size={16} /> {error}</div>}
+                    {error && <p className="lke-error" role="alert">{error}</p>}
 
                     {strength.next && (
-                        <div className="pf-card pf-strength">
+                        <div className="lk-box lke-strength">
                             <span className="pf-ring" style={{ '--p': strength.percent }} aria-hidden="true"><b>{strength.percent}%</b></span>
                             <p>
                                 <strong>{t('profileForm.strength', { percent: strength.percent })}</strong>
@@ -808,39 +807,33 @@ const ProfileEdit = () => {
                         </div>
                     )}
 
-                    {/* The photo and cover, as the profile shows them */}
-                    <div className="pf-card pf-photos">
-                        <div className="pf-cover" style={nostrBanner ? { background: `url(${getAssetUrl(nostrBanner)}) center/cover no-repeat` } : undefined}>
+                    {/* The banner and portrait, as the profile shows them (the study's edit-identity) */}
+                    <div className="lke-identity">
+                        <div className="lke-banner" style={nostrBanner ? { background: `url(${getAssetUrl(nostrBanner)}) center/cover no-repeat` } : undefined}>
                             {form.banner && <CoverPhoto src={form.banner} frame={form.coverFrame} />}
-                            {uploadingBanner && <div className="pf-cover-busy"><Loader2 size={26} style={{ animation: 'spin 1s linear infinite' }} /> {t('profileForm.uploading')}</div>}
-                            <div className="pf-cover-tools">
-                                <label className="pf-cover-btn">
-                                    <Camera size={15} /> {t('profileForm.cover')}
+                            {uploadingBanner && <span className="lke-banner-busy" role="status"><Loader2 size={22} aria-hidden="true" /> {t('profileForm.uploading')}</span>}
+                            <span className="lke-banner-tools">
+                                {form.banner && !uploadingBanner && <button type="button" className="lke-chip-btn" onClick={() => banner.adjust(form.banner, form.coverFrame)}>
+                                    <Move strokeWidth={STROKE} aria-hidden="true" /> {t('coverPhoto.position')}</button>}
+                                <label className="lke-chip-btn">
+                                    <Camera strokeWidth={STROKE} aria-hidden="true" /> {t('lke.edit.banner')}
                                     <input type="file" accept="image/*" className="pf-file" onChange={banner.choose} disabled={uploadingBanner} />
                                 </label>
-                                {form.banner && !uploadingBanner && (
-                                    <button type="button" className="pf-cover-btn" onClick={() => banner.adjust(form.banner, form.coverFrame)}>
-                                        <Move size={15} /> {t('coverPhoto.position')}
-                                    </button>
-                                )}
-                            </div>
+                            </span>
                         </div>
-                        <div className="pf-avatar-row">
-                            <div ref={(el) => { fieldRefs.current.photo = el; }} className="pf-avatar">
-                                {avatar ? <img src={getAssetUrl(avatar)} alt="" /> : <InitialAvatar name={form.firstName} />}
-                                {uploadingAvatar && <span className="pf-avatar-busy"><Loader2 size={22} style={{ animation: 'spin 1s linear infinite' }} /></span>}
-                                <label className="pf-avatar-btn" aria-label={t('profileForm.changePhoto')}>
-                                    <Camera size={15} />
-                                    <input type="file" accept="image/*" className="pf-file" onChange={pickAvatar} />
-                                </label>
-                            </div>
-                        </div>
-                        <p className="pf-hint pf-photos-hint">{t('profileForm.photosHint')}</p>
+                        <label ref={(el) => { fieldRefs.current.photo = el; }} className="lke-portrait" aria-label={t('lke.edit.changePicture')}>
+                            <span className="lke-portrait-disc">{avatar ? <img src={getAssetUrl(avatar)} alt="" /> : <InitialAvatar name={form.firstName} />}
+                                {uploadingAvatar && <span className="lke-portrait-busy"><Loader2 size={20} aria-hidden="true" /></span>}</span>
+                            <span className="lke-camera-dot" aria-hidden="true"><Camera strokeWidth={STROKE} /></span>
+                            <input type="file" accept="image/*" className="pf-file" onChange={pickAvatar} />
+                        </label>
+                        <label className="lke-portrait-label">{t('lke.edit.changePicture')}
+                            <input type="file" accept="image/*" className="pf-file" onChange={pickAvatar} /></label>
                     </div>
 
+                    <SectionHead title={t('lke.edit.details')} />
                     {/* Basic info */}
-                    <div className="pf-card">
-                        <h3 className="pf-card-heading">{t('profileForm.basicInfo')}</h3>
+                    <div className="pf-card pf-basic">
                         <div className="pf-row pf-group">
                             <div>
                                 <label className="pf-label" htmlFor="pf-first">{t('profileForm.firstName')} *</label>
@@ -913,13 +906,8 @@ const ProfileEdit = () => {
                     })}
                     <p className="pf-hint pf-off-hint">{t('profileForm.offHint')}</p>
 
-                    <div className="pf-actions">
-                        <button type="button" className="btn btn-outline" onClick={() => navigate(-1)} disabled={saving}>{t('common.cancel')}</button>
-                        <button type="button" className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                            {saving && <Loader2 size={16} style={{ animation: 'spin 1s linear infinite', marginRight: 6, verticalAlign: '-3px' }} />}
-                            {saveLabel}
-                        </button>
-                    </div>
+                    <Btn block onClick={handleSave} disabled={saving} icon={saving ? Loader2 : undefined}>{saveLabel}</Btn>
+                    <Btn block variant="secondary" onClick={() => navigate(-1)} disabled={saving}>{t('common.cancel')}</Btn>
                 </div>
             </div>
 

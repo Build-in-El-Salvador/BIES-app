@@ -132,11 +132,19 @@
             "shareUpdate": "Share an update",
             "zap": "Send a zap",
             "actions": "Profile actions"
+        },
+        "edit": {
+            "banner": "Banner",
+            "changePicture": "Change profile picture",
+            "details": "Details"
         }
     },
     "profileView": {
         "tabs": {
             "talent": "Talent"
         }
+    },
+    "profileForm": {
+        "about": "Bio"
     }
 }

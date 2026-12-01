@@ -132,11 +132,19 @@
             "shareUpdate": "Compartir una novedad",
             "zap": "Enviar un zap",
             "actions": "Acciones del perfil"
+        },
+        "edit": {
+            "banner": "Portada",
+            "changePicture": "Cambiar foto de perfil",
+            "details": "Datos"
         }
     },
     "profileView": {
         "tabs": {
             "talent": "Talento"
         }
+    },
+    "profileForm": {
+        "about": "Biografía"
     }
 }

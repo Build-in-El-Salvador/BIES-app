@@ -506,3 +506,93 @@ label.lk-mini-action { cursor: pointer; }
 .pv .pv-posts .primal-feed, .pv .pv-posts > div { margin-inline: calc(-1 * var(--lk-gutter)); }
 .lke-npub { margin: 12px var(--lk-gutter); }
 :root[data-theme='dark'] .pv .pv-bio { color: var(--lk-ink); }
+
+/* ---------- Edit profile (the old form's parts, flattened onto the page) ---------- */
+
+.profile-form-page.lke-pe { padding: 0; }
+.lke-pe .pf-content { max-width: 720px; margin: 0 auto; }
+.lke-edit-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+.lke-edit-title .lk-title { margin: 0 !important; }
+.lke-edit-title .lk-btn { min-height: 34px; padding: 6px 16px; }
+.lke-identity { position: relative; padding-bottom: 5px; margin: 0 0 15px; }
+.lke-banner {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: min(33vw, 142px);
+    border-radius: 17px;
+    overflow: hidden;
+    clip-path: inset(0 round 17px);
+    background: linear-gradient(120deg, #dbe5ed, #ede3ec 55%, #f5dcc4);
+}
+.lke-banner-tools { position: absolute; right: 9px; bottom: 9px; z-index: 2; display: flex; gap: 6px; }
+.lke-chip-btn {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    min-height: 30px;
+    padding: 5px 9px;
+    border: 1px solid #fff8;
+    border-radius: 16px;
+    background: #fffdf8f2;
+    color: #343234;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    cursor: pointer;
+}
+.lke-chip-btn svg { width: 14px; height: 14px; }
+.lke-banner-busy { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: #ffffffb0; font-size: 12px; font-weight: 600; }
+.lke-portrait { position: relative; display: inline-block; vertical-align: bottom; margin: max(-8vw, -34px) 0 0 min(3vw, 13px); width: min(19vw, 82px); height: min(19vw, 82px); cursor: pointer; }
+.lke-portrait-disc {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 4px solid var(--lk-paper);
+    background: linear-gradient(135deg, #ffe1c8, #d8c1d9);
+    overflow: hidden;
+}
+.lke-portrait-disc img, .lke-portrait-disc > svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lke-portrait-busy { position: absolute; inset: 0; display: grid; place-items: center; background: #ffffffb0; }
+.lke-camera-dot { position: absolute; bottom: 1px; right: 1px; display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid #e2d9d6; border-radius: 50%; background: #fffefa; color: #434042; }
+.lke-camera-dot svg { width: 14px; height: 14px; }
+.lke-portrait-label { display: inline-block; font-size: 12px; font-weight: 600; color: #4e6175; margin: 0 0 3px 3px; padding: 6px; cursor: pointer; }
+.lke-strength { display: flex; align-items: center; gap: 12px; }
+.lke-strength p { margin: 0 !important; font-size: 13px; }
+.lke-strength strong { display: block; }
+.lke-pe .pf-next { padding: 0; border: 0; background: none; color: #4e6175; font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.lke-pe .pf-ring { flex: none; }
+/* The cards become the page: no borders, shadows or headings over the fields. */
+.profile-form-page.lke-pe .pf-card { border: 0; box-shadow: none; background: none; padding: 0; margin: 0; border-radius: 0; }
+.profile-form-page.lke-pe .pf-group { margin: 12px 0; }
+.profile-form-page.lke-pe .pf-label, .profile-form-page.lke-pe .pf-roles-head .pf-label { font-size: 12px; font-weight: 600; color: var(--lk-field-label); margin-bottom: 5px; }
+.profile-form-page.lke-pe .pf-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 41px;
+    padding: 10px;
+    border: 1px solid #d9d4d0;
+    border-radius: 10px;
+    background: #fff;
+    font: 400 14px/1.35 var(--lk-font);
+    color: var(--lk-ink);
+}
+.profile-form-page.lke-pe textarea.pf-input { min-height: 76px; }
+.profile-form-page.lke-pe .pf-input:focus { border-color: #9498af; box-shadow: none; outline: none; }
+.profile-form-page.lke-pe .pf-hint { font-size: 11px; color: var(--lk-muted); }
+.profile-form-page.lke-pe .pf-pair { border-color: #d9d4d0; border-radius: 10px; }
+.profile-form-page.lke-pe .pf-add-link { color: #4e6175; font-size: 12px; font-weight: 600; }
+.profile-form-page.lke-pe .pf-section { border-top: 1px solid var(--lk-rule); padding: 4px 0; }
+.profile-form-page.lke-pe .pf-section-head { gap: 10px; min-height: 52px; }
+.profile-form-page.lke-pe .pf-section-icon { width: 40px; height: 40px; border-radius: 11px; }
+.profile-form-page.lke-pe .pf-section-title { font-size: clamp(13px, min(3.8vw, 16.3px), 17px); font-weight: 650; letter-spacing: -0.03em; }
+.profile-form-page.lke-pe .pf-section-sub { font-size: 12px; color: var(--lk-muted); }
+.profile-form-page.lke-pe .pf-off-hint { margin: 10px 0 4px; }
+.profile-form-page.lke-pe .lk-btn.lk-block { margin-top: 13px; }
+.profile-form-page.lke-pe .lk-btn.lk-block + .lk-btn.lk-block { margin-top: 8px; }
+@media (max-width: 768px) { .profile-form-page.lke-pe .lk-page { padding-top: 0; } }
+:root[data-theme='dark'] .profile-form-page.lke-pe .pf-input { background: var(--lk-panel); border-color: var(--lk-rule); }
