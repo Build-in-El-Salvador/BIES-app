@@ -261,3 +261,211 @@
 .lkco-extras .lk-title { margin-bottom: 8px !important; }
 .lkco-extras .lk-lede { margin: 0 0 14px !important; }
 .lkco-form-tag { margin: -4px 0 4px; }
+
+/* ---------- Feed ---------- */
+
+.lkco-feed .lk-actions { margin: 13px 0; }
+.lkco-feed-body { min-width: 0; }
+
+/* The study's post card (.post, .feed-author, .post-actions). */
+.lkco-post {
+    border-bottom: 1px solid #e9e4df;
+    padding: 14px 0 0;
+    min-width: 0;
+}
+.lkco-post-author { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lkco-feed-author {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    min-width: 0;
+    padding: 0 4px 0 0;
+    border-radius: 12px;
+    color: var(--lk-ink);
+    text-decoration: none;
+    text-align: left;
+}
+.lkco-feed-author .lk-avatar { width: 38px; height: 38px; flex: none; }
+.lkco-feed-author .lk-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.lkco-feed-author strong, .lkco-feed-author small { display: block; overflow-wrap: anywhere; }
+.lkco-feed-author strong { font-size: 13px; font-weight: 650; letter-spacing: -0.02em; }
+.lkco-feed-author small { color: var(--lk-muted); font-size: 11px; line-height: 1.35; }
+@media (hover: hover) { .lkco-feed-author:hover strong { text-decoration: underline; text-underline-offset: 2px; } }
+.lkco-item-overflow {
+    margin-left: auto;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid #ddd8d2;
+    border-radius: 50%;
+    background: #f9f7f5;
+    color: #39383d;
+    cursor: pointer;
+}
+.lkco-item-overflow svg { width: 18px; height: 18px; }
+.lkco-post-text { margin: 10px 0; overflow-wrap: anywhere; line-height: 1.48; }
+.lkco-post-text :is(p, div) { margin: 0; }
+.lkco-post .lkco-post-text .primal-note-message {
+    margin: 0;
+    color: inherit;
+    font-size: inherit;
+    line-height: 1.48;
+}
+.lkco-post .primal-image-grid { margin: 0; border-radius: 13px; }
+.lkco-post .primal-image-single img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: min(38vw, 163px);
+    object-fit: cover;
+    border-radius: 13px;
+    cursor: zoom-in;
+}
+.lkco-post .primal-note-media { margin: 0 0 4px; }
+.lkco-post .primal-note-media :is(video, iframe) { width: 100%; border-radius: 13px; }
+/* In the list, the post's "…" is a plain key (the study's feed layout). */
+.lkco-post:not(.lkco-post-detail) .lkco-post-author .lkco-item-overflow {
+    width: 44px;
+    height: 44px;
+    margin-block: -3px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+}
+.lkco-post-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 7px 0 0;
+    padding: 0;
+}
+.lkco-repost { display: contents; }
+.lkco-post-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 44px;
+    height: 32px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #49464a;
+    font: 600 11px/1 var(--lk-font);
+    cursor: pointer;
+}
+.lkco-post-action svg { width: 17px; height: 17px; flex: none; }
+.lkco-post-action[aria-pressed='true'] { color: #396447; background: #eaf2eb; }
+.lkco-post-action[data-act='like'][aria-pressed='true'] { color: #8a4d59; background: #f6edef; }
+.lkco-post-count { font-variant-numeric: tabular-nums; }
+.lkco-repost-credit {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    margin: 0 0 3px 1px;
+    min-height: 26px;
+    padding: 2px 4px;
+    color: #496451;
+    font-size: 11px;
+    font-weight: 650;
+    text-decoration: none;
+}
+.lkco-repost-credit svg { width: 14px; height: 14px; }
+.lkco-post-detail { padding-top: 4px; }
+:root[data-theme='dark'] .lkco-post { border-color: var(--lk-rule); }
+:root[data-theme='dark'] .lkco-item-overflow { color: #e2e8f0; border-color: #94a3b84d; background: #253349d9; }
+:root[data-theme='dark'] .lkco-post-action { color: var(--lk-muted); }
+
+/* Write a post */
+.lkco-compose .lk-title { margin-bottom: 4px !important; }
+.lkco-compose-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 0; }
+.lkco-compose-tools .picker-anchor { position: relative; }
+.lkco-compose-tools .lk-mini-action[aria-pressed='true'] { color: #203d62; background: #e1eafa; }
+.lkco-compose-media { margin: 0 0 10px; }
+.lkco-mentions { margin: -6px 0 10px; }
+.lkco-mention-name { display: flex; flex-direction: column; min-width: 0; }
+
+/* Post & replies: the study's thread (.bubble, .thread-date, .composer). */
+.lkco-thread { display: grid; gap: 6px; }
+.lkco-thread-item { display: grid; gap: 6px; }
+.lkco-thread-date {
+    position: sticky;
+    top: calc(var(--lk-page-top) - 9px);
+    z-index: 1;
+    justify-self: center;
+    margin: 3px 0;
+    padding: 3px 11px;
+    border: 1px solid var(--lk-rule);
+    border-radius: 20px;
+    background: var(--lk-paper);
+    color: var(--lk-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.lkco-thread-empty { color: var(--lk-muted); font-size: 12px; }
+.lkco-reply { display: flex; align-items: center; gap: 5px; max-width: 100%; }
+.lkco-reply.lkco-mine { flex-direction: row-reverse; }
+.lkco-reply .lkco-item-overflow { margin: 0; width: 29px; height: 29px; }
+.lkco-bubble {
+    max-width: 83%;
+    min-width: 0;
+    background: #f1efec;
+    padding: 9px 12px;
+    border-radius: 14px 14px 14px 4px;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.lkco-mine .lkco-bubble { background: #e1eafa; color: #203d62; border-radius: 14px 14px 4px 14px; }
+.lkco-bubble-text { display: block; white-space: pre-wrap; }
+.lkco-bubble-images { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
+.lkco-bubble-images button { padding: 0; border: 0; background: none; border-radius: 9px; overflow: hidden; }
+.lkco-bubble-images img { display: block; max-width: 180px; max-height: 160px; object-fit: cover; }
+.lkco-bubble { cursor: pointer; text-align: left; }
+.lkco-bubble:focus-visible { outline: 2px solid var(--lk-blue); outline-offset: 2px; }
+.lkco-bubble small { display: flex; align-items: center; gap: 6px; color: #65646c; font-size: 10px; margin-top: 3px; }
+.lkco-bubble small > span:last-child { margin-left: auto; padding-left: 14px; }
+.lkco-bubble small .lkco-liked { width: 11px; height: 11px; color: #8a4d59; }
+.lkco-composer { display: flex; gap: 5px; align-items: center; margin: 12px 0; }
+.lkco-composer input {
+    flex: 1;
+    min-width: 0;
+    min-height: 38px;
+    border-radius: 30px;
+    border: 1px solid #ddd7d1;
+    padding: 10px;
+    font: 400 13px/1.3 var(--lk-font);
+    background: #fff;
+    color: var(--lk-ink);
+}
+.lkco-composer-key {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 33px;
+    height: 33px;
+    padding: 0;
+    border: 1px solid #ddd8d2;
+    border-radius: 50%;
+    background: #f9f7f5;
+    color: #39383d;
+    cursor: pointer;
+}
+.lkco-composer-key svg { width: 17px; height: 17px; }
+.lkco-composer-key.lkco-send { background: #292728; border-color: #292728; color: #fff; }
+.lkco-composer-key:disabled { opacity: 0.45; cursor: default; }
+/* 44px touch targets around the 33px keys */
+@media (pointer: coarse) { .lkco-composer-key { position: relative; } .lkco-composer-key::after { content: ''; position: absolute; inset: -6px; } }
+.lkco-file-row { cursor: pointer; }
+:root[data-theme='dark'] .lkco-bubble { background: var(--lk-panel); color: var(--lk-ink); }
+:root[data-theme='dark'] .lkco-mine .lkco-bubble { background: #00004e; color: #e2e8f0; }
+:root[data-theme='dark'] .lkco-composer input { background: var(--lk-wash); border-color: var(--lk-rule); }
+/* On a member's profile the posts sit in its own column, without the page's gutters. */
+.primal-feed-embedded .lkco-post { padding-left: 16px; padding-right: 16px; }

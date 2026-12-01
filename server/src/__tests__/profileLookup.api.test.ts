@@ -115,4 +115,16 @@ describe('looking up members by Nostr key', () => {
         const res = await lookup(viewer, [banned, deleted, blockedByViewer, blockedViewer, fine].map((m) => m.pubkey));
         expect(Object.keys(res.body.data)).toEqual([fine.pubkey]);
     });
+
+    it("gives where a member is, as their privacy allows", async () => {
+        const viewer = await member('Viewer D');
+        const open = await member('Open place');
+        const shut = await member('Shut place');
+        await prisma.profile.update({ where: { userId: open.id }, data: { location: 'Santa Ana' } });
+        await prisma.profile.update({ where: { userId: shut.id }, data: { location: 'El Zonte', privacy: JSON.stringify({ location: 'ONLY_ME' }) } });
+
+        const res = await lookup(viewer, [open.pubkey, shut.pubkey]);
+        expect(res.body.data[open.pubkey]).toMatchObject({ name: 'Open place', place: 'Santa Ana' });
+        expect(res.body.data[shut.pubkey]).toEqual({ name: 'Shut place', avatar: '' });
+    });
 });
