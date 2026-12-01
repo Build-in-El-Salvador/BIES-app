@@ -9,6 +9,7 @@
  */
 
 import prisma from '../lib/prisma';
+import { getFlags } from './featureFlags.service';
 import { applyPoints, isUniqueViolation, monthOf } from './points.service';
 import { publishBadgeAward } from './badges.publisher';
 import { createNotification } from './notification.service';
@@ -236,8 +237,9 @@ async function awardCompletion(
 ): Promise<void> {
     // Points — deterministic synthetic event id makes the
     // (nostrEventId, userId, reason) unique constraint absorb replays.
+    // None while Points is switched off (no "Level up" for a hidden feature).
     try {
-        await applyPoints(userId, {
+        if ((await getFlags()).points) await applyPoints(userId, {
             nostrEventId: `course:${course.id}`,
             kind: null,
             reason: 'COURSE_COMPLETED',
