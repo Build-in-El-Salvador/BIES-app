@@ -145,5 +145,6 @@ const TILE_TONES = {
     directory: 'leaf', events: 'fig', wallet: 'leaf', marketplace: 'sand', members: 'leaf', community: 'rose',
     farms: 'leaf', trusted: 'sky', dining: 'sand', talent: 'fig', opportunities: 'gold', hub: 'sky', messages: 'sky',
     profile: 'rose', feed: 'fig', notifications: 'gold', courses: 'fig', dashboard: 'sky', leaderboard: 'gold',
+    settings: 'sand',
 };
 export const tileTone = (id) => TILE_TONES[id] || 'sky';
