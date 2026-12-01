@@ -8,6 +8,7 @@ import { discoveryApi, talentApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { TALENT_CATEGORIES, WORK_TYPES, coverOf } from '../../components/talent/talentOptions';
 import { ArtCard, Empty, PageTitle, SearchField, Seg } from '../../design/kit';
+import { usePageCrumb } from '../../design/chrome';
 import { normalize } from '../discovery/memberCatalog';
 import { BrowseFilterSheet, ListArt } from '../directory/listingParts';
 
@@ -22,6 +23,8 @@ import { BrowseFilterSheet, ListArt } from '../directory/listingParts';
 const TalentList = () => {
     const { t } = useTranslation();
     const { user } = useAuth();
+    // The list is the Talent Pool, as its title; its talents are in Talents.
+    usePageCrumb('pageTitles.talent');
 
     // What the page shows, as Back brings it back (hooks/useVisitState.js):
     // the same list, at the same place. A new visit starts afresh.

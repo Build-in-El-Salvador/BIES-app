@@ -577,3 +577,152 @@ div.lkd-hero { cursor: default; }
 .lkd-price-row .lk-field { margin-bottom: 12px; }
 .lkd-note { display: flex; gap: 6px; align-items: flex-start; margin: 12px 0 0 !important; }
 .lkd-note svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+
+/* ---------- More details (the forms' optional fields, pages/directory/moreDetails.jsx) ---------- */
+
+/* The row that opens it: a Listing actions row (the kit's .lk-disclosure summary) as a button. */
+.lkd-md-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 43px;
+    box-sizing: border-box;
+    margin: -9px 0 15px;
+    padding: 10px 14px 10px 10px;
+    border: 1px solid var(--lk-rule);
+    border-radius: 13px;
+    background: #fcfaf7;
+    color: var(--lk-ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+}
+.lkd-md-row:focus-visible { outline: 3px solid var(--lk-focus); outline-offset: 2px; }
+.lkd-md-row > svg:first-child {
+    background: #eee9e2;
+    color: #665b52;
+    border-radius: 8px;
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+    box-sizing: border-box;
+    flex: none;
+}
+.lkd-md-row small {
+    font-size: 11px;
+    font-weight: 450;
+    color: var(--lk-muted);
+    margin-left: auto;
+}
+.lkd-md-row .lkd-md-chevron { width: 13px; height: 13px; flex: none; }
+:root[data-theme='dark'] .lkd-md-row { background: var(--lk-panel); }
+:root[data-theme='dark'] .lkd-md-row > svg:first-child { background: var(--lk-wash); color: var(--lk-ink); }
+
+/* The page. */
+.lkd-md-page .lk-lede { margin: 0 0 4px !important; }
+.lkd-md-group { margin: 16px 0 6px; }
+.lkd-md-group > h2 { font-size: 17px !important; }
+.lkd-md-group > .lk-field:first-of-type,
+.lkd-md-group > .lkd-md-checks:first-of-type { margin-top: 8px; }
+.lkd-md-switch {
+    cursor: pointer;
+    color: var(--lk-ink);
+    font-size: 13px;
+    font-weight: 600;
+}
+.lkd-md-switch > span { flex: 1; min-width: 0; line-height: 1.3; }
+.lkd-md-switch small {
+    display: block;
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: 450;
+    line-height: 1.35;
+    color: var(--lk-muted);
+}
+.lkd-md-checks.lkd-md-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.lkd-md-note { color: var(--lk-muted); font-size: 12px; line-height: 1.45; margin: 8px 0 !important; }
+.lkd-md-amount { margin: -6px 0 10px !important; color: var(--lk-muted); font-size: 11px; }
+.lkd-md-page .lk-seg { margin: 6px 0 12px; }
+.lkd-md-label { display: block; margin: 12px 0 0; color: var(--lk-field-label); font-size: 12px; font-weight: 600; }
+
+/* A logo: round, as events hosted as the listing show it. */
+.lkd-md-logo { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.lkd-md-logo img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #ebe7e1; }
+.lkd-md-logo .lk-btn { margin: 0 !important; }
+
+/* Product icons: the icon, then its picker. */
+.lkd-md-product { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; align-items: end; }
+.lkd-md-product > svg {
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+    box-sizing: border-box;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    background: #eaf1e9;
+    color: #375d44;
+}
+:root[data-theme='dark'] .lkd-md-product > svg { background: var(--lk-wash); color: var(--lk-ink); }
+
+/* A file to upload with the save (a pitch deck). */
+.lkd-md-file { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; color: var(--lk-ink); }
+.lkd-md-file > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Proof of work: one box per example. */
+.lkd-md-work {
+    margin: 10px 0;
+    padding: 4px 12px 2px;
+    border: 1px solid var(--lk-rule);
+    border-radius: 13px;
+    background: #fcfaf7;
+}
+:root[data-theme='dark'] .lkd-md-work { background: var(--lk-panel); }
+.lkd-md-work-head { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.lkd-md-work-head strong { flex: 1; font-size: 14px; }
+.lkd-md-icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--lk-ink);
+    cursor: pointer;
+}
+.lkd-md-icon svg { width: 17px; height: 17px; }
+.lkd-md-icon.lkd-md-danger { color: var(--lk-danger); }
+.lkd-md-icon:disabled { opacity: 0.45; cursor: default; }
+.lkd-md-thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 2px 0 8px; }
+.lkd-md-thumbs > span {
+    position: relative;
+    aspect-ratio: 1;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #ebe7e1;
+}
+.lkd-md-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lkd-md-thumbs .lkd-md-play { position: absolute; left: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #15120fb8; color: #fff; }
+.lkd-md-thumbs .lkd-md-play svg { width: 10px; height: 10px; }
+.lkd-md-thumbs button {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+.lkd-md-thumbs button > span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fffcf8; color: var(--lk-ink); }
+.lkd-md-thumbs button svg { width: 11px; height: 11px; }
+.lkd-md-work .lkd-extras-link { padding-left: 0; }
+.lkd-md-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 0.45fr); gap: 10px; }

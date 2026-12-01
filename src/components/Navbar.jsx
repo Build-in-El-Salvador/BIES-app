@@ -348,7 +348,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                 </div>
                 <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.15)', padding: '0.5rem 0', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}>
                   {/* Bottom Section: Feedback, Settings, Log Out */}
-                  {menuLinks(['admin', ...MENU_BOTTOM_PAGES]).map(item => (
+                  {menuLinks(['admin', ...MENU_BOTTOM_PAGES.filter(id => !(personalMenu && pins.includes(id)))]).map(item => (
                     <Link key={item.to} to={item.to} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
                       <item.Icon size={18} aria-hidden="true" /> {item.label}
                     </Link>

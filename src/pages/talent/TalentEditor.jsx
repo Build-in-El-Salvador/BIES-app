@@ -6,10 +6,14 @@ import { talentApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { objectionableMessage } from '../../components/moderation/objectionable';
 import { fieldErrorText } from '../../utils/fieldErrors';
-import { TALENT_CATEGORIES, WORK_TYPES, MAX_TALENTS, MAX_SKILLS, MAX_SKILL_LENGTH, asWebLink } from '../../components/talent/talentOptions';
+import {
+    TALENT_CATEGORIES, WORK_TYPES, MAX_TALENTS, MAX_SKILLS, MAX_SKILL_LENGTH, MAX_LANGUAGES, MAX_LANGUAGE_LENGTH, MAX_WORKS, asWebLink,
+} from '../../components/talent/talentOptions';
 import { Btn, Empty, Field, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
+import { DetailsGroup, listOf, listText, MoreDetailsPage, MoreDetailsRow, SwitchLine, useMoreDetails } from '../directory/moreDetails';
+import WorksField, { hasContent, newWork, untitledWork } from './WorksField';
 import '../../design/areas/directory.css';
 
 const ACTION_FIELDS = ['whatsapp', 'email', 'location', 'website'];
@@ -19,9 +23,10 @@ const GROUP_OF = { whatsapp: 'contact', email: 'contact', location: 'location', 
  * Add or edit a talent: the design study's listing form (Mike's choice,
  * 1 Dec 2026): the name, its category and the kinds of work (both needed by
  * the server), skills, the description, the Listing actions (WhatsApp,
- * email, where, website) and the cover photo, then Save. Rate,
- * availability, languages, bitcoin and proof of work aren't on this form;
- * an edit leaves them as they are. Talents have no team.
+ * email, where, website) and the cover photo, then Save. More details
+ * (moreDetails.jsx) has the old form's other fields: the rate, taking on
+ * work now, remote, languages, bitcoin and the proof of work. Talents have
+ * no team.
  */
 export default function TalentEditor({ editMode = false }) {
     const { t } = useTranslation();
@@ -30,6 +35,11 @@ export default function TalentEditor({ editMode = false }) {
     const { id } = useParams();
     const [form, setForm] = useState({ title: '', category: '', skills: '', about: '', whatsapp: '', email: '', location: '', website: '' });
     const [workTypes, setWorkTypes] = useState([]);
+    const [extra, setExtra] = useState({ rate: '', available: true, remote: false, languages: '', btcAccepted: false });
+    const [works, setWorks] = useState([]);
+    const [uploading, setUploading] = useState(null); // a work whose photos are uploading
+    const [workError, setWorkError] = useState(null); // { key, message }: a work's title
+    const more = useMoreDetails();
     const [photo, setPhoto] = useState([]);
     const [coverFrame, setCoverFrame] = useState('');
     const [loading, setLoading] = useState(true);
@@ -56,6 +66,11 @@ export default function TalentEditor({ editMode = false }) {
                         location: talent.location || '', website: talent.website || '',
                     });
                     setWorkTypes(Array.isArray(talent.workTypes) ? talent.workTypes : []);
+                    setExtra({
+                        rate: talent.rate || '', available: talent.available !== false, remote: !!talent.remote,
+                        languages: listText(talent.languages), btcAccepted: !!talent.btcAccepted,
+                    });
+                    setWorks((Array.isArray(talent.works) ? talent.works : []).map(newWork));
                     setPhoto(talent.photo ? [talent.photo] : []);
                     setCoverFrame(talent.coverFrame || '');
                 } else {
@@ -113,6 +128,10 @@ export default function TalentEditor({ editMode = false }) {
         setErrors(problems);
         const first = Object.keys(problems)[0];
         if (first) { focus('lkd-' + first); return; }
+        // A work with something in it needs a title (in More details).
+        const untitled = untitledWork(works);
+        setWorkError(untitled ? { key: untitled.key, message: t('talent.form.workTitleRequired') } : null);
+        if (untitled) { more.show('lkd-' + untitled.key + '-title'); return; }
         const payload = {
             title: form.title.trim(),
             category: form.category,
@@ -125,6 +144,14 @@ export default function TalentEditor({ editMode = false }) {
             website: asWebLink(form.website),
             photo: photo[0] || '',
             coverFrame: photo[0] ? coverFrame : '',
+            rate: extra.rate.trim(),
+            available: extra.available,
+            remote: extra.remote,
+            languages: listOf(extra.languages, MAX_LANGUAGES, MAX_LANGUAGE_LENGTH),
+            btcAccepted: extra.btcAccepted,
+            works: works.filter(hasContent).map((w) => ({
+                title: w.title.trim(), details: w.details.trim(), link: asWebLink(w.link), year: w.year.trim(), media: w.media,
+            })),
         };
         setBusy('saving');
         try {
@@ -171,6 +198,23 @@ export default function TalentEditor({ editMode = false }) {
         <Btn block to="/talents">{t('talent.back')}</Btn>
     </div>;
 
+    const setX = (key, value) => setExtra((x) => ({ ...x, [key]: value }));
+    const moreCount = [extra.rate.trim(), !extra.available, extra.remote, extra.languages.trim(), extra.btcAccepted, works.some(hasContent)].filter(Boolean).length;
+    if (more.open) return <MoreDetailsPage more={more}>
+        <DetailsGroup title={t('lkf.talent.work')}>
+            <Field label={t('lkf.talent.rate')} id="lkd-rate" value={extra.rate} maxLength={120} autoComplete="off"
+                placeholder={t('talent.form.ratePlaceholder')} onChange={(e) => setX('rate', e.target.value)} />
+            <Field label={t('lkf.talent.languages')} hint={t('lkd.form.produceHint')} id="lkd-languages" value={extra.languages} maxLength={320}
+                autoComplete="off" placeholder={t('lkf.talent.languagesPlaceholder')} onChange={(e) => setX('languages', e.target.value)} />
+            <SwitchLine label={t('lkf.talent.available')} note={t('lkf.talent.availableHint')} checked={extra.available} onChange={(on) => setX('available', on)} />
+            <SwitchLine label={t('lkf.talent.remote')} checked={extra.remote} onChange={(on) => setX('remote', on)} />
+            <SwitchLine label={t('lkf.talent.btc')} checked={extra.btcAccepted} onChange={(on) => setX('btcAccepted', on)} />
+        </DetailsGroup>
+        <DetailsGroup title={t('lkf.talent.proof')} hint={t('lkf.talent.proofHint', { max: MAX_WORKS })}>
+            <WorksField works={works} setWorks={(next) => { setWorks(next); setWorkError(null); }} uploading={uploading} setUploading={setUploading} error={workError} />
+        </DetailsGroup>
+    </MoreDetailsPage>;
+
     const fieldProps = (key) => ({
         id: 'lkd-' + key, value: form[key], onChange: (e) => set(key, e.target.value),
         'aria-invalid': errors[key] ? true : undefined, 'aria-describedby': errors[key] ? 'lkd-' + key + '-error' : undefined,
@@ -198,11 +242,12 @@ export default function TalentEditor({ editMode = false }) {
             <FieldError id="lkd-workTypes-error">{errors.workTypes}</FieldError>
 
             <ListingActionsFields fields={ACTION_FIELDS} values={form} onChange={set} open={open} onToggle={toggleGroup} errors={errors} />
+            <MoreDetailsRow more={more} count={moreCount} />
             <PhotosField photos={photo} max={1} busy={busy === 'photos'} onAdd={addPhoto} note={t('lkd.talent.photoHint')}
                 onChange={(list) => { setPhoto(list); setCoverFrame(''); }} />
 
             {submitError && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{submitError}</p>}
-            <Btn type="submit" block disabled={!!busy}>{busy === 'saving' ? t('lkd.form.saving') : t(editMode ? 'lkd.form.saveChanges' : 'lkd.form.save')}</Btn>
+            <Btn type="submit" block disabled={!!busy || !!uploading}>{busy === 'saving' ? t('lkd.form.saving') : t(editMode ? 'lkd.form.saveChanges' : 'lkd.form.save')}</Btn>
             {editMode && <Btn variant="secondary" block icon={Trash2} className="lkd-quiet-danger" onClick={() => setConfirmDelete(true)} disabled={!!busy}>
                 {t('talent.form.delete')}</Btn>}
         </form>

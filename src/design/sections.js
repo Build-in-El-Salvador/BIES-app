@@ -7,6 +7,8 @@
  * Pure module (no browser globals or React) so it runs under `node --test`.
  */
 
+import { DINING } from '../components/directory/categories.js';
+
 // [section, the feature switch it needs (FeatureFlagsContext), its home]
 const SECTIONS = {
     directory: ['directory', '/directory'],
@@ -89,6 +91,30 @@ export function crumbKey(section, { ticketsOnly = false, pathname = '' } = {}) {
     return 'lk.sections.' + (SECTIONS[section] ? section : 'settings');
 }
 
+/**
+ * What the crumb says, first match wins: `label`, the chrome's own text
+ * (the guest chrome's Events, Wallet or Account); `pageKey`, the page's own
+ * (chrome.js, usePageCrumb); else its section's. A store build's wallet is
+ * Tickets whoever names it. Returns { label } or { key } (an i18n key).
+ */
+export function resolveCrumb({ label, pageKey, section, ticketsOnly = false, pathname = '' }) {
+    if (label != null) return { label };
+    if (pageKey) return { key: ticketsOnly && pageKey === 'lk.sections.wallet' ? 'lk.sections.tickets' : pageKey };
+    return { key: crumbKey(section, { ticketsOnly, pathname }) };
+}
+
+/**
+ * The section a business or farm listing is in, by what it is rather than
+ * the path it was opened at: a farm, a dining venue (a restaurant, café or
+ * bar) or a service. Null while it isn't known, or when that section's
+ * feature is off (the crumb then stays the path's).
+ */
+export function listingSection(listing, isOn = () => true) {
+    if (!listing?.type) return null;
+    const id = listing.type === 'FARM' ? 'farms' : DINING.includes(listing.category) ? 'dining' : 'services';
+    return isOn(SECTIONS[id][0]) ? id : null;
+}
+
 /** A section's own page (one path segment): no back key unless it was pushed. */
 export const isSectionHome = (pathname) => String(pathname || '/').split('/').filter(Boolean).length <= 1;
 
@@ -138,5 +164,6 @@ const TILE_TONES = {
     directory: 'leaf', events: 'fig', wallet: 'leaf', marketplace: 'sand', members: 'leaf', community: 'rose',
     farms: 'leaf', trusted: 'sky', dining: 'sand', talent: 'fig', opportunities: 'gold', hub: 'sky', messages: 'sky',
     profile: 'rose', feed: 'fig', notifications: 'gold', courses: 'fig', dashboard: 'sky', leaderboard: 'gold',
+    settings: 'sand',
 };
 export const tileTone = (id) => TILE_TONES[id] || 'sky';

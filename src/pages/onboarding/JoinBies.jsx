@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { hasCommunityAccess } from '../../config/featureFlags';
 import { Btn, PageTitle, STROKE, TileIcon } from '../../design/kit';
+import { usePageCrumb } from '../../design/chrome';
 import { membershipLinks } from '../../utils/storeBuild';
 import '../../design/areas/settings.css';
 
@@ -23,6 +24,8 @@ export default function JoinBies() {
     const { t } = useTranslation();
     const { user } = useAuth();
     const { flags } = useFeatureFlags();
+    // In the member chrome, Settings as in the design study; the guest chrome keeps its Account.
+    usePageCrumb('lk.sections.settings');
     if (user) return <Navigate to={hasCommunityAccess(user) ? '/directory' : '/settings/membership/access'} replace />;
     const links = membershipLinks();
     return <div className="lk-page st-page st-join">

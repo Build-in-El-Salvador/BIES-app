@@ -8,6 +8,7 @@ import { deviceInfo } from '../utils/deviceInfo';
 import { ArrowRight, CheckCircle, Loader2, ImagePlus, X } from 'lucide-react';
 import BackButton from '../components/BackButton';
 import { Btn, Field, PageTitle, STROKE, TileIcon } from '../design/kit';
+import { usePageCrumb } from '../design/chrome';
 import { ticketsOnly } from '../utils/storeBuild';
 import { ErrorLine } from './settings/SettingsKit';
 import './Feedback.css';
@@ -32,6 +33,7 @@ const MAX_SCREENSHOT_BYTES = 15 * 1024 * 1024;
 const Feedback = () => {
     const { t, i18n } = useTranslation();
     const { flags } = useFeatureFlags();
+    usePageCrumb('lk.settings.feedback'); // the design study's crumb is the page's own: Send feedback
     const cameFrom = useRef(lastPage());
     const pages = FEEDBACK_PAGES.filter((page) => (page.flags || []).every((flag) => flags[flag] !== false));
     const startPage = () => {

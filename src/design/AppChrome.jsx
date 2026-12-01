@@ -19,7 +19,7 @@ import NostrNotifications from '../components/NostrNotifications';
 import { Row, STROKE } from './kit';
 import { SideSheet, TopSheet } from './sheets';
 import { useChrome } from './chrome';
-import { crumbKey, defaultActions, isSectionHome, parentPath, sectionOf, tileTone } from './sections';
+import { defaultActions, isSectionHome, parentPath, resolveCrumb, sectionOf, tileTone } from './sections';
 
 const ICONS = { Bookmark, Users, Flag };
 
@@ -49,7 +49,7 @@ export default function AppBar({ guest = false, crumb }) {
     const { flags } = useFeatureFlags();
     const { isAuthenticated } = useAuth();
     const isOn = (flag) => flags[flag] !== false;
-    const { back, actions } = useChrome();
+    const { back, actions, crumb: pageCrumb } = useChrome();
     const [sheet, setSheet] = useState('');
     const section = sectionOf(location.pathname, isOn);
     const pushed = usePushed(location.pathname, back);
@@ -58,6 +58,7 @@ export default function AppBar({ guest = false, crumb }) {
     // something on the page (a listing, an event).
     const showMore = member && section !== 'staff';
     const showBell = member && isOn('notifications') && !(showMore && actions?.context);
+    const named = resolveCrumb({ label: crumb, pageKey: pageCrumb, section, ticketsOnly: ticketsOnly(), pathname: location.pathname });
 
     // While the bar is up, a page's own back button steps aside (luma-kit.css):
     // the bar's back key presses it.
@@ -85,7 +86,7 @@ export default function AppBar({ guest = false, crumb }) {
                     {pushed && <button type="button" className="lk-key lk-back" data-lk-key="back" aria-label={t('lk.back')} onClick={goBack}>
                         <ChevronLeft strokeWidth={STROKE} aria-hidden="true" /></button>}
                 </div>
-                <span className="lk-crumb">{crumb ?? t(crumbKey(section, { ticketsOnly: ticketsOnly(), pathname: location.pathname }))}</span>
+                <span className="lk-crumb">{named.label ?? t(named.key)}</span>
                 <div className="lk-app-actions">
                     {showBell && <NostrNotifications appBar />}
                     {showMore && <button type="button" className="lk-key lk-more" data-lk-key="more"

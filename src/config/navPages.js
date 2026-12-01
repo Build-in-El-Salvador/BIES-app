@@ -99,7 +99,9 @@ export const HUB_APPS = [...new Set([...firstApps, ...NAV_PAGES.map(page => page
 export const DEFAULT_PINS = MEMBER_TEST
   ? ['directory', 'events', 'wallet', 'marketplace', 'members', 'community']
   : ['members', 'events', 'profile'];
-export const canPin = id => HUB_APPS.includes(id) && ![...MENU_BOTTOM_PAGES, 'admin'].includes(id);
+// Settings can be a shortcut too (the design study's "Pin Settings"): pinned,
+// it moves from the menu's foot to its shortcuts. Feedback and Staff stay at the foot.
+export const canPin = id => HUB_APPS.includes(id) && !['feedback', 'admin'].includes(id);
 
 export function hubLayout(saved) {
   const order = Array.isArray(saved?.order) ? saved.order : [];

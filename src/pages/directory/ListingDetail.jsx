@@ -28,7 +28,9 @@ import { useModerationDialogs } from '../../components/moderation/useModerationD
 import AlbumsBlock, { useAlbums } from '../../components/albums/AlbumsBlock';
 import { Btn, Empty, GroupBox, Row, SectionHead } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
-import { usePageActions } from '../../design/chrome';
+import { usePageActions, usePageCrumb } from '../../design/chrome';
+import { crumbKey, listingSection } from '../../design/sections';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { CreditPill, ListingHero, ListingIcons, OwnerBadge, PhotoMosaic, PlaceHeader, TrustCard, sectionTitleStyle } from './listingParts';
 import { profilePath } from './listingLinks';
 import '../../components/moderation/Moderation.css';
@@ -138,6 +140,10 @@ const ListingDetail = () => {
     // is known (more.current), so the hook runs before the early returns.
     const more = useRef(null);
     usePageActions(listing && !loading ? { title: t('lkd.detail.actions'), context: true, ...(more.current || {}) } : null);
+    // The crumb names what it is (a café opened at /trusted/:id is in Dining).
+    const { flags } = useFeatureFlags();
+    const place = listingSection(listing, (flag) => flags[flag] !== false);
+    usePageCrumb(place ? crumbKey(place) : null);
 
     if (loading) {
         return <div className="lk-page lkd-detail"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;

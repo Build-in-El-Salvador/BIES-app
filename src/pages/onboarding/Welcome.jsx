@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, Compass, LogIn, UserPlus } from 'lucide-react';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { Btn, PageTitle, Row, TileIcon } from '../../design/kit';
+import { usePageCrumb } from '../../design/chrome';
 import { membershipLinks } from '../../utils/storeBuild';
 import capital from '../../assets/welcome-capital.webp';
 import '../../design/areas/settings.css';
@@ -14,6 +15,8 @@ import '../../design/areas/settings.css';
 export default function Welcome() {
     const { t } = useTranslation();
     const { flags } = useFeatureFlags();
+    // In the member chrome, Settings as in the design study; the guest chrome keeps its Account.
+    usePageCrumb('lk.sections.settings');
     const eventsOn = flags.events !== false;
     return <div className="lk-page st-page lk-state st-welcome">
         <div className="st-cover"><img src={capital} alt={t('st.welcome.coverAlt')} /></div>

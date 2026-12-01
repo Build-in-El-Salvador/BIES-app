@@ -6,7 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageEnabled, hubLayout, HUB_APPS, moveApp, visibleTabs, DEFAULT_BOTTOM_NAV, NAV_PAGES, NAV_PAGES_BY_ID, MENU_PAGES, menuPages, sanitizeTabs, restoreTabs, savedTabs } from '../../src/config/navPages.js';
+import { canPin, pageEnabled, hubLayout, HUB_APPS, moveApp, visibleTabs, DEFAULT_BOTTOM_NAV, NAV_PAGES, NAV_PAGES_BY_ID, MENU_PAGES, menuPages, sanitizeTabs, restoreTabs, savedTabs } from '../../src/config/navPages.js';
 
 const ids = (pages) => pages.map((p) => p.id);
 const allOn = () => true;
@@ -92,7 +92,11 @@ test('saved layouts retain their view, append new pages, and accept an empty sid
     assert.deepEqual(pins, []);
     assert.equal(view, 'list');
     assert.deepEqual(moveApp(['members','events','feed'], 'members', 'feed'), ['events','feed','members']);
-    assert.deepEqual(hubLayout({pins:['admin','feedback','members','settings','members']}).pins, ['members']);
+    assert.deepEqual(hubLayout({pins:['admin','feedback','members','settings','members']}).pins, ['members', 'settings']);
+    // Settings can be pinned (the design study's "Pin Settings"); Feedback and Staff stay at the menu's foot.
+    assert.equal(canPin('settings'), true);
+    assert.equal(canPin('feedback'), false);
+    assert.equal(canPin('admin'), false);
 });
 
 test('the app catalog respects staff roles and feature availability', () => {

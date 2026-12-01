@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, CheckCircle, Pencil, UserPlus } from 'lucide-react';
+import { AlertCircle, CheckCircle, ImagePlus, Pencil, Trash2, UserPlus } from 'lucide-react';
 import { directoryApi, eventsApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
@@ -14,9 +14,15 @@ import { nostrService } from '../../services/nostrService';
 import { nostrSigner } from '../../services/nostrSigner';
 import { cachedDetail, rememberDetail } from '../../utils/detailCache';
 import { listingPage } from '../../utils/detailPages';
+import { usePageCrumb } from '../../design/chrome';
+import { crumbKey, listingSection } from '../../design/sections';
+import { getAssetUrl } from '../../utils/assets';
+import ImageCropModal from '../../components/ImageCropModal';
 import { Btn, Empty, Field, GroupBox, Row, StatePage, STROKE } from '../../design/kit';
 import { ExtrasField, FieldError, ListingActionsFields, PhotosField, TeamField } from './editorParts';
+import { CheckList, DetailsGroup, listOf, listText, MoreDetailsPage, MoreDetailsRow, SwitchLine, useMoreDetails } from './moreDetails';
 import { MemberAvatar } from './listingParts';
+import { getProduceIcon, PRODUCE_ICON_KEYS } from './produceIcons';
 import '../../design/areas/directory.css';
 
 const MAX_PHOTOS = 11; // the cover and up to 10 more (server: photo + photos[10])
@@ -24,6 +30,20 @@ const VENUES = ['restaurant', 'cafe', 'bar'];
 const ACTION_FIELDS = ['phone', 'whatsapp', 'email', 'location', 'mapUrl', 'website', 'instagram'];
 const GROUP_OF = { phone: 'contact', whatsapp: 'contact', email: 'contact', location: 'location', mapUrl: 'location', website: 'links', instagram: 'links' };
 const blank = { name: '', listingType: '', category: '', produce: '', about: '', phone: '', whatsapp: '', email: '', location: '', mapUrl: '', website: '', instagram: '' };
+// More details (the old form's fields the study's form leaves out).
+const blankExtra = { hours: '', languages: '', skills: '', bestFor: '', pricing: '', btcAccepted: false };
+const PRACTICES = ['regenerative', 'rotational-grazing', 'no-gmo-feed', 'animal-welfare'];
+const MAX_PRODUCTS = 20;
+/** The produce as typed: each product once, as the server takes them. */
+const productsOf = (text) => {
+    const seen = new Set();
+    return text.split(',').map((s) => s.trim().slice(0, 60)).filter((label) => {
+        const key = label.toLowerCase();
+        if (!label || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).slice(0, MAX_PRODUCTS);
+};
 
 /**
  * Add or edit a business, dining venue or farm: the design study's listing
@@ -33,8 +53,10 @@ const blank = { name: '', listingType: '', category: '', produce: '', about: '',
  * Photos, then Save. The server's checks and messages stay: "Did you
  * mean…?" for a name already on BIES, and its field problems.
  *
- * Hours, logo, skills, best for, pricing, languages, bitcoin and farming
- * practices aren't on this form; an edit leaves them as they are.
+ * One more row, More details, opens a page of the old form's other fields
+ * (moreDetails.jsx): opening hours, languages, bitcoin, a service's skills,
+ * best for and price range, a farm's practices and product icons, the
+ * logo, and "I work there".
  *
  * @param {'FARM'|'PROVIDER'} [type] - a new listing's directory
  * @param {'services'|'dining'} [section] - a new business's page
@@ -60,9 +82,24 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     }));
     const [photos, setPhotos] = useState(() => (fromEvent?.photo ? [fromEvent.photo] : []));
     const [coverFrame, setCoverFrame] = useState(fromEvent?.coverFrame || '');
-    const [owner, setOwner] = useState(false); // "I am the owner"
+    // How the member who adds it is connected to it: 'owner' ("I am the
+    // owner"), 'staff' ("I work there", in More details) or 'customer'.
+    const [connection, setConnection] = useState('customer');
+    const owner = connection === 'owner';
+    const setOwner = (on) => setConnection(on ? 'owner' : 'customer');
+    const [extra, setExtra] = useState(blankExtra);
+    const [logo, setLogo] = useState('');
+    const [logoError, setLogoError] = useState('');
+    const [cropImage, setCropImage] = useState(null); // the logo picked, to crop
+    const logoInput = useRef(null);
+    const [practices, setPractices] = useState([]);
+    const [productIcons, setProductIcons] = useState({}); // a product's label, lower case → its icon
+    const more = useMoreDetails();
     const [team, setTeam] = useState([]); // a new listing's team, added once it's saved
     const [listing, setListing] = useState(null); // the one being edited
+    // Editing: the crumb names what it is (a café's edit page is in Dining).
+    const place = listingSection(listing, (flag) => flags[flag] !== false);
+    usePageCrumb(place ? crumbKey(place) : null);
     const [loading, setLoading] = useState(editMode);
     const [loadError, setLoadError] = useState('');
     const [open, setOpen] = useState(() => new Set());
@@ -116,7 +153,15 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
             const gallery = (found.photos || []).filter(Boolean);
             setPhotos(found.photo ? [found.photo, ...gallery.filter((p) => p !== found.photo)] : gallery);
             setCoverFrame(found.photo ? found.coverFrame || '' : '');
-            setOwner(connectionOf(found) === 'owner');
+            setConnection(connectionOf(found));
+            setExtra({
+                hours: found.hours || '', languages: listText(found.languages), skills: listText(found.skills),
+                bestFor: found.bestFor || '', pricing: found.pricing || '', btcAccepted: !!found.btcAccepted,
+            });
+            setLogo(found.logo || '');
+            setPractices((Array.isArray(found.practices) ? found.practices : []).filter((p) => PRACTICES.includes(p)));
+            setProductIcons(Object.fromEntries((found.products || []).filter((p) => p?.label && p.icon)
+                .map((p) => [String(p.label).toLowerCase(), p.icon])));
         }).catch((err) => {
             if (!cancelled) setLoadError(err.message || t('directory.notFound'));
         }).finally(() => { if (!cancelled) setLoading(false); });
@@ -127,6 +172,7 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
         setForm((f) => ({ ...f, [key]: value }));
         if (errors[key]) setErrors((e) => ({ ...e, [key]: '' }));
     };
+    const setX = (key, value) => setExtra((x) => ({ ...x, [key]: value }));
     const toggleGroup = (key, isOpen) => setOpen((s) => {
         const next = new Set(s);
         if (isOpen) next.add(key); else next.delete(key);
@@ -151,12 +197,37 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
         if (list[0] !== photos[0]) setCoverFrame('');
         setPhotos(list);
     };
+    // The logo: picked, cropped round (as events hosted as the listing show it), uploaded.
+    const pickLogo = (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (file) setCropImage(URL.createObjectURL(file));
+    };
+    const cropDone = async (file) => {
+        URL.revokeObjectURL(cropImage);
+        setCropImage(null);
+        setBusy('logo');
+        setLogoError('');
+        try {
+            const result = await uploadApi.media(file);
+            setLogo(result.url);
+        } catch (err) {
+            setLogoError(err.message || t('lkd.form.uploadFailed'));
+        } finally {
+            setBusy('');
+        }
+    };
+    const cropCancel = () => {
+        URL.revokeObjectURL(cropImage);
+        setCropImage(null);
+    };
 
     const venue = !isFarm && VENUES.includes(form.listingType);
-    // Who can say they own it: whoever adds it; on an edit, the member who
-    // added it as their own (a recommendation becomes theirs by a claim, from
-    // its page; someone who works there isn't its owner).
-    const canDeclare = !editMode || (listing && listing.ownerId === user?.id && connectionOf(listing) === 'owner' && !listing.memberUserId);
+    // Who can say they own it or work there: whoever adds it; on an edit,
+    // the member who added it as their own business or as someone who works
+    // there, who can switch between the two (a recommendation becomes theirs
+    // by a claim, from its page), while no other member is linked to run it.
+    const canDeclare = !editMode || (listing && listing.ownerId === user?.id && !!listing.isOwnBusiness && !listing.memberUserId);
     const runs = editMode ? !!listing && (runsListing(listing, user?.id) || isAdmin) : owner;
 
     const payload = () => {
@@ -172,16 +243,25 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
             photo: photos[0] || '',
             coverFrame: photos[0] ? coverFrame : '',
             photos: photos.slice(1),
+            logo,
+            hours: extra.hours.trim(),
+            languages: listOf(extra.languages, 20, 20),
+            btcAccepted: extra.btcAccepted,
         };
         if (isFarm) {
-            // Produce as written; an edit keeps each product's icon.
-            const icons = new Map((listing?.products || []).map((p) => [String(p?.label || '').toLowerCase(), p.icon]));
-            data.products = form.produce.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 20)
-                .map((label) => ({ label: label.slice(0, 60), ...(icons.get(label.toLowerCase()) ? { icon: icons.get(label.toLowerCase()) } : {}) }));
+            // Produce as written, each with the icon picked in More details.
+            data.products = productsOf(form.produce).map((label) => {
+                const icon = productIcons[label.toLowerCase()];
+                return { label, ...(icon ? { icon } : {}) };
+            });
+            data.practices = practices;
         } else {
             data.category = venue ? form.listingType : form.category;
+            data.skills = listOf(extra.skills, 20, 60);
+            data.bestFor = extra.bestFor.trim();
+            data.pricing = extra.pricing.trim();
         }
-        if (canDeclare && (!editMode || owner !== (connectionOf(listing) === 'owner'))) Object.assign(data, connectionFields(owner ? 'owner' : 'customer'));
+        if (canDeclare && (!editMode || connection !== connectionOf(listing))) Object.assign(data, connectionFields(connection));
         return data;
     };
 
@@ -277,6 +357,62 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
         <Btn block to={isFarm ? '/farms' : '/trusted'}>{t('directory.backToDirectory')}</Btn>
     </div>;
 
+    const products = isFarm ? productsOf(form.produce) : [];
+    const filled = (v) => !!String(v || '').trim();
+    const moreCount = [extra.hours, extra.languages, logo, ...(isFarm ? [] : [!venue && extra.skills, extra.bestFor, extra.pricing])].filter(filled).length
+        + [extra.btcAccepted, isFarm && practices.length, isFarm && products.some((p) => productIcons[p.toLowerCase()]), canDeclare && connection === 'staff']
+            .filter(Boolean).length;
+    const extraProps = (key) => ({ id: 'lkd-' + key, value: extra[key], onChange: (e) => setX(key, e.target.value) });
+
+    if (more.open) return <MoreDetailsPage more={more}>
+        <DetailsGroup title={t('lkf.listing.visiting')}>
+            <Field label={t('lkf.listing.hours')} placeholder={t('lkf.listing.hoursPlaceholder')} maxLength={200} autoComplete="off" {...extraProps('hours')} />
+            <Field label={t('lkf.listing.languages')} hint={t('lkd.form.produceHint')} placeholder={t('lkf.listing.languagesPlaceholder')}
+                maxLength={300} autoComplete="off" {...extraProps('languages')} />
+            <SwitchLine label={t('lkf.listing.btc')} checked={extra.btcAccepted} onChange={(on) => setX('btcAccepted', on)} />
+        </DetailsGroup>
+        {!isFarm && <DetailsGroup title={t(venue ? 'lkf.listing.venue' : 'lkf.listing.service')}>
+            {!venue && <Field label={t('lkf.listing.skills')} hint={t('lkd.form.produceHint')} placeholder={t('lkf.listing.skillsPlaceholder')}
+                maxLength={600} autoComplete="off" {...extraProps('skills')} />}
+            <Field label={t('lkf.listing.bestFor')} placeholder={t('lkf.listing.bestForPlaceholder')} maxLength={200} autoComplete="off" {...extraProps('bestFor')} />
+            <Field label={t('lkf.listing.pricing')} hint={t('lkf.listing.pricingHint')} placeholder="$$" maxLength={200} autoComplete="off" {...extraProps('pricing')} />
+        </DetailsGroup>}
+        {isFarm && <DetailsGroup title={t('lkf.listing.farm')}>
+            <CheckList legend={t('lkf.listing.practices')} options={PRACTICES.map((p) => [p, t('lkf.listing.practice.' + p)])}
+                value={practices} onChange={setPractices} />
+        </DetailsGroup>}
+        {isFarm && <DetailsGroup title={t('lkf.listing.icons')} hint={t(products.length ? 'lkf.listing.iconsHint' : 'lkf.listing.iconsNone')}>
+            {products.map((label) => {
+                const key = label.toLowerCase();
+                const Icon = getProduceIcon({ label, icon: productIcons[key] });
+                return <div key={key} className="lkd-md-product">
+                    <Icon strokeWidth={STROKE} aria-hidden="true" />
+                    <Field label={label}>
+                        <select value={productIcons[key] || ''} aria-label={t('lkf.listing.iconFor', { product: label })}
+                            onChange={(e) => setProductIcons((m) => ({ ...m, [key]: e.target.value }))}>
+                            <option value="">{t('directory.iconAuto')}</option>
+                            {PRODUCE_ICON_KEYS.map((k) => <option key={k} value={k}>{t(`directory.produce.${k}`)}</option>)}
+                        </select>
+                    </Field>
+                </div>;
+            })}
+        </DetailsGroup>}
+        <ExtrasField title={t('lkf.listing.logo')} note={t('lkf.listing.logoHint')} empty={!logo}
+            action={{ label: t(logo ? 'lkf.listing.changeLogo' : 'lkf.listing.addLogo'), icon: ImagePlus, busy: busy === 'logo', disabled: !!busy, onClick: () => logoInput.current?.click() }}>
+            <input ref={logoInput} type="file" accept="image/*" hidden onChange={pickLogo} />
+            {logo && <div className="lkd-md-logo">
+                <img src={getAssetUrl(logo)} alt="" />
+                <Btn variant="secondary" icon={Trash2} onClick={() => setLogo('')} disabled={!!busy}>{t('lkf.listing.removeLogo')}</Btn>
+            </div>}
+            <FieldError id="lkd-logo-error">{logoError}</FieldError>
+        </ExtrasField>
+        {canDeclare && <DetailsGroup title={t('lkf.listing.connection')}>
+            <SwitchLine label={t('lkf.listing.staff')} note={t('lkf.listing.staffHint')} checked={connection === 'staff'}
+                onChange={(on) => setConnection(on ? 'staff' : 'customer')} />
+        </DetailsGroup>}
+        {cropImage && <ImageCropModal imageSrc={cropImage} aspect={1} shape="round" onCrop={cropDone} onCancel={cropCancel} />}
+    </MoreDetailsPage>;
+
     const title = editMode ? t(isFarm ? 'lkd.form.editFarm' : 'lkd.form.editListing')
         : t(isFarm ? 'lkd.form.addFarm' : dining ? 'lkd.form.addDining' : 'lkd.form.addService');
     const nameLabel = isFarm ? t('lkd.form.farmName') : editMode ? t('lkd.form.listingName') : dining ? t('lkd.form.venueName') : t('lkd.form.serviceName');
@@ -298,10 +434,10 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
 
             {!editMode && matches.length > 0 && differentPlace !== typedName && <section ref={matchesRef} tabIndex={-1} className="lkd-matches" aria-labelledby="lkd-matches-title">
                 <h2 id="lkd-matches-title">{t('directory.similar.title')}</h2>
-                <p>{fromEvent?.eventId ? t('directory.similar.hintMeetup') : checkFirst ? t('directory.similar.checkFirst') : owner ? t('directory.similar.hintOwn') : t('directory.similar.hint')}</p>
+                <p>{fromEvent?.eventId ? t('directory.similar.hintMeetup') : checkFirst ? t('directory.similar.checkFirst') : owner ? t('directory.similar.hintOwn') : connection === 'staff' ? t('directory.similar.hintStaff') : t('directory.similar.hint')}</p>
                 <GroupBox>{matches.map((m) => <Row key={m.id} title={m.name}
                     meta={[m.location, m.type === 'FARM' ? t('directory.similar.farm') : t('directory.similar.business')].filter(Boolean).join(' · ')}
-                    {...(fromEvent?.eventId ? { onClick: () => tagMeetupAt(m) } : { to: `${m.type === 'FARM' ? '/farms' : '/trusted'}/${m.id}${owner ? '' : '?recommend=1'}` })} />)}</GroupBox>
+                    {...(fromEvent?.eventId ? { onClick: () => tagMeetupAt(m) } : { to: `${m.type === 'FARM' ? '/farms' : '/trusted'}/${m.id}${connection !== 'customer' ? '' : '?recommend=1'}` })} />)}</GroupBox>
                 <Btn variant="secondary" block onClick={() => { setDifferentPlace(typedName); if (checkFirst) submit(null, true); }}>
                     {checkFirst ? t('directory.similar.differentAdd') : t('directory.similar.different')}</Btn>
             </section>}
@@ -333,6 +469,7 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
             </label>}
 
             <ListingActionsFields fields={ACTION_FIELDS} values={form} onChange={set} open={open} onToggle={toggleGroup} errors={errors} />
+            <MoreDetailsRow more={more} count={moreCount} />
 
             {/* Team: whoever runs it picks it (once it's saved, straight away). */}
             {editMode && runs && listing && <ExtrasField title={t('directory.team.title')} note={t('lkd.form.teamHint')} empty={!(listing.team || []).length}
