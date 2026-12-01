@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mail, Loader2, AlertCircle } from 'lucide-react';
+import { AccessEmblem, Btn, Field, PageTitle, STROKE } from '../design/kit';
 import { useAuth } from '../context/AuthContext';
 import { openExternal } from '../utils/openExternal';
 import { LEGAL_PAGES } from '../config/legal';
@@ -20,7 +21,7 @@ const CODE_LENGTH = 6;
  * @param {(result: { user, isNewUser }) => void} onSuccess
  * @param {import('react').ReactNode} [newHere] - in place of the "New to BIES?" line
  */
-const EmailSignIn = ({ onSuccess, newHere }) => {
+const EmailSignIn = ({ onSuccess, newHere, design = false, onStep }) => {
     const { t, i18n } = useTranslation();
     const { requestEmailCode, loginWithEmailCode, signUpWithInvite } = useAuth();
     const [step, setStep] = useState('email'); // 'email' | 'code' | 'invite'
@@ -43,6 +44,9 @@ const EmailSignIn = ({ onSuccess, newHere }) => {
         const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
         return () => clearTimeout(timer);
     }, [resendIn]);
+
+    // The page around it (the member app's sign-in) follows the step.
+    useEffect(() => { onStep?.(step); }, [step, onStep]);
 
     useEffect(() => {
         setWaited(false);
@@ -157,6 +161,43 @@ const EmailSignIn = ({ onSuccess, newHere }) => {
         e.preventDefault();
         openExternal(LEGAL_PAGES[lang][page]);
     };
+
+    // The member app: the design study's sign-in (login, loginCode). The
+    // consent line is the page's own (pages/Login.jsx), at its foot.
+    if (design) {
+        const alert = error && <p className="wa-alert" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{error}</p>;
+        if (step === 'email') return <form onSubmit={sendCode} className="wa-auth-form">
+            {alert}
+            <Field label={t('emailSignIn.emailLabel')} id="email-signin-address" type="email" inputMode="email" autoComplete="email"
+                autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={254}
+                placeholder={t('emailSignIn.emailPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Btn block type="submit" icon={busy ? Loader2 : Mail} disabled={busy}>{busy ? t('emailSignIn.sending') : t('emailSignIn.sendCode')}</Btn>
+        </form>;
+        if (step === 'invite') return <form onSubmit={submitInvite} className="wa-auth-form">
+            <p className="lk-lede">{t('invite.noAccountYet', { email: email.trim() })}</p>
+            {alert}
+            <Field label={t('invite.codeLabel')} id="email-signin-invite" autoComplete="off" autoCapitalize="characters" autoCorrect="off"
+                spellCheck={false} maxLength={20} placeholder="BIES-XXXX-XXXX" value={invite} onChange={(e) => setInvite(formatAsTyped(e.target.value))} autoFocus />
+            <Btn block type="submit" icon={busy ? Loader2 : undefined} disabled={busy || !normalizeInviteCode(invite)}>{t('invite.createAccount')}</Btn>
+            <button type="button" className="wa-auth-link" onClick={backToEmail} disabled={busy}>{t('emailSignIn.changeEmail')}</button>
+        </form>;
+        return <>
+            <AccessEmblem icon={Mail} tone="sky" />
+            <PageTitle title={t('wa.login.checkEmail')} lede={t('wa.login.codeFor', { email: email.trim() })} />
+            <form onSubmit={(e) => { e.preventDefault(); verify(); }} className="wa-auth-form">
+                {alert}
+                <Field label={t('wa.login.codeLabel')} id="email-signin-code" className="wa-code" type="text" inputMode="numeric"
+                    autoComplete="one-time-code" pattern="[0-9]*" maxLength={CODE_LENGTH} placeholder="000000" aria-describedby="email-signin-hint"
+                    value={code} onChange={onCodeChange} autoFocus />
+                <p id="email-signin-hint" className="wa-access-hint">{waited ? t('emailSignIn.stillNothing') : t('wa.login.codeHint')}</p>
+                <Btn block type="submit" icon={busy ? Loader2 : undefined} disabled={busy}>{busy ? t('emailSignIn.signingIn') : t('emailSignIn.signIn')}</Btn>
+            </form>
+            <button type="button" className="wa-auth-link" onClick={sendCode} disabled={busy || resendIn > 0}>
+                <Mail strokeWidth={STROKE} aria-hidden="true" />{resendIn > 0 ? t('emailSignIn.resendIn', { count: resendIn }) : t('emailSignIn.resend')}</button>
+            <button type="button" className="wa-auth-link" onClick={() => { setStep('email'); setError(''); setCode(''); }} disabled={busy}>
+                {t('emailSignIn.changeEmail')}</button>
+        </>;
+    }
 
     return (
         <div className="email-signin">

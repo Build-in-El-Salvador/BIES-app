@@ -3,19 +3,25 @@ import { useRef, useState } from 'react';
 import { generateSecretKey, nip19 } from 'nostr-tools';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AlertCircle, Key, Lock, LogIn, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import BackButton from '../components/BackButton';
 import { savedKeyAvailable, getSavedKey, saveKey } from '../services/savedKey';
-import './settings/AccountFlows.css';
+import { AccessEmblem, Btn, Field, PageTitle, SectionHead, STROKE } from '../design/kit';
+import '../design/areas/wallet.css';
 
+/**
+ * A private BIES account (the design study's privateLogin and
+ * privateBackup): a key made on this device, saved by the member, no email.
+ */
 export default function PrivateAccount() {
     const { t } = useTranslation();
     const { user, loginWithNsec } = useAuth();
     const { state } = useLocation();
     const [generated, setGenerated] = useState('');
     const [typed, setTyped] = useState('');
-    const [revealed, setRevealed] = useState(false);
     const [saved, setSaved] = useState(false);
+    const [stored, setStored] = useState(false);
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const pending = useRef(false);
@@ -48,34 +54,39 @@ export default function PrivateAccount() {
         if (result?.nsec) await signIn(result.nsec);
         else if (result) setError(t('privateAccount.noSaved'));
     };
+    const alert = error && <p role="alert" className="wa-alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{error}</p>;
 
-    return <main className="acct-page">
-        <div className="back-head acct-head"><BackButton fallback="/login" /><h1 className="acct-title">{t('privateAccount.title')}</h1></div>
-        <section className="acct-card">
-            {generated ? <>
-                <h2>{t('privateAccount.backup')}</h2>
-                <p className="acct-muted">{t('privateAccount.backupBody')}</p>
-                {savedKeyAvailable() && <button type="button" className="acct-button secondary" disabled={busy || saved} onClick={() => run(async () => {
-                    const result = await saveKey(generated);
-                    if (result.saved) setSaved(true);
-                    else if (!result.cancelled) setError(t('privateAccount.saveFailed'));
-                })}>{t(saved ? 'privateAccount.saved' : 'savedKey.save')}</button>}
-                <button type="button" className="acct-link" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>{t(revealed ? 'privateAccount.hide' : 'privateAccount.reveal')}</button>
-                {revealed && <textarea className="acct-textarea" readOnly value={generated} aria-label={t('privateAccount.key')} onFocus={e => e.target.select()} />}
-                <label className="acct-check"><input type="checkbox" checked={saved} onChange={e => setSaved(e.target.checked)} />{t('privateAccount.kept')}</label>
-                <button type="button" className="acct-button" disabled={busy || !saved} onClick={() => run(() => signIn(generated))}>{t('privateAccount.create')}</button>
-            </> : <>
-                <p className="acct-muted">{t('privateAccount.body')}</p>
-                <button type="button" className="acct-button" disabled={busy} onClick={create}>{t('privateAccount.create')}</button>
-                <h2>{t('privateAccount.returning')}</h2>
-                {savedKeyAvailable() && <button type="button" className="acct-button secondary" disabled={busy} onClick={() => run(restoreSaved)}>{t('savedKey.useSaved')}</button>}
-                <form className="private-account-form" onSubmit={e => { e.preventDefault(); run(() => signIn(typed.trim())); }}>
-                    <label htmlFor="bies-private-key">{t('privateAccount.key')}</label>
-                    <input className="acct-input" id="bies-private-key" type="password" autoComplete="current-password" autoCapitalize="none" spellCheck={false} value={typed} onChange={e => setTyped(e.target.value)} />
-                    <button className="acct-button secondary" disabled={busy || !typed.trim()}>{t('common.logIn')}</button>
-                </form>
-            </>}
-            {error && <p role="alert" className="acct-error">{error}</p>}
-        </section>
+    return <main className="lk-page wa-page wa-auth">
+        <BackButton fallback="/login" />
+        {generated ? <>
+            <AccessEmblem icon={Key} tone="plum" />
+            <PageTitle title={t('privateAccount.backup')} lede={t('wa.private.backupLede')} />
+            <div className="wa-backup-card">
+                <small>{t('wa.private.yourKey')}</small>
+                <details><summary>{t('wa.private.showKey')}</summary><code>{generated}</code></details>
+            </div>
+            {savedKeyAvailable() && <Btn block variant="secondary" icon={Key} disabled={busy || stored} onClick={() => run(async () => {
+                const result = await saveKey(generated);
+                if (result.saved) { setStored(true); setSaved(true); }
+                else if (!result.cancelled) setError(t('privateAccount.saveFailed'));
+            })}>{t(stored ? 'privateAccount.saved' : 'wa.private.saveToPasswords')}</Btn>}
+            <form className="wa-auth-form" onSubmit={e => { e.preventDefault(); if (saved) run(() => signIn(generated)); }}>
+                <label className="wa-key-check"><input type="checkbox" required checked={saved} onChange={e => setSaved(e.target.checked)} />{t('wa.private.kept')}</label>
+                {alert}
+                <Btn block type="submit" disabled={busy}>{t('wa.private.continue')}</Btn>
+            </form>
+        </> : <>
+            <AccessEmblem icon={Lock} tone="plum" />
+            <PageTitle title={t('privateAccount.title')} lede={t('wa.private.lede')} />
+            <Btn block icon={Plus} disabled={busy} onClick={create}>{t('privateAccount.create')}</Btn>
+            <SectionHead title={t('wa.private.returning')} />
+            {savedKeyAvailable() && <Btn block variant="secondary" icon={Key} disabled={busy} onClick={() => run(restoreSaved)}>{t('savedKey.useSaved')}</Btn>}
+            <form className="wa-auth-form" onSubmit={e => { e.preventDefault(); if (typed.trim()) run(() => signIn(typed.trim())); }}>
+                <Field label={t('privateAccount.key')} id="bies-private-key" type="password" autoComplete="current-password" autoCapitalize="none"
+                    spellCheck={false} value={typed} onChange={e => setTyped(e.target.value)} />
+                {alert}
+                <Btn block variant="secondary" type="submit" icon={LogIn} disabled={busy}>{t('wa.signIn')}</Btn>
+            </form>
+        </>}
     </main>;
 }

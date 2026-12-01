@@ -254,3 +254,126 @@
 .lk-page .wa-check > p { margin: 10px 0 0; }
 .wa-code input { letter-spacing: 0.28em; }
 .wa-page[tabindex='-1']:focus { outline: none; }
+
+/* ---------- Sign-in (login, loginCode, private account, Nostr) ---------- */
+
+.wa-login-art { position: relative; margin: 0 0 20px; }
+.wa-login-art > img {
+    display: block;
+    width: 100%;
+    height: clamp(70px, min(25vw, 107.5px), 120px);
+    object-fit: cover;
+    object-position: 50% 50%;
+    border-radius: 17px;
+}
+.wa-login-brand {
+    position: absolute;
+    left: 14px;
+    bottom: -10px;
+    border-radius: 12px;
+    background: #fffaf2;
+    padding: 7px;
+    box-shadow: 0 0 0 3px #fff;
+}
+.wa-login-brand img { display: block; width: 25px; height: 25px; object-fit: contain; }
+.wa-auth-form { margin: 15px 0 8px; }
+.wa-auth-form .lk-field { margin: 10px 0; }
+.wa-auth .pm-username { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.wa-auth-divider {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: #756e70;
+    font-size: 12px;
+    margin: 12px 0;
+}
+.wa-auth-divider::before,
+.wa-auth-divider::after { content: ''; flex: 1; height: 1px; background: #e7e1e2; }
+.wa-auth-options { display: grid; gap: 7px; }
+.wa-login-choice {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 49px;
+    border-radius: 13px;
+    border: 1px solid #e5e0e0;
+    text-align: left;
+    background: #f9f7f6;
+    padding: 8px 12px;
+    color: var(--lk-ink);
+    font: inherit;
+    cursor: pointer;
+}
+.wa-login-choice > svg:first-child { color: #605565; width: 18px; height: 18px; flex: none; }
+.wa-login-choice span { flex: 1; min-width: 0; }
+.wa-login-choice strong,
+.wa-login-choice small { display: block; }
+.wa-login-choice strong { font-size: clamp(13px, min(3.4vw, 14.62px), 15px); font-weight: 650; letter-spacing: -0.02em; }
+.wa-login-choice small { font-size: clamp(11px, min(2.8vw, 12.04px), 13px); color: #686168; }
+.wa-login-choice .wa-choice-arrow { width: 14px; height: 14px; color: #827982; flex: none; }
+.wa-auth-link {
+    box-sizing: border-box;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    margin: 5px 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 600 1em/1.3 var(--lk-font);
+    color: #445d78;
+    text-decoration: none;
+    cursor: pointer;
+}
+.wa-auth-link svg { width: 16px; height: 16px; }
+.wa-auth-link:disabled { color: var(--lk-muted); cursor: default; }
+.lk-page .wa-legal,
+.lk-page .wa-access-hint {
+    font-size: clamp(11px, min(3vw, 12.9px), 13px);
+    color: #68646a;
+    margin: 9px 0 12px;
+    line-height: 1.45;
+}
+.wa-legal a { color: #465a72; text-decoration: underline; }
+.wa-backup-card,
+.wa-auth-request,
+.wa-pair-code,
+.wa-auth-more {
+    border: 1px solid #e5dfe6;
+    border-radius: 16px;
+    padding: 14px;
+    margin: 16px 0;
+}
+.wa-backup-card { background: #f7f3f8; }
+.wa-backup-card small,
+.wa-auth-request small { color: #706971; }
+.wa-backup-card summary,
+.wa-auth-more summary { font-weight: 600; cursor: pointer; min-height: 24px; }
+.wa-backup-card code { display: block; font-size: 12px; margin: 9px 0; overflow-wrap: anywhere; user-select: all; }
+.wa-key-check { display: flex; align-items: center; gap: 8px; margin: 13px 0; font-size: 1em; }
+.wa-key-check input { width: 18px; height: 18px; margin: 0; accent-color: #6d577e; flex: none; }
+.wa-auth-request { display: flex; align-items: center; gap: 12px; }
+.wa-auth-request > img { width: 40px; height: 40px; box-sizing: border-box; background: #f4efe9; border-radius: 10px; padding: 7px; flex: none; }
+.wa-auth-request strong { display: block; }
+.wa-auth-request small { display: block; }
+.wa-auth-more { padding: 10px 12px; }
+.wa-auth-more .lk-groupbox { margin-bottom: 0; }
+.wa-pair-code { text-align: center; background: #f5f4f6; }
+.wa-pair-code svg { width: min(40vw, 160px); height: auto; display: block; margin: 0 auto 10px; border-radius: 10px; }
+.lk-page .wa-pair-code p { font-size: 13px; color: #625a67; margin: 0; }
+.wa-pair .ncq-uri-field { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.wa-pair .ncq-visible-uri { box-sizing: border-box; width: 100%; font-size: 12px; padding: 8px; border: 1px solid var(--lk-field-border); border-radius: 10px; }
+.wa-pair-status { justify-content: center; margin: 6px 0 !important; }
+:root[data-theme='dark'] :is(.wa-backup-card, .wa-auth-request, .wa-pair-code, .wa-auth-more, .wa-login-choice) { background: var(--lk-panel); border-color: var(--lk-rule); }
+:root[data-theme='dark'] :is(.wa-auth-link, .wa-legal a) { color: var(--lk-blue); }
+
+/* Log out: a page of its own, under the study's bar and mists, no dock. */
+.wa-session { min-height: 100dvh; background: var(--lk-paper); }
+@media (max-width: 768px) {
+    .wa-session > .lk-page { padding-top: var(--lk-page-top); }
+}
