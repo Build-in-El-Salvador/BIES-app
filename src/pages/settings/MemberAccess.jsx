@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, ArrowUpRight, BadgeCheck } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BadgeCheck, Clock } from 'lucide-react';
 import { membershipApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
@@ -30,7 +30,9 @@ export default function MemberAccess() {
     }, [user.id]);
     const member = !!user.communityAccess;
     const status = info ? membershipStatus(info.status, i18n.language) : t('common.loading');
-    const help = member ? 'wa.access.member' : info?.status === 'pending' ? 'wa.access.pending' : 'wa.access.check';
+    // Pending is Satlantis's, not a BIES review (MembershipPending.jsx).
+    const pending = !member && info?.status === 'pending';
+    const help = member ? 'wa.access.member' : pending ? 'st.pending.short' : 'wa.access.check';
     const home = flags.directory !== false ? '/directory' : '/events';
     return <div className="lk-page wa-page">
         <BackButton fallback={member ? '/settings/membership' : '/account'} />
@@ -42,7 +44,10 @@ export default function MemberAccess() {
         <p className="lk-lede wa-access-copy">{t(help)}</p>
         {member
             ? <Btn block icon={ArrowRight} to={home}>{t(flags.directory !== false ? 'wa.access.openDirectory' : 'wa.access.openEvents')}</Btn>
-            : <MembershipCheck user={user} />}
+            : <>
+                {pending && <Btn block icon={Clock} to="/settings/membership/pending">{t('st.pending.view')}</Btn>}
+                <MembershipCheck user={user} />
+            </>}
         {!member && membershipLinks() && <Btn block variant="secondary" href={JOIN_URL} target="_blank" rel="noopener noreferrer">
             {t('wa.access.join')}<ArrowUpRight strokeWidth={1.8} aria-hidden="true" /></Btn>}
         {flags.events !== false && <Btn block variant="secondary" to="/events">{t('wa.access.events')}</Btn>}

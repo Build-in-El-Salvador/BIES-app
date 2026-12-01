@@ -5,13 +5,14 @@ import { generateSeedWords, privateKeyFromSeedWords } from 'nostr-tools/nip06';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { Copy, CheckCircle, ShieldAlert, ArrowRight, AlertCircle, KeyRound, Loader2, ChevronUp, ChevronDown, AtSign, X } from 'lucide-react';
-import { COINOS_SIGNUP_WALLET } from '../config/featureFlags';
+import { COINOS_SIGNUP_WALLET, MEMBER_TEST } from '../config/featureFlags';
+import JoinBies from './onboarding/JoinBies';
 import { walletApi, profilesApi } from '../services/api';
 import EmailSignIn from '../components/EmailSignIn';
 import { saveKey, savedKeyAvailable } from '../services/savedKey';
 import { copyText } from '../utils/clipboard';
 
-const Signup = () => {
+const KeySignup = () => {
     const { t } = useTranslation();
     const { loginWithNsec, whenTermsAccepted, refreshUser } = useAuth();
     const navigate = useNavigate();
@@ -526,5 +527,8 @@ const Signup = () => {
         </div>
     );
 };
+
+/** The member app joins through Satlantis (the design study's signup); the web app signs up here. */
+const Signup = () => (MEMBER_TEST ? <JoinBies /> : <KeySignup />);
 
 export default Signup;

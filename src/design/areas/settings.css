@@ -390,3 +390,39 @@
 }
 .st-shot-remove svg { width: 15px; height: 15px; }
 .st-feedback .lk-btn.lk-block + .st-note { margin-top: 10px; }
+
+/* ---------- Welcome, Join BIES, membership pending, profile set-up ---------- */
+
+.st-cover {
+    position: relative;
+    overflow: hidden;
+    border-radius: 17px;
+    margin: 13px 0 12px;
+    background: #e4ebef;
+}
+.st-cover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: min(54vw, 232px);
+    object-fit: cover;
+}
+.st-welcome .st-links { margin-top: 6px; }
+/* The study's access-panel (design-css.css 573-577). */
+.st-access-panel {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 16px;
+    border: 1px solid var(--lk-rule);
+    border-radius: 16px;
+    background: #faf7f2;
+    margin: 12px 0;
+}
+.st-access-panel .lk-tileicon { flex-shrink: 0; }
+.lk-page .st-access-panel h2 { font-size: 16px; margin: 2px 0 4px; }
+.lk-page .st-access-panel p,
+.lk-page .st-access-copy { font-size: 13px; line-height: 1.5; }
+.lk-page .st-access-copy { max-width: none; }
+.st-join .lk-btn svg:last-child:not(:first-child) { width: 13px; height: 13px; }
+:root[data-theme='dark'] .st-access-panel { background: var(--lk-panel); }

@@ -17,7 +17,8 @@ export default function GuestChrome({ children }) {
     const events = pathname === '/' || pathname.startsWith('/events');
     const wallet = pathname === '/wallet' || pathname.startsWith('/settings/wallet');
     const root = events ? '/events' : wallet ? '/wallet' : '/account';
-    const subpage = pathname !== '/' && pathname !== root;
+    // Welcome (the signed-out start) is a page of its own, with no back key.
+    const subpage = pathname !== '/' && pathname !== root && pathname !== '/welcome';
     const parent = pathname.startsWith('/login/') ? '/login' : root;
     const title = t(events ? 'events.page.title' : wallet ? (ticketsOnly() ? 'lk.sections.tickets' : 'nav.wallet') : 'luma.account');
     // On a phone, the design study's app bar, without the member keys; its

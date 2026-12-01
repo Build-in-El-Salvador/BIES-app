@@ -58,6 +58,10 @@ const CalendarAction = lazyPage(() => import('./pages/CalendarAction'));
 const WalletSettings = lazyPage(() => import('./pages/settings/WalletSettings'));
 const MembershipSettings = lazyPage(() => import('./pages/settings/MembershipSettings'));
 const MemberAccess = lazyPage(() => import('./pages/settings/MemberAccess'));
+// The design study's onboarding screens (member app).
+const Welcome = lazyPage(() => import('./pages/onboarding/Welcome'));
+const MembershipPending = lazyPage(() => import('./pages/onboarding/MembershipPending'));
+const ProfileSetup = lazyPage(() => import('./pages/onboarding/ProfileSetup'));
 const WalletRecovery = lazyPage(() => import('./pages/settings/WalletRecovery'));
 const AttendeeWallet = lazyPage(() => import('./pages/AttendeeWallet'));
 const MemberChat = lazyPage(() => import('./pages/MemberChat'));
@@ -220,6 +224,7 @@ function walletSettingsRoutes(signedIn) {
     return <>
         <Route path="/settings/membership" element={guard(<MembershipSettings />)} />
         <Route path="/settings/membership/access" element={guard(<MemberAccess />)} />
+        <Route path="/settings/membership/pending" element={guard(<MembershipPending />)} />
         {!ticketsOnly() && <>
             <Route path="/settings/wallet" element={guard(LIVE_MEMBERS ? <Wallet personalOnly /> : <WalletSettings />)} />
             <Route path="/settings/wallet/recovery" element={guard(<WalletRecovery />)} />
@@ -473,6 +478,10 @@ const AppContent = () => {
         <Routes>
             {calendarRoutes(false, access?.pending ? <GuestEvents /> : undefined)}
             {walletSettingsRoutes(!!user)}
+            {/* Signed out, the app starts on the design study's Welcome. */}
+            <Route path="/" element={user ? <Navigate to="/events" replace /> : <Navigate to="/welcome" replace />} />
+            <Route path="/welcome" element={user ? <Navigate to="/events" replace /> : <Welcome />} />
+            <Route path="/profile-setup" element={user ? <ProfileSetup /> : <Navigate to="/login" replace />} />
             <Route path="/account" element={<GuestAccount />} />
             {/* A listing someone shared: its public preview (the study's publicPreview). */}
             <Route path="/trusted/:id" element={<ListingPreview section="trusted" />} />
@@ -666,8 +675,9 @@ const AppContent = () => {
 
                     <Route path="/project/:id" element={<ProjectMoved />} />
 
-                    {/* Old link: the name-and-photo step now opens over the app (ProfileGate). */}
-                    <Route path="/profile-setup" element={<Navigate to="/directory" replace />} />
+                    {/* The member app's name step is a page (the design study's profileSetup); elsewhere it opens over the app (ProfileGate). */}
+                    <Route path="/profile-setup" element={MEMBER_TEST ? <ProtectedRoute><ProfileSetup /></ProtectedRoute> : <Navigate to="/directory" replace />} />
+                    {MEMBER_TEST && <Route path="/welcome" element={<Navigate to="/directory" replace />} />}
                     <Route path="/profile" element={
                         <ProtectedRoute>
                             <Profile />

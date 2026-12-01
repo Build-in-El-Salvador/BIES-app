@@ -127,6 +127,42 @@
             "failed": "No se pudieron activar las notificaciones",
             "enable": "Activar",
             "dismiss": "Ahora no"
+        },
+        "welcome": {
+            "title": "Bienvenido a BIES",
+            "coverAlt": "San Salvador y su volcán, vistos desde las colinas",
+            "body": "Encuentre encuentros, conozca a las personas detrás de ellos y explore las comunidades que construyen en El Salvador.",
+            "bodyNoEvents": "Conozca a las personas y explore las comunidades que construyen en El Salvador.",
+            "explore": "Explorar eventos",
+            "join": "Unirse a BIES con Satlantis"
+        },
+        "join": {
+            "title": "Unirse a BIES",
+            "lede": "Elija su membresía en Satlantis.",
+            "codeTitle": "¿Tiene un código de Satlantis?",
+            "codeBody": "Ingréselo al pagar en Satlantis. Un descuento parcial baja el precio. Un descuento total cubre el pago.",
+            "opens": "El acceso de miembro se abre cuando Satlantis confirma que su membresía está activa.",
+            "continue": "Continuar a Satlantis",
+            "signIn": "¿Ya es miembro? Inicie sesión",
+            "titleApp": "Membresía de BIES",
+            "ledeApp": "El acceso de miembro viene con una membresía de BIES en Satlantis.",
+            "memberTitle": "¿Ya es miembro?",
+            "memberBody": "Inicie sesión con el correo o la cuenta Nostr que usa su membresía de Satlantis."
+        },
+        "pending": {
+            "title": "Membresía pendiente",
+            "body": "Satlantis aún no ha activado su membresía. Puede estar esperando un pago, o que acepten allí su invitación o solicitud. El acceso de miembro se abre solo en cuanto esté activa.",
+            "meanwhile": "Mientras tanto, puede explorar el calendario público.",
+            "check": "Comprobar acceso de miembro",
+            "view": "Ver estado de la membresía",
+            "short": "Satlantis aún no ha activado su membresía."
+        },
+        "profileSetup": {
+            "title": "Configure su perfil",
+            "name": "Nombre visible",
+            "location": "Ubicación",
+            "check": "Comprobar acceso de miembro",
+            "save": "Guardar y continuar"
         }
     },
     "moderation": {
