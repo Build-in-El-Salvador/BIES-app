@@ -80,7 +80,7 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
 
         res.json({
             data: memberTestServer() ? users.map(u => ({...u, satlantis:{...adminMembership(u.nostrPubkey),
-                exception:u.isAdmin ? 'admin' : u.appAccessGrantedAt ? 'granted' : hasMembershipException(u)}})) : users,
+                exception:u.isAdmin ? 'admin' : u.role === 'MOD' ? 'moderator' : u.appAccessGrantedAt ? 'granted' : hasMembershipException(u)}})) : users,
             pagination: { page: parseInt(page as string, 10), limit: take, total, totalPages: Math.ceil(total / take) },
         });
     } catch (error) {
@@ -178,6 +178,9 @@ export async function setUserRole(req: Request, res: Response): Promise<void> {
             data: { role },
             select: { id: true, email: true, role: true },
         });
+        // Moderators have app access without a membership (member app).
+        await refreshAccessExceptions().catch(() => {});
+        if (role === 'MOD') await grantMemberPrivileges(user.id).catch(() => {});
 
         await prisma.auditLog.create({
             data: {

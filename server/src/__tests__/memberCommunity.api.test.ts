@@ -193,7 +193,7 @@ describe('isolated community', () => {
             await Promise.all([welcomeMember(row),welcomeMember(row)]);
             await welcomeMember(row);
             const record=await prisma.buildyWelcome.findUniqueOrThrow({where:{userId:row.id}});
-            const post=await prisma.communityMessage.findUniqueOrThrow({where:{id:record.messageId!}});
+            const post=await prisma.communityMessage.findUniqueOrThrow({where:{id:record.messageId!.split(',')[0]}});
             expect(post.channel).toBe('introductions');
             expect(readRoom(post.channel,post.envelope)).toMatchObject({pubkey:communityBot()!.id,content:expect.stringContaining('@New Builder')});
             const visible=await call('/community/history?view=channels',joined);

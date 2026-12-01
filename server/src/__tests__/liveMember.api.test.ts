@@ -167,6 +167,17 @@ describe('live member mode', () => {
         expect(ids.map(id => byId.get(id))).toEqual(typed);
     });
 
+    it('the older direct-message endpoint never sends, even with Messages switched on', async () => {
+        const [sender, recipient] = [await person(), await person()];
+        const { setFlags, getFlags } = await import(['..', 'services', 'featureFlags.service'].join('/'));
+        await setFlags({ ...(await getFlags()), messages: true });
+        for (const path of ['/api/messages', '/api/messages/', '/api/MESSAGES', '/api/member/messages']) {
+            const sent = await call('POST', path, { token: sender.token, body: { recipientId: recipient.id, content: 'hello', isEncrypted: false } });
+            expect(sent.status).toBe(410);
+        }
+        expect(await prisma.message.count({ where: { senderId: sender.id } })).toBe(0);
+    });
+
     it('invite-only is gone: older apps are told sign-up is open', async () => {
         expect((await call('GET', '/api/invites/status')).body).toEqual({ inviteOnly: false });
     });

@@ -19,6 +19,7 @@ export default function MembershipDetails({membership}) {
         {m.organizer && <div>{m.organizer === 'owner' ? (es ? 'Creador de la comunidad' : 'Community creator') : (es ? 'Coadministrador de la comunidad' : 'Community co-admin')}</div>}
         {m.exception && <div>{m.exception === 'admin'
             ? (es ? 'Acceso a la app: administrador de BIES' : 'App access: BIES admin')
+            : m.exception === 'moderator' ? (es ? 'Acceso a la app: moderador de BIES' : 'App access: BIES moderator')
             : (es ? 'Acceso a la app dado por un administrador' : 'App access given by an admin')}</div>}
         {m.tier && <>
             {m.period && <div>{periods[m.period]?.[Number(es)] || m.period}</div>}

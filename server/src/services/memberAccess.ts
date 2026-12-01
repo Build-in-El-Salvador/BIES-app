@@ -7,16 +7,17 @@ export function memberTestServer(): boolean { return liveMemberServer() || proce
 
 type Identity = { nostrPubkey: string; email?: string | null; isAdmin?: boolean };
 
-// App access without a Satlantis membership: BIES admins, and anyone an admin
-// grants by hand (Admin → Users). Kept in memory so the many synchronous
+// App access without a Satlantis membership: BIES admins and moderators (staff
+// must be able to moderate chat), and anyone an admin grants by hand (Admin → Users). Kept in memory so the many synchronous
 // checks stay cheap; refreshed every minute and right after an admin change.
-let accessExceptions = new Map<string, 'admin' | 'granted'>();
+type Exception = 'admin' | 'moderator' | 'granted';
+let accessExceptions = new Map<string, Exception>();
 export async function refreshAccessExceptions(): Promise<void> {
     const rows = await prisma.user.findMany({
-        where: { deletedAt: null, isBanned: false, OR: [{ isAdmin: true }, { appAccessGrantedAt: { not: null } }] },
-        select: { nostrPubkey: true, isAdmin: true },
+        where: { deletedAt: null, isBanned: false, OR: [{ isAdmin: true }, { role: 'MOD' }, { appAccessGrantedAt: { not: null } }] },
+        select: { nostrPubkey: true, isAdmin: true, role: true },
     });
-    accessExceptions = new Map(rows.map(row => [row.nostrPubkey, row.isAdmin ? 'admin' : 'granted']));
+    accessExceptions = new Map(rows.map(row => [row.nostrPubkey, row.isAdmin ? 'admin' : row.role === 'MOD' ? 'moderator' : 'granted']));
 }
 export function startAccessExceptionRefresh(): void {
     const load = () => refreshAccessExceptions().catch(() => console.error('[Membership] Could not load app access exceptions'));
@@ -24,7 +25,7 @@ export function startAccessExceptionRefresh(): void {
     setInterval(load, 60_000).unref();
 }
 /** Why this person has app access without a membership, if they do. */
-export function accessException(user: Identity): 'admin' | 'granted' | undefined {
+export function accessException(user: Identity): Exception | undefined {
     if (user.isAdmin === true) return 'admin';
     return accessExceptions.get(user.nostrPubkey);
 }
@@ -78,8 +79,8 @@ export function verifiedCommunityAccess(user: Identity, now = Date.now()): boole
     return !grants || membershipSourceUnavailable(user.nostrPubkey, now) ? null : false;
 }
 
-/** 'admin' or 'granted' when access does not come from a paid membership; false otherwise. */
-export function hasMembershipException(user: Identity): 'admin' | 'granted' | false {
+/** Why access does not come from a paid membership, or false. */
+export function hasMembershipException(user: Identity): Exception | false {
     const exception = accessException(user);
     if (exception) return exception;
     const grant = membershipGrant(user, Date.now());

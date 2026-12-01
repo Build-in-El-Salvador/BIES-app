@@ -310,6 +310,10 @@ app.use('/api/signer', signerRoutes);
 app.use('/api/profiles', profileRoutes);
 app.use('/api/projects', featureGate('projects'), projectRoutes);
 app.use('/api/upload', uploadRoutes);
+// The member app's Messages is the BIES inbox (/api/community, mutual friends
+// only). The older direct-message endpoint has none of its rules, so on a
+// member server it never sends, even when Messages is switched on.
+if (memberTestServer()) app.post(/^\/api\/messages\/?$/i, (_req, res) => { res.status(410).json({ error: 'Use the BIES Messages tab to send a direct message.' }); });
 app.use('/api/messages', featureGate('messages'), messageRoutes);
 app.use('/api/watchlist', featureGate('projects'), watchlistRoutes);
 app.use('/api/investments', featureGate('investors'), investmentRoutes);

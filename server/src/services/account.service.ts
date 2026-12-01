@@ -48,6 +48,7 @@ import { markVanished, removeFromRelayWhitelist, requestRelayPurge } from './rel
 import { revokeOtherSessions, revokeUserSessions } from './session.service';
 import { discardUploadNames, filesOfAccount } from './uploads.service';
 import { forgetCards } from './shareCard.service';
+import { forgetMember } from './satlantisMemberships';
 
 // ─── Confirming with a signature ──────────────────────────────────────────────
 
@@ -265,6 +266,10 @@ export async function deleteAccount(
     });
     const record = await prisma.$transaction(async tx => {
         await removeGroupIdentity(tx, userId, pubkey);
+        // Buildy's welcome posts name the member.
+        const welcome = await tx.buildyWelcome.findUnique({ where: { userId }, select: { messageId: true } });
+        const welcomeIds = (welcome?.messageId || '').split(',').filter(Boolean);
+        if (welcomeIds.length) await tx.communityMessage.deleteMany({ where: { OR: [{ id: { in: welcomeIds } }, { parent: { in: welcomeIds } }] } });
         await tx.communityMessage.deleteMany({ where: { OR: [{ author: pubkey }, { recipient: pubkey }] } });
         await tx.auditLog.updateMany({ where: { userId }, data: { ipAddress: null, userAgent: null } });
         await Promise.all(aboutThem.map(({ id, metadata }) =>
@@ -306,6 +311,7 @@ export async function deleteAccount(
     // Its sockets close (the cascade took its sessions and push registrations).
     await revokeUserSessions(userId, 'deleted').catch((err) => console.error('[Account] Closing sockets:', errorText(err)));
     removeFromRelayWhitelist(pubkey);
+    forgetMember(pubkey);
 
     if (retract) {
         markVanished(pubkey);

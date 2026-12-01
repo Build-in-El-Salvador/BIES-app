@@ -596,7 +596,10 @@ export async function getMe(req: Request, res: Response): Promise<void> {
         // Never includes the private key, even for accounts whose key BIES
         // holds: those sign through the server.
         // First eligible app visit, including when a signed-in guest gains membership.
-        void welcomeMember(user).catch(() => console.warn('[Community] Buildy welcome will retry on the next visit'));
+        // Only the member app's visits count: an older app or the website opening
+        // isn't joining the community chat.
+        if (res.locals.liveMemberApp === true || !liveMemberServer())
+            void welcomeMember(user).catch(() => console.warn('[Community] Buildy welcome will retry on the next visit'));
         const account = publicUser(user);
         // Only the member app waits for a membership answer. Older apps, the
         // website and nginx's translation check (/_translate_signed_in) just

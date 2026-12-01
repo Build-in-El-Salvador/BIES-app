@@ -664,7 +664,7 @@ const AdminUsers = () => {
                                             <td>
                                                 <div className="action-group">
                                                     {/* App access without a membership — admin only, member app */}
-                                                    {isAdmin && MEMBER_TEST && !u.isAdmin && (
+                                                    {isAdmin && MEMBER_TEST && !u.isAdmin && u.role !== 'MOD' && (
                                                         <button
                                                             className={`icon-btn ${u.satlantis?.exception === 'granted' ? 'approve' : ''}`}
                                                             onClick={() => handleAppAccess(u.id, u.satlantis?.exception !== 'granted', u.profile?.name)}

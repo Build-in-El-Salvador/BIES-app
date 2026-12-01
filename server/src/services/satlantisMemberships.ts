@@ -42,6 +42,8 @@ export function setMembershipLinks(links: {pubkey: string; accountId: number}[])
     linkedKeys = new Map(links.map(l => [l.pubkey, l.accountId]));
 }
 export function rememberMembershipLink(pubkey: string, accountId: number) { linkedKeys.set(pubkey, accountId); }
+/** A deleted account: its link and any Satlantis session it proved stop counting at once. */
+export function forgetMember(pubkey: string) { linkedKeys.delete(pubkey); self.delete(pubkey); }
 
 export type RenewalTerm = {accountId:number; subscriptionId:number; tierId:number; expiresAt:string};
 let priorTerms = new Map<number,RenewalTerm>();

@@ -25,16 +25,17 @@ export async function welcomeMember(user: JoiningMember) {
         let spanish = false;
         try { spanish = JSON.parse(prefs?.preferences || '{}').language?.startsWith('es') === true; } catch { /* use English */ }
         const notices = [];
-        let firstId: string | null = null;
+        const ids: string[] = [];
         for (const category of categories) {
             const channel = category.rooms.find(room => room.id === category.destination);
             if (!channel) continue;
             const text = formatWelcome(spanish ? channel.effective.welcomeEs : channel.effective.welcomeEn,user.profile!.name);
             const post = await postAsBuildy(tx,{...channel,categoryId:category.id,archived:false},text,{mentionedId:user.id});
             notices.push(...post.notices);
-            firstId ??= post.id;
+            ids.push(post.id);
         }
-        await tx.buildyWelcome.create({data:{userId:user.id,messageId:firstId}});
+        // Every welcome post's id (comma-separated): they name the member, so deleting the account removes them.
+        await tx.buildyWelcome.create({data:{userId:user.id,messageId:ids.join(',') || null}});
         return notices;
     });
     await Promise.all(notifications.map(deliverNotification));
