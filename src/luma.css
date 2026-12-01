@@ -146,7 +146,12 @@ select:not([multiple]):not([size]) {
     padding: 9px;
     border: 1px solid var(--luma-rule);
     border-radius: 16px;
-    background: color-mix(in srgb, var(--luma-blue) 40%, var(--luma-paper));
+    /* color-mix needs Safari 16.2; with var() inside, an unsupported value
+       would leave no background at all, so the mix sits behind @supports. */
+    background: var(--luma-paper);
+}
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+    .luma-event-pick { background: color-mix(in srgb, var(--luma-blue) 40%, var(--luma-paper)); }
 }
 .luma-event-pick img {
     width: 68px;
@@ -293,13 +298,18 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
 }
 @media (max-width: 1023px) {
     nav.navbar {
-        background: linear-gradient(
-            180deg,
-            var(--luma-blue),
-            color-mix(in srgb, var(--luma-blue) 56%, transparent) 82%,
-            transparent
-        ) !important;
+        background: linear-gradient(180deg, var(--luma-blue) 60%, transparent) !important;
         box-shadow: none !important;
+    }
+    @supports (background: color-mix(in srgb, red 50%, blue)) {
+        nav.navbar {
+            background: linear-gradient(
+                180deg,
+                var(--luma-blue),
+                color-mix(in srgb, var(--luma-blue) 56%, transparent) 82%,
+                transparent
+            ) !important;
+        }
     }
     nav.navbar .mobile-page-title,
     nav.navbar .mobile-actions button {
@@ -332,11 +342,7 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
         min-height: 53px;
         box-sizing: border-box;
         isolation: isolate;
-        background: linear-gradient(
-            180deg,
-            var(--luma-glass),
-            color-mix(in srgb, var(--luma-blue) 84%, transparent)
-        );
+        background: linear-gradient(180deg, var(--luma-glass), var(--luma-blue));
         border: 1.5px solid var(--luma-ring);
         border-radius: 40px;
         backdrop-filter: blur(16px);
@@ -788,3 +794,11 @@ body .bies-search-field { border-radius: 14px; background: var(--luma-wash); bor
 .luma-explore { margin-top: 18px; }
 .luma-explore summary { cursor: pointer; color: var(--luma-nav); padding: 12px 0; }
 @media(max-width: 420px) { .staff-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@supports (background: color-mix(in srgb, red 50%, blue)) {
+    @media (max-width: 768px) {
+        nav.mobile-bottom-nav {
+            background: linear-gradient(180deg, var(--luma-glass), color-mix(in srgb, var(--luma-blue) 84%, transparent));
+        }
+    }
+}

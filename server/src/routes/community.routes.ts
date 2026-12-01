@@ -144,7 +144,20 @@ router.post('/rooms/:room/:action', postingLimit, requireTerms, validate(roomPos
     await Promise.all(posted.map(notice=>deliverNotification(notice).catch(()=>console.warn('[Community] Channel notification delivery failed'))));
     res.json({id:rumor.id});
 }));
-function readChannelPost(row: {channel:string; envelope:string; attachmentId:string | null}) {
+// Opening a channel post means verifying three signatures and two decryptions.
+// A stored post never changes, so each is opened once and kept (newest 5,000).
+const openedPosts = new Map<string, ReturnType<typeof openChannelPost>>();
+function readChannelPost(row: {id?:string; channel:string; envelope:string; attachmentId:string | null}) {
+    if (!row.id) return openChannelPost(row);
+    const key = row.id + ':' + row.channel;
+    const kept = openedPosts.get(key);
+    if (kept) { openedPosts.delete(key); openedPosts.set(key, kept); return kept; }
+    const opened = openChannelPost(row);
+    openedPosts.set(key, opened);
+    if (openedPosts.size > 5000) openedPosts.delete(openedPosts.keys().next().value!);
+    return opened;
+}
+function openChannelPost(row: {channel:string; envelope:string; attachmentId:string | null}) {
     try {
         const {content,tags}=readRoom(row.channel,row.envelope);
         if (row.attachmentId) {
@@ -267,8 +280,11 @@ router.get('/history',route(async(req,res)=>{
         ]} : {channel:{in:channels}}),
     };
     const latest=(where:Prisma.CommunityMessageWhereInput)=>prisma.communityMessage.findMany({where,orderBy:[{createdAt:'desc'},{id:'desc'}],take:250});
-    const selected=directOnly && typeof req.query.room==='string' ? req.query.room : '';
-    const selection:Prisma.CommunityMessageWhereInput|undefined=joined.includes(selected) ? {channel:selected} : authors.includes(selected)
+    // The open conversation (?room=) also gets its own newest 250, so a quiet
+    // channel or chat isn't crowded out of the shared 250 by busier ones.
+    const selected=typeof req.query.room==='string' ? req.query.room : '';
+    const selection:Prisma.CommunityMessageWhereInput|undefined=!directOnly ? (channels.includes(selected) ? {channel:selected} : undefined)
+        : joined.includes(selected) ? {channel:selected} : authors.includes(selected)
         ? {channel:'direct',OR:[{author:me.nostrPubkey,recipient:selected},{author:selected,recipient:me.nostrPubkey}]} : undefined;
     const [recent,thread,inbox]=await Promise.all([
         latest(visible),selection ? latest({AND:[visible,selection]}) : [],

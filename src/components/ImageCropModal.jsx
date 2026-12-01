@@ -60,7 +60,8 @@ export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', o
     };
 
     return (
-        <div style={{
+        // A dialog, so a back swipe can't leave the page and lose unsaved edits.
+        <div role="dialog" aria-modal="true" aria-label="Crop photo" style={{
             // Above the bottom bar (10000), like the app's other sheets.
             position: 'fixed', inset: 0, zIndex: 10100,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -85,7 +86,7 @@ export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', o
 
                 {/* Cropper */}
                 {/* Short enough on a small phone for the buttons under it to show. */}
-                <div style={{ position: 'relative', width: '100%', height: 'min(400px, 55vh)', background: '#111' }}>
+                <div data-swipe-ignore="" style={{ position: 'relative', width: '100%', height: 'min(400px, 55vh)', background: '#111' }}>
                     <Cropper
                         image={imageSrc}
                         crop={crop}

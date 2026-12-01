@@ -10,7 +10,7 @@ import CoverPhoto from '../../components/CoverPhoto';
 import { useCoverFramer } from '../../components/CoverFramer';
 import { COVER_ASPECT } from '../../utils/coverFrame';
 import { getAssetUrl } from '../../utils/assets';
-import TypeBadge, { TYPE_STYLE, styleOf } from '../../components/opportunities/TypeBadge';
+import TypeBadge, { styleOf } from '../../components/opportunities/TypeBadge';
 import {
     typesShown, isTypeShown, kindsShown, OPPORTUNITY_KINDS, KIND_REQUIRED, INDUSTRIES, STAGES, MAX_PHOTOS, MAX_OPEN,
     asWebLink, elSalvadorToday, fullDollars, hasField, industryOf, isOpen, parseDollars, plainText,
@@ -380,7 +380,7 @@ const OpportunityForm = ({ editMode = false }) => {
                         </div>
                         <div className="of-types">
                             {TYPES.map((ty) => {
-                                const { Icon, color, tint } = TYPE_STYLE[ty];
+                                const { Icon, color, tint } = styleOf(ty);
                                 return (
                                     <button key={ty} type="button" className="of-type" onClick={() => chooseType(ty)}>
                                         <span className="of-type-icon" style={{ background: tint, color }}><Icon size={24} aria-hidden="true" /></span>

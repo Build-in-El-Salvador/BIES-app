@@ -38,6 +38,7 @@ vi.mock('nostr-tools/pool', () => ({
 vi.mock('../services/nostr.service', async (original) => ({ ...(await original<object>()), publishRelayList: vi.fn(async () => null) }));
 
 import { execSync } from 'child_process';
+import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -45,6 +46,7 @@ import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import prisma from '../lib/prisma';
 import { createSession, signAccessToken } from '../services/session.service';
 import { refreshAccessExceptions } from '../services/memberAccess';
+import { encryptPrivateKey } from '../services/crypto.service';
 
 let server: http.Server;
 let base: string;
@@ -52,7 +54,8 @@ let base: string;
 beforeAll(async () => {
     fs.mkdirSync(env.dir, { recursive: true });
     execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
-    const { default: app } = await import('../index');
+    // Imported after the database exists: the app starts its background jobs on load.
+    const { default: app } = await import(['..', 'index'].join('/'));
     server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -75,9 +78,11 @@ async function call(method: string, url: string, { token, body, headers = {} }: 
 
 let counter = 0;
 async function person({ admin = false, isPublic = true } = {}) {
-    const nostrPubkey = getPublicKey(generateSecretKey());
+    const secret = generateSecretKey();
+    const nostrPubkey = getPublicKey(secret);
     const user = await prisma.user.create({ data: {
         nostrPubkey, email: `live${++counter}@example.test`, isAdmin: admin, role: admin ? 'ADMIN' : 'MEMBER',
+        encryptedPrivkey: encryptPrivateKey(Buffer.from(secret).toString('hex')),
         termsVersion: '2026-10', termsAcceptedAt: new Date(),
         profile: { create: { name: `Live Person ${counter}`, isPublic } },
     } });
@@ -141,6 +146,25 @@ describe('live member mode', () => {
         await prisma.profile.update({ where: { userId: shy.id }, data: { visibilityChosen: true } });
         await call('PUT', `/api/member/admin/users/${shy.id}/app-access`, { token: admin.token, body: { granted: true } });
         expect((await prisma.profile.findUnique({ where: { userId: shy.id } }))?.isPublic).toBe(false);
+    });
+
+    it('chat text arrives exactly as typed, through the whole middleware chain', async () => {
+        const admin = await person({ admin: true });
+        await refreshAccessExceptions();
+        const rooms = await call('GET', '/api/member/community/rooms', { token: admin.token });
+        expect(rooms.status).toBe(200);
+        const room = rooms.body.rooms.find((r: any) => !r.readOnly && !r.staffOnly) ?? rooms.body.rooms[0];
+        const typed = ['set online = true in config', 'use <title> tags & 5 > 3', "it's on =)"];
+        const ids: string[] = [];
+        for (const content of typed) {
+            const sent = await call('POST', `/api/member/community/rooms/${room.id}/send`, { token: admin.token,
+                body: { nonce: crypto.randomUUID(), ms: Date.now(), content } });
+            expect(sent.status).toBe(200);
+            ids.push(sent.body.id);
+        }
+        const history = await call('GET', `/api/member/community/history?view=channels&room=${room.id}`, { token: admin.token });
+        const byId = new Map(history.body.messages.map((m: any) => [m.id, m.content]));
+        expect(ids.map(id => byId.get(id))).toEqual(typed);
     });
 
     it('invite-only is gone: older apps are told sign-up is open', async () => {

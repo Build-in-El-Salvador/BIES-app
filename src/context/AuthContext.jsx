@@ -35,6 +35,8 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
     useEffect(() => { userRef.current = user; }, [user]);
     const [loading, setLoading] = useState(true);
     const [wsClient, setWsClient] = useState(null);
+    // The member app decides by membership alone; ATTENDEE is an older-app role.
+    const liveConnectionAllowed = (who) => Boolean(who?.id) && !membershipPair && hasCommunityAccess(who) && (MEMBER_TEST || who.role !== 'ATTENDEE');
     const [notifications, setNotifications] = useState([]);
     const [unreadCount, setUnreadCount] = useState(0);
     const [showMigratePrompt, setShowMigratePrompt] = useState(false);
@@ -266,7 +268,7 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
     }, [memberId, loading, fetchInitialNotifications, initPushSubscription]);
 
     const initWebSocket = useCallback((user) => {
-        if (membershipPair || user?.role === 'ATTENDEE' || !hasCommunityAccess(user)) return null;
+        if (!liveConnectionAllowed(user)) return null;
         let connectedBefore = false;
         const ws = new BiesWebSocket(
             // onMessage
@@ -306,6 +308,15 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
 
         return ws;
     }, [membershipPair, initPushSubscription]);
+
+    // Access can arrive after the app has started (a membership linked, an
+    // admin's grant) or go away: the live connection follows it, not only
+    // sign-in and restore.
+    useEffect(() => {
+        const allowed = liveConnectionAllowed(user);
+        if (allowed && !wsClient) initWebSocket(user);
+        else if (!allowed && wsClient) setWsClient((prev) => { prev?.disconnect(); return null; });
+    }, [user?.id, user?.communityAccess, user?.role, wsClient, initWebSocket]);
 
     // ─── Auth actions ──────────────────────────────────────────────────────
 

@@ -232,6 +232,17 @@ export async function sendApnsToUser(userId: string, payload: { badge: number } 
     return sent;
 }
 
+/** Stop a ringing phone whose caller hung up first: the app ends the system call (MemberCallsPlugin.swift). */
+export async function notifyCallEnded(userId:string, callId:string) {
+    if (!isApnsEnabled()) return;
+    const now=new Date();
+    const registrations=await prisma.voipRegistration.findMany({where:{session:{userId,revokedAt:null,expiresAt:{gt:now},maxExpiresAt:{gt:now}}}});
+    await Promise.allSettled(registrations.map(async registration=>{
+        const result=await sendOne(registration.token,JSON.stringify({aps:{},callId,ended:true}),buildProviderToken(),true);
+        if (result.stale) await prisma.voipRegistration.deleteMany({where:registration});
+    }));
+}
+
 export async function notifyIncomingCall(userId:string, callId:string, callerId:string) {
     if (!isApnsEnabled()) return;
     const now=new Date();

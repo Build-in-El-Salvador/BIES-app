@@ -1,5 +1,6 @@
 .guest-shell { color:var(--luma-ink); background:var(--luma-paper); min-height:100dvh; }
-.guest-header { position:fixed; z-index:100; inset:0 0 auto; padding-top:env(safe-area-inset-top,0px); color:var(--luma-nav); background:linear-gradient(to bottom,var(--luma-blue) 0%,color-mix(in srgb,var(--luma-blue) 85%,var(--luma-paper)) calc(100% - 14px),transparent); }
+.guest-header { position:fixed; z-index:100; inset:0 0 auto; padding-top:env(safe-area-inset-top,0px); color:var(--luma-nav); background:linear-gradient(to bottom,var(--luma-blue) calc(100% - 14px),transparent); }
+@supports (background: color-mix(in srgb, red 50%, blue)) { .guest-header { background:linear-gradient(to bottom,var(--luma-blue) 0%,color-mix(in srgb,var(--luma-blue) 85%,var(--luma-paper)) calc(100% - 14px),transparent); } }
 .guest-header>div { position:relative; max-width:720px; margin:auto; height:54px; display:grid; place-items:center; }
 .guest-header .bies-back { position:absolute; inset-inline-start:12px; color:inherit; }
 .guest-shell .app-content { padding-top:calc(54px + env(safe-area-inset-top,0px)); padding-bottom:calc(90px + env(safe-area-inset-bottom,0px)); background:var(--luma-paper); }

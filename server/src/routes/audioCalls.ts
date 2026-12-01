@@ -8,7 +8,7 @@ import { requireTerms } from '../middleware/contentRules';
 import { hasMembership, mutualFriend } from '../services/memberAccess';
 import { sendToUser } from '../services/websocket.service';
 import { memberContactProfile } from '../services/memberPreviewProfile';
-import { notifyIncomingCall } from '../services/apns.service';
+import { notifyIncomingCall, notifyCallEnded } from '../services/apns.service';
 import { hex, route } from './chatValidation';
 
 const router=Router();
@@ -122,6 +122,9 @@ router.post('/:id/end',route(async(req,res)=>{
     if (call) {
         await prisma.audioCall.deleteMany({where:{id:call.id}});
         sendToUser(call.callerId===req.user!.id?call.calleeId:call.callerId,{type:'audio_call'});
+        // A locked phone still ringing would otherwise ring on until its own timeout.
+        if (call.callerId===req.user!.id && call.answer===null)
+            void notifyCallEnded(call.calleeId,call.id).catch(()=>console.error('[Calls] Call ended push failed'));
     }
     res.json({ok:true});
 }));

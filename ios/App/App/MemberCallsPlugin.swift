@@ -74,9 +74,31 @@ final class MemberCallSystem: NSObject, PKPushRegistryDelegate, CXProviderDelega
     func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload,
                       for type: PKPushType, completion: @escaping () -> Void) {
         let incoming = (payload.dictionaryPayload["callId"] as? String).flatMap(UUID.init(uuidString:))
+        if (payload.dictionaryPayload["ended"] as? Bool) == true, let id = incoming {
+            endFromPush(id, completion: completion)
+            return
+        }
         let id = incoming ?? UUID()
         let name = (payload.dictionaryPayload["callerName"] as? String) ?? "BIES member"
         reportIncoming(id, name: name, valid: incoming != nil) { _ in completion() }
+    }
+
+    // The caller hung up before this phone answered (server: notifyCallEnded).
+    // iOS requires every VoIP push to report a call, so a ring that already
+    // stopped is reported and ended at once.
+    private func endFromPush(_ id: UUID, completion: @escaping () -> Void) {
+        start()
+        if ring == id {
+            finish(id, reason: .remoteEnded)
+            completion()
+            return
+        }
+        provider?.reportNewIncomingCall(with: id, update: callUpdate("BIES member")) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.provider?.reportCall(with: id, endedAt: Date(), reason: .remoteEnded)
+                completion()
+            }
+        }
     }
 
     private func callUpdate(_ name: String) -> CXCallUpdate {

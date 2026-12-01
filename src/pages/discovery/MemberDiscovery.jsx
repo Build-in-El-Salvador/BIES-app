@@ -147,7 +147,8 @@ function Sheet({ title, close, children }) {
     closeRef.current = close;
     useEffect(() => {
         const dialog = ref.current;
-        if (!dialog.open) dialog.showModal();
+        // showModal arrived in Safari 15.4; the app supports iOS 15.0.
+        if (!dialog.open) { if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', ''); }
         return addBackHandler(() => closeRef.current());
     }, []);
     return (

@@ -32,7 +32,7 @@ export function memberTransport(user, direct, onDirectory, onMessage, onStatus, 
     const pending = new Map();
     const deliveries = direct && phoneDeliveryQueue(user.nostrPubkey);
     async function fetchHistory() {
-        const { messages, directory } = await communityApi.read('history', direct ? {view:'direct',groups:'1',...(activeRoom && {room:activeRoom})} : {view:'channels'});
+        const { messages, directory } = await communityApi.read('history', {...(direct ? {view:'direct',groups:'1'} : {view:'channels'}),...(activeRoom && {room:activeRoom})});
         const next = [];
         for (const row of messages) {
             if (closed) return;
@@ -135,11 +135,13 @@ export function memberTransport(user, direct, onDirectory, onMessage, onStatus, 
         if (inFlight) await inFlight;
         await sync();
     }
-    return {refresh, markDirectRead, setDirectRoom(id) {
-            if (!direct || id===activeRoom) return;
-            activeRoom=id;
-            if (id) refresh();
-        }, close() {closed=true; if (deliveries) deliveries.close(); clearTimeout(timer); decoded.clear(); pending.clear(); document.removeEventListener('visibilitychange',focus); window.removeEventListener('bies:direct-message',focus);},
+    // The open channel or conversation: the server sends its own newest messages too.
+    function setRoom(id) {
+        if (id===activeRoom) return;
+        activeRoom=id;
+        if (id) refresh();
+    }
+    return {refresh, markDirectRead, setRoom, setDirectRoom:setRoom, close() {closed=true; if (deliveries) deliveries.close(); clearTimeout(timer); decoded.clear(); pending.clear(); document.removeEventListener('visibilitychange',focus); window.removeEventListener('bies:direct-message',focus);},
         sendCommunity:(room,content,parent,file)=>send(room,content,parent,false,file),
         sendPrivate:(room,content,file)=>send(room,content,null,true,file)};
 }

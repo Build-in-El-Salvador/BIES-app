@@ -266,7 +266,7 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         return () => document.removeEventListener('visibilitychange', read);
     }, [messages, direct, contactId, ownPubkey]);
 
-    useEffect(()=>{transport.current?.setDirectRoom?.(contactId);},[contactId,connectChat,attempt]);
+    useEffect(()=>{transport.current?.setRoom?.(direct ? contactId : viewingRoom ? channel?.id : null);},[direct,contactId,viewingRoom,channel?.id,connectChat,attempt]);
 
     function chooseRoom(selected) {
         selectChannel(selected.id); setChannelOpen(true); setThread(null); setLinkError(false); activity.setNotice(null);

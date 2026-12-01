@@ -26,7 +26,7 @@ const env = vi.hoisted(() => {
 });
 
 const push = vi.hoisted(() => vi.fn(async (_userId: string, _payload: object) => 1));
-vi.mock('../services/apns.service', () => ({isApnsEnabled: () => true, sendApnsToUser: push, notifyIncomingCall:vi.fn(async()=>{})}));
+vi.mock('../services/apns.service', () => ({isApnsEnabled: () => true, sendApnsToUser: push, notifyIncomingCall:vi.fn(async()=>{}), notifyCallEnded:vi.fn(async()=>{})}));
 import prisma from '../lib/prisma';
 import { followUser } from '../controllers/follow.controller';
 import { listNotifications } from '../controllers/notification.controller';

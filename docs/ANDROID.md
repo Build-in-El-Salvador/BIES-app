@@ -15,7 +15,7 @@ The Android app is the same React bundle as the web app, wrapped by Capacitor 8
   ```
   VITE_MEMBER_LIVE=1
   VITE_API_URL=https://app.buildinelsalvador.com/api/member
-  VITE_NOSTR_RELAY=wss://relay.buildinelsalvador.com
+  VITE_NOSTR_RELAY=wss://app.buildinelsalvador.com/relay
   ```
 
 ## Build

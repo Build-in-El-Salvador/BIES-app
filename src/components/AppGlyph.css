@@ -10,7 +10,8 @@
     transition: transform 160ms ease;
 }
 .app-glyph svg { width: 61%; height: 61%; }
-.app-glyph .app-line-icon { fill: color-mix(in srgb, var(--color-primary) 8%, transparent); }
+.app-glyph .app-line-icon { fill: transparent; }
+@supports (background: color-mix(in srgb, red 50%, blue)) { .app-glyph .app-line-icon { fill: color-mix(in srgb, var(--color-primary) 8%, transparent); } }
 .app-line-icon :is(circle, line):last-child { stroke: var(--color-secondary); }
 .tint-peach { --glyph-tint: rgba(255, 91, 0, .10); }
 .tint-lilac { --glyph-tint: rgba(124, 58, 237, .10); }

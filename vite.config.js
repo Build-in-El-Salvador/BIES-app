@@ -58,9 +58,12 @@ function contentSecurityPolicy() {
                 if (config.env.VITE_MEMBER_LIVE === '1' && config.env.VITE_MEMBER_TEST === '1') throw new Error('Select one native environment.');
                 nativeFlavor = config.env.VITE_MEMBER_LIVE === '1' ? 'live' : config.env.VITE_MEMBER_TEST === '1' ? 'member' : 'public'
                 const liveApi = 'https://app.buildinelsalvador.com/api/member'
+                // The relay's sign-in (NIP-42) only accepts the address it is served at, …/relay
+                // (relay-proxy/index.js), and BIES signs for email accounts only there (SIGNER_AUTH_RELAYS).
+                const liveRelay = 'wss://app.buildinelsalvador.com/relay'
                 const selectedApi = config.env.VITE_API_URL?.replace(/\/+$/, '')
                 if ((nativeFlavor === 'live' || selectedApi === liveApi || selectedApi === 'https://app.buildinelsalvador.com/api') &&
-                    (nativeFlavor !== 'live' || selectedApi !== liveApi || config.env.VITE_NOSTR_RELAY?.replace(/\/+$/, '') !== 'wss://relay.buildinelsalvador.com')) {
+                    (nativeFlavor !== 'live' || selectedApi !== liveApi || config.env.VITE_NOSTR_RELAY?.replace(/\/+$/, '') !== liveRelay)) {
                     throw new Error('Use the public release configuration in .env.native.example for the live backend.')
                 }
                 for (const [key, scheme] of [['VITE_API_URL', 'https:'], ['VITE_NOSTR_RELAY', 'wss:']]) {
