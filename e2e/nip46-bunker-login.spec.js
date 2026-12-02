@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { startMockRelay } from './helpers/mockRelay.js';
+import { startMockRelay, mockRelayPort } from './helpers/mockRelay.js';
 import { startMockBunker } from './helpers/mockBunker.js';
 
 /**
@@ -16,7 +16,7 @@ let relay;
 let bunker;
 
 test.beforeAll(async () => {
-    relay = startMockRelay(7799);
+    relay = startMockRelay(mockRelayPort(7799));
     bunker = await startMockBunker(relay.url);
 });
 
@@ -29,16 +29,16 @@ test.describe('NIP-46 bunker login', () => {
     test('paste bunker:// URI → login → session survives a fresh context', async ({ page, browser }) => {
         test.setTimeout(120_000);
 
-        await page.goto('/login');
+        await page.goto('/login/nostr'); // /login starts with email
         await page.click('.mode-tab:has-text("Remote")');
         // Desktop defaults to the paste view; make sure it's active
         await page.click('.mode-tab:has-text("Paste bunker URI")');
 
-        await page.fill('input[placeholder="bunker://... or name@domain.com"]', bunker.bunkerUri());
+        await page.fill('input[placeholder="bunker://… or name@domain.com"]', bunker.bunkerUri());
         await page.click('button:has-text("Login with Remote Signer")');
 
         // Backend challenge is signed by the mock bunker → JWT → app
-        await page.waitForURL(/\/(home|feed|dashboard)/, { timeout: 60_000 });
+        await page.waitForURL(/\/directory$/, { timeout: 60_000 }); // sign-in lands on the Directory
 
         // The bunker served connect + get_public_key + sign_event(27235)
         const methods = bunker.requests.map(r => r.method);
@@ -83,12 +83,12 @@ test.describe('NIP-46 bunker login', () => {
         bunker.denyKinds([27235]);
         const requestCountBefore = bunker.requests.length;
 
-        await page.goto('/login');
+        await page.goto('/login/nostr'); // /login starts with email
         await page.click('.mode-tab:has-text("Remote")');
         await page.click('.mode-tab:has-text("Paste bunker URI")');
 
         const uri = bunker.bunkerUri('e2e-deny-secret');
-        await page.fill('input[placeholder="bunker://... or name@domain.com"]', uri);
+        await page.fill('input[placeholder="bunker://… or name@domain.com"]', uri);
         await page.click('button:has-text("Login with Remote Signer")');
 
         // The signer's refusal is explained, not "Login failed".
@@ -99,7 +99,7 @@ test.describe('NIP-46 bunker login', () => {
         // same (already spent) URI: the existing pairing is reused.
         bunker.denyKinds([]);
         await page.click('button:has-text("Login with Remote Signer")');
-        await page.waitForURL(/\/(home|feed|dashboard)/, { timeout: 60_000 });
+        await page.waitForURL(/\/directory$/, { timeout: 60_000 }); // sign-in lands on the Directory
 
         const methods = bunker.requests.slice(requestCountBefore).map(r => r.method);
         expect(methods.filter(m => m === 'connect')).toHaveLength(1);
