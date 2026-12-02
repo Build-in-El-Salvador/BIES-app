@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Briefcase, Building2, Leaf, Lightbulb, Lock, LogIn, SearchX, Users } from 'lucide-react';
+import { BadgeCheck, Briefcase, Building2, Leaf, Lightbulb, Lock, LogIn, SearchX, Users } from 'lucide-react';
 import { previewApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { Btn, Empty, SectionHead, Tag } from '../../design/kit';
 import { openExternal } from '../../utils/openExternal';
+import { membershipLinks } from '../../utils/storeBuild';
 import { ListingHero, OwnerBadge, TrustCard } from './listingParts';
 
 const ICONS = { trusted: Building2, farms: Leaf, talents: Briefcase, opportunities: Lightbulb };
@@ -15,7 +16,8 @@ const MEMBERSHIP_URL = 'https://buildinelsalvador.com/membership';
  * A listing someone shared, for a visitor (or a signed-in account without a
  * membership) in the member app: the study's "Shared listing" preview. Its
  * photo, name, what and where, a business's owner badge and BIES Trust
- * Score, its own words in short, then sign in (or join) to see the rest.
+ * Score, its own words in short, then sign in (or join, or in the store
+ * apps check the membership) to see the rest.
  * Only what the server's preview gives (preview.controller.ts).
  *
  * @param {'trusted'|'farms'|'talents'|'opportunities'} section
@@ -40,13 +42,18 @@ export default function ListingPreview({ section }) {
     const found = state.found;
     useEffect(() => { if (found?.name) document.title = `${found.name} | BIES`; }, [found?.name]);
 
-    // Signed in without a membership: join; otherwise sign in and come back here.
-    const join = user
-        ? <Btn block icon={Users} onClick={() => openExternal(MEMBERSHIP_URL)}>{t('lkd.preview.join')}</Btn>
-        : <Btn block icon={LogIn} onClick={() => navigate('/login', { state: { from: location } })}>{t('lkd.preview.signIn')}</Btn>;
+    // Signed in without a membership: join (the store apps only check it,
+    // utils/storeBuild.js); otherwise sign in and come back here.
+    const links = membershipLinks();
+    const join = !user
+        ? <Btn block icon={LogIn} onClick={() => navigate('/login', { state: { from: location } })}>{t('lkd.preview.signIn')}</Btn>
+        : links
+            ? <Btn block icon={Users} onClick={() => openExternal(MEMBERSHIP_URL)}>{t('lkd.preview.join')}</Btn>
+            : <Btn block icon={BadgeCheck} to="/settings/membership/access">{t('lkd.preview.check')}</Btn>;
     if (state.loading) return <div className="lk-page lkd-detail"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;
     if (!found && state.membersOnly) return <div className="lk-page lkd-detail">
-        <Empty icon={Lock} title={t('lkd.preview.membersOnly')}>{t(user ? 'lkd.preview.membersOnlyJoin' : 'lkd.preview.membersOnlyHint')}</Empty>
+        <Empty icon={Lock} title={t('lkd.preview.membersOnly')}>
+            {t(!user ? 'lkd.preview.membersOnlyHint' : links ? 'lkd.preview.membersOnlyJoin' : 'lkd.preview.membersOnlyCheck')}</Empty>
         {join}
     </div>;
     if (!found) return <div className="lk-page lkd-detail">

@@ -73,7 +73,9 @@
             "events": "Ver eventos de BIES",
             "membersOnly": "Compartido con miembros de BIES",
             "membersOnlyHint": "Inicia sesión con tu membresía de BIES para ver este listado.",
-            "membersOnlyJoin": "Los listados son para miembros de BIES. Únete a BIES para ver este."
+            "membersOnlyJoin": "Los listados son para miembros de BIES. Únete a BIES para ver este.",
+            "check": "Verifica tu membresía para ver los detalles",
+            "membersOnlyCheck": "Los listados son para miembros de BIES. Si eres miembro, verifica tu membresía para ver este."
         },
         "detail": {
             "actions": "Acciones del listado",

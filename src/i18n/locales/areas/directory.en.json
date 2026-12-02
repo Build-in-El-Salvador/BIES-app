@@ -73,7 +73,9 @@
             "events": "See BIES events",
             "membersOnly": "Shared with BIES members",
             "membersOnlyHint": "Sign in with your BIES membership to see this listing.",
-            "membersOnlyJoin": "Listings are for BIES members. Join BIES to see this one."
+            "membersOnlyJoin": "Listings are for BIES members. Join BIES to see this one.",
+            "check": "Check membership to see member details",
+            "membersOnlyCheck": "Listings are for BIES members. If you're a member, check your membership to see this one."
         },
         "detail": {
             "actions": "Listing actions",
