@@ -656,7 +656,8 @@ const AppContent = () => {
                     }>
                         <Route index element={<Overview />} />
                         <Route path="projects" element={<Navigate to="/opportunities?mine=1" replace />} />
-                        <Route path="events" element={<FeatureRoute flag="events"><MyEvents /></FeatureRoute>} />
+                        {/* The member app has its own Your events (YourEvents, at /events/my). */}
+                        <Route path="events" element={MEMBER_TEST ? <Navigate to="/events/my" replace /> : <FeatureRoute flag="events"><MyEvents /></FeatureRoute>} />
                         <Route path="courses" element={<MyCourses />} />
                         <Route path="following" element={<Following />} />
                         <Route path="messages" element={<FeatureRoute flag="messages"><Messages /></FeatureRoute>} />

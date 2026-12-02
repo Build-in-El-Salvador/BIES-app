@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BarChart3, Bookmark, Library, Mail, Settings, UserCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
+import { MEMBER_TEST } from '../config/featureFlags';
 import { coursesApi, eventsApi, profilesApi } from '../services/api';
 import { getAssetUrl } from '../utils/assets';
 import { dateLocale, dayLabel } from '../components/community/chatFormat';
@@ -57,7 +58,8 @@ export default function Overview() {
         ['following', t('lkco.dash.following')],
     ].filter(Boolean);
     const tiles = [
-        on('events') && { key: 'events', label: t('lkco.dash.yourEvents'), icon: Bookmark, tone: 'gold', to: '/dashboard/events' },
+        // The member app's own Your events; the website's is under the dashboard.
+        on('events') && { key: 'events', label: t('lkco.dash.yourEvents'), icon: Bookmark, tone: 'gold', to: MEMBER_TEST ? '/events/my' : '/dashboard/events' },
         on('courses') && { key: 'courses', label: t('lkco.mine.title'), icon: Library, tone: 'sky', to: '/dashboard/courses' },
         { key: 'following', label: t('lkco.follow.title'), icon: UserCheck, tone: 'sky', to: '/dashboard/following' },
         { key: 'analytics', label: t('lkco.analytics.title'), icon: BarChart3, tone: 'sky', to: '/dashboard/analytics' },
