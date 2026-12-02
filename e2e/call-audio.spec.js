@@ -66,7 +66,9 @@ test('call audio reaches both participants and mute silences only its sender', a
     } : { iceServers: [] };
     let invitation;
     async function openParticipant(person, peer) {
-        const page = await browser.newPage({ baseURL, serviceWorkers: 'block' });
+        // Each caller has allowed the microphone, as in the app; Chromium then offers
+        // every local address for the call, loopback included, not just the default route.
+        const page = await browser.newPage({ baseURL, serviceWorkers: 'block', permissions: ['microphone'] });
         await page.addInitScript(installToneMicrophone, person);
         const directory = { rooms: [], people: [{ id: peer.key, userId: peer.id, name: peer.name, followsYou: true, following: true }], groups: [], categories: [], permissions: {} };
         await page.route('**/*', async route => {
@@ -76,6 +78,8 @@ test('call audio reaches both participants and mute silences only its sender', a
             if (!url.pathname.startsWith('/api/')) return route.continue();
             const path = url.pathname.slice(4);
             let json = { data: [], count: 0, flags: {}, notifications: [] };
+            // Switches answer with known slugs; until one does, guarded pages wait.
+            if (path === '/flags') json = { messages: true, community: true };
             if (path === '/auth/me') json = { id: person.id, nostrPubkey: person.key, hostedKey: true, termsAccepted: true, communityAccess: true, role: 'BUILDER', profile: { name: person.name } };
             if (path === '/community/rooms') json = directory;
             if (path === '/community/history') json = { directory, messages: [] };
@@ -98,7 +102,7 @@ test('call audio reaches both participants and mute silences only its sender', a
     const wake = page => page.evaluate(() => window.dispatchEvent(new Event('bies:call-changed')));
     const [caller, callee] = await Promise.all([openParticipant(people[0], people[1]), openParticipant(people[1], people[0])]);
     try {
-        await caller.getByRole('button', { name: 'Audio call with ' + people[1].name }).click();
+        await caller.getByRole('button', { name: 'Call ' + people[1].name, exact: true }).click();
         await expect.poll(() => Boolean(invitation), { timeout: 20000 }).toBe(true);
         await wake(callee);
         await callee.getByRole('button', { name: 'Answer', exact: true }).click();

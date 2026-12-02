@@ -79,6 +79,7 @@ test.describe('Messages layout', () => {
             localStorage.setItem('bies_user', JSON.stringify(fakeUser));
 
             window.__relaySubscriptions = {};
+            window.__relayFilters = {};
             window.__sentEvents = [];
 
             // Mock NIP-07
@@ -132,6 +133,7 @@ test.describe('Messages layout', () => {
                                 window.__relaySubscriptions[subId] = [];
                             }
                             window.__relaySubscriptions[subId].push(this);
+                            window.__relayFilters[subId] = msg.slice(2);
                             setTimeout(() =>
                                 this._deliver(JSON.stringify(['EOSE', subId])), 10);
                         }
@@ -170,6 +172,14 @@ test.describe('Messages layout', () => {
                     body: JSON.stringify({ data: [], unreadCount: 0, count: 0 }),
                 });
             }
+            // Switches answer with known slugs; until one does, guarded pages wait.
+            if (url.includes('/api/flags')) {
+                return route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ messages: true }),
+                });
+            }
             if (url.includes('/auth/me')) {
                 return route.fulfill({
                     status: 200,
@@ -199,13 +209,15 @@ test.describe('Messages layout', () => {
      */
     async function deliverBatch(page, events) {
         await page.evaluate((evts) => {
-            const subIds = Object.keys(window.__relaySubscriptions);
+            // Only the gift-wrap (kind 1059) subscription: the app opens others too.
+            const subIds = Object.keys(window.__relaySubscriptions)
+                .filter((id) => (window.__relayFilters[id] || []).some((f) => f.kinds?.includes(1059)));
+            // Every relay connection that asked for them, as relays would (the
+            // app keeps one copy of each event).
             for (const event of evts) {
                 for (const subId of subIds) {
-                    const sockets = window.__relaySubscriptions[subId];
-                    if (sockets && sockets.length > 0) {
-                        sockets[0]._deliver(JSON.stringify(['EVENT', subId, event]));
-                        break;
+                    for (const socket of window.__relaySubscriptions[subId] || []) {
+                        socket._deliver(JSON.stringify(['EVENT', subId, event]));
                     }
                 }
             }

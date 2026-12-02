@@ -23,7 +23,8 @@ test('a browser reopens verified ciphertext across reloads without claiming phon
             downloads++;
             return route.fulfill({status:downloads===1?200:410,contentType:'application/octet-stream',body:Buffer.from(photo.bytes)});
         }
-        const body = path==='/auth/me' ? user : path==='/community/rooms' ? directory
+        // Switches answer with known slugs; until one does, guarded pages wait.
+        const body = path==='/flags' ? {messages:true,community:true} : path==='/auth/me' ? user : path==='/community/rooms' ? directory
             : path==='/community/history' ? {directory,messages:[message]}
             : {data:[],count:0,flags:{},notifications:[]};
         await route.fulfill({json:body});

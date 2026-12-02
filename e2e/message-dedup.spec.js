@@ -188,6 +188,14 @@ test.describe('Message deduplication', () => {
                     body: JSON.stringify({ data: [], unreadCount: 0, count: 0 }),
                 });
             }
+            // Switches answer with known slugs; until one does, guarded pages wait.
+            if (url.includes('/api/flags')) {
+                return route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({ messages: true }),
+                });
+            }
             if (url.includes('/auth/me')) {
                 return route.fulfill({
                     status: 200,
