@@ -622,7 +622,7 @@ export async function updateListing(req: Request, res: Response): Promise<void> 
     try {
         const existing = await prisma.directoryListing.findUnique({
             where: { id: req.params.id },
-            select: { ownerId: true, photo: true, logo: true, photos: true, isOwnBusiness: true, addedAs: true, memberUserId: true },
+            select: { ownerId: true, photo: true, logo: true, photos: true, isOwnBusiness: true, addedAs: true, memberUserId: true, category: true },
         });
 
         if (!existing) { res.status(404).json({ error: 'Listing not found' }); return; }
@@ -634,6 +634,9 @@ export async function updateListing(req: Request, res: Response): Promise<void> 
 
         const data = pickAllowedFields(req.body, isStaff(req));
         if (data.memberUserId === '') data.memberUserId = null;
+        // An older client (build 19) shows a restaurant, café or bar as "food"
+        // and sends that back with any edit: keep the listing's real category.
+        if (res.locals.legacyCategories && data.category === 'food' && ['restaurant', 'cafe', 'bar'].includes(existing.category ?? '')) delete data.category;
         frameNewCover(data, 'photo', existing.photo);
 
         // A recommendation becomes the business's own page through a claim or

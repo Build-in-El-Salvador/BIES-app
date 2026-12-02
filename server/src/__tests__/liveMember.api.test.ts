@@ -261,6 +261,10 @@ describe('live member mode', () => {
         expect(fresh.body.category).toBe('cafe');
         const app = await call('GET', `/api/member/directory/${listing.id}`, { token: owner.token });
         expect(app.body.category).toBe('cafe');
+        // An edit from the old app sends back the "food" it was shown: the café stays a café.
+        expect((await call('PUT', `/api/directory/${listing.id}`, { token: owner.token, body: { name: 'Café Prueba 2', category: 'food' } })).status).toBe(200);
+        expect(await prisma.directoryListing.findUnique({ where: { id: listing.id }, select: { name: true, category: true } }))
+            .toEqual({ name: 'Café Prueba 2', category: 'cafe' });
     });
 
     it('a Trusted recompute while membership is unknown keeps the stored score', async () => {
