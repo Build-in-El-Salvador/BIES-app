@@ -376,4 +376,16 @@ describe('community administration', () => {
         ]);
         expect(JSON.parse(logged[2].metadata)).toMatchObject({ staffOnly: true, archived: false });
     });
+
+    it('channel alert settings follow the Community switch', async () => {
+        const member = await person({ granted: true });
+        const alerts = () => call('GET', '/api/member/community/alerts', { token: member.token });
+        const change = () => call('POST', '/api/member/community/alerts', { token: member.token, body: { scope: 'default', alerts: 'all' } });
+        expect((await alerts()).status).toBe(200);
+        await switchedOff(['community'], async () => {
+            expect((await alerts()).status).toBe(404);
+            expect((await change()).status).toBe(404);
+        });
+        expect((await change()).status).toBe(200);
+    });
 });

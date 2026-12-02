@@ -113,7 +113,8 @@ function shownPeople(people: Person[]) {
 router.use((_req,res,next) => {res.set('Cache-Control','private, no-store'); next();});
 const communityEnabled = featureGate('community');
 const messagesEnabled = featureGate('messages');
-router.use(['/manage', '/moderation'], communityEnabled);
+// Channel alert settings (/alerts) are Community's too.
+router.use(['/manage', '/moderation', '/alerts'], communityEnabled);
 router.use(['/direct', '/inbox', '/groups'], messagesEnabled);
 router.use('/calls', (req, res, next) => {
     if (req.method === 'POST' && /^\/[^/]+\/end\/?$/i.test(req.path)) return next();
