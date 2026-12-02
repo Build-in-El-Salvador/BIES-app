@@ -301,9 +301,12 @@ if (memberTestServer()) {
     app.get('/api/satlantis-calendar', publicSatlantisCalendar);
     // The original address (build 19, the old website) stays open to any
     // account until BIES_GATE_LEGACY_API=1, set once the member app is in the
-    // stores (Mike, 1 Dec 2026). Then membership is required there too.
+    // stores (Mike, 1 Dec 2026). Then membership is required there too, for
+    // signed-in requests: signed-out ones (link cards, share previews, public
+    // stats) keep what each route allows without an account.
     app.use('/api', (req,res,next) => {
-        if (!liveMemberServer() || res.locals.liveMemberApp || process.env.BIES_GATE_LEGACY_API === '1' ||
+        const legacyGate = process.env.BIES_GATE_LEGACY_API === '1' && Boolean(req.headers.authorization);
+        if (!liveMemberServer() || res.locals.liveMemberApp || legacyGate ||
             /^\/community(?:\/|$)/i.test(req.path)) return memberTestGate(req,res,next);
         next();
     });

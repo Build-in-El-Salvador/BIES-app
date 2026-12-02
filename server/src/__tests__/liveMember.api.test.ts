@@ -216,6 +216,9 @@ describe('live member mode', () => {
             expect((await call('GET', '/api/directory', { token: member.token })).status).toBe(200);
             expect((await call('GET', '/api/auth/me', { token: someone.token })).status).toBe(200);
             expect((await call('GET', '/api/flags')).status).toBe(200);
+            // Signed out: public endpoints stay public (link cards, stats); the rest still need sign-in.
+            expect((await call('GET', '/api/stats')).status).toBe(200);
+            expect((await call('GET', '/api/profiles/me')).status).toBe(401);
         } finally { delete process.env.BIES_GATE_LEGACY_API; }
     });
 
