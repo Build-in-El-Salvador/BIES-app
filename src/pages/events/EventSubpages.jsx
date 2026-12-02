@@ -10,6 +10,8 @@ import { hasCommunityAccess } from '../../config/featureFlags';
 import { listCalendarEvents } from '../../services/satlantisCatalog';
 import { getAssetUrl } from '../../utils/assets';
 import { isNativePlatform } from '../../utils/platform';
+import { openExternal } from '../../utils/openExternal';
+import { ticketsOnly } from '../../utils/storeBuild';
 import { dayLine, needsStoreBilling, timeOf } from '../../utils/eventFormat';
 import CoverPhoto from '../../components/CoverPhoto';
 import { ArtCard, Btn, Empty, PageTitle, SearchField, SectionHead, STROKE, Tag } from '../../design/kit';
@@ -31,7 +33,8 @@ function Unavailable({ missing, failed, reload }) {
 
 /**
  * Tickets for a Satlantis event (the study's registration): the event's
- * card, then Satlantis's own checkout, which sells and delivers the ticket.
+ * card, then Satlantis's own checkout, which sells and delivers the ticket
+ * (in the store apps, a button that opens it in the in-app browser).
  * The study's native order form needs ticket types and prices Satlantis
  * doesn't publish to apps; its live checkout is the real one.
  */
@@ -43,7 +46,10 @@ export function EventTickets() {
     const [live, setLive] = useState(false);
     if (!event) return <Unavailable missing={missing} failed={failed} reload={reload} />;
     if (event.source !== 'satlantis') return <Navigate to={eventPath(event)} replace />;
-    const embeddable = /^satlantis-[1-9]\d*$/.test(event.id);
+    // The store apps don't embed Satlantis's checkout: its page opens in the
+    // in-app browser, as other hosts' tickets do (utils/storeBuild.js).
+    const store = ticketsOnly();
+    const embeddable = !store && /^satlantis-[1-9]\d*$/.test(event.id);
     const over = new Date(event.endDate || event.startDate).getTime() < Date.now();
     const restricted = needsStoreBilling(event, isNativePlatform());
     return <main className="lk-page lke-page lke-tickets">
@@ -65,8 +71,11 @@ export function EventTickets() {
                             : <Btn block icon={Ticket} onClick={() => setLive(true)}>{t('lke.tickets.load')}</Btn>}
                     </details>}
                     <p className="lke-checkout-note"><Info strokeWidth={STROKE} aria-hidden="true" />{t('lke.tickets.note')}</p>
-                    {event.ticketUrl && <Btn block variant="secondary" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">
-                        {t('luma.openEvent')}<ArrowUpRight strokeWidth={STROKE} aria-hidden="true" /></Btn>}
+                    {event.ticketUrl && (store
+                        ? <Btn block icon={Ticket} onClick={() => openExternal(event.ticketUrl)}>
+                            {t('luma.openEvent')}<ArrowUpRight strokeWidth={STROKE} aria-hidden="true" /></Btn>
+                        : <Btn block variant="secondary" href={event.ticketUrl} target="_blank" rel="noopener noreferrer">
+                            {t('luma.openEvent')}<ArrowUpRight strokeWidth={STROKE} aria-hidden="true" /></Btn>)}
                 </>}
     </main>;
 }
