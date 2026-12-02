@@ -4,7 +4,7 @@ import { createTestUser } from './helpers/testUser.js';
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 test('a Hub long press gives one light impact only when its menu opens', async ({ page, request }) => {
-    const { user, token } = await createTestUser(request, 'http://localhost:3001/api', 'Hub tester');
+    const { user, token } = await createTestUser(request, process.env.BIES_E2E_API || 'http://localhost:3001/api', 'Hub tester');
     await page.addInitScript(({ user, token }) => {
         localStorage.setItem('bies_user', JSON.stringify(user));
         localStorage.setItem('bies_token', token);

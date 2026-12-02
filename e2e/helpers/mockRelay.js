@@ -29,10 +29,18 @@ function matchesAny(event, filters) {
 }
 
 /**
+ * The port a spec's mock relay listens on: BIES_E2E_RELAY_PORT when an
+ * isolated run assigns one (specs run one at a time there), else the spec's own.
+ */
+export function mockRelayPort(fallback) {
+    return Number(process.env.BIES_E2E_RELAY_PORT) || fallback;
+}
+
+/**
  * Start the relay. Returns { url, port, events, close() }.
  */
 export function startMockRelay(port = 7799) {
-    const wss = new WebSocketServer({ port });
+    const wss = new WebSocketServer({ port, host: '127.0.0.1' });
     const events = []; // all accepted events, in order
     const subs = new Map(); // ws -> Map(subId -> filters)
 
@@ -75,7 +83,7 @@ export function startMockRelay(port = 7799) {
     });
 
     return {
-        url: `ws://localhost:${port}`,
+        url: `ws://127.0.0.1:${port}`,
         port,
         events,
         close: () => new Promise((resolve) => {

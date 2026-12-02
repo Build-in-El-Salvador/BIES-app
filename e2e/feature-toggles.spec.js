@@ -19,6 +19,12 @@ async function injectAuth(page, token, user) {
     }, { token, user });
 }
 
+/** The desktop bar's "More" menu, where Hub, Messages and Leaderboard sit. */
+async function openMoreMenu(page) {
+    await page.locator('.desktop-links').getByRole('button', { name: 'More' }).click();
+    return page.getByRole('menu');
+}
+
 /** Stub the public flags endpoint so UI gating can be tested without admin DB access. */
 async function stubFlags(page, flags) {
     await page.route('**/api/flags', (route) =>
@@ -32,12 +38,16 @@ async function stubFlags(page, flags) {
 
 test.describe('Runtime feature toggles', () => {
 
-    test('GET /api/flags is public and defaults every slug to enabled', async ({ request }) => {
+    test('GET /api/flags is public, defaults live features to enabled and keeps retired ones off', async ({ request }) => {
         const res = await request.get(`${API}/flags`);
         expect(res.status()).toBe(200);
         const flags = await res.json();
-        for (const slug of ['directories', 'points', 'events', 'media', 'news', 'messages', 'zaps', 'feedback', 'investors', 'projects', 'cowork']) {
+        for (const slug of ['directories', 'points', 'events', 'messages', 'zaps', 'feedback', 'projects']) {
             expect(flags[slug], `${slug} should default enabled`).toBe(true);
+        }
+        // Retired pages are off for good, whatever is stored.
+        for (const slug of ['media', 'news', 'investors', 'cowork', 'bounties']) {
+            expect(flags[slug], `${slug} is retired`).toBe(false);
         }
     });
 
@@ -58,20 +68,22 @@ test.describe('Runtime feature toggles', () => {
         expect(after.points).toBe(true);
     });
 
-    test('disabling `points` hides the leaderboard nav link and 404s the route', async ({ page, request }) => {
+    test('disabling `points` hides the leaderboard nav link and the route is unavailable', async ({ page, request }) => {
         const { token, user } = await registerBuilder(request);
         await stubFlags(page, { points: false });
         await injectAuth(page, token, user);
 
         await page.goto('/feed');
         await expect(page.locator('.desktop-links')).toBeVisible();
-        // Trophy/leaderboard link gone; a core link is still there.
-        await expect(page.locator('.desktop-links a[href="/leaderboard"]')).toHaveCount(0);
+        // Leaderboard link gone from "More"; a core link is still there.
+        const more = await openMoreMenu(page);
+        await expect(more.getByRole('menuitem', { name: 'Messages' })).toBeVisible();
+        await expect(more.locator('a[href="/leaderboard"]')).toHaveCount(0);
         await expect(page.locator('.desktop-links a[href="/members"]')).toBeVisible();
 
-        // Route renders the standard 404 page.
+        // Route renders the standard "page unavailable" page.
         await page.goto('/leaderboard');
-        await expect(page.getByText(/404|not found/i).first()).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Page unavailable' })).toBeVisible();
     });
 
     test('all-enabled flags keep the leaderboard visible (control)', async ({ page, request }) => {
@@ -80,7 +92,8 @@ test.describe('Runtime feature toggles', () => {
         await injectAuth(page, token, user);
 
         await page.goto('/feed');
-        await expect(page.locator('.desktop-links a[href="/leaderboard"]')).toBeVisible();
+        const more = await openMoreMenu(page);
+        await expect(more.locator('a[href="/leaderboard"]')).toBeVisible();
     });
 
     test('disabled features are excluded from the mobile bottom nav, even when customized', async ({ page, request }) => {
@@ -106,13 +119,19 @@ test.describe('Runtime feature toggles', () => {
         expect(stored).toContain('events');
     });
 
-    test('fail-open: a broken flags endpoint never hides the app', async ({ page, request }) => {
+    test('a broken flags endpoint keeps the last known switches', async ({ page, request }) => {
         const { token, user } = await registerBuilder(request);
-        await page.route('**/api/flags', (route) => route.fulfill({ status: 500, body: '{}' }));
+        // The first answer is remembered (with nothing remembered, every
+        // switch stays off until one arrives)...
         await injectAuth(page, token, user);
-
         await page.goto('/feed');
-        await expect(page.locator('.desktop-links a[href="/leaderboard"]')).toBeVisible();
         await expect(page.locator('.desktop-links a[href="/events"]')).toBeVisible();
+
+        // ...so the endpoint failing afterwards hides nothing.
+        await page.route('**/api/flags', (route) => route.fulfill({ status: 500, body: '{}' }));
+        await page.reload();
+        await expect(page.locator('.desktop-links a[href="/events"]')).toBeVisible();
+        const more = await openMoreMenu(page);
+        await expect(more.locator('a[href="/leaderboard"]')).toBeVisible();
     });
 });

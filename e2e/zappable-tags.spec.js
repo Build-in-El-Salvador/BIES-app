@@ -43,6 +43,13 @@ test.describe('Zappable Tags', () => {
         const auth = await nostrLogin(request, sk, pk);
         token = auth.token; user = auth.user;
 
+        // A new account accepts the terms first: the server refuses profile edits until then.
+        const terms = await request.post(`${API}/account/terms`, {
+            headers: { Authorization: `Bearer ${token}` },
+            data: { version: user.termsVersion },
+        });
+        expect(terms.ok(), `Accepting the terms failed: ${terms.status()}`).toBeTruthy();
+
         // Set up profile with tags
         const profileRes = await request.put(`${API}/profiles/me`, {
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

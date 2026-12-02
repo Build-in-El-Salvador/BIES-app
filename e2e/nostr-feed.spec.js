@@ -1,13 +1,15 @@
 /**
- * Playwright E2E tests for BIES Nostr feed functionality.
- * Tests the landing page SocialPulse and the authenticated Feed page
- * with Private/Public relay tab switching.
+ * Playwright E2E tests for BIES Nostr feed functionality: the authenticated
+ * Feed page with Private/Public relay tab switching. (The signed-out landing
+ * page and its SocialPulse cards are gone: "/" goes to sign-in.)
  */
 
 import { test, expect } from '@playwright/test';
+import { Relay } from 'nostr-tools/relay';
+import { finalizeEvent } from 'nostr-tools/pure';
 import { createTestUser } from './helpers/testUser.js';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 const BASE = '';
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -30,51 +32,18 @@ async function injectAuth(page, token, user, skHex) {
     }, { token, user });
 }
 
-// ── 1. Landing Page - SocialPulse ────────────────────────────────────
+/** Put a note on the BIES relay (the app's /relay) as this account, as another member's post would be. */
+async function seedPrivateNote(baseURL, skHex, content) {
+    const relay = await Relay.connect(baseURL.replace(/^http/, 'ws') + '/relay');
+    try {
+        const event = finalizeEvent({ kind: 1, created_at: Math.floor(Date.now() / 1000), tags: [], content }, Buffer.from(skHex, 'hex'));
+        await relay.publish(event);
+    } finally {
+        relay.close();
+    }
+}
 
-test.describe('Landing Page - Social Pulse', () => {
-
-    test('SocialPulse section renders with cards', async ({ page }) => {
-        const jsErrors = [];
-        page.on('pageerror', err => jsErrors.push(err.message));
-
-        await page.goto(`${BASE}/`);
-
-        // Wait for the social pulse section to appear (live or mock data)
-        const grid = page.locator('[data-testid="social-pulse-grid"]');
-        await expect(grid).toBeVisible({ timeout: 20000 });
-
-        // Should have cards rendered
-        const cards = page.locator('[data-testid="social-pulse-card"]');
-        const count = await cards.count();
-        expect(count).toBeGreaterThan(0);
-
-        // Cards should have content
-        const firstCard = cards.first();
-        await expect(firstCard).toContainText(/.+/);
-
-        expect(jsErrors, `JS errors on landing: ${jsErrors.join('; ')}`).toHaveLength(0);
-    });
-
-    test('SocialPulse cards show user names and content', async ({ page }) => {
-        await page.goto(`${BASE}/`);
-
-        const grid = page.locator('[data-testid="social-pulse-grid"]');
-        await expect(grid).toBeVisible({ timeout: 20000 });
-
-        const cards = page.locator('[data-testid="social-pulse-card"]');
-        const count = await cards.count();
-
-        for (let i = 0; i < count; i++) {
-            const card = cards.nth(i);
-            // Each card should have visible text content
-            const text = await card.textContent();
-            expect(text.length).toBeGreaterThan(10);
-        }
-    });
-});
-
-// ── 2. Feed Page - Tabs & Rendering ─────────────────────────────────
+// ── 1. Feed Page - Tabs & Rendering ─────────────────────────────────
 
 test.describe('Feed Page - Authenticated', () => {
     let token, user, skHex;
@@ -90,13 +59,9 @@ test.describe('Feed Page - Authenticated', () => {
         await injectAuth(page, token, user, skHex);
         await page.goto(`${BASE}/feed`);
 
-        // Feed tabs should be visible
-        const tabs = page.locator('[data-testid="feed-tabs"]');
-        await expect(tabs).toBeVisible({ timeout: 10000 });
-
         // Private tab should exist and be active by default
         const privateTab = page.locator('[data-testid="tab-private"]');
-        await expect(privateTab).toBeVisible();
+        await expect(privateTab).toBeVisible({ timeout: 10000 });
         await expect(privateTab).toHaveClass(/active/);
 
         // Explore tab should exist but not active
@@ -108,7 +73,10 @@ test.describe('Feed Page - Authenticated', () => {
 
     test('Feed page shows compose box with textarea and post button', async ({ page }) => {
         await injectAuth(page, token, user, skHex);
+        // Writing a post is its own screen: the Feed's "Write" opens ?compose=1
         await page.goto(`${BASE}/feed`);
+        await page.getByRole('link', { name: 'Write a post' }).click();
+        await expect(page).toHaveURL(/\/feed\?compose=1$/);
 
         const composeInput = page.locator('[data-testid="compose-input"]');
         await expect(composeInput).toBeVisible({ timeout: 10000 });
@@ -124,24 +92,26 @@ test.describe('Feed Page - Authenticated', () => {
         await expect(postBtn).toBeEnabled();
     });
 
-    test('Private tab loads posts from BIES relay', async ({ page }) => {
+    test('Private tab loads posts from BIES relay', async ({ page, baseURL }) => {
+        // A post on the BIES relay to read back
+        const content = `Seeded private post ${Date.now()}`;
+        await seedPrivateNote(baseURL, skHex, content);
+
         await injectAuth(page, token, user, skHex);
         await page.goto(`${BASE}/feed`);
 
-        // Should initially show loading
-        const loadingEl = page.locator('[data-testid="feed-loading"]');
         const emptyEl = page.locator('[data-testid="feed-empty"]');
         const listEl = page.locator('[data-testid="feed-list"]');
 
-        // Wait for either loading, empty state, or posts to appear
-        await expect(loadingEl.or(emptyEl).or(listEl)).toBeVisible({ timeout: 10000 });
+        // Wait for either the empty state or posts to appear (a skeleton shows while loading)
+        await expect(emptyEl.or(listEl)).toBeVisible({ timeout: 10000 });
 
-        // Private relay should have events (seeded by test setup) — expect posts
+        // The private relay has events — expect posts
         await expect(listEl).toBeVisible({ timeout: 20000 });
 
-        const notes = page.locator('[data-testid="feed-note"]');
-        const count = await notes.count();
-        expect(count).toBeGreaterThan(0);
+        const notes = listEl.locator('article[data-post-id]');
+        expect(await notes.count()).toBeGreaterThan(0);
+        await expect(listEl.locator('article[data-post-id]', { hasText: content })).toBeVisible();
     });
 
     test('Switching to Public tab loads real posts from public relays', async ({ page }) => {
@@ -201,15 +171,14 @@ test.describe('Feed Page - Authenticated', () => {
         await privateTab.click();
         await expect(privateTab).toHaveClass(/active/);
 
-        // Should show loading or content - no crash
-        const loadingEl = page.locator('[data-testid="feed-loading"]');
+        // Should show content or the empty state - no crash
         const emptyEl = page.locator('[data-testid="feed-empty"]');
         const listEl = page.locator('[data-testid="feed-list"]');
-        await expect(loadingEl.or(emptyEl).or(listEl)).toBeVisible({ timeout: 10000 });
+        await expect(emptyEl.or(listEl)).toBeVisible({ timeout: 10000 });
     });
 });
 
-// ── 3. Feed Page - Unauthenticated Redirect ─────────────────────────
+// ── 2. Feed Page - Unauthenticated Redirect ─────────────────────────
 
 test.describe('Feed Page - Unauthenticated', () => {
 
@@ -222,13 +191,13 @@ test.describe('Feed Page - Unauthenticated', () => {
     });
 });
 
-// ── 4. Page Stability ────────────────────────────────────────────────
+// ── 3. Page Stability ────────────────────────────────────────────────
 
 test.describe('Feed Stability - No JS Crashes', () => {
-    let token, user;
+    let token, user, skHex;
 
     test.beforeAll(async ({ request }) => {
-        ({ token, user } = await registerUser(request, 'stability'));
+        ({ token, user, skHex } = await registerUser(request, 'stability'));
     });
 
     test('No uncaught errors on feed page', async ({ page }) => {
@@ -243,7 +212,7 @@ test.describe('Feed Stability - No JS Crashes', () => {
         expect(jsErrors, `Uncaught JS errors: ${jsErrors.join('; ')}`).toHaveLength(0);
     });
 
-    test('No uncaught errors on landing page with SocialPulse', async ({ page }) => {
+    test('No uncaught errors on the start page (signed out, it goes to sign-in)', async ({ page }) => {
         const jsErrors = [];
         page.on('pageerror', err => jsErrors.push(err.message));
 

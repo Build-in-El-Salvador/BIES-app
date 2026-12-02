@@ -10,7 +10,7 @@
 
 import { test, expect } from '@playwright/test';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -98,6 +98,15 @@ test.describe('Private Relay Feed - Post and Read', () => {
         const auth = await nostrLogin(request, sk, pk);
         token = auth.token;
         user = auth.user;
+
+        // A new account is asked for the terms and a name first (TermsGate,
+        // ProfileGate); answer both here, so the Feed is what's on screen.
+        const headers = { Authorization: `Bearer ${token}` };
+        const terms = await request.post(`${API}/account/terms`, { headers, data: { version: user.termsVersion } });
+        expect(terms.ok(), `Accepting the terms failed: ${terms.status()}`).toBeTruthy();
+        const named = await request.put(`${API}/profiles/me`, { headers, data: { name: 'Relay Tester' } });
+        expect(named.ok(), `Naming the profile failed: ${named.status()}`).toBeTruthy();
+        user = { ...user, termsAccepted: true, profile: { ...(user.profile || {}), name: 'Relay Tester' } };
     });
 
     test('can post to private relay and see the post in feed', async ({ page }) => {
@@ -118,12 +127,9 @@ test.describe('Private Relay Feed - Post and Read', () => {
         // Navigate to feed
         await page.goto('/feed');
 
-        // Wait for feed page to load
-        const tabs = page.locator('[data-testid="feed-tabs"]');
-        await expect(tabs).toBeVisible({ timeout: 15000 });
-
-        // Verify private tab is active
+        // Wait for feed page to load; the private tab is active
         const privateTab = page.locator('[data-testid="tab-private"]');
+        await expect(privateTab).toBeVisible({ timeout: 15000 });
         await expect(privateTab).toHaveClass(/active/);
 
         // Set the nsec on the signer (it may have been cleared by page navigation)
@@ -133,14 +139,14 @@ test.describe('Private Relay Feed - Post and Read', () => {
             signerModule.nostrSigner.setNsec(skBytes);
         }, { skHex });
 
-        // Wait for feed to finish loading (either shows posts, empty state, or loading resolves)
-        const loadingEl = page.locator('[data-testid="feed-loading"]');
+        // Wait for feed to finish loading (either shows posts or the empty state)
         const emptyEl = page.locator('[data-testid="feed-empty"]');
         const listEl = page.locator('[data-testid="feed-list"]');
-        await expect(loadingEl.or(emptyEl).or(listEl)).toBeVisible({ timeout: 20000 });
+        await expect(emptyEl.or(listEl)).toBeVisible({ timeout: 20000 });
 
-        // Compose and post a unique message
+        // Compose and post a unique message (writing is its own screen, ?compose=1)
         const uniqueMsg = `E2E test post ${Date.now()} - private relay works!`;
+        await page.getByRole('link', { name: 'Write a post' }).click();
         const composeInput = page.locator('[data-testid="compose-input"]');
         await expect(composeInput).toBeVisible({ timeout: 5000 });
         await composeInput.fill(uniqueMsg);
@@ -152,15 +158,16 @@ test.describe('Private Relay Feed - Post and Read', () => {
         // Click post
         await postBtn.click();
 
-        // Wait for posting to complete (button re-enables, input clears)
-        await expect(composeInput).toHaveValue('', { timeout: 15000 });
+        // Posting completes and returns to the Feed
+        await expect(page).toHaveURL(/\/feed$/, { timeout: 15000 });
+        await expect(composeInput).toHaveCount(0);
 
         // The post should now appear in the feed
         // Wait for the feed list to become visible (may have been empty before)
         await expect(listEl).toBeVisible({ timeout: 20000 });
 
         // Look for our specific post content
-        const postLocator = page.locator('[data-testid="feed-note"]', { hasText: uniqueMsg });
+        const postLocator = listEl.locator('article[data-post-id]', { hasText: uniqueMsg });
         await expect(postLocator).toBeVisible({ timeout: 20000 });
 
         // Verify no JS errors
@@ -193,11 +200,12 @@ test.describe('Private Relay Feed - Post and Read', () => {
 
         // Post a unique message
         const uniqueMsg = `Persist test ${Date.now()}`;
+        await page.getByRole('link', { name: 'Write a post' }).click();
         const composeInput = page.locator('[data-testid="compose-input"]');
         await expect(composeInput).toBeVisible({ timeout: 5000 });
         await composeInput.fill(uniqueMsg);
         await page.locator('[data-testid="post-btn"]').click();
-        await expect(composeInput).toHaveValue('', { timeout: 15000 });
+        await expect(page).toHaveURL(/\/feed$/, { timeout: 15000 });
 
         // Switch to public tab
         await publicTab.click();
@@ -214,7 +222,7 @@ test.describe('Private Relay Feed - Post and Read', () => {
         const feedList = page.locator('[data-testid="feed-list"]');
         await expect(feedList).toBeVisible({ timeout: 20000 });
 
-        const postLocator = page.locator('[data-testid="feed-note"]', { hasText: uniqueMsg });
+        const postLocator = feedList.locator('article[data-post-id]', { hasText: uniqueMsg });
         await expect(postLocator).toBeVisible({ timeout: 20000 });
     });
 });

@@ -52,7 +52,8 @@ test.describe('NIP-55 Amber login', () => {
         const amberPubkey = getPublicKey(amberSk);
         const npub = nip19.npubEncode(amberPubkey);
 
-        await page.goto('/login');
+        // Nostr sign-in has its own page; /login starts with email.
+        await page.goto('/login/nostr');
 
         // Android UA + flag → the Amber button is shown
         const amberBtn = page.locator('button:has-text("Sign in with Amber (app)")');
@@ -67,9 +68,10 @@ test.describe('NIP-55 Amber login', () => {
         const callback1 = p1.get('callbackUrl');
         expect(callback1).toContain('/amber-callback?op=');
         expect(callback1).toMatch(/&result=$/);
-        // Permissions pre-authorize the kinds BIES signs (login + relay auth included)
+        // Permissions pre-authorize the kinds BIES signs (relay auth included),
+        // but never sign-ins (27235): Amber asks for each one, naming BIES.
         const perms = JSON.parse(decodeURIComponent(p1.get('permissions')));
-        expect(perms).toContainEqual({ type: 'sign_event', kind: 27235 });
+        expect(perms).not.toContainEqual({ type: 'sign_event', kind: 27235 });
         expect(perms).toContainEqual({ type: 'sign_event', kind: 22242 });
         expect(perms).toContainEqual({ type: 'nip44_encrypt' });
 
@@ -102,8 +104,8 @@ test.describe('NIP-55 Amber login', () => {
         }, amberSk);
         await page.goto(`${callback2}${encodeURIComponent(JSON.stringify(signed))}`);
 
-        // ── JWT established, amber mode active ──
-        await page.waitForURL(/\/(home|feed|dashboard)/, { timeout: 30_000 });
+        // ── JWT established, amber mode active; sign-in lands on the Directory ──
+        await page.waitForURL(/\/directory$/, { timeout: 30_000 });
         const stored = await page.evaluate(() => ({
             token: localStorage.getItem('bies_token'),
             method: localStorage.getItem('bies_login_method'),
@@ -122,7 +124,7 @@ test.describe('NIP-55 Amber login', () => {
             window.__TEST_NIP55_NAVIGATE = () => {};
         });
 
-        await page.goto('/login');
+        await page.goto('/login/nostr');
         await page.click('button:has-text("Sign in with Amber (app)")');
 
         // 3s visibility watchdog fires with the friendly hint

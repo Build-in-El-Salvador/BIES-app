@@ -5,10 +5,10 @@ import { QRCodeSVG } from 'qrcode.react';
 import { BunkerSigner, createNostrConnectURI } from 'nostr-tools/nip46';
 import { SimplePool } from 'nostr-tools/pool';
 import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent } from 'nostr-tools/pure';
-import { startMockRelay } from './helpers/mockRelay.js';
+import { startMockRelay, mockRelayPort } from './helpers/mockRelay.js';
 
 let relay;
-test.beforeAll(() => { relay = startMockRelay(18862); });
+test.beforeAll(() => { relay = startMockRelay(mockRelayPort(18862)); });
 test.afterAll(async () => { await relay?.close(); });
 
 for (const scenario of [
@@ -69,7 +69,8 @@ for (const scenario of [
                 ? { parts: [], on: false, hosted: false } : { flags: {}, data: [], count: 0, notifications: [] };
             await route.fulfill({ json: data });
         });
-        await page.goto('/settings/nostr');
+        // Settings → Nostr → Nostr identity has the "scan a sign-in QR" row
+        await page.goto('/settings/nostr/identity');
         await page.getByTestId('nostr-scan-login').click();
         if (!useCamera) {
             await page.getByRole('button', { name: 'Enter manually' }).click();
