@@ -26,15 +26,18 @@ export async function readDirect(row, pubkey) {
     return rumor.kind===15 ? {...row,fileTags:rumor.tags} : {...row,content:rumor.content};
 }
 
-// The oldest message (time, then id, as the server orders them).
-const older = (a, b) => (b.time < a.time || (b.time === a.time && b.id < a.id) ? b : a);
+// Whether message a comes before b (time, then id, as the server orders them).
+const before = (a, b) => a.time < b.time || (a.time === b.time && a.id < b.id);
+// The oldest message.
+const older = (a, b) => (before(b, a) ? b : a);
 
 export function memberTransport(user, direct, onDirectory, onMessage, onStatus, replace) {
     let closed = false, timer, inFlight, activeRoom, latest = [], latestMore = false;
     const decoded = new Map();
     const pending = new Map();
-    // Earlier pages of a conversation (FP-5), kept while the newest messages
-    // still reach the message they were loaded from (`anchor`).
+    // Earlier pages of a conversation (FP-5): the room's messages from the
+    // oldest loaded one up to the newest, kept joined to each refresh so new
+    // messages don't push the loaded ones out.
     const pages = new Map();
     const deliveries = direct && phoneDeliveryQueue(user.nostrPubkey);
     const view = () => (direct ? {view:'direct',groups:'1'} : {view:'channels'});
@@ -42,7 +45,15 @@ export function memberTransport(user, direct, onDirectory, onMessage, onStatus, 
         const ids = new Set(next.map(m => m.id));
         const out = [...next];
         for (const [room, page] of pages) {
-            if (!ids.has(page.anchor)) { pages.delete(room); continue; }
+            // More than a window of new messages since the last refresh: a gap, start again.
+            if (!page.list.some(m => ids.has(m.id))) { pages.delete(room); continue; }
+            const mine = next.filter(m => m.room === room);
+            const oldest = mine.length ? mine.reduce(older) : null;
+            // From the window's oldest message on, the server's answer is the truth
+            // (a removed post goes); anything older stays as loaded.
+            page.list = page.list.filter(m => ids.has(m.id) || (oldest && before(m, oldest)));
+            const known = new Set(page.list.map(m => m.id));
+            for (const m of mine) if (!known.has(m.id)) page.list.push(m);
             for (const m of page.list) if (!ids.has(m.id)) out.push(m);
         }
         return out;
@@ -69,9 +80,10 @@ export function memberTransport(user, direct, onDirectory, onMessage, onStatus, 
         const { messages, more } = await communityApi.read('history', {...view(), room, before:oldest.time+':'+oldest.id});
         const list = await decode(messages);
         if (closed || !list) return false;
-        const anchor = page?.anchor ?? (shown.length ? shown.reduce(older).id : null);
-        if (!anchor) return false;
-        pages.set(room, {anchor, list:[...(page?.list || []), ...list], more:Boolean(more)});
+        // The page holds what's shown plus what was loaded, so it stays joined to later refreshes.
+        const seen = new Set();
+        const joined = [...shown, ...(page?.list || []), ...list].filter(m => !seen.has(m.id) && seen.add(m.id));
+        pages.set(room, {list:joined, more:Boolean(more)});
         replace(withPages(latest), {room, more:Boolean(more)});
         return Boolean(more);
     }
