@@ -107,4 +107,18 @@ describe("a course's team", () => {
         expect(edited.status).toBe(200);
         expect(edited.body.listingDetails.team).toEqual([{ userId: lucia.id, role: 'Tasting notes' }]);
     });
+
+    it("never names someone in a block with its author, whoever blocked whom", async () => {
+        const ana = await member('Ana B');
+        const blockedByAna = await member('Blocked By Ana');
+        const blockedAna = await member('Blocked Ana');
+        const friend = await member('Friend');
+        await prisma.block.createMany({ data: [{ blockerId: ana.id, blockedId: blockedByAna.id }, { blockerId: blockedAna.id, blockedId: ana.id }] });
+        const team = [blockedByAna, blockedAna, friend].map((m) => ({ userId: m.id }));
+        const created = await call('POST', '/api/courses', ana.token, { title: 'Roasting at home', listingDetails: { team } });
+        expect(created.status).toBe(201);
+        expect(created.body.listingDetails.team).toEqual([{ userId: friend.id }]);
+        const edited = await call('PUT', `/api/courses/${created.body.id}`, ana.token, { listingDetails: { team } });
+        expect(edited.body.listingDetails.team).toEqual([{ userId: friend.id }]);
+    });
 });
