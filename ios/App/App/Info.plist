@@ -50,7 +50,7 @@
 	<key>UIBackgroundModes</key>
 	<array><string>voip</string><string>audio</string></array>
 	<key>NSCameraUsageDescription</key>
-	<string>Use the camera for photos in messages, profiles, and events, or to scan Lightning and Nostr sign-in QR codes.</string>
+	<string>BIES uses the camera to take photos for messages, posts, listings and your profile, and to scan QR codes to sign in.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>BIES uses Face ID to confirm it is you before showing your secret key.</string>
 	<key>NSMicrophoneUsageDescription</key>
