@@ -171,6 +171,7 @@ dialog.md-sheet[open] {
     margin: max(8px, env(safe-area-inset-top)) auto auto;
     top: 0;
     bottom: auto;
+    max-height: calc(90vh - env(safe-area-inset-top));
     max-height: calc(90dvh - env(safe-area-inset-top));
     border-radius: 22px;
     box-shadow: var(--luma-shadow);
@@ -458,6 +459,7 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
 }
 .luma-ticket-frame {
     width: 100%;
+    height: min(58vh, 500px);
     height: min(58dvh, 500px);
     border: 0;
     background: white;
@@ -678,6 +680,7 @@ body .luma-top-sheet,
     ) !important;
 }
 .luma-session {
+    min-height: 100vh;
     min-height: 100dvh;
     display: grid;
     align-items: center;

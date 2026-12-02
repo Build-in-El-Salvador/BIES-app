@@ -135,6 +135,12 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
     const patchInbox = useCallback((id, changes) => updateInbox((previous) => ({ ...previous, [id]: { ...previous[id], ...changes } })), [updateInbox]);
 
     useEffect(() => { hideLaunchScreen(); }, []);
+    // The phone frame for an open conversation (chat.css), without :has(), which iOS 15.0–15.3 lack.
+    useEffect(() => {
+        if (!chatOpen) return undefined;
+        document.documentElement.classList.add('lk-chat-open');
+        return () => document.documentElement.classList.remove('lk-chat-open');
+    }, [chatOpen]);
     useEffect(() => {
         const connection = connectChat((message) => setMessages((prior) => ({ ...prior, [message.id]: message })), setStatus,
             (list, more) => { setMessages(Object.fromEntries(list.map((item) => [item.id, item]))); setEarlier(more); });

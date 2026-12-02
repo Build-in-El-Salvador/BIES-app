@@ -15,7 +15,7 @@
 @media (max-width: 768px) {
     /* A conversation fills the screen and scrolls itself: the title goes
        under the top mist, the last message stays above the composer. */
-    :root.lk-app .app-content:has(.lk-chat-live) {
+    :root.lk-app.lk-chat-open .app-content {
         position: fixed;
         inset: 0;
         padding: 0 !important;
@@ -67,6 +67,7 @@
     .lk-chat {
         display: grid;
         grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+        height: calc(100vh - 73px - env(safe-area-inset-top, 0px));
         height: calc(100dvh - 73px - env(safe-area-inset-top, 0px));
     }
     .lk-chat-list,
@@ -225,8 +226,8 @@
     -webkit-user-select: none;
     touch-action: pan-y;
 }
-.lk-channel-post:focus-visible,
 .lk-jump-target { outline: 2px solid var(--lk-blue); outline-offset: 2px; }
+.lk-channel-post:focus-visible { outline: 2px solid var(--lk-blue); outline-offset: 2px; }
 .lk-channel-post-heading {
     grid-column: 1 / -1;
     display: flex;

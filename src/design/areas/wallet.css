@@ -373,7 +373,7 @@
 :root[data-theme='dark'] :is(.wa-auth-link, .wa-legal a) { color: var(--lk-blue); }
 
 /* Log out: a page of its own, under the study's bar and mists, no dock. */
-.wa-session { min-height: 100dvh; background: var(--lk-paper); }
+.wa-session { min-height: 100vh; min-height: 100dvh; background: var(--lk-paper); }
 @media (max-width: 768px) {
     .wa-session > .lk-page { padding-top: var(--lk-page-top); }
 }

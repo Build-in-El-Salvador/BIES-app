@@ -180,6 +180,7 @@ div.lke-sponsor { cursor: default; }
 .lke-live .lke-frame {
     display: block;
     width: 100%;
+    height: min(62vh, 540px);
     height: min(62dvh, 540px);
     border: 0;
     border-radius: 12px;
