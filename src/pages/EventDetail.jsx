@@ -417,7 +417,8 @@ const EventDetail = () => {
     else if (satsTickets) main = ticket
         ? <Tag tone="good">{t('events.detail.ticketBought')}</Tag>
         : <Btn className="lke-ticket" icon={Ticket} onClick={() => setBuying(true)}>{t('events.detail.buySats', { sats: Number(event.priceSats).toLocaleString() })}</Btn>;
-    else if (satlantis) main = <Btn className="lke-ticket" icon={Ticket} onClick={openTickets}>{t('luma.tickets')}</Btn>;
+    // The store apps open Satlantis's page in the in-app browser, as for other hosts, not its embedded checkout.
+    else if (satlantis && !(ticketsOnly() && event.ticketUrl)) main = <Btn className="lke-ticket" icon={Ticket} onClick={openTickets}>{t('luma.tickets')}</Btn>;
     else if (event.ticketUrl) main = <Btn className="lke-ticket" icon={Ticket} onClick={() => openExternal(event.ticketUrl)}>{t('luma.tickets')}</Btn>;
     else if (bitcoinUrl) main = <Btn className="lke-ticket" icon={Bitcoin} onClick={() => openExternal(bitcoinUrl)}>{bitcoinLabel}</Btn>;
     else if (isFull) main = <Btn className="lke-ticket" icon={isGoing ? Check : undefined} variant={isGoing ? 'secondary' : 'primary'} aria-pressed={isGoing} disabled={busy}

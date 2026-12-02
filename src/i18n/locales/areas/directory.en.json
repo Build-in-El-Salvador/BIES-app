@@ -73,7 +73,9 @@
             "events": "See BIES events",
             "membersOnly": "Shared with BIES members",
             "membersOnlyHint": "Sign in with your BIES membership to see this listing.",
-            "membersOnlyJoin": "Listings are for BIES members. Join BIES to see this one."
+            "membersOnlyJoin": "Listings are for BIES members. Join BIES to see this one.",
+            "check": "Check membership to see member details",
+            "membersOnlyCheck": "Listings are for BIES members. If you're a member, check your membership to see this one."
         },
         "detail": {
             "actions": "Listing actions",
@@ -256,10 +258,20 @@
             "price": "Price",
             "priceHint": "(in sats or USD)",
             "currency": "Currency",
-            "note": "Your listing also appears on Shopstr and other Nostr marketplaces."
+            "note": "Your listing also appears on Shopstr and other Nostr marketplaces.",
+            "noteApp": "Your listing is published on Nostr, so other Nostr apps can show it too.",
+            "priceUsd": "Price in US dollars",
+            "keepPrice": "Leave it empty to keep the current price.",
+            "priceOnRequest": "Price on request"
         }
     },
     "talent": {
         "proofOfWork": "Proof of work"
+    },
+    "hub": {
+        "descriptions": {
+            "directory": "Browse what members list across BIES.",
+            "dining": "Find restaurants, cafés and bars."
+        }
     }
 }

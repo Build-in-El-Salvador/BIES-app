@@ -172,6 +172,7 @@
             },
             "none": "No views yet",
             "noneHint": "Views of your profile, listings and courses appear here.",
+            "noneHintNoCourses": "Views of your profile and listings appear here.",
             "failed": "Analytics didn't load",
             "failedHint": "Check your connection and try again."
         },

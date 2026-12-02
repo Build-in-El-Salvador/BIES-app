@@ -13,9 +13,9 @@ import { MEMBER_TEST } from '../config/featureFlags.js';
 // The section, and the feature it needs. A page under several (the
 // dashboard's messages) needs them all.
 const SECTIONS = [
-    ['/directory','directory'], ['/dining','directories'], ['/hub','hub'], ['/feed','feed'],
+    ['/directory','directory'], ['/dining','directories'], ['/dining','dining'], ['/hub','hub'], ['/feed','feed'],
     ['/members','members'], ['/community','community'], ['/notifications','notifications'],
-    ['/farms', 'directories'],
+    ['/farms', 'directories'], ['/farms', 'farms'],
     ['/trusted', 'directories'],
     ['/discover/directory', 'directories'],
     ['/talents', 'talent'],
@@ -37,6 +37,11 @@ const SECTIONS = [
     ['/dashboard', 'dashboard'],
     ['/courses', 'courses'],
 ];
+
+// Single pages that need one more switch than their section: BIES Trusted's
+// list and its form need Services, while a business's own page (a dining
+// place's too, /trusted/<id>) opens whenever the directories are on.
+const PAGES = [['/trusted', 'services'], ['/trusted/new', 'services']];
 
 /** Where a notification goes when its page isn't in this copy of the app. */
 export const NOTIFICATIONS_PATH = '/notifications';
@@ -68,10 +73,12 @@ export function pathAvailable(path, flags = {}, memberTest = MEMBER_TEST) {
     const pathname = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
     if (memberTest && pathname === '/wallet') return flags.wallet !== false;
     return SECTIONS.every(([prefix, slug]) =>
-        !(pathname === prefix || pathname.startsWith(`${prefix}/`)) || flags[slug] !== false);
+        !(pathname === prefix || pathname.startsWith(`${prefix}/`)) || flags[slug] !== false)
+        && PAGES.every(([page, slug]) => pathname !== page || flags[slug] !== false);
 }
 
-/** The path when its page is here; else the notifications. */
+/** The path when its page is here; else the notifications, or the app's start while those are off too. */
 export function pathOrNotifications(path, flags = {}) {
-    return pathAvailable(path, flags) ? path : NOTIFICATIONS_PATH;
+    if (pathAvailable(path, flags)) return path;
+    return flags.notifications === false ? '/' : NOTIFICATIONS_PATH;
 }

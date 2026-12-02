@@ -152,6 +152,7 @@
         "pending": {
             "title": "Membership pending",
             "body": "Satlantis hasn't made your membership active yet. It may be waiting for a payment, or for your invitation or request to be accepted there. Member access opens by itself once it's active.",
+            "bodyApp": "Satlantis hasn't confirmed your membership yet. Member access opens by itself once it's active.",
             "meanwhile": "Meanwhile, you can explore the public calendar.",
             "check": "Check membership access",
             "view": "View membership status",

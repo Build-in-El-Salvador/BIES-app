@@ -9,6 +9,8 @@ import { notificationsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { pathOrNotifications } from '../utils/appPaths';
+import { noticeShown } from '../utils/noticeKinds';
+import { isNativePlatform } from '../utils/platform';
 import { useBlocks, useMuted } from '../hooks/useBlocks';
 import { nip19 } from 'nostr-tools';
 import InitialAvatar from './InitialAvatar';
@@ -114,8 +116,8 @@ function keepSubscribed(open) {
  */
 /**
  * `appBar`: the member app bar's bell (design study F1/F32): a key that opens
- * the Notifications page, with the unread count in a red pill. The same
- * relay subscriptions count what's unread.
+ * the Notifications page, with the unread count in a red pill: what's unread
+ * there, so no relay subscriptions.
  */
 const NostrNotifications = ({ mobile = false, appBar = false }) => {
     const { t } = useTranslation();
@@ -141,10 +143,18 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
     const blocks = useBlocks();
     const muted = useMuted();
     const hiddenActor = (pubkey) => blocks.pubkeys.has(pubkey) || muted.has(pubkey);
+    // The phone app's bell leads to Notifications, which lists the app's own
+    // notices (a Feed like or reply reaches those too, through the server):
+    // it counts what that page shows, and nothing from the relay, which it
+    // could neither show nor clear. The website's dropdown lists Feed activity
+    // from the relay, while Feed is on.
+    const relayOn = !appBar && flags.feed !== false;
+    const native = isNativePlatform();
     const appItems = (appNotifications || [])
-        .filter((n) => inBell(n) && !(appActor(n) && blocks.ids.has(appActor(n))))
+        .filter((n) => (appBar || inBell(n)) && noticeShown(n, flags, native) && !(appActor(n) && blocks.ids.has(appActor(n))))
         .map((n) => ({ id: `app:${n.id}`, app: n, createdAt: Math.floor(new Date(n.createdAt).getTime() / 1000) }));
-    const items = [...notifications.filter((n) => !hiddenActor(n.actorPubkey)), ...appItems].sort((a, b) => b.createdAt - a.createdAt);
+    const relayItems = relayOn ? notifications.filter((n) => !hiddenActor(n.actorPubkey)) : [];
+    const items = [...relayItems, ...appItems].sort((a, b) => b.createdAt - a.createdAt);
     const isUnread = (item) => (item.app ? !item.app.isRead : !readIds.has(item.id));
     const unreadCount = items.filter(isUnread).length;
 
@@ -173,12 +183,13 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
     const accountPubkey = user?.nostrPubkey || null;
     useEffect(() => {
         if (accountPubkey) { setMyPubkey(accountPubkey); return undefined; }
+        if (!relayOn) return undefined;
         let cancelled = false;
         nostrSigner.getPublicKey().then(pk => {
             if (pk && !cancelled) setMyPubkey(pk);
         }).catch(() => {});
         return () => { cancelled = true; };
-    }, [accountPubkey]);
+    }, [accountPubkey, relayOn]);
 
     // Batch-fetch profiles for notification actors
     const fetchProfiles = useCallback(async (pubkeys) => {
@@ -201,7 +212,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
     // (kept open: keepSubscribed). Opened again, the same posts leave step 2
     // as it is; a post that's new (since, or after it was opened) opens step 2 again with it.
     useEffect(() => {
-        if (!myPubkey) return undefined;
+        if (!myPubkey || !relayOn) return undefined;
 
         return keepSubscribed(({ onclose, oneose }) => {
             const postIds = new Set();
@@ -224,12 +235,12 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                 }
             );
         });
-    }, [myPubkey]);
+    }, [myPubkey, relayOn]);
 
     // Step 2: Subscribe to reactions, reposts, and replies on the BIES relay
     // (kept open: keepSubscribed; what it sends again is skipped by id).
     useEffect(() => {
-        if (!myPubkey || myPostIds.size === 0) return undefined;
+        if (!relayOn || !myPubkey || myPostIds.size === 0) return undefined;
 
         const postIdArray = [...myPostIds];
         const profileQueue = new Set();
@@ -295,7 +306,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
             clearTimeout(debounceTimer);
             stop();
         };
-    }, [myPubkey, myPostIds, fetchProfiles]);
+    }, [relayOn, myPubkey, myPostIds, fetchProfiles]);
 
     // Format timestamp
     const timeAgo = (ts) => {

@@ -164,7 +164,9 @@
                 "event": "Events",
                 "comment": "Feed",
                 "points": "Leaderboard",
-                "zap": "Zap",
+                "zap": "Zaps",
+                "community": "Community",
+                "course": "Courses",
                 "other": "BIES"
             }
         },

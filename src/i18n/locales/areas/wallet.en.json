@@ -107,6 +107,7 @@
             "loadFailed": "BIES tickets could not be loaded.",
             "none": "No tickets yet",
             "noneBody": "Find an event on the BIES calendar.",
+            "noneBodySaved": "Your tickets and the ticket links you save appear here.",
             "openSaved": "Open saved ticket on Satlantis",
             "remove": "Remove from this device"
         },
@@ -307,6 +308,11 @@
         "event": {
             "hostedBy": "Hosted by {{name}}",
             "about": "About the event"
+        }
+    },
+    "hub": {
+        "descriptions": {
+            "tickets": "Your event tickets and saved ticket links."
         }
     }
 }

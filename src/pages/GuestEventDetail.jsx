@@ -4,6 +4,7 @@ import { ArrowUpRight, Calendar, Check, MapPin, Share, Ticket, Users, Video } fr
 import { useLightbox } from '../context/LightboxContext';
 import { getAssetUrl } from '../utils/assets';
 import { openExternal } from '../utils/openExternal';
+import { ticketsOnly } from '../utils/storeBuild';
 import { dayLine, timeOf, EVENT_TIME_ZONE } from '../utils/eventFormat';
 import CoverPhoto from '../components/CoverPhoto';
 import TranslatableText from '../components/TranslatableText';
@@ -26,7 +27,9 @@ export default function GuestEventDetail({ event, share, copied, restricted, kin
     const place = event.isOnline ? t('events.detail.online') : event.locationName || event.locationAddress || event.location;
     const host = event.host?.profile?.name;
     const tag = event.isOfficial ? t('events.card.biesEvent') : kind;
-    const embeddable = /^satlantis-[1-9]\d*$/.test(event.id);
+    // Satlantis's checkout opens in a sheet on the website; the store apps open
+    // its page in the in-app browser instead (utils/storeBuild.js).
+    const embeddable = !ticketsOnly() && /^satlantis-[1-9]\d*$/.test(event.id);
     return <main className="lk-page wa-page wa-event">
         {event.thumbnail && <button type="button" className="wa-cover" onClick={() => lightbox.open(getAssetUrl(event.thumbnail))} aria-label={event.title}>
             <CoverPhoto src={event.thumbnail} frame={event.coverFrame} />

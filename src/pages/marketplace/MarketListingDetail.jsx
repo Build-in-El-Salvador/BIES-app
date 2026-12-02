@@ -17,8 +17,13 @@ import {
     marketCategoryLabel,
     formatListingPrice,
     isSensitiveListing,
+    priceHidden,
 } from '../../components/marketplace/MarketListingCard';
 import { openExternal } from '../../utils/openExternal';
+import { ticketsOnly } from '../../utils/storeBuild';
+import { useFeature } from '../../context/FeatureFlagsContext';
+import { useBlocks, useMuted } from '../../hooks/useBlocks';
+import { mute } from '../../services/muteStore';
 import { useLightbox } from '../../context/LightboxContext';
 import { Btn, Empty, GroupBox, Row, SectionHead, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -29,17 +34,29 @@ import { CreditPill, ListingHero, ListingIcons, PhotoMosaic, PlaceHeader } from 
  * Marketplace listing detail page, modeled on directory/ListingDetail.jsx:
  * hero photo (with content-warning blur), title + price, seller row, plain-text
  * description, buyer actions (Shopstr / DM / zap) and seller/admin controls.
+ * The store apps have no Shopstr, zaps or bitcoin prices (utils/storeBuild.js).
  */
 const MarketListingDetail = () => {
     const { naddr } = useParams();
     const navigate = useNavigate();
     const { t } = useTranslation();
     const { user, isStaff } = useAuth();
+    const store = ticketsOnly();
+    const zapsOn = useFeature('zaps') && !store;
+    const messagesOn = useFeature('messages');
 
     const lightbox = useLightbox();
     const [zapOpen, setZapOpen] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const { openReport, dialogs } = useModerationDialogs();
+    // Report and Block, as on every listing. A seller who isn't a BIES member
+    // can't be blocked on the server: they're muted on this device instead.
+    // Either way their listings are hidden here and in the Marketplace.
+    const blocks = useBlocks();
+    const muted = useMuted();
+    const { openReport, openBlock, dialogs } = useModerationDialogs({
+        onBlocked: () => navigate('/market'),
+        onNotMember: (target) => mute(user?.id, target.pubkey),
+    });
     const [contactsOpen,setContactsOpen]=useState(false);
     const [saved,setSaved]=useState(false);
     const [pendingSave,setPendingSave]=useState(false);
@@ -96,11 +113,13 @@ const MarketListingDetail = () => {
 
     // The app bar's "…" (the study's Listing actions), set once it's here.
     const more = useRef(null);
-    usePageActions(listing && !loading ? { title: t('lkd.detail.actions'), context: true, ...(more.current || {}) } : null);
+    const sellerBlocked = !!listing && (blocks.pubkeys.has(listing.pubkey) || muted.has(listing.pubkey));
+    usePageActions(listing && !loading && !sellerBlocked ? { title: t('lkd.detail.actions'), context: true, ...(more.current || {}) } : null);
 
     if (loading) return <div className="lk-page lkd-detail"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;
 
-    if (error || !listing) {
+    // The block sheet stays open over the page until it's closed.
+    if (error || !listing || (sellerBlocked && !dialogs)) {
         return (
             <div className="lk-page lkd-detail">
                 <Empty icon={SearchX} title={t('marketplace.loadError')} />
@@ -115,7 +134,8 @@ const MarketListingDetail = () => {
     const sensitive = isSensitiveListing(listing);
     const blurImages = sensitive && !revealed;
     const images = Array.isArray(listing.images) ? listing.images.filter(Boolean) : [];
-    const priceLabel = formatListingPrice(listing.price);
+    // A price in bitcoin, in the store apps: ask the seller.
+    const priceLabel = formatListingPrice(listing.price) || (priceHidden(listing.price) ? t('lkd.market.priceOnRequest') : '');
     const publishedTs = Number(listing.publishedAt || listing.createdAt) || 0;
     const publishedDate = publishedTs ? new Date(publishedTs * 1000).toLocaleDateString() : '';
 
@@ -183,7 +203,7 @@ const MarketListingDetail = () => {
         contact.phone && { key: 'phone', icon: Phone, tone: 'fig', title: t('lkd.detail.call'), meta: contact.phone, href: 'tel:' + contact.phone.replace(/[^+0-9]/g, '') },
         contact.whatsapp && { key: 'whatsapp', icon: MessageCircle, tone: 'leaf', title: 'WhatsApp', meta: contact.whatsapp, onClick: () => openExternal('https://wa.me/' + contact.whatsapp.replace(/\D/g, '')) },
         contact.email && { key: 'email', icon: Mail, tone: 'sky', title: t('luma.email'), meta: contact.email, href: 'mailto:' + encodeURIComponent(contact.email) },
-        !isSeller && { key: 'message', icon: MessageCircle, tone: 'sky', title: t('marketplace.messageSeller'), onClick: () => navigate('/messages', { state: { pubkey: listing.pubkey } }) },
+        messagesOn && !isSeller && { key: 'message', icon: MessageCircle, tone: 'sky', title: t('marketplace.messageSeller'), onClick: () => navigate('/messages', { state: { pubkey: listing.pubkey } }) },
     ].filter(Boolean);
     const website = /^https?:\/\//i.test(contact.website || '') ? contact.website : '';
     const social = /^https?:\/\//i.test(contact.social || '') ? contact.social : '';
@@ -203,6 +223,7 @@ const MarketListingDetail = () => {
         user && { key: 'save', label: saved ? t('directory.actions.saved') : t('directory.actions.save'), icon: saved ? BookmarkCheck : Bookmark, pressed: saved, onClick: pendingSave ? undefined : toggleSave },
         { key: 'share', label: t('directory.actions.share'), icon: Share, onClick: share },
     ].filter(Boolean);
+    const sellerName = listing.sellerName || `${(listing.pubkey || '').slice(0, 12)}…`;
     const category = (listing.categories || [])[0];
     const lede = [priceLabel, category && marketCategoryLabel(t, category), listing.quantity].filter(Boolean).join(' · ');
     const gallery = images.slice(1);
@@ -215,15 +236,16 @@ const MarketListingDetail = () => {
             isSeller && { id: 'edit', label: t('lkd.market.edit'), icon: Pencil, to: `/market/${listing.naddr}/edit` },
             isSeller && { id: 'sold', label: isSold ? t('marketplace.reactivate') : t('marketplace.markSold'), icon: isSold ? RefreshCw : CheckCircle, onClick: handleToggleSold },
             isSeller && { id: 'delete', label: t('marketplace.delete'), icon: Trash2, onClick: () => setConfirmDelete(true) },
-            { id: 'shopstr', label: t('marketplace.viewOnShopstr'), icon: ExternalLink, onClick: () => openExternal(shopstrUrl(listing.naddr)) },
-            !isSeller && { id: 'zap', label: t('marketplace.zapSeller'), icon: Zap, onClick: () => setZapOpen(true) },
+            !store && { id: 'shopstr', label: t('marketplace.viewOnShopstr'), icon: ExternalLink, onClick: () => openExternal(shopstrUrl(listing.naddr)) },
+            zapsOn && !isSeller && { id: 'zap', label: t('marketplace.zapSeller'), icon: Zap, onClick: () => setZapOpen(true) },
             isStaff && !isSeller && { id: 'hide', label: t('marketplace.adminHide'), icon: ShieldOff, onClick: () => handleAdminBlock('address', `30402:${listing.pubkey}:${listing.dTag}`) },
             isStaff && !isSeller && { id: 'blockSeller', label: t('marketplace.adminBlockSeller'), icon: Ban, onClick: () => handleAdminBlock('pubkey', listing.pubkey) },
             !isSeller && listing.event && { id: 'report', label: t('moderation.menu.reportListing'), icon: Flag, report: true,
-                onClick: () => openReport({ type: 'marketplace', id: listing.id, event: listing.event }, { name: listing.title }) },
+                onClick: () => openReport({ type: 'marketplace', id: listing.id, event: listing.event }, { name: sellerName, blockTarget: { pubkey: listing.pubkey } }) },
+            user && !isSeller && { id: 'block', label: t('moderation.menu.blockMember'), icon: Ban, report: true,
+                onClick: () => openBlock({ pubkey: listing.pubkey }, { name: sellerName }) },
         ].filter(Boolean),
     };
-    const sellerName = listing.sellerName || `${(listing.pubkey || '').slice(0, 12)}…`;
 
     return (
         <div className="lk-page lkd-detail">
@@ -254,7 +276,7 @@ const MarketListingDetail = () => {
             {contactsOpen && <BottomSheet title={t('luma.contact')} onClose={() => setContactsOpen(false)}>
                 <GroupBox>{contactRows.map(({ key, ...row }) => <Row key={key} {...row} />)}</GroupBox>
             </BottomSheet>}
-            {zapOpen && <BottomSheet title={t('marketplace.zapSeller')} onClose={() => setZapOpen(false)}>
+            {zapOpen && zapsOn && <BottomSheet title={t('marketplace.zapSeller')} onClose={() => setZapOpen(false)}>
                 <ZapButton recipients={[{ pubkey: listing.pubkey, name: listing.sellerName || 'Seller', avatar: listing.sellerAvatar || '' }]}
                     eventId={listing.id} label={t('marketplace.zapSeller')} />
             </BottomSheet>}

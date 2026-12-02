@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, AlertCircle } from 'lucide-react';
 import { analyticsApi } from '../../services/api';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
+import { pathAvailable } from '../../utils/appPaths';
 import { getAssetUrl } from '../../utils/assets';
 import Avatar from '../../components/Avatar';
 import InitialAvatar from '../../components/InitialAvatar';
@@ -24,6 +26,7 @@ const pathOf = (page) => ({
  */
 export default function Analytics() {
     const { t } = useTranslation();
+    const { flags } = useFeatureFlags();
     const [data, setData] = useState(null);
     const [failed, setFailed] = useState(false);
 
@@ -37,6 +40,8 @@ export default function Analytics() {
 
     const kind = (page) => page.kind === 'listing' ? t(page.type === 'FARM' ? 'lkco.analytics.farm' : 'lkco.analytics.service') : t('lkco.analytics.kinds.' + page.kind);
     const stats = [['views', t('lkco.analytics.views')], ['saves', t('lkco.analytics.saves')], ['followers', t('lkco.analytics.followers')]];
+    // Only pages in sections that are on (a course while Courses is off isn't).
+    const pages = (data?.pages || []).filter((page) => pathOf(page) && pathAvailable(pathOf(page), flags));
     return (
         <div className="lk-page lkco-page lkco-analytics">
             <PageTitle title={t('lkco.analytics.title')} lede={t('lkco.analytics.lede')} />
@@ -46,14 +51,14 @@ export default function Analytics() {
                 </div>
                 <SectionHead title={t('lkco.analytics.mostViewed')} />
                 {!data ? <p className="lk-status" role="status">{t('lkco.loading')}</p>
-                    : data.pages?.length ? <div className="lk-stack">{data.pages.map((page) =>
+                    : pages.length ? <div className="lk-stack">{pages.map((page) =>
                         <ArtCard key={page.kind + page.id} to={pathOf(page)} title={page.kind === 'profile' ? t('lkco.analytics.profile') : page.title}
                             meta={[kind(page), t('lkco.analytics.viewCount', { count: page.views })].join(' · ')}
                             art={page.kind === 'profile'
                                 ? <span className="lk-art"><Avatar src={page.picture} fallback={<InitialAvatar name={page.title} />} /></span>
                                 : page.picture ? undefined : <span className="lk-art lkco-art-blank" aria-hidden="true"><BarChart3 /></span>}
                             pic={page.kind !== 'profile' && page.picture ? getAssetUrl(page.picture) : undefined} />)}</div>
-                        : <Empty icon={BarChart3} title={t('lkco.analytics.none')}>{t('lkco.analytics.noneHint')}</Empty>}
+                        : <Empty icon={BarChart3} title={t('lkco.analytics.none')}>{t(flags.courses === false ? 'lkco.analytics.noneHintNoCourses' : 'lkco.analytics.noneHint')}</Empty>}
             </>}
         </div>
     );

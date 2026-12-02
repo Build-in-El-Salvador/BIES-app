@@ -8,6 +8,7 @@ import BackButton from '../../components/BackButton';
 import { Btn, PageTitle, Tag, TileIcon } from '../../design/kit';
 import { usePageCrumb } from '../../design/chrome';
 import { membershipStatus } from '../../components/MembershipDetails';
+import { membershipLinks } from '../../utils/storeBuild';
 import '../../design/areas/settings.css';
 
 /**
@@ -34,7 +35,8 @@ export default function MembershipPending() {
         <PageTitle title={t('st.pending.title')} />
         <div className="lk-over st-state-tile"><TileIcon icon={Clock} tone="sand" /></div>
         <div className="lk-box st-state-box">
-            <p>{t('st.pending.body')}{eventsOn && ' ' + t('st.pending.meanwhile')}</p>
+            {/* The store apps don't point at paying elsewhere (utils/storeBuild.js). */}
+            <p>{t(membershipLinks() ? 'st.pending.body' : 'st.pending.bodyApp')}{eventsOn && ' ' + t('st.pending.meanwhile')}</p>
             <Tag tone="warm">{t('wa.access.status', { status: info ? membershipStatus(info.status, i18n.language) : t('common.loading') })}</Tag>
         </div>
         {eventsOn && <Btn block icon={ArrowRight} to="/events">{t('st.welcome.explore')}</Btn>}

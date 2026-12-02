@@ -3,7 +3,7 @@ import { authService } from '../services/authService';
 import { BiesWebSocket, communityApi, notificationsApi } from '../services/api';
 import { notifyIncomingMessage, subscribeToPush, unsubscribeFromPush } from '../utils/notificationManager';
 import { isNativePlatform } from '../utils/platform';
-import { initNativePush, nativePushToken, forgetNativePushToken, setNativeBadge, registerNativePushIfAllowed } from '../services/pushService';
+import { initNativePush, nativePushToken, forgetNativePushToken, setNativeBadge, registerNativePushIfAllowed, pushWanted } from '../services/pushService';
 import { nostrSigner } from '../services/nostrSigner';
 import { toSignerError, signerErrorKey, MAX_SIGNER_MESSAGE } from '../services/signerError';
 import i18n from '../i18n';
@@ -198,7 +198,7 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
         // (Capacitor PushNotifications) path instead and skip the entire
         // web-push / PushPermissionPrompt flow below.
         if (isNativePlatform()) { initNativePush(); return; }
-        if (MEMBER_TEST) return;
+        if (MEMBER_TEST || !pushWanted()) return;
 
         if (!('Notification' in window) || !('PushManager' in window)) return;
 

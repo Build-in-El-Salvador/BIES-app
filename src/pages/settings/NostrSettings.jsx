@@ -272,7 +272,8 @@ function ProfileCard({ profile }) {
                     {text(profile.name) && text(profile.display_name) && profile.name !== profile.display_name && <span className="st-card-line">@{profile.name}</span>}
                     {text(profile.nip05) && <span className="st-card-line">{profile.nip05}</span>}
                     {text(profile.website) && <span className="st-card-line">{profile.website}</span>}
-                    {(text(profile.lud16) || text(profile.lud06)) && <span className="st-card-line">⚡ {text(profile.lud16) || t('nostrSettings.lnurl')}</span>}
+                    {/* No Lightning address in the store apps (utils/storeBuild.js). */}
+                    {!ticketsOnly() && (text(profile.lud16) || text(profile.lud06)) && <span className="st-card-line">⚡ {text(profile.lud16) || t('nostrSettings.lnurl')}</span>}
                     {text(profile.about) && <span className="st-card-about">{profile.about}</span>}
                 </div>
             </div>

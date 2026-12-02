@@ -13,6 +13,7 @@ import { createPoll } from './utils/recoveringPoll';
 import AudioCall from './components/community/AudioCall';
 import { BOUNTIES_ENABLED, COWORK_ENABLED, CUSTOM_BOTTOM_NAV_ENABLED, COURSES_ENABLED, MARKETPLACE_ENABLED, LIVE_MEMBERS, MEMBER_TEST, hasCommunityAccess } from './config/featureFlags';
 import { preferencesApi, authApi } from './services/api';
+import { setPushScope } from './services/pushService';
 import useScrollMemory from './hooks/useScrollMemory';
 import i18n from './i18n';
 import Navbar from './components/Navbar';
@@ -318,13 +319,34 @@ function MemberWallet() {
     return <FeatureRoute flag="zaps"><ProtectedRoute><Wallet /></ProtectedRoute></FeatureRoute>;
 }
 
+// Where a guest (or an account without a membership) starts: Events, or
+// Account while Events is switched off. On a first launch it waits for the
+// switches.
+function GuestHome() {
+    const { flags, ready } = useFeatureFlags();
+    if (!ready) return <PageLoading />;
+    return <Navigate to={flags.events !== false ? '/events' : '/account'} replace />;
+}
+
+// A guest's page while its feature is on; otherwise where a guest starts.
+const GuestFeature = ({ flag, children }) => {
+    const enabled = useFeature(flag);
+    const { ready } = useFeatureFlags();
+    if (!ready) return <PageLoading />;
+    return enabled ? children : <GuestHome />;
+};
+
 function AttendeeApp() {
     const { user, logout } = useAuth();
+    const { flags, ready } = useFeatureFlags();
+    // Only the sections that are switched on (the wallet as MemberWallet has it).
+    const eventsOn = flags.events !== false;
+    const walletOn = flags.wallet !== false && flags.zaps !== false;
     return <>
         <AppLinkListener /><BackButtonListener /><SystemBarsSync />
         <nav className="attendee-nav" aria-label="BIES">
-            <NavLink to="/events">{i18n.t('events.page.title')}</NavLink>
-            <NavLink to="/wallet">{i18n.t('settings.openWalletLabel', 'BIES Wallet')}</NavLink>
+            {eventsOn && <NavLink to="/events">{i18n.t('events.page.title')}</NavLink>}
+            {walletOn && <NavLink to="/wallet">{i18n.t('settings.openWalletLabel', 'BIES Wallet')}</NavLink>}
             <NavLink to="/settings">{i18n.t('nav.settings')}</NavLink>
         </nav>
         <Suspense fallback={<PageLoading />}>
@@ -341,7 +363,7 @@ function AttendeeApp() {
                 </main>} />
                 <Route path="/settings/your-key" element={<TakeYourKey />} />
                 <Route path="/settings/delete-account" element={<DeleteAccount />} />
-                <Route path="*" element={<Navigate to="/events" replace />} />
+                <Route path="*" element={!ready ? <PageLoading /> : <Navigate to={eventsOn ? '/events' : '/settings'} replace />} />
             </Routes>
         </Suspense>
     </>;
@@ -355,6 +377,16 @@ const AppContent = () => {
     const { applyServerTabs } = useBottomNav();
     const pointsEnabled = useFeature('points');
     const messagesOn = useFeature('messages');
+    const eventsOn = useFeature('events');
+    // Push and the app icon's badge follow the switches (pushService.setPushScope):
+    // no badge while Notifications is off; the phone registers for push while
+    // Notifications, Messages or Community is on (chat alerts are pushed too).
+    const { flags: switches, ready: switchesKnown } = useFeatureFlags();
+    useEffect(() => {
+        if (!switchesKnown) return;
+        const notices = switches.notifications !== false;
+        setPushScope({ badge: notices, push: notices || switches.messages !== false || switches.community !== false });
+    }, [switchesKnown, switches.notifications, switches.messages, switches.community]);
     const [access, setAccess] = useState(null);
     const membershipCheck = useRef(null);
     useEffect(() => {
@@ -490,11 +522,14 @@ const AppContent = () => {
             <button type="button" onClick={() => membershipCheck.current?.()}>{i18n.t('buildyAdmin.retry')}</button>
         </aside>}
         <Routes>
-            {calendarRoutes(false, access?.pending ? <GuestEvents /> : undefined)}
+            {/* The calendar while Events is on; else other paths go to Account.
+                While membership is being checked, an unknown path waits on a page of its own. */}
+            {eventsOn ? calendarRoutes(false, access?.pending ? <GuestEvents /> : <GuestHome />)
+                : <Route path="*" element={access?.pending ? <GuestAccount /> : <GuestHome />} />}
             {walletSettingsRoutes(!!user)}
             {/* Signed out, the app starts on the design study's Welcome. */}
-            <Route path="/" element={user ? <Navigate to="/events" replace /> : <Navigate to="/welcome" replace />} />
-            <Route path="/welcome" element={user ? <Navigate to="/events" replace /> : <Welcome />} />
+            <Route path="/" element={user ? <GuestHome /> : <Navigate to="/welcome" replace />} />
+            <Route path="/welcome" element={user ? <GuestHome /> : <Welcome />} />
             <Route path="/profile-setup" element={user ? <ProfileSetup /> : <Navigate to="/login" replace />} />
             <Route path="/account" element={<GuestAccount />} />
             {/* A listing someone shared: its public preview (the study's publicPreview). */}
@@ -504,7 +539,7 @@ const AppContent = () => {
             <Route path="/opportunities/:id" element={<ListingPreview section="opportunities" />} />
             <Route path="/settings" element={<GuestAccount settings />} />
             <Route path="/settings/delete-account" element={user ? <DeleteAccount /> : <Navigate to="/login" replace />} />
-            <Route path="/wallet" element={<AttendeeWallet key={user?.id || 'visitor'} />} />
+            <Route path="/wallet" element={<GuestFeature flag="wallet"><AttendeeWallet key={user?.id || 'visitor'} /></GuestFeature>} />
             <Route path="/membership-connect" element={<MembershipConnect />} /><Route path="/invite" element={<Navigate to="/login" replace />} /><Route path="/login" element={<Login guest />} /><Route path="/login/nostr" element={<Login nostr guest />} />
             <Route path="/login/private" element={<PrivateAccount />} />
             <Route path="/signup" element={<Signup />} /><Route path="/amber-callback" element={<AmberCallback />} />
@@ -656,7 +691,8 @@ const AppContent = () => {
                     }>
                         <Route index element={<Overview />} />
                         <Route path="projects" element={<Navigate to="/opportunities?mine=1" replace />} />
-                        <Route path="events" element={<FeatureRoute flag="events"><MyEvents /></FeatureRoute>} />
+                        {/* The member app has its own Your events (YourEvents, at /events/my). */}
+                        <Route path="events" element={MEMBER_TEST ? <Navigate to="/events/my" replace /> : <FeatureRoute flag="events"><MyEvents /></FeatureRoute>} />
                         <Route path="courses" element={<MyCourses />} />
                         <Route path="following" element={<Following />} />
                         <Route path="messages" element={<FeatureRoute flag="messages"><Messages /></FeatureRoute>} />
