@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useUserMode } from '../context/UserModeContext';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
-import { Menu, ChevronLeft, Search, ChevronDown, LogIn, LogOut, Trophy, X } from 'lucide-react';
+import { Menu, ChevronLeft, Search, ChevronDown, LogIn, LogOut, MoreHorizontal, Trophy, X } from 'lucide-react';
 import NostrNotifications from './NostrNotifications';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { addBackHandler } from '../utils/backHandlers';
@@ -17,7 +17,9 @@ import logoIconDark from '../assets/logo-icon-dark.svg';
 import useHubLayout from '../hooks/useHubLayout';
 import Avatar from './Avatar';
 import InitialAvatar from './InitialAvatar';
-import AppBar, { ShortcutDrawer } from '../design/AppChrome';
+import AppBar, { MoreSheet, ShortcutDrawer } from '../design/AppChrome';
+import { useChrome } from '../design/chrome';
+import { sectionOf } from '../design/sections';
 
 const Navbar = ({ chatPreview = false, guestActions }) => {
   const { t } = useTranslation();
@@ -81,6 +83,12 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
 
   // The member app on a phone: the design study's app bar (design/AppChrome.jsx).
   const memberBar = MEMBER_TEST && phoneWidth && !chatPreview && !guestActions;
+  // Wider screens keep this navbar; a page's own actions (share, save, edit,
+  // report, block: the phone's "…" sheet) get a "…" key here too.
+  const { actions: pageActions } = useChrome();
+  const [pageSheet, setPageSheet] = useState(false);
+  useEffect(() => setPageSheet(false), [location.key]);
+  const deskMore = MEMBER_TEST && isAuthenticated && !phoneWidth && Boolean(pageActions);
 
   // Derive mobile navbar title from route
   const getPageTitle = () => {
@@ -224,6 +232,11 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           <div className="notifications-menu relative">
             {isAuthenticated && !phoneWidth && <NostrNotifications />}
           </div>
+          {deskMore && <button type="button" className="icon-btn" aria-haspopup="dialog" aria-expanded={pageSheet}
+            aria-label={pageActions.title || t('lk.actions.more')} title={pageActions.title || t('lk.actions.more')} onClick={() => setPageSheet(true)}>
+            <MoreHorizontal size={20} />
+          </button>}
+          {deskMore && pageSheet && <MoreSheet section={sectionOf(location.pathname, featureOn)} actions={pageActions} isOn={featureOn} onClose={() => setPageSheet(false)} />}
 
           {/* User Profile / Mode Switcher */}
           {isAuthenticated ? (

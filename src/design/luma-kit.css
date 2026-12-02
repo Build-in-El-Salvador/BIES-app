@@ -1581,3 +1581,8 @@ html.keyboard-open .lk-bottommist { display: none; }
 .lke-thumb button::after, .lke-photo-more::after, .lkd-md-thumbs button::after, .lk-chat-notice button::after, .st-shot-remove::after, .lk-composer-compact .lk-icon::after {
     content: ''; position: absolute; inset: -10px;
 }
+
+/* On wider screens a page's "…" sheet (opened from the desktop navbar) is a dropdown-width panel, not the full width. */
+@media (min-width: 769px) {
+    .lk-sheet.lk-top.lk-actions-sheet { left: auto; right: 24px; width: min(440px, calc(100vw - 48px)); border-radius: 0 0 22px 22px; }
+}
