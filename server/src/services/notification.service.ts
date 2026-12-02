@@ -12,7 +12,8 @@ import { sendPushToUser, isWebPushEnabled } from './webpush.service';
 import { sendApnsToUser, isApnsEnabled } from './apns.service';
 import { memberTestServer, hasMembership, accessNotRefused } from './memberAccess';
 import { hasBlocked, hiddenFromIds } from './moderation.service';
-import { isEnabled } from './featureFlags.service';
+import { getFlags } from './featureFlags.service';
+import { noticeShown } from './noticeKinds';
 
 export type NotificationType =
     | 'COMMUNITY_MESSAGE'
@@ -159,8 +160,26 @@ export async function createNotification(params: CreateNotificationParams): Prom
     }
 }
 
+/**
+ * Unread notices the app shows (noticeKinds.ts): on the web, and in the
+ * store app, which also leaves out pitch-deck and investment notices. Not
+ * those about a feature switched off or retired, nor, while Notifications is
+ * off, any but chat (all that alerts then; deliverNotification).
+ */
+export async function unreadNotificationCounts(userId: string): Promise<{ web: number; native: number }> {
+    const [flags, rows] = await Promise.all([
+        getFlags(),
+        prisma.notification.findMany({ where: { userId, isRead: false, ...(await notFromHiddenMembers(userId)) }, select: { type: true, data: true } }),
+    ]);
+    const memberApp = memberTestServer();
+    const shown = (native: boolean) => rows.filter((n) =>
+        (flags.notifications || CHAT_TYPES.has(n.type as NotificationType)) && noticeShown(n, flags, native, memberApp)).length;
+    return { web: shown(false), native: shown(true) };
+}
+
+/** The iPhone badge: the store app's unread count. */
 export async function unreadNotificationCount(userId: string) {
-    return prisma.notification.count({ where: { userId, isRead: false, ...(await notFromHiddenMembers(userId)) } });
+    return (await unreadNotificationCounts(userId)).native;
 }
 
 /** Update other registered iPhones when a member clears an alert on any device. */
@@ -186,7 +205,11 @@ export async function deliverNotification(notification: Notification) {
     // While Notifications is switched off, only chat still alerts: messages
     // and channel posts belong to Messages and Community, which have their
     // own switches. Everything else waits in the list, unpushed.
-    if (!CHAT_TYPES.has(type) && !(await isEnabled('notifications'))) return;
+    const flags = await getFlags();
+    if (!CHAT_TYPES.has(type) && !flags.notifications) return;
+    // Nor anything the app wouldn't show: about a feature switched off or
+    // retired, or a page that isn't there (noticeKinds.ts).
+    if (!noticeShown(notification, flags, false, memberTestServer())) return;
     if (await fromBlockedMember(userId, data)) return;
     if (memberTestServer()) {
         const user = await prisma.user.findUnique({where:{id:userId},select:{email:true,nostrPubkey:true,isBanned:true,deletedAt:true,isAdmin:true,role:true}});
@@ -242,8 +265,9 @@ export async function deliverNotification(notification: Notification) {
     }
 
     // Parallel native push (APNs) for iOS devices. Additive and independent
-    // of web push — no-ops when APNs is not configured.
-    if (isApnsEnabled()) {
+    // of web push — no-ops when APNs is not configured. Not what the store
+    // app leaves out (pitch decks).
+    if (isApnsEnabled() && noticeShown(notification, flags, true, memberTestServer())) {
         const badge = await unreadNotificationCount(userId);
         sendApnsToUser(userId, {
             badge,

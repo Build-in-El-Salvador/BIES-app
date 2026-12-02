@@ -58,7 +58,9 @@ import { hasMembershipException, refreshAccessExceptions } from '../services/mem
 import { encryptPrivateKey } from '../services/crypto.service';
 import { getFlags, setFlags, type FeatureFlags } from '../services/featureFlags.service';
 import { attachWebSocketServer } from '../services/websocket.service';
-import { createNotification } from '../services/notification.service';
+import { createNotification, unreadNotificationCount } from '../services/notification.service';
+import { noticeShown } from '../services/noticeKinds';
+import { cache, cacheKey } from '../services/redis.service';
 import { channelNotices } from '../services/communityAlerts';
 import { voipRegistrations } from '../services/apns.service';
 import { endExpiredRings } from '../routes/audioCalls';
@@ -473,5 +475,53 @@ describe("App Review's demo account", () => {
         // And as an access exception, like an admin's grant (relay access and the rest follow it).
         await refreshAccessExceptions();
         expect(hasMembershipException({ nostrPubkey: again.body.nostrPubkey })).toBe('granted');
+    });
+});
+
+describe('the unread count, the iPhone badge and pushes', () => {
+    it('leave out notices the app hides: switched-off or retired features, and pitch decks in the store app', async () => {
+        const me = await person({ granted: true });
+        const web = signAccessToken({ id: me.id, role: 'MEMBER', isAdmin: false }, (await createSession(me.id, 'web')).sessionId);
+        const notice = (type: string, data: Record<string, unknown> = {}) =>
+            prisma.notification.create({ data: { userId: me.id, type, title: type, body: '', data: JSON.stringify(data) } });
+        await notice('FOLLOW');                                   // the account's own: always
+        await notice('BOUNTY_PAID');                               // retired: never
+        await notice('POST_LIKE');                                 // Feed
+        await notice('DECK_REQUEST');                              // a pitch deck: not in the store app
+        await notice('SYSTEM', { link: '/farms/abc' });            // a farm's page: Farms
+        await notice('SYSTEM', { courseId: 'c1', link: '/courses/c1' }); // Courses
+        await notice('NEW_MESSAGE', { link: '/messages?contact=x' });    // Messages
+        const count = async (token: string) => {
+            await cache.del(cacheKey.notificationCount(me.id));
+            return (await call('GET', '/api/member/notifications/count', { token })).body.count;
+        };
+        expect(await count(me.token)).toBe(5);  // the store app (a native session)
+        expect(await count(web)).toBe(6);       // the web app shows the pitch deck
+        expect(await unreadNotificationCount(me.id)).toBe(5); // the badge
+        await switchedOff(['feed', 'farms', 'courses', 'messages'], async () => {
+            expect(await count(me.token)).toBe(1);
+            expect(await count(web)).toBe(2);
+            expect(await unreadNotificationCount(me.id)).toBe(1);
+        });
+        // While Notifications is off, the badge counts only chat, all that alerts then.
+        await switchedOff(['notifications'], async () => { expect(await unreadNotificationCount(me.id)).toBe(1); });
+
+        // No push for them either; chat follows its own switch.
+        const socket = await openSocket(me.token);
+        try {
+            const send = (type: 'FOLLOW' | 'POST_LIKE' | 'BOUNTY_PAID' | 'NEW_MESSAGE', title: string) => createNotification({ userId: me.id, type, title, body: '' });
+            await switchedOff(['feed', 'messages'], async () => {
+                await send('POST_LIKE', 'Liked while Feed is off');
+                await send('BOUNTY_PAID', 'A retired bounty');
+                await send('NEW_MESSAGE', 'Message while Messages is off');
+                await send('FOLLOW', 'Followed');
+                await waitFor(() => socket.notices().length === 1);
+            });
+            expect(socket.notices().map((n) => n.title)).toEqual(['Followed']);
+        } finally { socket.ws.close(); }
+        // The phone's push leaves out what the store app does.
+        const flags = await getFlags();
+        expect(noticeShown({ type: 'DECK_REQUEST', data: '{}' }, flags, true)).toBe(false);
+        expect(noticeShown({ type: 'DECK_REQUEST', data: '{}' }, flags, false)).toBe(true);
     });
 });
