@@ -427,3 +427,21 @@ describe('a report from Messages', () => {
         expect(JSON.stringify(listed)).not.toContain('Something unkind');
     });
 });
+
+describe('a marketplace listing', () => {
+    it('passes the same word filter as everything else members publish, after the terms', async () => {
+        const seller = await person();
+        const listing = { title: 'Bike for sale', summary: 'Barely used', description: 'Red, 21 gears.', price: { amount: 120, currency: 'USD' } };
+        const publish = (body: unknown, token = seller.token) => call('POST', '/api/marketplace/publish', { token, body });
+        for (const [field, value] of [['title', 'Bike, kill yourself'], ['description', 'Red. Hijo de puta.'], ['categories', ['bikes', 'faggots']]] as const) {
+            const refused = await publish({ ...listing, [field]: value });
+            expect(refused.status, field).toBe(422);
+            expect(refused.body).toMatchObject({ reason: 'objectionable_content', field });
+        }
+        expect((await publish(listing)).status).toBeLessThan(300);
+
+        const newcomer = await person();
+        await prisma.user.update({ where: { id: newcomer.id }, data: { termsVersion: null, termsAcceptedAt: null } });
+        expect((await publish(listing, newcomer.token)).body.reason).toBe('terms_required');
+    });
+});

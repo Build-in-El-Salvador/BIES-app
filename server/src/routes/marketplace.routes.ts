@@ -5,6 +5,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { authenticate, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
+import { requireTerms, screenContent } from '../middleware/contentRules';
 import {
     publishListing,
     publishListingSchema,
@@ -53,8 +54,12 @@ router.put('/bookmark',authenticate,validate(z.object({naddr:address,saved:z.boo
 // Public routes
 router.get('/blocklist', getBlocklist);
 
-// Member routes (custodial-key publish; Nostr-native users sign client-side)
-router.post('/publish', publishLimiter, authenticate, validate(publishListingSchema), publishListing);
+// Member routes (custodial-key publish; Nostr-native users sign client-side,
+// and the relay's proxy screens their listings the same way). A listing is
+// published content like any other: the terms first, and no words the
+// community rules don't allow.
+const LISTING_TEXT = ['title', 'summary', 'description', 'location', 'categories'];
+router.post('/publish', publishLimiter, authenticate, requireTerms, validate(publishListingSchema), screenContent(LISTING_TEXT), publishListing);
 router.post('/delete', publishLimiter, authenticate, validate(deleteListingSchema), deleteListing);
 
 // Moderation routes (MOD or admin)
