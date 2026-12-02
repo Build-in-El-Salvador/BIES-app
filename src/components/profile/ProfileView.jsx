@@ -79,8 +79,8 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
     const projectsEnabled = useFeature('projects');
     const talentEnabled = useFeature('talent');
     const directoriesEnabled = useFeature('directories');
-    // A business, farm or dining place shows (and links) only while its own
-    // section is on: Services, Farms, Dining (design/sections.js).
+    // A business, farm, dining or health place shows (and links) only while
+    // its own section is on: Services, Farms, Dining, Health (design/sections.js).
     const { flags } = useFeatureFlags();
     const listingOn = (l) => !!listingSection(l, (flag) => flags[flag] !== false);
     const userId = profile.user?.id || profile.userId;

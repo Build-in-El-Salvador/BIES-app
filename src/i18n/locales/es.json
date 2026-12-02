@@ -10,6 +10,7 @@
       "services": "Servicios",
       "farms": "Fincas",
       "dining": "Dónde comer",
+      "health": "Salud y bienestar",
       "talents": "Talentos",
       "opportunities": "Oportunidades",
       "marketplace": "Mercado",
@@ -99,7 +100,8 @@
         "opportunity": "Oportunidad",
         "talent": "Talento",
         "market": "Anuncio del mercado",
-        "dining": "Dónde comer"
+        "dining": "Dónde comer",
+        "health": "Salud y bienestar"
       }
     }
   },
@@ -125,6 +127,7 @@
     "social": "Redes sociales",
     "showHost": "Mostrar anfitrión",
     "dining": "Dónde comer",
+    "health": "Salud y bienestar",
     "darkMode": "Modo oscuro",
     "account": "Cuenta",
     "edit": "Editar",
@@ -2842,7 +2845,19 @@
       "transport": "Transporte y mudanzas",
       "shopping": "Tiendas y comercio",
       "professional": "Servicios profesionales",
-      "other": "Otros"
+      "other": "Otros",
+      "doctor": "Médicos",
+      "dentist": "Dentistas",
+      "hospital": "Hospitales",
+      "clinic": "Clínicas",
+      "chiropractor": "Quiroprácticos",
+      "physiotherapy": "Fisioterapia",
+      "mental-health": "Salud mental",
+      "pharmacy": "Farmacias",
+      "laboratory": "Laboratorios y diagnóstico",
+      "eye-care": "Cuidado de la vista",
+      "fitness": "Gimnasios y fitness",
+      "spa": "Spas y masajes"
     },
     "hoursLabel": "Horario",
     "hoursPlaceholder": "p. ej. Lun–Vie 8am–5pm, Sáb 9am–1pm",
@@ -3603,6 +3618,7 @@
     "members": "Miembros",
     "farms": "Fincas",
     "trusted": "Servicios",
+    "health": "Salud",
     "events": "Eventos",
     "news": "Noticias",
     "dashboard": "Panel",
@@ -3834,6 +3850,10 @@
       },
       "dining": {
         "name": "Restaurantes y bares",
+        "description": "Mostrar esta categoría en el directorio y la navegación."
+      },
+      "health": {
+        "name": "Salud y bienestar",
         "description": "Mostrar esta categoría en el directorio y la navegación."
       },
       "farms": {
@@ -4582,6 +4602,7 @@
       "hub": "Hub",
       "directory": "Directorio",
       "dining": "Dónde comer",
+      "health": "Salud y bienestar",
       "market": "Mercado",
       "community": "Comunidad",
       "wallet": "Billetera",

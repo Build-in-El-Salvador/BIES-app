@@ -52,6 +52,9 @@ test('a farm, a dining place or a business needs the switch its page checks', ()
     assert.equal(pathOrNotifications('/farms/f1', { ...web, farms: false }), NOTIFICATIONS_PATH);
     assert.equal(pathAvailable('/farms', { ...web, farms: false }), false);
     assert.equal(pathAvailable('/dining', { ...web, dining: false }), false);
+    assert.equal(pathAvailable('/health', { ...web, health: false }), false);
+    assert.equal(pathAvailable('/health/new', { ...web, directories: false }), false);
+    assert.equal(pathAvailable('/health', { ...web, dining: false, services: false }), true);
     assert.equal(pathAvailable('/trusted', { ...web, services: false }), false);
     assert.equal(pathAvailable('/trusted/new', { ...web, services: false }), false);
     // A business's own page (or a dining place's) opens while the directories are on.

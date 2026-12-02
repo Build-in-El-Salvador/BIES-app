@@ -4,7 +4,7 @@
 // holds BUILD-TIME dev flags — these are flipped by admins at runtime.
 export const FEATURE_SLUGS = [
     'directory', 'hub', 'community', 'feed', 'members', 'notifications', 'wallet',
-    'services', 'dining', 'farms',
+    'services', 'dining', 'health', 'farms',
     'directories', // farm + certified provider directories
     'talent',      // BIES Talents: members' skills and services, with proof of work
     'points',      // leaderboard, profile points UI, gamification toasts

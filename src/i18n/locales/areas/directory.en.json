@@ -5,6 +5,21 @@
             "cafe": "Café",
             "bar": "Bar"
         },
+        "health": {
+            "doctor": "Doctor",
+            "dentist": "Dentist",
+            "hospital": "Hospital",
+            "clinic": "Clinic",
+            "chiropractor": "Chiropractor",
+            "physiotherapy": "Physiotherapy",
+            "mental-health": "Mental health",
+            "pharmacy": "Pharmacy",
+            "laboratory": "Lab & diagnostics",
+            "eye-care": "Eye care",
+            "fitness": "Gym & fitness",
+            "spa": "Spa & massage",
+            "health": "Other health & wellness"
+        },
         "locations": {
             "country": "El Salvador",
             "none": "No matching locations",
@@ -110,6 +125,7 @@
             "category": "Category",
             "produce": "Produce",
             "venueType": "Venue type",
+            "healthType": "Kind of place",
             "noMatches": "No matching listings",
             "noMatchesHint": "Try another search or save a listing.",
             "noneYet": "Nothing listed yet",
@@ -130,16 +146,22 @@
             "dining": {
                 "search": "Search dining spots",
                 "add": "Add a dining venue"
+            },
+            "health": {
+                "search": "Search health & wellness",
+                "add": "Add a health or wellness place"
             }
         },
         "form": {
             "addService": "Add a service",
             "addDining": "Add a dining venue",
+            "addHealth": "Add a health or wellness place",
             "addFarm": "Add a farm",
             "editListing": "Edit listing",
             "editFarm": "Edit farm",
             "serviceName": "Service name",
             "venueName": "Venue name",
+            "healthName": "Name of the doctor or place",
             "listingName": "Listing name",
             "farmName": "Farm name",
             "listingType": "Listing type",
@@ -147,6 +169,7 @@
             "service": "Service",
             "typeRequired": "Choose a listing type",
             "serviceCategory": "Service category",
+            "healthKind": "Kind of place",
             "produce": "Produce",
             "produceHint": "(separate with commas)",
             "description": "Description",
@@ -271,7 +294,8 @@
     "hub": {
         "descriptions": {
             "directory": "Browse what members list across BIES.",
-            "dining": "Find restaurants, cafés and bars."
+            "dining": "Find restaurants, cafés and bars.",
+            "health": "Find doctors, dentists, clinics and more that members trust."
         }
     }
 }

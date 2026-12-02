@@ -31,7 +31,7 @@ const STORE_LEFT_OUT = new Set(['INVESTMENT_INTEREST', 'INVESTMENT_STATUS', 'WAT
 
 // The app's sections, and the feature each needs. A page under several needs them all.
 const SECTIONS: [string, FeatureSlug][] = [
-    ['/directory', 'directory'], ['/dining', 'directories'], ['/dining', 'dining'], ['/hub', 'hub'], ['/feed', 'feed'],
+    ['/directory', 'directory'], ['/dining', 'directories'], ['/dining', 'dining'], ['/health', 'directories'], ['/health', 'health'], ['/hub', 'hub'], ['/feed', 'feed'],
     ['/members', 'members'], ['/community', 'community'], ['/notifications', 'notifications'],
     ['/farms', 'directories'], ['/farms', 'farms'],
     ['/trusted', 'directories'],

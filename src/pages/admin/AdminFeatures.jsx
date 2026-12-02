@@ -15,7 +15,7 @@ import { StaffError, StaffNote } from './staffParts';
 
 // The study's groups (releaseSections), by switch; the rest go under "Other pages".
 const GROUPS = [
-    ['places', ['directory', 'services', 'dining', 'farms', 'talent', 'projects', 'events', 'marketplace']],
+    ['places', ['directory', 'services', 'dining', 'health', 'farms', 'talent', 'projects', 'events', 'marketplace']],
     ['community', ['community', 'messages', 'feed', 'members', 'points']],
     ['tools', ['dashboard', 'courses', MEMBER_TEST ? 'wallet' : 'zaps', 'notifications']],
     ['account', ['hub', 'feedback']],

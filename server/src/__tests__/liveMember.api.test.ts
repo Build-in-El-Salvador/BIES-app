@@ -267,6 +267,28 @@ describe('live member mode', () => {
             .toEqual({ name: 'Café Prueba 2', category: 'cafe' });
     });
 
+    it('apps from before Health see its places as "health", in Services; the new app sees their kind, in Health', async () => {
+        const owner = await person({ admin: true });
+        const listing = await prisma.directoryListing.create({ data: {
+            type: 'PROVIDER', name: 'Clínica Dental Prueba', category: 'dentist', ownerId: owner.id, isPublished: true, status: 'active',
+        } });
+        const ids = (res: any) => res.body.data.map((l: any) => l.id);
+        // Build 19 and the old website (no header), and build 50 (knows Dining, not Health).
+        expect((await call('GET', `/api/directory/${listing.id}`, { token: owner.token })).body.category).toBe('health');
+        expect((await call('GET', `/api/member/directory/${listing.id}`, { token: owner.token })).body.category).toBe('health');
+        expect(ids(await call('GET', '/api/member/directory?type=PROVIDER&section=services&limit=50', { token: owner.token }))).toContain(listing.id);
+        expect(ids(await call('GET', '/api/directory?type=PROVIDER&category=health&limit=50', { token: owner.token }))).toContain(listing.id);
+        // The new app: a dentist, in Health and not in Services.
+        const headers = { 'X-BIES-Client': 'luma health' };
+        expect((await call('GET', `/api/member/directory/${listing.id}`, { token: owner.token, headers })).body.category).toBe('dentist');
+        expect(ids(await call('GET', '/api/member/directory?type=PROVIDER&section=health&limit=50', { token: owner.token, headers }))).toContain(listing.id);
+        expect(ids(await call('GET', '/api/member/directory?type=PROVIDER&section=services&limit=50', { token: owner.token, headers }))).not.toContain(listing.id);
+        // An edit from an older app sends back the "health" it was shown: the dentist stays a dentist.
+        expect((await call('PUT', `/api/member/directory/${listing.id}`, { token: owner.token, body: { name: 'Clínica Dental 2', category: 'health' } })).status).toBe(200);
+        expect(await prisma.directoryListing.findUnique({ where: { id: listing.id }, select: { name: true, category: true } }))
+            .toEqual({ name: 'Clínica Dental 2', category: 'dentist' });
+    });
+
     it('a Trusted recompute while membership is unknown keeps the stored score', async () => {
         const { recomputeListingScore } = await import(['..', 'services', 'directoryReputation.service'].join('/'));
         const owner = await person({ admin: true });

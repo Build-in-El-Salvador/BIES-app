@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import prisma from '../lib/prisma';
-import { sectionOn, sectionsOff } from '../services/directorySections';
+import { DINING_CATEGORIES, HEALTH_CATEGORIES, sectionOn, sectionsOff } from '../services/directorySections';
 import { cache } from '../services/redis.service';
 import { satlantisAccess } from '../services/satlantisMemberships';
 import { recomputeListingScore, TRUSTED_THRESHOLD } from '../services/directoryReputation.service';
@@ -20,10 +20,16 @@ import { ADDED_AS_STAFF, runByWhere, runnerId, worksAtWhere } from './listingTea
 // Digits and what people write between them, several numbers too ("7000-0000 / 2222-3333").
 const phoneRegex = /^[+0-9\s()\-/,.]*$/;
 
-/** Kinds of business in BIES Trusted (labels: directory.categories.* in the app). */
+/**
+ * Kinds of business in BIES Trusted (labels: directory.categories.* in the
+ * app). The health kinds after "other" are the Health section's
+ * (directorySections.ts), with "health" itself.
+ */
 export const DIRECTORY_CATEGORIES = [
     'restaurant', 'cafe', 'bar', 'food', 'home', 'construction', 'legal', 'finance', 'real-estate', 'health', 'beauty',
     'auto', 'tech', 'education', 'travel', 'transport', 'shopping', 'professional', 'other',
+    'doctor', 'dentist', 'hospital', 'clinic', 'chiropractor', 'physiotherapy', 'mental-health', 'pharmacy',
+    'laboratory', 'eye-care', 'fitness', 'spa',
 ] as const;
 
 /** A downvote must say why, in at least this many characters. */
@@ -301,14 +307,18 @@ export async function listListings(req: Request, res: Response): Promise<void> {
         if (certified === 'true') where.isCertified = true;
         // The viewer's saved listings (signed out: none).
         if (saved === 'true') where.saves = { some: { userId: req.user?.id ?? '' } };
-        const dining = ['restaurant', 'cafe', 'bar'];
-        // Sections switched off (Services, Dining, Farms) aren't listed.
+        // Sections switched off (Services, Dining, Health, Farms) aren't listed.
         and.push(...(await sectionsOff()));
-        if (req.query.section === 'dining') and.push({ category: { in: dining } });
-        if (req.query.section === 'services') and.push({ category: { notIn: dining } });
+        // A client from before Health (index.ts) has its places in Services.
+        const ownSection = res.locals.legacyHealth ? DINING_CATEGORIES : [...DINING_CATEGORIES, ...HEALTH_CATEGORIES];
+        if (req.query.section === 'dining') and.push({ category: { in: DINING_CATEGORIES } });
+        if (req.query.section === 'health') and.push({ category: { in: HEALTH_CATEGORIES } });
+        if (req.query.section === 'services') and.push({ category: { notIn: ownSection } });
         if (category && typeof category === 'string') {
-            // Older clients' "food" still means every place to eat (index.ts).
-            where.category = category === 'food' && res.locals.legacyCategories ? { in: ['food', ...dining] } : category;
+            // Older clients' "food" still means every place to eat, and their
+            // "health" every health place (index.ts).
+            where.category = category === 'food' && res.locals.legacyCategories ? { in: ['food', ...DINING_CATEGORIES] }
+                : category === 'health' && res.locals.legacyHealth ? { in: HEALTH_CATEGORIES } : category;
         }
         if (btc === 'true') where.btcAccepted = true;
         if (language && typeof language === 'string') {
@@ -648,7 +658,9 @@ export async function updateListing(req: Request, res: Response): Promise<void> 
         if (data.memberUserId === '') data.memberUserId = null;
         // An older client (build 19) shows a restaurant, café or bar as "food"
         // and sends that back with any edit: keep the listing's real category.
-        if (res.locals.legacyCategories && data.category === 'food' && ['restaurant', 'cafe', 'bar'].includes(existing.category ?? '')) delete data.category;
+        if (res.locals.legacyCategories && data.category === 'food' && DINING_CATEGORIES.includes(existing.category ?? '')) delete data.category;
+        // As one from before Health does a doctor, dentist… as "health".
+        if (res.locals.legacyHealth && data.category === 'health' && HEALTH_CATEGORIES.includes(existing.category ?? '')) delete data.category;
         // Nor moved into a section that's switched off (listingSectionOpen
         // checked the one it's in).
         if (!req.user!.isAdmin && !(await sectionOn({ type: data.type ?? existing.type, category: data.category ?? existing.category }))) {

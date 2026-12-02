@@ -9,7 +9,7 @@ import { directoryApi } from '../../services/api';
 import { ArtCard, Empty, PageTitle, SearchField, Seg } from '../../design/kit';
 import { normalize } from '../discovery/memberCatalog';
 import { BrowseFilterSheet, ListArt } from './listingParts';
-import { sectionCategories } from '../../components/directory/categories';
+import { categoryLabel, sectionCategories } from '../../components/directory/categories';
 import { PRODUCE_KINDS, produceKind } from './produceIcons';
 
 const FARM_PRACTICES = [
@@ -170,14 +170,16 @@ const DirectoryList = ({ type = 'FARM', section }) => {
     });
 
     const dining = section === 'dining';
-    const kindKey = dining ? 'dining' : isFarm ? 'farms' : 'services';
+    const health = section === 'health';
+    const kindKey = dining || health ? section : isFarm ? 'farms' : 'services';
     const placeKey = normalize(place);
     const shown = filtered.filter((l) => !placeKey || normalize(l.location).includes(placeKey));
     const places = [...new Set(listings.map((l) => (l.location || '').trim()).filter(Boolean))].sort();
-    // The facet in the filter sheet: produce for farms, venue type for dining, else category.
+    // The facet in the filter sheet: produce for farms, venue type for dining,
+    // the kind of place for health, else category.
     const facet = isFarm
         ? { label: t('lkd.list.produce'), options: PRODUCE_KINDS.map((k) => [k, t(`directory.produce.${k}`)]) }
-        : { label: t(dining ? 'lkd.list.venueType' : 'lkd.list.category'), options: sectionCategories(section).map((c) => [c, dining ? t('lkd.venue.' + c, { defaultValue: t(`directory.categories.${c}`) }) : t(`directory.categories.${c}`)]) };
+        : { label: t(dining ? 'lkd.list.venueType' : health ? 'lkd.list.healthType' : 'lkd.list.category'), options: sectionCategories(section).map((c) => [c, categoryLabel(t, c)]) };
     const checks = isFarm
         ? [...FARM_PRACTICES.map((p) => ({ key: p.id, label: t(p.tKey) })), { key: 'certified', label: t('directory.certifiedOnly') }]
         : [{ key: 'btc', label: t('directory.acceptsBitcoin') }, { key: 'certified', label: t('directory.certifiedOnly') }];
@@ -202,20 +204,19 @@ const DirectoryList = ({ type = 'FARM', section }) => {
     // The study's one line: what it is, where, and its badges.
     const meta = (l) => [
         isFarm ? (l.products || []).map((p) => p?.label || p).filter(Boolean).slice(0, 3).join(', ')
-            : ['restaurant', 'cafe', 'bar'].includes(l.category) ? t('lkd.venue.' + l.category)
-                : l.category ? t(`directory.categories.${l.category}`) : '',
+            : l.category ? categoryLabel(t, l.category) : '',
         l.location,
         l.verifiedOwner && t('lkd.list.memberVerified'),
         l.isCertified && t('lkd.list.trusted'),
     ].filter(Boolean).join(' · ');
     const basePath = isFarm ? '/farms' : '/trusted';
-    const title = dining ? t('luma.dining') : isFarm ? t('pageTitles.farmDirectory') : t('pageTitles.certifiedDirectory');
+    const title = dining ? t('luma.dining') : health ? t('luma.health') : isFarm ? t('pageTitles.farmDirectory') : t('pageTitles.certifiedDirectory');
 
     return (
         <div className="lk-page lkd-list">
             <PageTitle title={title}
                 filter={{ label: t('lkd.filters.label', { name: title }), active: filtering, expanded: filtersOpen, onClick: () => setFiltersOpen(true) }}
-                add={{ label: t(`lkd.list.${kindKey}.add`), to: dining ? '/dining/new' : isFarm ? '/farms/new' : '/trusted/new' }} />
+                add={{ label: t(`lkd.list.${kindKey}.add`), to: dining || health ? `/${section}/new` : isFarm ? '/farms/new' : '/trusted/new' }} />
             <SearchField value={searchQuery} onChange={setSearchQuery} placeholder={t(`lkd.list.${kindKey}.search`)} />
             <Seg items={[['all', t('lkd.list.all')], ['saved', t('lkd.list.saved')]]} value={savedOnly ? 'saved' : 'all'}
                 label={title} onChange={(v) => setSavedOnly(v === 'saved')} />

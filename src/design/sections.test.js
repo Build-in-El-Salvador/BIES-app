@@ -124,4 +124,16 @@ test("a listing's section is what it is, not the path it was opened at", () => {
     assert.equal(listingSection({ type: 'FARM' }), 'farms');
     assert.equal(listingSection(null), null);
     assert.equal(listingSection({ type: 'PROVIDER', category: 'bar' }, off('dining')), null);
+    // Health & wellness: every health kind, and the "health" places had before.
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'dentist' }), 'health');
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'health' }), 'health');
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'beauty' }), 'services');
+    assert.equal(listingSection({ type: 'PROVIDER', category: 'clinic' }, off('health')), null);
+});
+
+test('Health is a section of its own, with its own home and switch', () => {
+    assert.equal(sectionOf('/health'), 'health');
+    assert.equal(sectionOf('/health/new'), 'health');
+    assert.equal(sectionOf('/health', off('health')), 'settings');
+    assert.equal(parentPath('/health/new'), '/health');
 });

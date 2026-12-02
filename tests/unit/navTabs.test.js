@@ -108,5 +108,5 @@ test('the app catalog respects staff roles and feature availability', () => {
 
 test("the side menu leaves out pages whose feature is off", () => {
     const shown = ids(menuPages(MENU_PAGES, offFlags('events', 'media', 'news', 'messages', 'zaps', 'points', 'dashboard', 'courses', 'cowork', 'marketplace', 'bounties')));
-    assert.deepEqual(shown, ['profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'dining', 'farms', 'talent', 'opportunities', 'notifications']);
+    assert.deepEqual(shown, ['profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'dining', 'health', 'farms', 'talent', 'opportunities', 'notifications']);
 });

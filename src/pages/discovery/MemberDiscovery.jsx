@@ -8,6 +8,7 @@ import {
     Calendar,
     CalendarPlus,
     Compass,
+    HeartPulse,
     Image as ImageIcon,
     Lightbulb,
     MapPin,
@@ -33,6 +34,7 @@ import { Actions, ArtCard, Btn, Empty, EventPick, FeatureCard, Field, GroupBox, 
 import { BottomSheet, TopSheet } from '../../design/sheets';
 import { useRegisterBack } from '../../design/chrome';
 import { directoryCategories, eventItem, getSocial, loadCatalog, mark, normalize } from './memberCatalog';
+import { categoryLabel } from '../../components/directory/categories';
 import './MemberDiscovery.css';
 import '../../design/areas/directory.css';
 
@@ -50,11 +52,13 @@ const labels = {
     all: ['All', 'Todos'],
     business: ['Services', 'Servicios'],
     food: ['Dining', 'Dónde comer'],
+    health: ['Health & wellness', 'Salud y bienestar'],
     farm: ['Farms', 'Fincas'],
     talent: ['Talents', 'Talentos'],
     opportunity: ['Opportunities', 'Oportunidades'],
     businessTag: ['Service', 'Servicio'],
     farmTag: ['Farm', 'Finca'],
+    healthTag: ['Health & wellness', 'Salud y bienestar'],
     talentTag: ['Talent', 'Talento'],
     opportunityTag: ['Opportunity', 'Oportunidad'],
     COWORK: ['Cowork','Cowork'],
@@ -124,6 +128,7 @@ const categoryTiles = [
     ['business','services','/trusted','services'], ['farm','farms','/farms','farms'],
     ['opportunity','opportunities','/opportunities','projects'], ['talentPool','talents','/talents','talent'],
     ['market','marketplace','/market','marketplace'], ['food','dining','/dining','dining'],
+    ['health','health','/health','health'],
 ];
 const blankState = {
     view: 'overview',
@@ -250,7 +255,7 @@ export default function MemberDiscovery({ events = false }) {
         user.id,
         events ? 'events' : 'directory',
         past,
-        flags.directories, flags.services, flags.dining, flags.farms,
+        flags.directories, flags.services, flags.dining, flags.health, flags.farms,
         flags.talent,
         flags.projects,
     ].join(':');
@@ -349,6 +354,7 @@ export default function MemberDiscovery({ events = false }) {
                 : [
                       ...(flags.services !== false ? ['business'] : []),
                       ...(flags.dining !== false ? ['food'] : []),
+                      ...(flags.health !== false ? ['health'] : []),
                       ...(flags.farms !== false ? ['farm'] : []),
                       ...(flags.talent !== false ? ['talent'] : []),
                       ...(flags.projects !== false ? ['opportunity'] : []),
@@ -402,8 +408,7 @@ export default function MemberDiscovery({ events = false }) {
     function listingKind(x) {
         if (x.kind === 'listing') {
             if (x.type === 'FARM') return (x.products || []).slice(0, 3).join(', ') || kindOf(x);
-            if (['restaurant', 'cafe', 'bar'].includes(x.category)) return t('lkd.venue.' + x.category);
-            return x.category ? t('directory.categories.' + x.category, { defaultValue: kindOf(x) }) : kindOf(x);
+            return x.category ? categoryLabel(t, x.category) : kindOf(x);
         }
         if (x.kind === 'talent' && x.category) return t('talent.categories.' + x.category, { defaultValue: kindOf(x) });
         if (x.kind === 'opportunity' && x.type) return t('opportunities.types.' + x.type, { defaultValue: kindOf(x) });
@@ -525,6 +530,7 @@ export default function MemberDiscovery({ events = false }) {
             flags.talent !== false && ['talent', '/talents/new', Briefcase, 'leaf', t('lk.discovery.kinds.talent')],
             flags.marketplace !== false && ['market', '/market/new', ShoppingBag, 'sand', t('lk.discovery.kinds.market')],
             flags.dining !== false && ['dining', '/dining/new', Utensils, 'sand', t('lk.discovery.kinds.dining')],
+            flags.health !== false && ['health', '/health/new', HeartPulse, 'rose', t('lk.discovery.kinds.health')],
         ].filter(Boolean);
     const status = <>
         {(data.error || data.partial || data.socialError) && (

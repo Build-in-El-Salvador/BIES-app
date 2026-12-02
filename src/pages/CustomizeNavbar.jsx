@@ -18,7 +18,7 @@ const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
 const sameOrder = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 // The palette's order: the design study's `mains`, then anything else.
-const STUDY_ORDER = ['directory', 'events', 'community', 'messages', 'members', 'profile', 'wallet', 'feed', 'farms', 'trusted', 'dining',
+const STUDY_ORDER = ['directory', 'events', 'community', 'messages', 'members', 'profile', 'wallet', 'feed', 'farms', 'trusted', 'dining', 'health',
     'talent', 'opportunities', 'notifications', 'marketplace', 'courses', 'leaderboard', 'dashboard', 'settings', 'hub', 'feedback'];
 const studyRank = (id) => { const i = STUDY_ORDER.indexOf(id); return i === -1 ? STUDY_ORDER.length : i; };
 
