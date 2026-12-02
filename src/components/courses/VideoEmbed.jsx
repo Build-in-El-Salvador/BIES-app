@@ -30,7 +30,12 @@ export function YouTubePoster({ id }) {
         <span className="lk-video-site">{label}</span>
     </button>;
 }
-const vimeo = (id) => ({ kind: 'iframe', src: `https://player.vimeo.com/video/${id}`, site: 'Vimeo', watch: `https://vimeo.com/${id}` });
+// An unlisted Vimeo video needs its hash (vimeo.com/<id>/<hash>) to play.
+const vimeo = (id, hash = '') => ({
+    kind: 'iframe', site: 'Vimeo',
+    src: `https://player.vimeo.com/video/${id}${hash ? `?h=${hash}` : ''}`,
+    watch: `https://vimeo.com/${id}${hash ? `/${hash}` : ''}`,
+});
 
 /**
  * Classifies a video URL into one of:
@@ -59,8 +64,8 @@ const classify = (url) => {
         let id = '';
         if (parsed.pathname === '/watch') {
             id = parsed.searchParams.get('v') || '';
-        } else if (parsed.pathname.startsWith('/embed/')) {
-            id = parsed.pathname.slice('/embed/'.length).split('/')[0];
+        } else if (/^\/(embed|shorts|live)\//.test(parsed.pathname)) {
+            id = parsed.pathname.split('/')[2] || '';
         }
         if (YT_ID_RE.test(id)) return youtube(id);
     }
@@ -71,12 +76,12 @@ const classify = (url) => {
 
     // Vimeo
     if (host === 'vimeo.com') {
-        const match = parsed.pathname.match(/^\/(\d+)/);
-        if (match) return vimeo(match[1]);
+        const match = parsed.pathname.match(/^\/(\d+)(?:\/([0-9a-f]{6,20}))?(?:\/|$)/);
+        if (match) return vimeo(match[1], match[2]);
     }
     if (host === 'player.vimeo.com') {
         const match = parsed.pathname.match(/^\/video\/(\d+)/);
-        if (match) return vimeo(match[1]);
+        if (match) return vimeo(match[1], /^[0-9a-f]{6,20}$/.test(parsed.searchParams.get('h') || '') ? parsed.searchParams.get('h') : '');
     }
 
     // Direct video files (query strings allowed — pathname excludes them)
@@ -129,6 +134,7 @@ const VideoEmbed = ({ url, caption }) => {
                         }}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                         allowFullScreen
+                        loading="lazy"
                         referrerPolicy="strict-origin-when-cross-origin"
                     />
                 </div>
