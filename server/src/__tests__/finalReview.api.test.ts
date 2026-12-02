@@ -48,6 +48,9 @@ import { createSession, signAccessToken } from '../services/session.service';
 import { refreshAccessExceptions } from '../services/memberAccess';
 import { encryptPrivateKey } from '../services/crypto.service';
 import { getFlags, setFlags, type FeatureFlags } from '../services/featureFlags.service';
+import { attachWebSocketServer } from '../services/websocket.service';
+import { createNotification } from '../services/notification.service';
+import WebSocket from 'ws';
 
 let server: http.Server;
 let base: string;
@@ -58,6 +61,7 @@ beforeAll(async () => {
     // Imported after the database exists: the app starts its background jobs on load.
     const { default: app } = await import(['..', 'index'].join('/'));
     server = http.createServer(app);
+    attachWebSocketServer(server);
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 }, 120_000);
@@ -98,6 +102,26 @@ async function person({ admin = false, granted = false, isPublic = true, name = 
     const session = await createSession(user.id, 'native');
     return { id: user.id, nostrPubkey, sessionId: session.sessionId,
         token: signAccessToken({ id: user.id, role: user.role, isAdmin: admin }, session.sessionId) };
+}
+
+/** Until `done` holds (checked every 10 ms), or fail after `ms`. */
+async function waitFor(done: () => boolean, ms = 5000) {
+    const until = Date.now() + ms;
+    while (!done()) {
+        if (Date.now() > until) throw new Error('Timed out');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+}
+
+/** The app's live connection, as a member: what it receives, and its close code once closed. */
+async function openSocket(token: string) {
+    const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/ws`, ['bies.v1', token]);
+    const received: any[] = [];
+    let closed: number | null = null;
+    ws.on('message', (data) => received.push(JSON.parse(data.toString())));
+    ws.on('close', (code) => { closed = code; });
+    await waitFor(() => closed !== null || received.some((m) => m.type === 'connected'));
+    return { ws, received, closed: () => closed, notices: () => received.filter((m) => m.type === 'notification').map((m) => m.notification) };
 }
 
 /** Run `check` with some features switched off, and put them back after. */
@@ -210,5 +234,23 @@ describe('a switched-off feature closes its endpoints', () => {
             expect((await mark('followed')).status).toBe(404);
             expect((await mark('saved')).status).toBe(200);
         });
+    });
+
+    it('Notifications off: only chat still alerts', async () => {
+        const me = await person({ granted: true });
+        const socket = await openSocket(me.token);
+        try {
+            const notify = (type: 'FOLLOW' | 'NEW_MESSAGE', title: string) => createNotification({ userId: me.id, type, title, body: '' });
+            await notify('FOLLOW', 'Followed while on');
+            await waitFor(() => socket.notices().length === 1);
+            await switchedOff(['notifications'], async () => {
+                await notify('FOLLOW', 'Followed while off');
+                await notify('NEW_MESSAGE', 'Message while off');
+                await waitFor(() => socket.notices().length === 2);
+            });
+            expect(socket.notices().map((n) => n.title)).toEqual(['Followed while on', 'Message while off']);
+            // The notice itself is kept, for when Notifications is back on.
+            expect(await prisma.notification.count({ where: { userId: me.id, title: 'Followed while off' } })).toBe(1);
+        } finally { socket.ws.close(); }
     });
 });

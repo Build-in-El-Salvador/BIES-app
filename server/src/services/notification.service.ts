@@ -12,6 +12,7 @@ import { sendPushToUser, isWebPushEnabled } from './webpush.service';
 import { sendApnsToUser, isApnsEnabled } from './apns.service';
 import { memberTestServer, hasMembership } from './memberAccess';
 import { hasBlocked, hiddenFromIds } from './moderation.service';
+import { isEnabled } from './featureFlags.service';
 
 export type NotificationType =
     | 'COMMUNITY_MESSAGE'
@@ -171,6 +172,9 @@ export async function notificationsRead(userId: string) {
     }
 }
 
+/** What still alerts while Notifications is switched off: chat. */
+const CHAT_TYPES: ReadonlySet<NotificationType> = new Set(['NEW_MESSAGE', 'COMMUNITY_MESSAGE']);
+
 /** Deliver only after the transaction creating the inbox entry commits. */
 export async function deliverNotification(notification: Notification) {
     const { userId, title, body } = notification;
@@ -179,6 +183,10 @@ export async function deliverNotification(notification: Notification) {
     // Invalidate notification count cache for this user
     await cache.del(cacheKey.notificationCount(userId));
 
+    // While Notifications is switched off, only chat still alerts: messages
+    // and channel posts belong to Messages and Community, which have their
+    // own switches. Everything else waits in the list, unpushed.
+    if (!CHAT_TYPES.has(type) && !(await isEnabled('notifications'))) return;
     if (await fromBlockedMember(userId, data)) return;
     if (memberTestServer()) {
         const user = await prisma.user.findUnique({where:{id:userId},select:{email:true,nostrPubkey:true,isBanned:true,deletedAt:true,isAdmin:true,role:true}});
