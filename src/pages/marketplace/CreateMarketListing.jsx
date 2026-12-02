@@ -10,6 +10,8 @@ import { nostrSigner } from '../../services/nostrSigner';
 import { MARKETPLACE_CATEGORIES } from '../../utils/nip99';
 import { getAssetUrl } from '../../utils/assets';
 import { marketCategoryLabel } from '../../components/marketplace/MarketListingCard';
+import { objectionableMessage } from '../../components/moderation/objectionable';
+import { findObjectionable } from '../../utils/contentFilter';
 import BackButton from '../../components/BackButton';
 
 const MAX_IMAGES = 5;
@@ -141,6 +143,12 @@ const CreateMarketListing = ({ editMode = false }) => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
+        // The community rules' word filter, as for every post.
+        if ([title, description, location].some((text) => findObjectionable(text))) {
+            setSubmitError(t('moderation.objectionable'));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
         setSubmitting(true);
         try {
             const desc = description.trim();
@@ -167,7 +175,7 @@ const CreateMarketListing = ({ editMode = false }) => {
             if (editMode && window.history.state?.idx > 0) navigate(-1);
             else navigate(`/market/${published?.naddr || naddr}`, { replace: true });
         } catch (err) {
-            setSubmitError(err.message || 'Failed to publish listing');
+            setSubmitError(objectionableMessage(t, err) || err.message || 'Failed to publish listing');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } finally {
             setSubmitting(false);

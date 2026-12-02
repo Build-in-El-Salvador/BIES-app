@@ -9,6 +9,8 @@ import { MARKETPLACE_CATEGORIES } from '../../utils/nip99';
 import { getAssetUrl } from '../../utils/assets';
 import { marketCategoryLabel, priceHidden } from '../../components/marketplace/MarketListingCard';
 import { ticketsOnly } from '../../utils/storeBuild';
+import { findObjectionable } from '../../utils/contentFilter';
+import { objectionableMessage } from '../../components/moderation/objectionable';
 import { Btn, Empty, Field, STROKE } from '../../design/kit';
 import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
 import { CheckList, DetailsGroup, MoreDetailsPage, MoreDetailsRow, useMoreDetails } from '../directory/moreDetails';
@@ -134,6 +136,12 @@ export default function MarketEditor({ editMode = false }) {
         const first = Object.keys(problems)[0];
         if (first) { focus('lkd-' + first); return; }
         const description = form.description.trim();
+        // The community rules' word filter, as for every post (it's signed
+        // here, or by the server for an email account, then sent to relays).
+        if (['title', 'description', 'location'].some((key) => findObjectionable(form[key]))) {
+            setSubmitError(t('moderation.objectionable'));
+            return;
+        }
         // The category picked first, then the others from More details; an
         // older listing's other topics (not categories here) stay.
         const categories = [...new Set([form.category, ...alsoIn.filter((c) => c !== form.category),
@@ -158,7 +166,7 @@ export default function MarketEditor({ editMode = false }) {
             if (editMode && window.history.state?.idx > 0) navigate(-1);
             else navigate(`/market/${published?.naddr || naddr}`, { replace: true });
         } catch (err) {
-            setSubmitError(err.message || t('lkd.form.saveFailed'));
+            setSubmitError(objectionableMessage(t, err) || err.message || t('lkd.form.saveFailed'));
         } finally {
             setBusy('');
         }
