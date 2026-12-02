@@ -379,7 +379,8 @@ const AppContent = () => {
     const messagesOn = useFeature('messages');
     const eventsOn = useFeature('events');
     // Push and the app icon's badge follow the switches (pushService.setPushScope):
-    // no badge while Notifications is off, and no push at all unless chat is on.
+    // no badge while Notifications is off; the phone registers for push while
+    // Notifications, Messages or Community is on (chat alerts are pushed too).
     const { flags: switches, ready: switchesKnown } = useFeatureFlags();
     useEffect(() => {
         if (!switchesKnown) return;

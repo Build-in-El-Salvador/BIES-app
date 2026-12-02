@@ -113,13 +113,13 @@ const MarketListingDetail = () => {
 
     // The app bar's "…" (the study's Listing actions), set once it's here.
     const more = useRef(null);
-    usePageActions(listing && !loading ? { title: t('lkd.detail.actions'), context: true, ...(more.current || {}) } : null);
+    const sellerBlocked = !!listing && (blocks.pubkeys.has(listing.pubkey) || muted.has(listing.pubkey));
+    usePageActions(listing && !loading && !sellerBlocked ? { title: t('lkd.detail.actions'), context: true, ...(more.current || {}) } : null);
 
     if (loading) return <div className="lk-page lkd-detail"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;
 
     // The block sheet stays open over the page until it's closed.
-    const sellerHidden = !!listing && !dialogs && (blocks.pubkeys.has(listing.pubkey) || muted.has(listing.pubkey));
-    if (error || !listing || sellerHidden) {
+    if (error || !listing || (sellerBlocked && !dialogs)) {
         return (
             <div className="lk-page lkd-detail">
                 <Empty icon={SearchX} title={t('marketplace.loadError')} />
