@@ -2,11 +2,13 @@ import { useDirectPreviews } from '../hooks/useDirectPreviews';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Award, Bell, Calendar, Check, CheckCheck, Eye, Filter, MessageCircle, MessageSquare, Trash2, Trophy, UserPlus, Zap } from 'lucide-react';
+import { Award, Bell, Calendar, Check, CheckCheck, Eye, Filter, GraduationCap, Heart, MessageCircle, MessageSquare, Trash2, Trophy, UserPlus, Users, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { notificationsApi } from '../services/api';
 import { pathAvailable } from '../utils/appPaths';
+import { noticeFeature, noticeShown } from '../utils/noticeKinds';
+import { isNativePlatform } from '../utils/platform';
 import { usePageActions } from '../design/chrome';
 import { Badge, Btn, Empty, GroupBox, PageTitle, Row } from '../design/kit';
 import { BottomSheet } from '../design/sheets';
@@ -17,12 +19,18 @@ const KINDS = {
     FOLLOW: [UserPlus, 'rose', 'follow'],
     PROFILE_VIEW: [Eye, 'sky', 'profileView'],
     NEW_MESSAGE: [MessageCircle, 'sky', 'message'],
+    COMMUNITY_MESSAGE: [Users, 'leaf', 'community'],
     EVENT_RSVP: [Calendar, 'fig', 'event'],
     POST_COMMENT: [MessageSquare, 'fig', 'comment'],
+    COMMENT_REPLY: [MessageSquare, 'fig', 'comment'],
+    POST_LIKE: [Heart, 'rose', 'comment'],
+    COMMENT_LIKE: [Heart, 'rose', 'comment'],
     LEVEL_UP: [Trophy, 'gold', 'points'],
     BADGE_EARNED: [Award, 'gold', 'points'],
     ZAP_RECEIVED: [Zap, 'gold', 'zap'],
 };
+const COURSE = [GraduationCap, 'sky', 'course'];
+const kindOf = (notif) => KINDS[notif.type] || (noticeFeature(notif) === 'courses' ? COURSE : [Bell, 'sand', 'other']);
 const PAGE = 20;
 
 /**
@@ -30,7 +38,8 @@ const PAGE = 20;
  * kind's tile, what happened in one line and where under it, and a count
  * on the unread ones. More load as you scroll. Mark all read and Unread
  * only are in the app bar's "…" sheet; press and hold a row to mark it
- * read or delete it.
+ * read or delete it. None about a feature that's switched off, retired or
+ * not in this app (utils/noticeKinds.js).
  */
 const Notifications = () => {
     const { t, i18n } = useTranslation();
@@ -92,7 +101,11 @@ const Notifications = () => {
     const showOnly = (next) => { setFilter(next); setPage(1); };
 
     const previews = useDirectPreviews(user, notifications, true);
-    const unreadCount = notifications.filter((n) => !n.isRead).length;
+    const native = isNativePlatform();
+    const shown = notifications.filter((n) => noticeShown(n, flags, native));
+    const unreadCount = shown.filter((n) => !n.isRead).length;
+    // A page whose notices are all left out: the next one loads by itself.
+    const more = page < totalPages;
     usePageActions({
         title: t('lke.notifications.actions'),
         tiles: [],
@@ -147,12 +160,12 @@ const Notifications = () => {
             {filter === 'unread' && <p className="lk-meta">{t('lke.notifications.unreadOnly')}{' '}
                 <button type="button" className="lk-textlink" onClick={() => showOnly('all')}>{t('lke.notifications.showAll')}</button></p>}
 
-            {loading && page === 1 ? <p className="lk-meta" role="status">{t('common.loading')}</p>
-                : notifications.length === 0
+            {(loading && page === 1) || (shown.length === 0 && more) ? <p className="lk-meta" role="status">{t('common.loading')}</p>
+                : shown.length === 0
                     ? <Empty icon={Bell} title={t(filter === 'unread' ? 'lke.notifications.noUnread' : 'lke.notifications.none')}>{t('lke.notifications.noneHint')}</Empty>
                     : <GroupBox>
-                        {notifications.map((notif) => {
-                            const [Icon, tone, kind] = KINDS[notif.type] || [Bell, 'sand', 'other'];
+                        {shown.map((notif) => {
+                            const [Icon, tone, kind] = kindOf(notif);
                             const link = linkOf(notif);
                             const { title, more } = lineOf(notif);
                             const meta = [more || t('lke.notifications.kinds.' + kind), when(notif.createdAt)].filter(Boolean).join(' · ');
@@ -164,8 +177,8 @@ const Notifications = () => {
                                 {...holdProps(notif)} />;
                         })}
                     </GroupBox>}
-            {page < totalPages && <div ref={end} className="lke-more" aria-hidden="true" />}
-            {loading && page > 1 && <p className="lk-meta" role="status">{t('common.loading')}</p>}
+            {more && <div ref={end} className="lke-more" aria-hidden="true" />}
+            {loading && page > 1 && shown.length > 0 && <p className="lk-meta" role="status">{t('common.loading')}</p>}
 
             {flags.notifications !== false && <Btn block variant="secondary" icon={Bell} to="/settings/notifications">{t('lk.settings.notifications')}</Btn>}
 
