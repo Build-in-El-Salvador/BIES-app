@@ -152,6 +152,7 @@
         "pending": {
             "title": "Membresía pendiente",
             "body": "Satlantis aún no ha activado su membresía. Puede estar esperando un pago, o que acepten allí su invitación o solicitud. El acceso de miembro se abre solo en cuanto esté activa.",
+            "bodyApp": "Satlantis aún no ha confirmado su membresía. El acceso de miembro se abre solo en cuanto esté activa.",
             "meanwhile": "Mientras tanto, puede explorar el calendario público.",
             "check": "Comprobar acceso de miembro",
             "view": "Ver estado de la membresía",
