@@ -18,7 +18,9 @@ import { nip19 } from 'nostr-tools';
 export const MARKETPLACE_KIND = 30402;
 
 export const MARKETPLACE_CATEGORIES = [
-    'electronics', 'clothing', 'food', 'services', 'art', 'books', 'home', 'other',
+    'vehicles', 'furniture', 'real-estate', 'appliances', 'auto-parts', 'baby-kids', 'books',
+    'clothing', 'coffee', 'electronics', 'garden-outdoors', 'hobbies', 'home', 'instruments',
+    'pets', 'sports', 'tools', 'other',
 ];
 
 export const SHOPSTR_BASE = 'https://shopstr.store/listing/';
@@ -82,6 +84,10 @@ export function buildListingTags(form, { dTag, publishedAt } = {}) {
         if (image) tags.push(['image', image]);
     }
     if (form.location) tags.push(['location', form.location]);
+    for (const method of ['phone','whatsapp','email','website','social']) {
+        const value=form.contact?.[method]?.trim();
+        if (value) tags.push(['bies-contact',method,value]);
+    }
     tags.push(['status', form.status === 'sold' ? 'sold' : 'active']);
 
     const seen = new Set(BASE_TOPIC_TAGS);
@@ -142,6 +148,7 @@ export function parseListingEvent(event, relayHints = []) {
     let summary = '';
     let priceTag = null;
     let location = '';
+    const contact = {};
     let status = 'active';
     let publishedAt = null;
     let contentWarning = false;
@@ -155,6 +162,9 @@ export function parseListingEvent(event, relayHints = []) {
             case 'summary': if (!summary) summary = tag[1] || ''; break;
             case 'price': if (!priceTag) priceTag = tag; break;
             case 'image': if (tag[1] && isSafeImageUrl(tag[1])) images.push(tag[1]); break;
+            case 'bies-contact':
+                if (['phone','whatsapp','email','website','social'].includes(tag[1]) && typeof tag[2] === 'string') contact[tag[1]] = tag[2].slice(0,500);
+                break;
             case 'location': if (!location) location = tag[1] || ''; break;
             case 'status': status = tag[1] === 'sold' ? 'sold' : 'active'; break;
             case 'published_at': {
@@ -187,6 +197,7 @@ export function parseListingEvent(event, relayHints = []) {
         price: { amount, currency },
         images,
         location,
+        ...(Object.keys(contact).length ? {contact} : {}),
         status,
         categories,
         contentWarning,

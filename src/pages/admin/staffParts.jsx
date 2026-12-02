@@ -1,0 +1,147 @@
+/**
+ * What the staff pages share, from the design study (GAPS F33): the staff
+ * queue (a browse head with its filter key, a search field, a two-way seg,
+ * a section head and rose rows that end in a status tag), its notes, and the
+ * dates staff lists show. Styles: design/areas/staff.css (`lks-`).
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AlertCircle, RotateCcw, Search } from 'lucide-react';
+import { Empty, PageTitle, Row, SearchField, SectionHead, Seg, STROKE, Tag } from '../../design/kit';
+
+/**
+ * A staff list. `rows`: { id, title, meta, tag, tone (good | warm), onClick,
+ * to }. `state`: loading, error or ready. `filter`: the ListFilter key's
+ * { label, onClick, active, expanded }. `seg`: { items, value, onChange }.
+ */
+export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearch, searchLabel, seg, section, rows, state, onRetry, empty, more, before, children }) {
+    const { t } = useTranslation();
+    return <>
+        <PageTitle title={title} filter={filter} />
+        {before}
+        {onSearch && <SearchField value={search} onChange={onSearch} placeholder={searchLabel} />}
+        {seg && <Seg label={title} items={seg.items} value={seg.value} onChange={seg.onChange} />}
+        {section && <SectionHead title={section} />}
+        {state === 'loading' && !rows.length ? <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>
+            : state === 'error' ? <StaffError onRetry={onRetry}>{t('lks.queue.failed')}</StaffError>
+                : rows.length ? <div className="lk-list lks-list">{rows.map((r) => <Row key={r.id} icon={r.icon || icon} tone={tone}
+                    title={r.title} meta={r.meta} to={r.to} onClick={r.onClick} className={r.className}
+                    end={r.tag ? <Tag tone={r.tone}>{r.tag}</Tag> : undefined} aria-haspopup={r.onClick ? 'dialog' : undefined} />)}</div>
+                    : <Empty icon={empty?.icon || Search} title={empty?.title || t('lks.queue.noMatch')}>{empty?.hint ?? t('lks.queue.noMatchHint')}</Empty>}
+        {more}
+        {children}
+    </>;
+}
+
+/** "Show more", under a list that has more pages. */
+export function MoreButton({ onClick, busy }) {
+    const { t } = useTranslation();
+    return <button type="button" className="lk-textlink lks-more" onClick={onClick} disabled={busy}>
+        {busy ? t('lks.queue.loading') : t('lks.queue.more')}</button>;
+}
+
+/** Something that didn't work, with an optional "Try again". */
+export function StaffError({ children, onRetry }) {
+    const { t } = useTranslation();
+    return <p className="lks-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" /><span>{children}</span>
+        {onRetry && <button type="button" className="lk-textlink" onClick={onRetry}><RotateCcw strokeWidth={STROKE} aria-hidden="true" />{t('lks.queue.retry')}</button>}
+    </p>;
+}
+
+/** A muted note (what a page or a sheet needs you to know). */
+export const StaffNote = ({ children, role }) => <p className="lks-note" role={role}>{children}</p>;
+
+/** A line with an icon, as the study's point(): a sheet's subject. */
+export function Point({ icon: Icon, children }) {
+    return <span className="lk-meta lks-point">{Icon && <Icon strokeWidth={STROKE} aria-hidden="true" />}<span>{children}</span></span>;
+}
+
+/** A sheet's labelled block of text (the report sheet's "Reason", "Details"). */
+export function SheetPart({ title, children }) {
+    return <div className="lks-part"><h3>{title}</h3>{children}</div>;
+}
+
+/** The "Filter and sort" key's label, with what's chosen after it. */
+export const filterLabel = (t, title, chosen) => [t('lks.queue.filterNamed', { name: title }), ...chosen.filter(Boolean)].join(' · ');
+
+const DAY = 86_400_000;
+const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+
+/** "Today", "Yesterday" or "Dec 1" (and the year when it isn't this one). */
+export function dayLabel(value, t, lang) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const days = Math.round((startOfDay(Date.now()) - startOfDay(date)) / DAY);
+    if (days === 0) return t('lks.dates.today');
+    if (days === 1) return t('lks.dates.yesterday');
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    return new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }).format(date);
+}
+
+/** "14 min ago", "3 h ago", "2 d ago". */
+export function ago(value, t) {
+    const minutes = Math.max(1, Math.round((Date.now() - new Date(value).getTime()) / 60000));
+    if (minutes < 60) return t('lks.dates.minutes', { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    if (hours < 48) return t('lks.dates.hours', { count: hours });
+    return t('lks.dates.days', { count: Math.floor(hours / 24) });
+}
+
+/** A date and time in full, for a sheet. */
+export const fullDate = (value, lang) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+
+/** Whether a row matches the search: every word somewhere in its text. */
+export function matches(query, ...parts) {
+    const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = parts.filter(Boolean).join(' ').toLowerCase();
+    return words.every((w) => text.includes(w));
+}
+
+/** The study's name sorts for a list: [value, label] pairs. */
+export const nameSorts = (t, usual) => [['', usual || t('lks.queue.sortUsual')], ['name', t('lks.queue.sortName')], ['reverseName', t('lks.queue.sortReverse')]];
+
+/** Sorts rows by `name(row)` as the sort says; '' keeps the server's order. */
+export function sortRows(rows, sort, name) {
+    if (!sort) return rows;
+    const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+    const sorted = [...rows].sort((a, b) => collator.compare(name(a) || '', name(b) || ''));
+    return sort === 'reverseName' ? sorted.reverse() : sorted;
+}
+
+/** A value that settles: the search box's text, 300 ms after the last key. */
+export function useDebounced(value, ms = 300) {
+    const [debounced, setDebounced] = useState(value);
+    useEffect(() => {
+        const timer = setTimeout(() => setDebounced(value), ms);
+        return () => clearTimeout(timer);
+    }, [value, ms]);
+    return debounced;
+}
+
+/**
+ * A list the server pages: `fetchPage(page)` answers { items, total }. Loads
+ * page 1 whenever `deps` change; `load(n)` adds page n (or starts over at 1).
+ * Only the latest request counts.
+ */
+export function usePaged(fetchPage, deps) {
+    const [state, setState] = useState({ items: [], total: 0, page: 0, status: 'loading' });
+    const ask = useRef(0);
+    const load = useCallback(async (page = 1) => {
+        const n = ++ask.current;
+        setState((s) => ({ ...s, status: 'loading' }));
+        try {
+            const { items, total } = await fetchPage(page);
+            if (n !== ask.current) return;
+            setState((s) => ({ items: page > 1 ? [...s.items, ...items] : items, total: total ?? items.length, page, status: 'ready' }));
+        } catch {
+            if (n === ask.current) setState((s) => ({ ...s, status: 'error' }));
+        }
+    }, deps);
+    useEffect(() => { load(1); }, [load]);
+    const replace = useCallback((item) => setState((s) => ({ ...s, items: s.items.map((x) => (x.id === item.id ? { ...x, ...item } : x)) })), []);
+    return { ...state, load, replace };
+}
+
+/** A server answer of { data, pagination } as usePaged wants it. */
+export const pageOf = (res) => ({ items: Array.isArray(res?.data) ? res.data : [], total: res?.pagination?.total });

@@ -3,7 +3,9 @@ import { Request, Response } from 'express';
 // use dynamic import() so the compiled CJS output doesn't call require().
 import prisma from '../lib/prisma';
 import { config } from '../config';
+import { welcomeMember } from '../services/buildyWelcome';
 import { isAdminPubkey } from '../middleware/auth';
+import { hasMembership, liveMemberServer, memberTestServer, verifiedCommunityAccess } from '../services/memberAccess';
 import { claimReservedIdentity, newHostedIdentity } from '../services/membershipProspect.service';
 import { publishRelayList } from '../services/nostr.service';
 import { HEX_PUBKEY_RE, addToRelayWhitelist } from '../services/relayWhitelist.service';
@@ -65,6 +67,7 @@ function sanitizeProfile(profile: any): any {
 export function publicUser(user: any) {
     return {
         id: user.id,
+        ...(memberTestServer() ? { communityAccess: verifiedCommunityAccess(user) } : {}),
         email: user.email,
         nostrPubkey: user.nostrPubkey,
         role: user.role,
@@ -113,7 +116,7 @@ const MAX_CHALLENGES = 10_000;
  * NIP-98: a sign-in names this endpoint (its `u` tag) and POST. A login event
  * signed for another site, or with no tags, isn't a BIES sign-in.
  */
-function isBiesLoginRequest(tags: unknown): boolean {
+function isBiesLoginRequest(tags: unknown, liveMemberApp: boolean): boolean {
     if (!Array.isArray(tags)) return false;
     const only = (name: string) => {
         const found = tags.filter((t) => Array.isArray(t) && t[0] === name);
@@ -125,7 +128,7 @@ function isBiesLoginRequest(tags: unknown): boolean {
     const basePath = (process.env.BASE_PATH || '').replace(/\/+$/, '');
     const origins = [config.appPublicUrl, process.env.API_PUBLIC_URL || '', ...config.corsOrigin.split(',')]
         .map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
-    return origins.includes(url.origin) && url.pathname === `${basePath}/api/auth/nostr-login` && !url.search;
+    return origins.includes(url.origin) && url.pathname === `${basePath}/api/${liveMemberApp ? 'member/' : ''}auth/nostr-login` && !url.search;
 }
 
 // A BIES address (NIP-05) is not given at sign-up: a member claims one in
@@ -180,8 +183,9 @@ async function createHostedUser(email: string, invite: { code?: unknown; require
         const user = await createAccount(async tx => {
             const reserved = await claimReservedIdentity(tx, email);
             if (reserved) return reserved;
+            const identity = await newHostedIdentity();
             return tx.user.create({
-                data: { email, ...await newHostedIdentity(), role: 'MEMBER', profile: { create: { name: '' } } },
+                data: { email, ...identity, role: 'MEMBER', profile: { create: { name: '', isPublic: hasMembership({ email, nostrPubkey: identity.nostrPubkey }) } } },
                 include: { profile: true },
             });
         }, invite);
@@ -353,16 +357,16 @@ async function completeEmailSignIn(req: Request, res: Response, user: any, isNew
 
     // Relay access, re-granted on every sign-in as Nostr login does, once
     // the member has accepted the terms of use (acceptTerms grants it then).
-    if (user.role !== 'ATTENDEE' && user.termsAcceptedAt) addToRelayWhitelist(user.nostrPubkey, { proven: true });
+    if ((user.role !== 'ATTENDEE' || memberTestServer()) && user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
 
     if (isNewUser && user.role !== 'ATTENDEE') {
         // Attribute the signup to an onboarding voucher (fire-and-forget — never blocks signup)
-        recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
+        if (hasMembership(user)) recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
             console.error('[Voucher] Onboarding attribution failed:', err)
         );
 
         // Publish NIP-65 relay list for the new custodial user
-        publishRelayList(user.id).catch((err) =>
+        if (hasMembership(user)) publishRelayList(user.id).catch((err) =>
             console.error('[Nostr] Relay list publish failed:', err)
         );
     }
@@ -448,7 +452,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
         // ...for this endpoint, so a signature another site asked for fails.
         // No tags at all: a BIES app from before this check (a tab left open
         // across an update, or an old build), which only a reload fixes.
-        if (!isBiesLoginRequest(signedEvent.tags)) {
+        if (!isBiesLoginRequest(signedEvent.tags, res.locals.liveMemberApp === true)) {
             const untagged = Array.isArray(signedEvent.tags)
                 && !signedEvent.tags.some((t: unknown) => Array.isArray(t) && (t[0] === 'u' || t[0] === 'method'));
             res.status(400).json(untagged
@@ -509,6 +513,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
                         profile: {
                             create: {
                                 name: `nostr:${pubkey.substring(0, 8)}`,
+                                isPublic: !applying && hasMembership({ nostrPubkey: pubkey }),
                             },
                         },
                     },
@@ -522,12 +527,12 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
             }
 
             // Attribute the signup to an onboarding voucher (fire-and-forget — never blocks login)
-            if (!applying) recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
+            if (!applying && hasMembership(user)) recordOnboardingRedemption(voucherCode, user.id, req.ip || null).catch((err) =>
                 console.error('[Voucher] Onboarding attribution failed:', err)
             );
 
             // Publish NIP-65 relay list for the new user
-            if (!applying) publishRelayList(user.id).catch((err) =>
+            if (!applying && hasMembership(user)) publishRelayList(user.id).catch((err) =>
                 console.error('[Nostr] Relay list publish failed:', err)
             );
 
@@ -562,7 +567,7 @@ export async function nostrLogin(req: Request, res: Response): Promise<void> {
         // Signing in proves the key, so a member rejoining after deleting
         // their account gets access back. Not before they've accepted the
         // terms of use: acceptTerms grants it then.
-        if (user.role !== 'ATTENDEE' && user.termsAcceptedAt) addToRelayWhitelist(pubkey, { proven: true });
+        if ((user.role !== 'ATTENDEE' || memberTestServer()) && user.termsAcceptedAt && hasMembership(user)) addToRelayWhitelist(pubkey, { proven: true });
 
         res.locals.auditUserId = user.id;
         res.json({ user: publicUser(user), ...session });
@@ -590,7 +595,20 @@ export async function getMe(req: Request, res: Response): Promise<void> {
 
         // Never includes the private key, even for accounts whose key BIES
         // holds: those sign through the server.
-        res.json(publicUser(user));
+        // First eligible app visit, including when a signed-in guest gains membership.
+        // Only the member app's visits count: an older app or the website opening
+        // isn't joining the community chat.
+        if (res.locals.liveMemberApp === true || !liveMemberServer())
+            void welcomeMember(user).catch(() => console.warn('[Community] Buildy welcome will retry on the next visit'));
+        const account = publicUser(user);
+        // Only the member app waits for a membership answer. Older apps, the
+        // website and nginx's translation check (/_translate_signed_in) just
+        // need the account.
+        if (account.communityAccess === null && (res.locals.liveMemberApp === true || !liveMemberServer())) {
+            res.set('Retry-After', '10').status(503).json({ reason: 'membership_unavailable', error: 'Membership verification is temporarily unavailable' });
+            return;
+        }
+        res.json(account);
     } catch (error) {
         console.error('Get me error:', error);
         res.status(500).json({ error: 'Failed to get user info' });

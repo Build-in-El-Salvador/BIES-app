@@ -3,8 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { nip19 } from 'nostr-tools';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertCircle, AlertTriangle, CheckCircle, Copy, Download, Eye, EyeOff, KeyRound, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, CheckCircle, Copy, Download, Eye, EyeOff, KeyRound, Loader2, Lock, Mail, QrCode, Shield } from 'lucide-react';
 import BackButton from '../../components/BackButton';
+import { Btn, Field, PageTitle, SectionHead, STROKE, TileIcon } from '../../design/kit';
+import '../../design/areas/wallet.css';
+import { ErrorLine, Note, Notice } from './SettingsKit';
 import { useAuth } from '../../context/AuthContext';
 import { accountApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
@@ -24,7 +27,6 @@ import { confirmDeviceOwner } from '../../services/deviceAuth';
 import { getSavedKey, saveKey, savedKeyAvailable } from '../../services/savedKey';
 import CodeField, { isCompleteCode, useCountdown } from '../../components/account/CodeField';
 import { accountErrorMessage } from '../../components/account/accountErrors';
-import './AccountFlows.css';
 
 const MIN_PASSWORD = 8;
 const KEY_FILE_TYPES = '.nostrkey,.txt,.json,application/json,text/plain,application/octet-stream';
@@ -32,15 +34,18 @@ const KEY_FILE_TYPES = '.nostrkey,.txt,.json,application/json,text/plain,applica
 // Lets the page show "Encrypting…" before scrypt (NIP-49) blocks for a moment.
 const nextTick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+const MASK = '••••  ••••  ••••  ••••';
+
 /**
- * Settings → Take your key, for email accounts. BIES shows the key once,
+ * Settings → Your Nostr key (the design study's yourKey), for email
+ * accounts: the key masked in a box, and Reveal, which emails a code first. BIES shows the key once,
  * after an emailed code. The member saves it, proves it by bringing it back
  * (pasted, or from the backup file, or through a browser extension that now
  * holds it), and BIES deletes its copy. This device then signs with the
  * member's own key; the account's other sessions end
  * (server/src/services/account.service.ts).
  */
-const TakeYourKey = () => {
+const TakeYourKey = ({ back = "/settings" }) => {
     const { t, i18n } = useTranslation();
     const { user, refreshUser } = useAuth();
     const navigate = useNavigate();
@@ -320,242 +325,154 @@ const TakeYourKey = () => {
 
     // ─── Render ──────────────────────────────────────────────────────────────
 
-    const errorBox = error && (
-        <div className="acct-error" role="alert">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-        </div>
-    );
+    const errorBox = error && <ErrorLine>{error}</ErrorLine>;
 
     if (step === 'done') {
         return (
-            <div className="acct-page">
-                <div className="acct-card acct-done" ref={stepRef} tabIndex={-1}>
-                    <CheckCircle size={40} />
-                    <h1 className="acct-title">{t('account.key.doneTitle')}</h1>
-                    <p className="acct-muted">{t('account.key.doneBody')}</p>
-                    <p className="acct-muted">{native ? t('account.key.doneHowNative') : t('account.key.doneHow')}</p>
-                    <button type="button" className="acct-button secondary" onClick={() => navigate('/settings')}>
-                        {t('account.key.doneButton')}
-                    </button>
+            <div className="lk-page st-page lk-state" ref={stepRef} tabIndex={-1}>
+                <PageTitle title={t('account.key.doneTitle')} />
+                <div className="lk-over st-state-tile"><TileIcon icon={CheckCircle} tone="leaf" /></div>
+                <div className="lk-box st-state-box">
+                    <p>{t('account.key.doneBody')}</p>
+                    <p>{native ? t('account.key.doneHowNative') : t('account.key.doneHow')}</p>
                 </div>
+                <Btn block icon={ArrowRight} onClick={() => navigate('/settings')}>{t('account.key.doneButton')}</Btn>
             </div>
         );
     }
 
-    const head = (
-        <div className="back-head acct-head">
-            {step !== 'finishing' && <BackButton to="/settings" label={t('account.backToSettings')} />}
-            <h1 className="acct-title">{t('account.key.title')}</h1>
-        </div>
-    );
+    // Opened from wallet settings, it's the design study's Wallet backup.
+    const walletMode = back === '/settings/wallet';
+    const head = <>
+        {step !== 'finishing' && <BackButton to={back} label={t('account.backToSettings')} />}
+        <PageTitle title={walletMode ? t('wa.backup.title') : t('st.key.title')} lede={walletMode ? undefined : t('st.key.lede')} />
+    </>;
+    // The study's masked key, in its box.
+    const masked = <div className="lk-box st-key-box">
+        <span className="lk-meta"><Lock strokeWidth={STROKE} aria-hidden="true" /><span aria-label={t('st.keys.hidden')}>{MASK}</span></span>
+    </div>;
+
+    if (walletMode && step === 'intro' && user?.hostedKey) {
+        return (
+            <div className="lk-page wa-page" ref={stepRef} tabIndex={-1}>
+                <BackButton to={back} label={t('account.backToSettings')} />
+                <PageTitle title={t('wa.backup.title')} />
+                <div className="lk-over wa-state-tile"><TileIcon icon={Shield} tone="gold" /></div>
+                <div className="lk-box wa-state-box"><p>{t('account.key.backupIntro')}</p></div>
+                <div className="lk-box wa-state-box">
+                    <h2 className="wa-box-title">{t('account.key.transferHeading')}</h2>
+                    <ul className="wa-list">
+                        <li>{t('account.key.same')}</li>
+                        <li>{t('account.key.signIn')}</li>
+                        <li>{t('account.key.deleted')}</li>
+                    </ul>
+                </div>
+                <p className="wa-warm"><AlertTriangle strokeWidth={STROKE} aria-hidden="true" /><span>{t('account.key.noRecovery')}</span></p>
+                <p className="lk-meta">{t('account.key.backups')}</p>
+                {errorBox}
+                <Btn block icon={busy ? Loader2 : Mail} disabled={busy} onClick={sendCode}>
+                    {busy ? t('account.code.sending') : t('account.key.start')}</Btn>
+            </div>
+        );
+    }
 
     if (!user?.hostedKey && step !== 'finishing') {
         return (
-            <div className="acct-page">
+            <div className="lk-page st-page">
                 {head}
-                <div className="acct-card"><p className="acct-muted">{t('account.key.notHosted')}</p></div>
+                <div className="lk-box"><p>{t('account.key.notHosted')}</p></div>
             </div>
         );
     }
 
     return (
-        <div className="acct-page">
+        <div className="lk-page st-page" ref={step === 'key' ? undefined : stepRef} tabIndex={-1}>
             {head}
 
-            {step === 'intro' && (
-                <div className="acct-card" ref={stepRef} tabIndex={-1}>
-                    <p className="acct-muted">{t('account.key.intro')}</p>
-                    <h2>{t('account.key.whatChanges')}</h2>
-                    <ul className="acct-list">
+            {step === 'intro' && <>
+                {masked}
+                {errorBox}
+                <Btn block variant="secondary" icon={busy ? Loader2 : Eye} disabled={busy} onClick={sendCode}>
+                    {busy ? t('account.code.sending') : t('st.keys.reveal')}</Btn>
+                <Note>{t('st.key.revealNote')}</Note>
+                <SectionHead title={t('account.key.transferHeading')} />
+                <div className="lk-box">
+                    <p>{t('account.key.backupIntro')}</p>
+                    <ul className="st-list">
                         <li>{t('account.key.same')}</li>
                         <li>{t('account.key.signIn')}</li>
                         <li>{t('account.key.deleted')}</li>
                     </ul>
-                    <div className="acct-warning">
-                        <AlertTriangle size={16} />
-                        <span>{t('account.key.noRecovery')}</span>
-                    </div>
-                    <p className="acct-hint">{t('account.key.backups')}</p>
-                    {errorBox}
-                    <button type="button" className="acct-button" disabled={busy} onClick={sendCode}>
-                        {busy && <Loader2 size={18} className="acct-spin" />}
-                        {busy ? t('account.code.sending') : t('account.key.start')}
-                    </button>
                 </div>
-            )}
+                <Notice>{t('account.key.noRecovery')}</Notice>
+                <Note>{t('account.key.backups')}</Note>
+            </>}
 
-            {step === 'code' && (
-                <div className="acct-card" ref={stepRef} tabIndex={-1}>
-                    <p className="acct-muted">{t('account.key.codeStep')}</p>
-                    <CodeField
-                        id="take-key-code"
-                        email={email}
-                        value={code}
-                        onChange={setCode}
-                        onResend={sendCode}
-                        resendIn={resendIn}
-                        busy={busy}
-                    />
-                    {errorBox}
-                    <button type="button" className="acct-button" disabled={busy || !isCompleteCode(code)} onClick={showKey}>
-                        {busy && <Loader2 size={18} className="acct-spin" />}
-                        {t('account.key.showKey')}
-                    </button>
+            {step === 'code' && <>
+                {masked}
+                <p className="st-step">{t('account.key.codeStep')}</p>
+                <CodeField id="take-key-code" email={email} value={code} onChange={setCode} onResend={sendCode} resendIn={resendIn} busy={busy} />
+                {errorBox}
+                <Btn block icon={busy ? Loader2 : Eye} disabled={busy || !isCompleteCode(code)} onClick={showKey}>{t('account.key.showKey')}</Btn>
+            </>}
+
+            {step === 'key' && <>
+                <div ref={stepRef} tabIndex={-1} className="st-focus">
+                    <SectionHead title={t('account.key.keyTitle')} />
+                    <Notice>{t('account.key.keyWarning')}</Notice>
+                    <div className="lk-box st-key-box">
+                        <span className="lk-meta"><Lock strokeWidth={STROKE} aria-hidden="true" />
+                            {revealed ? <code className="st-key-value">{nsec}</code> : <span aria-label={t('st.keys.hidden')}>{MASK}</span>}</span>
+                    </div>
                 </div>
-            )}
+                <Btn block variant="secondary" icon={revealed ? EyeOff : Eye} onClick={() => setRevealed((r) => !r)}>
+                    {revealed ? t('account.key.hide') : t('account.key.reveal')}</Btn>
+                <Btn block variant="secondary" icon={copied === 'nsec' ? Check : Copy} onClick={copyKey}>
+                    {copied === 'nsec' ? t('account.key.copied') : t('account.key.copy')}</Btn>
+                {copyNote && <p className="st-muted" role="status">{copyNote}</p>}
+                <Btn block variant="secondary" icon={QrCode} onClick={() => setShowQr((v) => !v)} aria-expanded={showQr}>
+                    {showQr ? t('account.key.hideQr') : t('account.key.showQr')}</Btn>
+                {showQr && <div className="st-qr"><QRCodeSVG value={nsec} size={200} /></div>}
+                {canSaveKeys && <Btn block variant="secondary" onClick={saveToPasswords} disabled={keySave === 'saving' || keySave === 'saved'}
+                    icon={keySave === 'saving' ? Loader2 : keySave === 'saved' ? CheckCircle : KeyRound}>
+                    {keySave === 'saved' ? t('savedKey.saved') : t('savedKey.saveButton')}</Btn>}
+                {keySave === 'failed' && <p className="st-muted" role="alert">{t('savedKey.saveFailed')}</p>}
 
-            {step === 'key' && (
-                <>
-                    <div className="acct-card" ref={stepRef} tabIndex={-1}>
-                        <h2>{t('account.key.keyTitle')}</h2>
-                        <div className="acct-warning">
-                            <AlertTriangle size={16} />
-                            <span>{t('account.key.keyWarning')}</span>
-                        </div>
-                        <div className="acct-key">
-                            <code>{revealed ? nsec : 'nsec1' + '•'.repeat(32)}</code>
-                            <div className="acct-key-actions">
-                                <button type="button" onClick={() => setRevealed((r) => !r)}>
-                                    {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                                    {revealed ? t('account.key.hide') : t('account.key.reveal')}
-                                </button>
-                                <button type="button" onClick={copyKey}>
-                                    {copied === 'nsec' ? <CheckCircle size={14} /> : <Copy size={14} />}
-                                    {copied === 'nsec' ? t('account.key.copied') : t('account.key.copy')}
-                                </button>
-                            </div>
-                        </div>
-                        {copyNote && <p className="acct-hint" role="status">{copyNote}</p>}
-                        <button type="button" className="acct-link" onClick={() => setShowQr((s) => !s)}>
-                            {showQr ? t('account.key.hideQr') : t('account.key.showQr')}
-                        </button>
-                        {showQr && <div className="acct-qr"><QRCodeSVG value={nsec} size={200} /></div>}
-                        {canSaveKeys && (
-                            <button
-                                type="button"
-                                className="acct-button secondary"
-                                onClick={saveToPasswords}
-                                disabled={keySave === 'saving' || keySave === 'saved'}
-                            >
-                                {keySave === 'saving' ? <Loader2 size={16} className="acct-spin" />
-                                    : keySave === 'saved' ? <CheckCircle size={16} />
-                                    : <KeyRound size={16} />}
-                                {keySave === 'saved' ? t('savedKey.saved') : t('savedKey.saveButton')}
-                            </button>
-                        )}
-                        {keySave === 'failed' && <p className="acct-hint" role="alert">{t('savedKey.saveFailed')}</p>}
-                    </div>
+                <SectionHead title={t('account.key.backupTitle')} />
+                <Note>{t('account.key.backupDesc')}</Note>
+                <Field label={t('account.key.password')} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                <Field label={t('account.key.passwordRepeat')} type="password" autoComplete="new-password" value={password2} onChange={(e) => setPassword2(e.target.value)} />
+                {password && backupProblem && <p className="st-muted">{backupProblem}</p>}
+                <Btn block variant="secondary" disabled={!!backupProblem || saving} onClick={saveBackup}
+                    icon={saving ? Loader2 : native ? Copy : Download}>
+                    {saving ? t('account.key.saving') : native ? t('account.key.copyBackup') : t('account.key.downloadBackup')}</Btn>
+                {backupNote && <p className="st-muted" role="status">{backupNote}</p>}
+                {manualCopy && <Field as="textarea" className="st-mono" label={t('account.key.backupTitle')} readOnly value={manualCopy} onFocus={(e) => e.target.select()} />}
 
-                    <div className="acct-card">
-                        <h2>{t('account.key.backupTitle')}</h2>
-                        <p className="acct-muted">{t('account.key.backupDesc')}</p>
-                        <input
-                            className="acct-input"
-                            type="password"
-                            autoComplete="new-password"
-                            aria-label={t('account.key.password')}
-                            placeholder={t('account.key.password')}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                        />
-                        <input
-                            className="acct-input"
-                            type="password"
-                            autoComplete="new-password"
-                            aria-label={t('account.key.passwordRepeat')}
-                            placeholder={t('account.key.passwordRepeat')}
-                            value={password2}
-                            onChange={(e) => setPassword2(e.target.value)}
-                        />
-                        {password && backupProblem && <p className="acct-hint">{backupProblem}</p>}
-                        <button type="button" className="acct-button secondary" disabled={!!backupProblem || saving} onClick={saveBackup}>
-                            {saving ? <Loader2 size={16} className="acct-spin" /> : native ? <Copy size={16} /> : <Download size={16} />}
-                            {saving ? t('account.key.saving') : native ? t('account.key.copyBackup') : t('account.key.downloadBackup')}
-                        </button>
-                        {backupNote && <p className="acct-hint" role="status">{backupNote}</p>}
-                        {manualCopy && (
-                            <textarea
-                                className="acct-textarea"
-                                readOnly
-                                aria-label={t('account.key.backupTitle')}
-                                value={manualCopy}
-                                onFocus={(e) => e.target.select()}
-                            />
-                        )}
-                    </div>
+                <SectionHead title={t('st.key.next')} />
+                <Btn block onClick={() => navigate(back, { replace: true })}>{t('account.key.keepEmail')}</Btn>
+                <Btn block variant="secondary" onClick={() => { setError(''); setStep('verify'); }}>{t('account.key.switchToKey')}</Btn>
+            </>}
 
-                    <div className="acct-card">
-                        <button type="button" className="acct-button" onClick={() => { setError(''); setStep('verify'); }}>
-                            {t('account.key.savedButton')}
-                        </button>
-                    </div>
-                </>
-            )}
-
-            {(step === 'verify' || step === 'finishing') && (
-                <div className="acct-card" ref={stepRef} tabIndex={-1}>
-                    <h2>{t('account.key.verifyTitle')}</h2>
-                    <p className="acct-muted">{native ? t('account.key.verifyIntroNative') : t('account.key.verifyIntro')}</p>
-                    <textarea
-                        className="acct-textarea"
-                        autoComplete="off"
-                        autoCapitalize="none"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        aria-label={t('account.key.verifyLabel')}
-                        placeholder={t('account.key.verifyPlaceholder')}
-                        value={proofText}
-                        onChange={(e) => setProofText(e.target.value)}
-                        disabled={busy}
-                    />
-                    {!native && (
-                        <>
-                            <button type="button" className="acct-link" disabled={busy} onClick={() => fileRef.current?.click()}>
-                                {t('account.key.openFile')}
-                            </button>
-                            <input ref={fileRef} type="file" accept={KEY_FILE_TYPES} onChange={openFile} hidden />
-                        </>
-                    )}
-                    {canSaveKeys && (
-                        <button type="button" className="acct-link" disabled={busy} onClick={fillFromSaved}>
-                            {t('savedKey.useSaved')}
-                        </button>
-                    )}
-                    {proof?.encrypted && (
-                        <input
-                            className="acct-input"
-                            type="password"
-                            autoComplete="current-password"
-                            aria-label={t('account.key.backupPassword')}
-                            placeholder={t('account.key.backupPassword')}
-                            value={proofPassword}
-                            onChange={(e) => setProofPassword(e.target.value)}
-                            disabled={busy}
-                        />
-                    )}
-                    {errorBox}
-                    <button
-                        type="button"
-                        className="acct-button"
-                        disabled={busy || !proofText.trim() || (proof?.encrypted && !proofPassword)}
-                        onClick={confirmSaved}
-                    >
-                        {busy && <Loader2 size={18} className="acct-spin" />}
-                        {step === 'finishing' ? t('account.key.finishing') : t('account.key.confirm')}
-                    </button>
-                    {!native && typeof window !== 'undefined' && window.nostr && (
-                        <button type="button" className="acct-button secondary" disabled={busy} onClick={confirmWithExtension}>
-                            {t('account.key.useExtension')}
-                        </button>
-                    )}
-                    {step === 'verify' && (
-                        <button type="button" className="acct-link" disabled={busy} onClick={() => { setError(''); setStep('key'); }}>
-                            {t('account.key.back')}
-                        </button>
-                    )}
+            {(step === 'verify' || step === 'finishing') && <>
+                <SectionHead title={t('account.key.verifyTitle')} />
+                <p className="st-step">{native ? t('account.key.verifyIntroNative') : t('account.key.verifyIntro')}</p>
+                <Field as="textarea" className="st-mono" label={t('account.key.verifyLabel')} autoComplete="off" autoCapitalize="none" autoCorrect="off"
+                    spellCheck={false} placeholder={t('account.key.verifyPlaceholder')} value={proofText} onChange={(e) => setProofText(e.target.value)} disabled={busy} />
+                <div className="lk-actions">
+                    {!native && <button type="button" className="lk-textlink" disabled={busy} onClick={() => fileRef.current?.click()}>{t('account.key.openFile')}</button>}
+                    {canSaveKeys && <button type="button" className="lk-textlink" disabled={busy} onClick={fillFromSaved}>{t('savedKey.useSaved')}</button>}
                 </div>
-            )}
+                {!native && <input ref={fileRef} type="file" accept={KEY_FILE_TYPES} onChange={openFile} hidden />}
+                {proof?.encrypted && <Field label={t('account.key.backupPassword')} type="password" autoComplete="current-password"
+                    value={proofPassword} onChange={(e) => setProofPassword(e.target.value)} disabled={busy} />}
+                {errorBox}
+                <Btn block icon={busy ? Loader2 : Check} disabled={busy || !proofText.trim() || (proof?.encrypted && !proofPassword)} onClick={confirmSaved}>
+                    {step === 'finishing' ? t('account.key.finishing') : t('account.key.confirm')}</Btn>
+                {!native && typeof window !== 'undefined' && window.nostr && <Btn block variant="secondary" disabled={busy} onClick={confirmWithExtension}>
+                    {t('account.key.useExtension')}</Btn>}
+                {step === 'verify' && <Btn block variant="secondary" disabled={busy} onClick={() => { setError(''); setStep('key'); }}>{t('account.key.back')}</Btn>}
+            </>}
         </div>
     );
 };

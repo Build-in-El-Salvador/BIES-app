@@ -128,7 +128,9 @@ export async function exportHostedKey(userId: string): Promise<string | null> {
  * - 13, DM seals: they need NIP-44 encryption with the hosted key, which
  *   isn't built yet (DMs aren't in the first store release);
  * - 27235, HTTP auth: email accounts never need it to sign in to BIES, and
- *   it would let a stolen session sign in to other services as the member;
+ *   it would let a stolen session sign in to other services as the member.
+ *   The QR remote login (account.controller remoteLogin) signs it only after
+ *   a fresh emailed code, and never for a BIES address (shared/remoteLogin.ts);
  * - 31777, passkey key backups: there is no key on the device to back up.
  */
 export const APP_SIGNABLE_KINDS = new Set([

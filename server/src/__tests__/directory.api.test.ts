@@ -147,17 +147,16 @@ describe('adding a business', () => {
         expect(list.body.data.map((l: any) => l.id)).toContain(res.body.id);
     });
 
-    it('waits for staff when DIRECTORY_REQUIRE_APPROVAL is on, except for staff', async () => {
+    it('publishes member and staff listings even with the retired review switch enabled', async () => {
         config.directoryRequireApproval = true;
         try {
             const held = await call('POST', '/api/directory', {
                 token: (await member()).token,
                 body: { type: 'PROVIDER', name: 'Held', category: 'home', review: 'Good people, fair prices, on time.' },
             });
-            expect(held.body.status).toBe('pending-review');
+            expect(held.body.status).toBe('active');
             const res = await vote(await member(), held.body.id, 1);
-            expect(res.status).toBe(409);
-            expect(res.body.reason).toBe('not_live');
+            expect(res.status).toBe(201);
 
             const byStaff = await call('POST', '/api/directory', {
                 token: (await member({ role: 'MOD' })).token, body: { type: 'PROVIDER', name: 'Staff pick' },

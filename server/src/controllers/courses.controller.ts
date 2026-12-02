@@ -25,6 +25,7 @@ import {
 import { claimZapPurchase } from '../services/coursePurchase.service';
 import { mirrorCourseToNostr, unpublishCourseFromNostr } from '../services/courses.service';
 import { nestedProfileForViewer } from '../services/profilePrivacy';
+import { hiddenFromIds } from '../services/moderation.service';
 
 // ─── Constants / helpers ─────────────────────────────────────────────────────
 
@@ -32,6 +33,9 @@ const SAFE_ID_RE = /^[a-zA-Z0-9_-]+$/;
 
 const QUIZ_ATTEMPT_WINDOW_MS = 10 * 60 * 1000;
 const QUIZ_ATTEMPTS_PER_WINDOW = 5;
+
+/** Why a course with a price is refused: courses are free for now. */
+export const FREE_ONLY = 'Courses are free for now, so a course cannot have a price';
 
 // Course staff powers (any course's drafts, edits, deletion and paid lessons)
 // are admin-only: moderators handle reports and the directory.
@@ -63,7 +67,58 @@ export function isAllowedVideoUrl(url: string): boolean {
 
 // ─── Validation ──────────────────────────────────────────────────────────────
 
+const listingDetailsSchema = z.object({
+    phone: z.string().max(64).optional(),
+    whatsapp: z.string().max(64).optional(),
+    email: z.string().email().max(254).or(z.literal('')).optional(),
+    website: z.string().max(500).regex(/^https?:\/\//i).or(z.literal('')).optional(),
+    social: z.string().max(500).regex(/^https?:\/\//i).or(z.literal('')).optional(),
+    location: z.string().max(300).optional(),
+    photos: z.array(z.string().max(2000).regex(/^(?:https:\/\/|\/uploads\/)/)).max(6).optional(),
+    // Its team: members who work on the course beside its author, each with
+    // an optional role ("Course photography").
+    team: z.array(z.object({ userId: z.string().min(1).max(64), role: z.string().trim().max(70).optional() })).max(12).optional(),
+});
+
+type ListingDetails = z.infer<typeof listingDetailsSchema>;
+
+/**
+ * A course's details as stored: its team only of members who exist and
+ * aren't its author, each once, and none in a block with the author either
+ * way (nobody is named on the course of someone they blocked).
+ */
+async function cleanListingDetails(details: ListingDetails, authorId: string): Promise<ListingDetails> {
+    if (!details.team) return details;
+    const wanted = details.team.filter((m, i, all) => m.userId !== authorId && all.findIndex((x) => x.userId === m.userId) === i);
+    const known = new Set((await prisma.user.findMany({
+        where: { id: { in: wanted.map((m) => m.userId) }, deletedAt: null,
+            blocksMade: { none: { blockedId: authorId } }, blocksReceived: { none: { blockerId: authorId } } },
+        select: { id: true },
+    })).map((u) => u.id));
+    return { ...details, team: wanted.filter((m) => known.has(m.userId)).map((m) => (m.role ? { userId: m.userId, role: m.role } : { userId: m.userId })) };
+}
+
+/**
+ * The team as members see it, by name: none signed out, and none the viewer
+ * blocked or who blocked them.
+ */
+async function teamForViewer(details: Record<string, unknown>, req: Request) {
+    const team = Array.isArray(details.team) ? (details.team as { userId: string; role?: string }[]) : [];
+    if (!req.user || !team.length) return [];
+    const hidden = new Set(await hiddenFromIds(req.user.id, { staff: isCourseAdmin(req) }));
+    const users = await prisma.user.findMany({
+        where: { id: { in: team.map((m) => m.userId) }, deletedAt: null, isBanned: false },
+        select: { id: true, nostrPubkey: true, profile: { select: { name: true, avatar: true } } },
+    });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return team.filter((m) => byId.has(m.userId) && !hidden.has(m.userId)).map((m) => {
+        const u = byId.get(m.userId)!;
+        return { id: u.id, nostrPubkey: u.nostrPubkey, name: u.profile?.name || '', avatar: u.profile?.avatar || '', role: m.role || '' };
+    });
+}
+
 export const createCourseSchema = z.object({
+    listingDetails: listingDetailsSchema.optional(),
     title: z.string().min(1).max(200),
     summary: z.string().max(300).optional(),
     description: z.string().max(50_000).optional(),
@@ -74,7 +129,9 @@ export const createCourseSchema = z.object({
     format: z.enum(['SELF_PACED', 'VIDEO', 'LIVE', 'TEXT', 'WORKSHOP']).default('SELF_PACED'),
     coverImage: z.string().max(500).optional().or(z.literal('')),
     tags: z.array(z.string().max(40)).max(10).optional(),
-    priceSats: z.number().int().min(0).max(100_000_000).default(0),
+    // Courses are free for now: nothing in the app sells one, so a price is
+    // refused. 0 is still accepted (it's what a free course has).
+    priceSats: z.number().int().min(0).max(0, { message: FREE_ONLY }).default(0),
     nostrPublish: z.enum(['none', 'bies', 'public', 'both']).default('bies'),
 });
 
@@ -247,7 +304,10 @@ async function loadOwnedCourse(
 
 /**
  * GET /courses
- * Public catalog — active, published courses. Metadata only.
+ * Public catalog — active, published, free courses. Metadata only.
+ *
+ * Courses are free for now: one with a price (from before) can't be bought,
+ * so it isn't listed, and an older app's "Paid" filter finds none.
  */
 export async function listCourses(req: Request, res: Response): Promise<void> {
     try {
@@ -255,10 +315,14 @@ export async function listCourses(req: Request, res: Response): Promise<void> {
         const skip = (parseInt(page as string, 10) - 1) * parseInt(limit as string, 10);
         const take = Math.min(parseInt(limit as string, 10), 50);
 
+        if (priced === 'paid') {
+            res.json({ data: [], pagination: { page: parseInt(page as string, 10), limit: take, total: 0, totalPages: 0 } });
+            return;
+        }
+
         const cKey = cacheKey.courses({
             category: (category as string) || '',
             level: (level as string) || '',
-            priced: (priced as string) || '',
             search: (search as string) || '',
             sort: (sort as string) || '',
             page: page as string,
@@ -270,11 +334,9 @@ export async function listCourses(req: Request, res: Response): Promise<void> {
             return;
         }
 
-        const where: any = { status: 'active', isPublished: true };
+        const where: any = { status: 'active', isPublished: true, priceSats: 0 };
         if (category && typeof category === 'string') where.category = category.toUpperCase();
         if (level && typeof level === 'string') where.level = level.toUpperCase();
-        if (priced === 'free') where.priceSats = 0;
-        if (priced === 'paid') where.priceSats = { gt: 0 };
         if (search && typeof search === 'string') {
             where.OR = [
                 { title: { contains: search } },
@@ -493,9 +555,15 @@ export async function getCourse(req: Request, res: Response): Promise<void> {
         }
 
         const { lessons, _count, ...courseFields } = course;
+        const shown = serializeCourse({ ...courseFields, author: nestedProfileForViewer(courseFields.author, req.user?.id) ?? courseFields.author });
+        const details = (shown.listingDetails || {}) as Record<string, unknown>;
+        const team = await teamForViewer(details, req);
+        // Who is on the team, by id, is for its author (and staff) to edit.
+        if (!isOwner && !isCourseAdmin(req)) delete details.team;
         res.json({
             // The author's Lightning address as their Settings → Privacy allows.
-            ...serializeCourse({ ...courseFields, author: nestedProfileForViewer(courseFields.author, req.user?.id) ?? courseFields.author }),
+            ...shown,
+            team,
             lessons: lessons.map(serializeLessonMeta),
             lessonCount: lessons.length,
             studentCount: _count.enrollments,
@@ -595,6 +663,7 @@ export async function createCourse(req: Request, res: Response): Promise<void> {
             data: {
                 authorId: req.user!.id,
                 title: body.title,
+                listingDetails: JSON.stringify(await cleanListingDetails(body.listingDetails || {}, req.user!.id)),
                 summary: body.summary ?? '',
                 description: body.description ?? '',
                 category: body.category,
@@ -639,6 +708,7 @@ export async function updateCourse(req: Request, res: Response): Promise<void> {
         ] as const) {
             if (body[field] !== undefined) data[field] = body[field];
         }
+        if (body.listingDetails !== undefined) data.listingDetails = JSON.stringify(await cleanListingDetails(body.listingDetails, existing.authorId));
         if (body.tags !== undefined) data.tags = JSON.stringify(body.tags);
         Object.assign(data, moderationResetPatch(existing, req));
 
@@ -690,6 +760,12 @@ export async function submitCourse(req: Request, res: Response): Promise<void> {
             res.status(400).json({ error: `Cannot submit a course with status "${existing.status}"` });
             return;
         }
+        // A course priced before courses went free-only: saving its details
+        // makes it free, then it can go to review.
+        if ((existing.priceSats as number) > 0) {
+            res.status(400).json({ error: FREE_ONLY });
+            return;
+        }
 
         const lessons = await prisma.lesson.findMany({
             where: { courseId: existing.id },
@@ -714,19 +790,6 @@ export async function submitCourse(req: Request, res: Response): Promise<void> {
             }
             if (!complete) {
                 res.status(400).json({ error: 'A quiz lesson is missing its answer key' });
-                return;
-            }
-        }
-
-        if ((existing.priceSats as number) > 0) {
-            const profile = await prisma.profile.findUnique({
-                where: { userId: existing.authorId },
-                select: { lightningAddress: true },
-            });
-            if (!profile?.lightningAddress) {
-                res.status(400).json({
-                    error: 'Paid courses require a Lightning address on your profile',
-                });
                 return;
             }
         }

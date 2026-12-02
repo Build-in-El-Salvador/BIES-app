@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -70,6 +71,7 @@ async function uploadPhoto(file) {
  * Nostr profile.
  */
 const ProfileGate = ({ user, onDone, onSignOut }) => {
+    const navigate = useNavigate();
     const { t } = useTranslation();
     const current = user.profile || {};
     const isNew = isPlaceholderName(current.name);
@@ -86,7 +88,7 @@ const ProfileGate = ({ user, onDone, onSignOut }) => {
     const touched = useRef({ name: false, avatar: false });
 
     useEffect(() => {
-        if (!nostrSigner.signsOnDevice || !user.nostrPubkey) return undefined;
+        if (!nostrSigner.signsOnDevice || !user.nostrPubkey || localStorage.getItem('bies_private_account') === user.nostrPubkey) return undefined;
         let cancelled = false;
         findNostrProfile(user.nostrPubkey).then((found) => {
             if (cancelled || !found) return;
@@ -233,7 +235,7 @@ const ProfileGate = ({ user, onDone, onSignOut }) => {
                     <button type="button" className="mod-link" onClick={onSignOut} disabled={busy}>
                         {t('moderation.terms.signOut')}
                     </button>
-                    <button type="button" className="mod-link" onClick={() => window.location.assign('/settings/delete-account')} disabled={busy}>
+                    <button type="button" className="mod-link" onClick={() => navigate('/settings/delete-account')} disabled={busy}>
                         {t('moderation.terms.deleteInstead')}
                     </button>
                 </div>

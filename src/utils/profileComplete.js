@@ -13,3 +13,15 @@ export const isPlaceholderName = (name) => {
  * "nostr:1a2b3c4d"; a photo is offered there too, but optional.
  */
 export const needsProfile = (user) => !!user && isPlaceholderName(user.profile?.name);
+
+// Preview accounts start with a generated name and may have a public BIES
+// profile under the same key. Render its fields until the member saves a name.
+export function withPreviewProfile(profile, preview) {
+    if (!preview || !isPlaceholderName(profile?.name)) return profile;
+    const result = { ...profile };
+    for (const key of ['avatar', 'banner', 'bio', 'title', 'company', 'location', 'website']) {
+        if (!result[key] && preview[key]) result[key] = preview[key];
+    }
+    result.name = preview.name;
+    return result;
+}

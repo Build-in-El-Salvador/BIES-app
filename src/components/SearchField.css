@@ -1,0 +1,38 @@
+.bies-search-field {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: .5rem;
+    border: 1px solid var(--color-gray-200);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-raised);
+    box-shadow: var(--shadow-sm);
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.bies-search-field:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(0, 71, 171, .1);
+}
+
+.bies-search-field > svg {
+    margin-inline-start: .75rem;
+    flex-shrink: 0;
+    color: var(--color-gray-400);
+}
+
+.bies-search-field > input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: .5rem .75rem;
+    font-size: 1rem;
+    color: inherit;
+    appearance: none;
+}
+
+.bies-search-field > input:focus {
+    outline: none;
+}

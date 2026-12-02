@@ -9,3 +9,6 @@ dist
 .env
 *.local
 .DS_Store
+
+# Private TestFlight membership exceptions live only on the operator host.
+deploy/member-test/grants.json

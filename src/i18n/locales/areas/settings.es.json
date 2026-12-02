@@ -1,0 +1,188 @@
+{
+    "st": {
+        "privacy": {
+            "directory": "Mostrarme en el directorio de miembros",
+            "posts": "Mostrar mis publicaciones en mi perfil",
+            "browsePrivately": "Navegar en privado"
+        },
+        "alerts": {
+            "events": "Confirmaciones a sus eventos",
+            "footer": "Los avisos sobre su cuenta siempre llegan, y todo aparece también en la campana.",
+            "notAllowedPhone": "Este teléfono aún no permite notificaciones de BIES.",
+            "notAllowedBrowser": "Este navegador aún no permite notificaciones de BIES."
+        },
+        "channelAlerts": {
+            "mentions": "Menciones en canales",
+            "posts": "Nuevas publicaciones en la comunidad",
+            "oneChannel": "Avisos de un solo canal",
+            "oneChannelMeta": "En Comunidad, abra el menú de un canal y elija Ajustes de notificaciones",
+            "about": "Se aplican a todos los canales, en todos sus dispositivos. Las menciones reconocen @nombre, @npub o su clave pública."
+        },
+        "blocked": {
+            "emptyTitle": "No hay miembros bloqueados",
+            "emptyBody": "Los miembros que bloquee aparecerán aquí.",
+            "meta": "Oculto para usted"
+        },
+        "navbar": {
+            "title": "Personalizar navegación",
+            "hint": "Arrastre los iconos para ordenarlos o cambiarlos. También puede tocar un icono y luego una posición.",
+            "pickedHint": "Elija una posición para {{page}}.",
+            "slotHint": "Elija un icono para esta posición.",
+            "trayTitle": "Su barra inferior",
+            "count": "{{count}} de {{max}}",
+            "positions": "Posiciones de los accesos",
+            "available": "Páginas disponibles",
+            "reset": "Restablecer",
+            "empty": "Vacía",
+            "emptyAria": "Posición {{position}}, vacía",
+            "slotAria": "Posición {{position}}, {{page}}",
+            "pickAria": "Seleccionar {{page}}",
+            "remove": "Quitar {{page}}"
+        },
+        "nostr": {
+            "lede": "Gestione la identidad que usa con BIES.",
+            "identity": "Identidad Nostr",
+            "identityBody": "Su ID público en Nostr. Cualquiera puede verlo, y cualquier app de Nostr puede encontrarle con él.",
+            "publicId": "ID público · {{npub}}",
+            "viewKey": "Ver respaldo de la clave",
+            "copyId": "Copiar ID público"
+        },
+        "key": {
+            "title": "Su clave Nostr",
+            "lede": "Respaldo de la cuenta",
+            "revealNote": "BIES le envía primero un código por correo, para que solo usted pueda verla.",
+            "next": "Después"
+        },
+        "keys": {
+            "reveal": "Mostrar",
+            "hide": "Ocultar",
+            "copy": "Copiar clave",
+            "checking": "Comprobando…",
+            "hidden": "Oculta",
+            "neverShare": "Nunca comparta su clave secreta (nsec). Quien la tenga controla su identidad Nostr.",
+            "notInSession": "Su clave secreta no está disponible en esta sesión. Inicie sesión con su nsec o frase semilla, o use su passkey, para mostrarla.",
+            "passkeyMismatch": "Esa passkey es de otra cuenta. Elija la passkey de esta cuenta, o inicie sesión de nuevo con su nsec o frase semilla.",
+            "passkeyFailed": "La passkey no funcionó. Inicie sesión de nuevo con su nsec o frase semilla para acceder a su clave.",
+            "heldExtension": "Su clave secreta está en su extensión de Nostr del navegador. Expórtela desde la configuración de la extensión.",
+            "heldBunker": "Su clave secreta la guarda su firmante remoto (NIP-46). Gestiónela en su app firmante.",
+            "heldAmber": "Su clave secreta la guarda la app Amber (NIP-55). Abra Amber para gestionarla o exportarla.",
+            "revealFirst": "Primero muestre su clave secreta, para poder cifrarla con su passkey.",
+            "passkeyTitle": "Inicio rápido con passkey",
+            "passkeyPrompt": "Guarde su clave en una passkey para iniciar sesión rápido con biometría en cualquier dispositivo.",
+            "passkeyActive": "Passkey activa para esta cuenta",
+            "passkeySaved": "Passkey guardada. Su clave está cifrada y se guarda en relays de Nostr.",
+            "gatewaysAdded": "Pasarelas de respaldo añadidas ({{gateways}}). Su passkey ahora tiene más de una forma de recuperarse.",
+            "noPasskeys": "Este navegador o dispositivo no admite passkeys. Pruebe con un Chrome, Edge o Safari recientes.",
+            "noPrf": "Este dispositivo no puede crear passkeys (sin soporte PRF). Pruebe con un dispositivo con sensor de huella o de rostro.",
+            "noPrfExisting": "Este dispositivo no puede crear passkeys nuevas (sin soporte PRF). Su passkey sigue sirviendo para iniciar sesión.",
+            "extensionHint": "Suele causarlo una extensión de gestor de contraseñas (como Bitwarden, 1Password o Dashlane) que intercepta la passkey. Desactive su función de passkeys e inténtelo de nuevo.",
+            "savePasskey": "Guardar en passkey",
+            "addGateway": "Añadir pasarela de respaldo",
+            "saving": "Guardando…",
+            "remove": "Quitar passkey",
+            "removeConfirm": "Confirmar: quitar en todos los dispositivos",
+            "removing": "Quitando…",
+            "removeNote": "Esto quita el inicio con passkey de esta cuenta en todos los dispositivos, no solo en este. Aún podrá iniciar sesión con su nsec o frase semilla.",
+            "removedEverywhere": "Inicio con passkey quitado en todos sus dispositivos: se envió una solicitud de borrado a los relays. Borre también la passkey \"BIES Account\" de cada dispositivo o gestor de contraseñas.",
+            "removedHere": "Quitada de este navegador, pero no se encontró respaldo de la passkey en los relays (puede que no respondan). Si otro dispositivo aún ofrece la passkey, inténtelo más tarde.",
+            "saveFailed": "No se pudo guardar la passkey.",
+            "gatewayFailed": "No se pudo añadir una pasarela de respaldo.",
+            "removeFailed": "No se pudo quitar la passkey.",
+            "passkeyFooter": "Su clave se cifra con su passkey (NIP-K1) y la copia cifrada se guarda en relays de Nostr. Una passkey nueva necesita un dispositivo o navegador con soporte PRF, que no tienen la mayoría de las extensiones de gestores de contraseñas. Conserve también su respaldo de nsec o frase semilla."
+        },
+        "delete": {
+            "title": "Eliminar cuenta",
+            "lede": "Revise lo que pasará antes de confirmar.",
+            "profile": "Perfil y cuenta",
+            "profileMeta": "Su perfil y los datos de su cuenta",
+            "profileMetaListings": "Su perfil, fichas y recomendaciones",
+            "shared": "Lo que compartió",
+            "sharedMeta": "Sus publicaciones y mensajes en BIES",
+            "access": "Su acceso",
+            "accessMeta": "Se cierra su sesión en todos sus dispositivos",
+            "keyMeta": "La clave que BIES guarda por usted, y con ella su identidad Nostr",
+            "review": "Revisar la eliminación"
+        },
+        "feedback": {
+            "type": "Tipo",
+            "suggestion": "Sugerencia",
+            "problem": "Problema",
+            "question": "Pregunta",
+            "page": "Página",
+            "pageGuessed": "La página en la que estaba",
+            "questionLabel": "Su pregunta",
+            "questionPlaceholder": "¿Qué le gustaría saber?",
+            "send": "Enviar comentarios"
+        },
+        "access": {
+            "notPaid": "Esta cuenta no tiene una membresía Builder o Pioneer activa.",
+            "notPaidOpen": "Esta cuenta no tiene una membresía Builder o Pioneer activa. Puede seguir usando {{pages}}.",
+            "and": " y "
+        },
+        "push": {
+            "title": "Active las notificaciones",
+            "body": "Entérese de lo que le importa en BIES, aunque no esté abierto.",
+            "working": "Activándolas…",
+            "done": "Notificaciones activadas",
+            "failed": "No se pudieron activar las notificaciones",
+            "enable": "Activar",
+            "dismiss": "Ahora no"
+        },
+        "welcome": {
+            "title": "Bienvenido a BIES",
+            "coverAlt": "San Salvador y su volcán, vistos desde las colinas",
+            "body": "Encuentre encuentros, conozca a las personas detrás de ellos y explore las comunidades que construyen en El Salvador.",
+            "bodyNoEvents": "Conozca a las personas y explore las comunidades que construyen en El Salvador.",
+            "explore": "Explorar eventos",
+            "join": "Unirse a BIES con Satlantis"
+        },
+        "join": {
+            "title": "Unirse a BIES",
+            "lede": "Elija su membresía en Satlantis.",
+            "codeTitle": "¿Tiene un código de Satlantis?",
+            "codeBody": "Ingréselo al pagar en Satlantis. Un descuento parcial baja el precio. Un descuento total cubre el pago.",
+            "opens": "El acceso de miembro se abre cuando Satlantis confirma que su membresía está activa.",
+            "continue": "Continuar a Satlantis",
+            "signIn": "¿Ya es miembro? Inicie sesión",
+            "titleApp": "Membresía de BIES",
+            "ledeApp": "El acceso de miembro viene con una membresía de BIES en Satlantis.",
+            "memberTitle": "¿Ya es miembro?",
+            "memberBody": "Inicie sesión con el correo o la cuenta Nostr que usa su membresía de Satlantis."
+        },
+        "pending": {
+            "title": "Membresía pendiente",
+            "body": "Satlantis aún no ha activado su membresía. Puede estar esperando un pago, o que acepten allí su invitación o solicitud. El acceso de miembro se abre solo en cuanto esté activa.",
+            "bodyApp": "Satlantis aún no ha confirmado su membresía. El acceso de miembro se abre solo en cuanto esté activa.",
+            "meanwhile": "Mientras tanto, puede explorar el calendario público.",
+            "check": "Comprobar acceso de miembro",
+            "view": "Ver estado de la membresía",
+            "short": "Satlantis aún no ha activado su membresía."
+        },
+        "profileSetup": {
+            "title": "Configure su perfil",
+            "name": "Nombre visible",
+            "location": "Ubicación",
+            "check": "Comprobar acceso de miembro",
+            "save": "Guardar y continuar"
+        },
+        "shortcuts": {
+            "title": "Editar accesos fijados",
+            "lede": "Elija las páginas que aparecen en su menú de accesos.",
+            "pinned": "Accesos fijados"
+        }
+    },
+    "moderation": {
+        "block": {
+            "hides": "No verá su perfil ni nada de lo que comparta en BIES, y no podrá contactarle.",
+            "noContact": "Ninguno de los dos podrá seguir al otro. Si se seguían, eso se termina.",
+            "mutedBody": "Esta cuenta no es miembro de BIES, así que la ocultamos en este dispositivo. Puede deshacerlo en Configuración → Miembros bloqueados."
+        },
+        "blocked": {
+            "mutedIntro": "Cuentas fuera de BIES, ocultas en este dispositivo."
+        }
+    },
+    "membershipConnection": "Ha iniciado sesión. Las funciones para miembros vuelven en cuanto reconectemos.",
+    "login": {
+        "amberHint": "Ideal para iniciar sesión rápido. Para todo lo cifrado, conecte Amber como firmante remoto."
+    }
+}

@@ -667,9 +667,10 @@ textarea {
   }
 }
 
-/* Hide page titles & subtitles on mobile — the navbar/tab bar already shows context */
+/* Hide page titles & subtitles on mobile — the navbar/tab bar already shows
+   context. Not in the member app (.lk-app), whose pages keep their titles. */
 @media (max-width: 768px) {
-  .page-title-block { display: none !important; }
+  :root:not(.lk-app) .page-title-block { display: none !important; }
 }
 
 /* ===== PWA & Mobile App Styles ===== */
@@ -682,14 +683,14 @@ textarea {
 
 .app-content {
   min-height: calc(100vh - 73px);
-  padding-top: calc(70px + env(safe-area-inset-top, 0px));
+  padding-top: calc(70px + var(--call-banner-height, 0px) + env(safe-area-inset-top, 0px));
 }
 
 @media (max-width: 768px) {
   .app-content {
     min-height: 100vh;
     min-height: 100dvh; /* dynamic viewport height — excludes browser chrome */
-    padding-top: calc(73px + env(safe-area-inset-top, 0px));
+    padding-top: calc(73px + var(--call-banner-height, 0px) + env(safe-area-inset-top, 0px));
     padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
     /* space for bottom nav + safe area */
     overflow-x: clip; /* prevent horizontal overflow without creating a scroll container —
@@ -702,18 +703,19 @@ textarea {
     padding: 0 var(--spacing-sm);
   }
 
-  /* Make all text slightly smaller on mobile for density */
-  h1 {
+  /* Make all text slightly smaller on mobile for density. Not in the member
+     app (.lk-app), which uses the design study's type scale. */
+  :root:not(.lk-app) h1 {
     font-size: 1.5rem !important;
   }
 
-  h2 {
+  :root:not(.lk-app) h2 {
     font-size: 1.2rem !important;
   }
 
-  /* Touch-friendly tap targets */
-  button,
-  a {
+  /* Touch-friendly tap targets. The member app's design kit (lk- classes)
+     sets its own sizes; :where() keeps this rule from outranking any class. */
+  :where(button, a):not(:where([class*='lk-'])) {
     min-height: 36px;
   }
 
@@ -891,6 +893,30 @@ html.keyboard-open body::after { display: none !important; }
   box-shadow: 0 0 0 1px rgba(100, 149, 237, 0.35) !important;
 }
 
+/* Horizontal back gestures stop at the current app section. */
+html { overscroll-behavior-x: none; }
+
+.swipe-route-preview { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; background: var(--color-gray-50); }
+.swipe-chat-stack { position: relative; isolation: isolate; overflow: hidden; }
+.swipe-chat-stack > .swipe-parent-pane { position: absolute; inset: 0; z-index: 1; display: flex !important; }
+.swipe-front, .swipe-beneath { translate: var(--swipe-x, 0px) 0; will-change: translate; }
+.swipe-front { z-index: 2; box-shadow: -3px 0 16px rgb(0 0 0 / .13); }
+.swipe-chat-stack > .swipe-front { position: relative; }
+.app-content.swipe-front-page { position: relative; z-index: 2; background: var(--color-gray-50); }
+.swipe-settling { transition: translate var(--swipe-ms) cubic-bezier(.2,.74,.2,1); pointer-events: none; }
+
+.membership-retry {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--color-gray-200);
+  border-radius: .75rem;
+  background: var(--color-surface, white);
+}
+.membership-retry p { flex: 1; margin: 0; }
+.membership-retry button { min-height: 44px; color: var(--color-primary); }
 .attendee-nav {
   position: sticky;
   top: 0;

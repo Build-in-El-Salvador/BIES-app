@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { createTestUser } from './helpers/testUser.js';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 const STORAGE_KEY = 'bies_bottom_nav';
-const DEFAULT_TABS = ['home', 'feed', 'members', 'farms', 'trusted'];
+// A new member's bar (config/navPages.js DEFAULT_BOTTOM_NAV).
+const DEFAULT_TABS = ['directory', 'events', 'wallet', 'marketplace', 'members'];
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -58,12 +59,12 @@ async function openCustomizer(page, request) {
     await page.goto('/settings/navbar');
     await expect(page.getByTestId('nav-dock')).toBeVisible({ timeout: 15000 });
     // Default dock is fully populated before any customization.
-    await expect(page.getByTestId('dock-icon-feed')).toBeVisible();
-    await expect(page.getByTestId('dock-icon-trusted')).toBeVisible();
+    await expect(page.getByTestId('dock-icon-directory')).toBeVisible();
+    await expect(page.getByTestId('dock-icon-members')).toBeVisible();
 }
 
 async function storedTabs(page) {
-    return page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORAGE_KEY);
+    return page.evaluate((key) => JSON.parse(localStorage.getItem(key)).filter(id => id !== 'v2'), STORAGE_KEY);
 }
 
 test.describe('Customizable bottom navbar', () => {
@@ -71,73 +72,73 @@ test.describe('Customizable bottom navbar', () => {
     test('drag a grid icon into the full dock evicts the rightmost tab', async ({ page, request }) => {
         await openCustomizer(page, request);
 
-        await expect(page.getByTestId('grid-icon-news')).toBeVisible();
+        await expect(page.getByTestId('grid-icon-feed')).toBeVisible();
 
-        await pointerDrag(page, '[data-testid="grid-icon-news"]', '[data-testid="nav-dock"]');
+        await pointerDrag(page, '[data-testid="grid-icon-feed"]', '[data-testid="nav-dock"]');
 
-        await expect(page.getByTestId('dock-icon-news')).toBeVisible();
-        // Rightmost default tab (Businesses) was evicted back to the grid.
-        await expect(page.getByTestId('grid-icon-trusted')).toBeVisible();
-        await expect(page.getByTestId('dock-icon-trusted')).toHaveCount(0);
+        await expect(page.getByTestId('dock-icon-feed')).toBeVisible();
+        // Rightmost default tab (Members) was evicted back to the grid.
+        await expect(page.getByTestId('grid-icon-members')).toBeVisible();
+        await expect(page.getByTestId('dock-icon-members')).toHaveCount(0);
 
         const stored = await storedTabs(page);
         expect(stored).toHaveLength(5);
-        expect(stored).toContain('news');
-        expect(stored).not.toContain('trusted');
+        expect(stored).toContain('feed');
+        expect(stored).not.toContain('members');
     });
 
     test('drag a dock icon out to the grid removes it', async ({ page, request }) => {
         await openCustomizer(page, request);
 
-        await expect(page.getByTestId('dock-icon-farms')).toBeVisible();
+        await expect(page.getByTestId('dock-icon-events')).toBeVisible();
 
-        await pointerDrag(page, '[data-testid="dock-icon-farms"]', '[data-testid="grid-icon-news"]');
+        await pointerDrag(page, '[data-testid="dock-icon-events"]', '[data-testid="grid-icon-feed"]');
 
-        await expect(page.getByTestId('grid-icon-farms')).toBeVisible();
-        await expect(page.getByTestId('dock-icon-farms')).toHaveCount(0);
+        await expect(page.getByTestId('grid-icon-events')).toBeVisible();
+        await expect(page.getByTestId('dock-icon-events')).toHaveCount(0);
 
         const stored = await storedTabs(page);
         expect(stored).toHaveLength(4);
-        expect(stored).not.toContain('farms');
+        expect(stored).not.toContain('events');
     });
 
     test('reset restores the default tabs', async ({ page, request }) => {
         await openCustomizer(page, request);
 
         // Customize first so reset has something to undo.
-        await pointerDrag(page, '[data-testid="grid-icon-news"]', '[data-testid="nav-dock"]');
-        expect(await storedTabs(page)).toContain('news');
+        await pointerDrag(page, '[data-testid="grid-icon-feed"]', '[data-testid="nav-dock"]');
+        expect(await storedTabs(page)).toContain('feed');
 
         await page.getByTestId('nav-reset').click();
         await page.waitForTimeout(300);
 
         expect(await storedTabs(page)).toEqual(DEFAULT_TABS);
-        await expect(page.getByTestId('dock-icon-trusted')).toBeVisible();
-        await expect(page.getByTestId('grid-icon-news')).toBeVisible();
+        await expect(page.getByTestId('dock-icon-members')).toBeVisible();
+        await expect(page.getByTestId('grid-icon-feed')).toBeVisible();
     });
 
     test('MobileBottomNav renders the customized tabs on /feed', async ({ page, request }) => {
         await openCustomizer(page, request);
 
-        await pointerDrag(page, '[data-testid="grid-icon-news"]', '[data-testid="nav-dock"]');
-        await expect(page.getByTestId('dock-icon-news')).toBeVisible();
+        await pointerDrag(page, '[data-testid="grid-icon-feed"]', '[data-testid="nav-dock"]');
+        await expect(page.getByTestId('dock-icon-feed')).toBeVisible();
 
         await page.goto('/feed');
-        await expect(page.getByTestId('bottom-nav-news')).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('bottom-nav-trusted')).toHaveCount(0);
+        await expect(page.getByTestId('bottom-nav-feed')).toBeVisible({ timeout: 15000 });
+        await expect(page.getByTestId('bottom-nav-members')).toHaveCount(0);
     });
 
     test('customization persists across reload', async ({ page, request }) => {
         await openCustomizer(page, request);
 
-        await pointerDrag(page, '[data-testid="grid-icon-news"]', '[data-testid="nav-dock"]');
+        await pointerDrag(page, '[data-testid="grid-icon-feed"]', '[data-testid="nav-dock"]');
         const stored = await storedTabs(page);
         expect(stored).toHaveLength(5);
-        expect(stored).toContain('news');
+        expect(stored).toContain('feed');
 
         await page.reload();
         await expect(page.getByTestId('nav-dock')).toBeVisible({ timeout: 15000 });
-        await expect(page.getByTestId('dock-icon-news')).toBeVisible();
+        await expect(page.getByTestId('dock-icon-feed')).toBeVisible();
 
         const domOrder = await page
             .locator('[data-testid="nav-dock"] [data-page-id]')

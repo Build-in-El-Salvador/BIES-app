@@ -1,21 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useLocation, Link } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MoreHorizontal, Loader2, Copy, Check, UserPlus, UserCheck, Users, Zap, MessageSquare, Calendar, Trophy, Flag, Ban, Pencil } from 'lucide-react';
-import { getAssetUrl } from '../utils/assets';
+import { Loader2, Copy, Check, UserPlus, UserCheck, Zap, MessageSquare, Flag, Ban, Edit } from 'lucide-react';
 import Avatar from '../components/Avatar';
 import { nip19 } from 'nostr-tools';
-import { profilesApi, eventsApi, pointsApi } from '../services/api';
+import { profilesApi } from '../services/api';
 import { cachedDetail, fetchDetail, forgetDetail, rememberDetail } from '../utils/detailCache';
 import { profilePage } from '../utils/detailPages';
 import { useAuth } from '../context/AuthContext';
 import { useFeature } from '../context/FeatureFlagsContext';
 import { copyText } from '../utils/clipboard';
 import { nostrService } from '../services/nostrService';
-import ZapButton from '../components/ZapButton';
+import ZapModal from '../components/ZapModal';
+import { usePageActions } from '../design/chrome';
+import { Btn } from '../design/kit';
 import TranslatableText from '../components/TranslatableText';
 import ProfileView from '../components/profile/ProfileView';
-import { RepeatLine } from '../components/events/EventBits';
 import { useModerationDialogs } from '../components/moderation/useModerationDialogs';
 import { unblock } from '../services/blockStore';
 import '../components/moderation/Moderation.css';
@@ -35,18 +35,20 @@ const PublicProfile = ({ type }) => {
     const [profile, setProfile] = useState(shownAtOnce);
     const [loading, setLoading] = useState(() => !shownAtOnce());
     const [error, setError] = useState('');
-    const [showMenu, setShowMenu] = useState(false);
+    const [zapping, setZapping] = useState(false);
+    const pageMore = useRef({ commands: [] });
+    const [copyResult, setCopyResult] = useState('');
+    useEffect(() => {
+        if (copyResult !== 'copied') return;
+        const timer = setTimeout(() => setCopyResult(''), 2000);
+        return () => clearTimeout(timer);
+    }, [copyResult]);
     const [isFollowing, setIsFollowing] = useState(() => !!shownAtOnce()?.followedByMe);
     const [followLoading, setFollowLoading] = useState(false);
     const [nostrProfile, setNostrProfile] = useState(null);
     const [lnAddrCopied, setLnAddrCopied] = useState(false);
     const [bolt12Copied, setBolt12Copied] = useState(false);
-    const [hostedEvents, setHostedEvents] = useState([]); // upcoming events this user hosts
-    const [hostedTotal, setHostedTotal] = useState(0); // all-time hosted event count
-    const [points, setPoints] = useState(null);
-    const pointsEnabled = useFeature('points');
     const messagesEnabled = useFeature('messages');
-    const eventsEnabled = useFeature('events');
     // Prices in sats go with zaps; Lightning and Bolt12 addresses show on the
     // website only (not in the store app).
     const zapsEnabled = useFeature('zaps');
@@ -54,12 +56,12 @@ const PublicProfile = ({ type }) => {
     // Bumped after a block or unblock: the server then answers differently.
     const [reloadKey, setReloadKey] = useState(0);
     const [unblocking, setUnblocking] = useState(false);
-    // Focus goes back to the menu button when a Report or Block sheet closes.
-    const menuButtonRef = useRef(null);
     const { openReport, openBlock, dialogs } = useModerationDialogs({
         // Blocking ends any follow between them.
         onBlocked: () => { setIsFollowing(false); setReloadKey((k) => k + 1); },
     });
+    // The app bar's "…": copy their npub, zap, report, block (set below, read when it opens).
+    usePageActions({ title: t('lke.profile.actions'), tiles: [], get commands() { return pageMore.current.commands; } });
 
     useEffect(() => {
         const [key, load] = profilePage(id);
@@ -147,12 +149,12 @@ const PublicProfile = ({ type }) => {
     useEffect(() => {
         setNostrProfile(null);
         if (!profile || profile.blocked) return undefined;
-        const key = profile.user?.nostrPubkey
-            ? nip19.npubEncode(profile.user.nostrPubkey)
-            : profile.nostrNpub;
-        if (!key) return undefined;
         let cancelled = false;
         try {
+            const key = profile.user?.nostrPubkey
+                ? nip19.npubEncode(profile.user.nostrPubkey.toLowerCase())
+                : profile.nostrNpub;
+            if (!key) return undefined;
             const decoded = nip19.decode(key);
             if (decoded.type === 'npub') {
                 nostrService.getProfile(decoded.data)
@@ -165,37 +167,6 @@ const PublicProfile = ({ type }) => {
         return () => { cancelled = true; };
         // Their key, not the whole profile: the card's preview and the page are the same member.
     }, [!!profile, profile?.blocked, profile?.user?.nostrPubkey, profile?.nostrNpub]);
-
-    // Fetch events this user hosts — upcoming for the panel, total for stats.
-    // Not while Events is switched off (the API answers 404 then).
-    useEffect(() => {
-        if (!targetUserId || !eventsEnabled) return undefined;
-        let cancelled = false;
-        eventsApi.list({ hostId: targetUserId, upcoming: 'true', limit: 6 })
-            .then(res => { if (!cancelled) setHostedEvents(Array.isArray(res?.data) ? res.data : []); })
-            .catch(() => { });
-        eventsApi.list({ hostId: targetUserId, limit: 1 })
-            .then(res => { if (!cancelled) setHostedTotal(res?.pagination?.total || 0); })
-            .catch(() => { });
-        return () => { cancelled = true; };
-    }, [targetUserId, eventsEnabled]);
-
-    // Fetch gamification points/badges — silent-fail, unscored profiles render
-    // nothing. Skipped while the `points` feature is toggled off.
-    useEffect(() => {
-        if (!profile || !pointsEnabled) return;
-        let pubkey = profile.user?.nostrPubkey;
-        if (!pubkey && profile.nostrNpub) {
-            try {
-                const decoded = nip19.decode(profile.nostrNpub);
-                if (decoded.type === 'npub') pubkey = decoded.data;
-            } catch {
-                // Invalid npub — skip
-            }
-        }
-        if (!pubkey) return;
-        pointsApi.user(pubkey).then(setPoints).catch(() => { });
-    }, [profile, pointsEnabled]);
 
     if (loading) {
         return (
@@ -237,15 +208,8 @@ const PublicProfile = ({ type }) => {
         );
     }
 
-    const npub = profile.user?.nostrPubkey
-        ? nip19.npubEncode(profile.user.nostrPubkey)
-        : profile.nostrNpub;
-
-    // Points UI renders only for scored users (and only while the `points`
-    // feature is enabled); badge strip is deduped by badgeId
-    const hasPoints = pointsEnabled && Boolean(points && (points.lifetimePoints > 0 || (points.badges || []).length > 0));
-    const profileBadges = hasPoints ? [...new Map(points.badges.map(b => [b.badgeId, b])).values()] : [];
-    const MAX_BADGE_CHIPS = 8;
+    const npub = /^[a-f0-9]{64}$/i.test(profile.user?.nostrPubkey || '')
+        ? nip19.npubEncode(profile.user.nostrPubkey.toLowerCase()) : null;
 
     const isOwn = !!currentUser && !!targetUserId && currentUser.id === targetUserId;
 
@@ -267,86 +231,39 @@ const PublicProfile = ({ type }) => {
         }
     };
 
-    // Follow (and Message, once direct messages are on), Zap, and ⋯ for
-    // Report and Block; Edit on your own.
+    // Follow (dark, as in the study) and Message (once direct messages are
+    // on); Edit on your own. Copy npub, Zap, Report and Block are in the app
+    // bar's "…" sheet (pageMore).
     const actions = isOwn ? (
-        <Link to="/profile/edit" className="pv-btn">
-            <Pencil size={18} /> {t('profileView.editProfile')}
-        </Link>
+        <Btn icon={Edit} to="/profile/edit">{t('profileView.editProfile')}</Btn>
     ) : currentUser && targetUserId ? (
         <>
-            <button
-                type="button"
-                className={`pv-btn${isFollowing ? '' : ' primary'}`}
-                onClick={toggleFollow}
-                disabled={followLoading || !!profile?.isPreview}
+            <Btn icon={isFollowing ? UserCheck : UserPlus} onClick={toggleFollow} disabled={followLoading || !!profile?.isPreview}
                 // Until the page says whether they're followed: its place, not a wrong label.
-                style={profile?.isPreview ? { visibility: 'hidden' } : undefined}
-                aria-pressed={isFollowing}
-            >
-                {isFollowing ? <UserCheck size={18} /> : <UserPlus size={18} />}
+                style={profile?.isPreview ? { visibility: 'hidden' } : undefined} aria-pressed={isFollowing}>
                 {isFollowing ? t('publicProfile.following', 'Following') : t('publicProfile.follow', 'Follow')}
-            </button>
-            {messagesEnabled && (
-                <Link to="/messages" className="pv-btn primary">
-                    <MessageSquare size={18} /> {t('profileView.message')}
-                </Link>
-            )}
-            {profile.user?.nostrPubkey && (
-                <ZapButton
-                    recipients={[{ pubkey: profile.user.nostrPubkey, name: profile.name, avatar: profile.avatar, lud16: profile.lightningAddress, bolt12Offer: profile.bolt12Offer }]}
-                    size="md"
-                    variant="bitcoin"
-                />
-            )}
-            <div className="pv-menu-wrap">
-                <button
-                    ref={menuButtonRef}
-                    type="button"
-                    className="pv-btn icon"
-                    onClick={() => setShowMenu(!showMenu)}
-                    aria-label={t('moderation.menu.more')}
-                    aria-expanded={showMenu}
-                >
-                    <MoreHorizontal size={20} />
-                </button>
-                {showMenu && (
-                    <>
-                        <div className="pp-menu-backdrop" onClick={() => setShowMenu(false)} />
-                        <div className="pp-menu" role="menu">
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                    setShowMenu(false);
-                                    menuButtonRef.current?.focus({ preventScroll: true });
-                                    openReport({ type: 'user', id: targetUserId }, { name: profile.name, blockTarget: { userId: targetUserId } });
-                                }}
-                            >
-                                <Flag size={16} /> {t('moderation.menu.reportProfile')}
-                            </button>
-                            <button
-                                type="button"
-                                role="menuitem"
-                                className="danger"
-                                onClick={() => {
-                                    setShowMenu(false);
-                                    menuButtonRef.current?.focus({ preventScroll: true });
-                                    openBlock({ userId: targetUserId }, { name: profile.name });
-                                }}
-                            >
-                                <Ban size={16} /> {t('moderation.menu.blockMember')}
-                            </button>
-                        </div>
-                    </>
-                )}
-            </div>
+            </Btn>
+            {messagesEnabled && <Btn variant="secondary" icon={MessageSquare} to="/messages" state={{ pubkey: profile.user?.nostrPubkey }}>{t('profileView.message')}</Btn>}
         </>
     ) : null;
+    pageMore.current = isOwn || !currentUser || !targetUserId ? { commands: [] } : {
+        commands: [
+            npub && { id: 'npub', label: t(copyResult === 'copied' ? 'publicProfile.npubCopied' : 'publicProfile.copyNpub'), icon: copyResult === 'copied' ? Check : Copy,
+                onClick: async () => setCopyResult((await copyText(npub)) ? 'copied' : 'failed') },
+            zapsEnabled && profile.user?.nostrPubkey && { id: 'zap', label: t('lke.profile.zap'), icon: Zap, onClick: () => setZapping(true) },
+            { id: 'report', label: t('moderation.menu.reportProfile'), icon: Flag, report: true,
+                onClick: () => openReport({ type: 'user', id: targetUserId }, { name: profile.name, blockTarget: { userId: targetUserId } }) },
+            { id: 'block', label: t('moderation.menu.blockMember'), icon: Ban, report: true, onClick: () => openBlock({ userId: targetUserId }, { name: profile.name }) },
+        ].filter(Boolean),
+    };
 
     return (
         <div className="profile-page">
             {dialogs}
+            {zapping && <ZapModal recipients={[{ pubkey: profile.user.nostrPubkey, name: profile.name, avatar: profile.avatar, lud16: profile.lightningAddress, bolt12Offer: profile.bolt12Offer }]}
+                onClose={() => setZapping(false)} />}
+            {copyResult === 'failed' && npub && <label className="lk-field lke-npub">{t('publicProfile.selectNpub')}
+                <input readOnly value={npub} onFocus={(e) => e.target.select()} /></label>}
             <ProfileView
                 profile={profile}
                 nostrProfile={nostrProfile}
@@ -409,204 +326,7 @@ const PublicProfile = ({ type }) => {
 
                     </div>
                 )}
-                {hasPoints && (
-                    <div>
-                        {/* Points stats */}
-                        {hasPoints && (
-                            <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', flexWrap: 'wrap', marginBottom: '0.75rem' }} data-testid="profile-points">
-                                <span style={{
-                                    display: 'inline-flex', alignItems: 'center', background: 'var(--color-blue-tint)',
-                                    color: 'var(--color-primary)', fontSize: '0.75rem', fontWeight: 600,
-                                    padding: '2px 10px', borderRadius: 'var(--radius-full)', whiteSpace: 'nowrap',
-                                }}>
-                                    Lv {points.level} · {t(points.titleKey)}
-                                </span>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                                    <Trophy size={16} style={{ color: 'var(--color-secondary)' }} />
-                                    <span style={{ fontWeight: 700, color: 'var(--color-gray-900)', fontFamily: 'var(--font-display)' }}>{points.lifetimePoints}</span>
-                                    <span style={{ color: 'var(--color-gray-500)', fontSize: '0.875rem' }}>{t('points.leaderboard.points', 'Points')}</span>
-                                </div>
-                            </div>
-                        )}
-                        {/* Badge strip */}
-                        {profileBadges.length > 0 && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }} data-testid="profile-badges">
-                                {profileBadges.slice(0, MAX_BADGE_CHIPS).map((b) => (
-                                    <span
-                                        key={b.badgeId}
-                                        title={t(`points.badges.${b.badgeId}.name`)}
-                                        style={{
-                                            display: 'inline-flex', alignItems: 'center', gap: '6px',
-                                            background: 'var(--color-surface)', border: '1px solid var(--color-gray-200)',
-                                            borderRadius: 'var(--radius-full)', padding: '4px 10px 4px 6px',
-                                            fontSize: '0.78rem', fontWeight: 500, color: 'var(--color-gray-700)', cursor: 'default',
-                                        }}
-                                    >
-                                        <img src={`/badges/${b.badgeId}.png`} alt="" width="20" height="20" style={{ borderRadius: '50%', flexShrink: 0 }} />
-                                        {t(`points.badges.${b.badgeId}.name`)}
-                                    </span>
-                                ))}
-                                {profileBadges.length > MAX_BADGE_CHIPS && (
-                                    <span style={{
-                                        display: 'inline-flex', alignItems: 'center',
-                                        background: 'var(--color-gray-100)', border: '1px solid var(--color-gray-200)',
-                                        borderRadius: 'var(--radius-full)', padding: '4px 10px',
-                                        fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-gray-500)',
-                                    }}>
-                                        +{profileBadges.length - MAX_BADGE_CHIPS}
-                                    </span>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
-                {/* Events Hosting Panel — the Event Host trust surface */}
-                {eventsEnabled && (hostedEvents.length > 0 || hostedTotal > 0) && (
-                    <div>
-                        <h3 style={{ fontSize: '1.25rem', fontWeight: 700, fontFamily: 'var(--font-display)', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <Calendar size={20} style={{ color: '#f7931a' }} />
-                            {t('publicProfile.eventsHosting', 'Events Hosting')}
-                        </h3>
-                        <p style={{ fontSize: '0.8rem', color: 'var(--color-gray-500)', marginBottom: '1rem' }}>
-                            {hostedTotal} {hostedTotal === 1 ? t('publicProfile.eventHostedStat', 'event hosted on BIES') : t('publicProfile.eventsHostedStat', 'events hosted on BIES')}
-                        </p>
-                        {hostedEvents.length > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                                {hostedEvents.map((event) => (
-                                    <Link
-                                        to={`/events/${event.id}`}
-                                        key={event.id}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '1rem',
-                                            padding: '0.75rem 1rem',
-                                            borderRadius: '10px',
-                                            border: '1px solid var(--color-gray-200)',
-                                            background: 'var(--color-gray-50)',
-                                            textDecoration: 'none',
-                                            transition: 'border-color 0.2s, box-shadow 0.2s',
-                                        }}
-                                        onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--color-primary)'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}
-                                        onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--color-gray-200)'; e.currentTarget.style.boxShadow = 'none'; }}
-                                    >
-                                        {event.thumbnail ? (
-                                            <div style={{ width: '56px', height: '42px', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
-                                                <img src={getAssetUrl(event.thumbnail)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                            </div>
-                                        ) : (
-                                            <div style={{ width: '56px', height: '42px', borderRadius: '6px', background: 'var(--color-gray-200)', flexShrink: 0 }} />
-                                        )}
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontWeight: 600, color: 'var(--color-gray-900)', fontSize: '0.95rem', fontFamily: 'var(--font-display)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{event.title}</div>
-                                            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', fontSize: '0.8rem', marginTop: '0.2rem' }}>
-                                                <span style={{ color: 'var(--color-primary)', fontWeight: 500 }}>{new Date(event.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                                                <RepeatLine event={event} />
-                                                {event.attendeeCount > 0 && (
-                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: 'var(--color-gray-500)' }}>
-                                                        <Users size={12} /> {event.attendeeCount}
-                                                    </span>
-                                                )}
-                                                {zapsEnabled && event.priceSats > 0 && (
-                                                    <span style={{
-                                                        display: 'inline-flex', alignItems: 'center', gap: 3,
-                                                        padding: '0.15rem 0.5rem', borderRadius: '999px',
-                                                        fontSize: '0.72rem', fontWeight: 700,
-                                                        background: 'var(--color-orange-tint)', color: '#b45309',
-                                                    }}>
-                                                        <Zap size={10} /> {Number(event.priceSats).toLocaleString()} sats
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
-                        ) : (
-                            <p style={{ fontSize: '0.875rem', color: 'var(--color-gray-500)' }}>{t('publicProfile.noUpcomingHostedEvents', 'No upcoming events — check back soon.')}</p>
-                        )}
-                    </div>
-                )}
-
-                {/* Events Attending Panel */}
-                {eventsEnabled && (
-                    <div>
-                        <h3 style={{ fontSize: '1.25rem', fontWeight: 700, fontFamily: 'var(--font-display)', marginBottom: '1rem' }}>{t('publicProfile.eventsAttending', 'Events Attending')}</h3>
-                        {profile.user?.eventRSVPs && profile.user.eventRSVPs.length > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                                {profile.user.eventRSVPs.map((rsvp, idx) => (
-                                    <Link
-                                        to={`/events/${rsvp.event.id}`}
-                                        key={idx}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '1rem',
-                                            padding: '0.75rem 1rem',
-                                            borderRadius: '10px',
-                                            border: '1px solid var(--color-gray-200)',
-                                            background: 'var(--color-gray-50)',
-                                            textDecoration: 'none',
-                                            transition: 'border-color 0.2s, box-shadow 0.2s',
-                                        }}
-                                        onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--color-primary)'; e.currentTarget.style.boxShadow = 'var(--shadow-sm)'; }}
-                                        onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--color-gray-200)'; e.currentTarget.style.boxShadow = 'none'; }}
-                                    >
-                                        {rsvp.event.thumbnail ? (
-                                            <div style={{ width: '56px', height: '42px', borderRadius: '6px', overflow: 'hidden', flexShrink: 0 }}>
-                                                <img src={getAssetUrl(rsvp.event.thumbnail)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                            </div>
-                                        ) : (
-                                            <div style={{ width: '56px', height: '42px', borderRadius: '6px', background: 'var(--color-gray-200)', flexShrink: 0 }} />
-                                        )}
-                                        <div style={{ flex: 1, minWidth: 0 }}>
-                                            <div style={{ fontWeight: 600, color: 'var(--color-gray-900)', fontSize: '0.95rem', fontFamily: 'var(--font-display)' }}>{rsvp.event.title}</div>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.8rem', marginTop: '0.2rem' }}>
-                                                <span style={{ color: 'var(--color-primary)', fontWeight: 500 }}>{new Date(rsvp.occurrenceStart || rsvp.event.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                                                <span style={{
-                                                    padding: '0.15rem 0.5rem',
-                                                    borderRadius: '999px',
-                                                    fontSize: '0.75rem',
-                                                    fontWeight: 600,
-                                                    background: rsvp.status === 'GOING' ? 'var(--color-green-tint)' : 'var(--color-amber-tint)',
-                                                    color: rsvp.status === 'GOING' ? '#15803d' : '#854d0e',
-                                                }}>
-                                                    {rsvp.status === 'GOING' ? t('publicProfile.attending', 'Attending') : t('publicProfile.interested', 'Interested')}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
-                        ) : (
-                            <p style={{ fontSize: '0.875rem', color: 'var(--color-gray-500)' }}>{t('publicProfile.noUpcomingEvents', 'No upcoming events.')}</p>
-                        )}
-                    </div>
-                )}
-
             </ProfileView>
-
-            <style jsx>{`
-                .profile-page {
-                    min-height: 100vh;
-                    background: var(--color-gray-50);
-                }
-                /* The buttons are built outside the returned tree, which
-                   styled-jsx doesn't scope: reach them through the page. */
-                .profile-page :global(.pp-menu-backdrop) { position: fixed; inset: 0; z-index: 40; }
-                .profile-page :global(.pp-menu) {
-                    position: absolute; right: 0; top: calc(100% + 6px); z-index: 50;
-                    width: 13rem; padding: 0.25rem 0;
-                    background: var(--color-surface-overlay); border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-xl); box-shadow: var(--shadow-lg);
-                }
-                .profile-page :global(.pp-menu button) {
-                    width: 100%; display: flex; align-items: center; gap: 0.75rem;
-                    min-height: 44px; padding: 0 1rem; border: none; background: none; text-align: left;
-                    font-size: 0.9rem; font-weight: 500; color: var(--color-gray-700); cursor: pointer;
-                }
-                .profile-page :global(.pp-menu button.danger) { color: var(--color-danger, #dc2626); }
-            `}</style>
         </div>
     );
 };

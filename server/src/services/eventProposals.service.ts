@@ -1,4 +1,5 @@
 import prisma from '../lib/prisma';
+import { getFlags } from './featureFlags.service';
 import { cache } from './redis.service';
 import { createNotification } from './notification.service';
 
@@ -121,6 +122,8 @@ export async function confirmIfReached(eventId: string): Promise<boolean> {
  * everyone in is told.
  */
 export async function sweepProposals(now = new Date()): Promise<number> {
+    // Nothing is called off, or announced, while Events is switched off.
+    if (!(await getFlags()).events) return 0;
     const due = await prisma.event.findMany({
         where: { minAttendees: { not: null }, confirmedAt: null, calledOffAt: null, decideBy: { lt: now } },
         select: { id: true, title: true, hostId: true },

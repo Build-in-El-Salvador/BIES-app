@@ -24,3 +24,10 @@ test-results/
 # the app bundle. Copy .env.native.example to create it.
 .env.native
 relay/dev-whitelist/purge/
+
+# Local encrypted chat delivery spool
+/chat-delivery/
+/server/chat-delivery/
+
+# Private TestFlight membership exceptions live only on the operator host.
+/deploy/member-test/grants.json

@@ -18,7 +18,7 @@ test('the website keeps every flag as it is', () => {
 test('the app turns off everything outside its scope', () => {
     const scoped = scopeFlags({ ...DEFAULT_FLAGS }, true);
     for (const slug of FEATURE_SLUGS) {
-        assert.equal(scoped[slug], APP_FEATURES.includes(slug), slug);
+        assert.equal(scoped[slug], APP_FEATURES.includes(slug) && DEFAULT_FLAGS[slug], slug);
     }
     assert.equal(scoped.directories, true);
     assert.equal(scoped.talent, true);

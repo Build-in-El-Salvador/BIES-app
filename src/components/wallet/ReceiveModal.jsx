@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-    X, Zap, Copy, Check, CheckCircle, AlertCircle, Loader2,
+    X, Zap, Copy, Check, CheckCircle, AlertCircle, Loader2, Receipt, ArrowRight,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useWallet } from '../../hooks/useWallet';
+import { Btn, Field, PageTitle, STROKE, TileIcon } from '../../design/kit';
+import { useRegisterBack } from '../../design/chrome';
 
 /**
  * ReceiveModal — generate a bolt11 invoice (amount + optional memo) with QR +
@@ -19,9 +20,9 @@ import { useWallet } from '../../hooks/useWallet';
  * transactions, poll every 5s for a transaction matching the invoice hash.
  * Busy/error state is strictly local — never the shared wallet store.
  */
-const ReceiveModal = ({ open, onClose, onPaid }) => {
-    const { t } = useTranslation();
-    const { makeInvoice, listTransactions, receiveCapabilities, refreshBalance, walletType } = useWallet();
+const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
+    const { t, i18n } = useTranslation();
+    const { makeInvoice, listTransactions, receiveCapabilities, refreshBalance, walletType } = wallet;
 
     const caps = receiveCapabilities
         || { canMakeInvoice: false, canListTransactions: false, lightningAddress: null };
@@ -41,10 +42,17 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
     // mutate the current one (e.g. flash "paid" for a fresh invoice).
     const sessionRef = useRef(0);
 
+    // As a page, the amount form opens from "Request an amount"; the app
+    // bar's back key closes it again.
+    const [requesting, setRequesting] = useState(false);
+    useRegisterBack(() => { setRequesting(false); setError(''); setStep('form'); },
+        page && open && requesting && step !== 'paid');
+
     // Fresh state on every open.
     useEffect(() => {
         sessionRef.current += 1;
         if (!open) return;
+        setRequesting(false);
         setStep('form');
         setAmount('');
         setMemo('');
@@ -58,7 +66,7 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
 
     // Idempotent body scroll lock — skip if another modal already locked it.
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open || page) return undefined;
         if (document.body.style.position === 'fixed') return undefined;
         const scrollY = window.scrollY;
         document.body.style.position = 'fixed';
@@ -80,7 +88,7 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
     // in-flight invoice creation is completely safe to abandon (the session
     // guard drops its late result).
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open || page) return undefined;
         const onKey = (e) => {
             if (e.key !== 'Escape') return;
             onClose();
@@ -107,7 +115,7 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
                 // must never hijack a fresh session.
                 if (sessionRef.current !== session) return;
                 const paid = (transactions || []).some(
-                    (tx) => tx.type === 'incoming' && tx.hash && tx.hash === hash,
+                    (tx) => tx.type === 'incoming' && (!tx.status || tx.status === 'completed') && tx.hash && tx.hash === hash,
                 );
                 if (paid) {
                     setStep('paid');
@@ -187,6 +195,66 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
     const showAddressBlock = !!caps.lightningAddress
         && (step === 'form' || step === 'creating' || step === 'invoice' || (step === 'error' && unsupported));
 
+    // The member app: the design study's receive page. The address and its
+    // code first; an amount (an invoice) when asked for.
+    if (page) {
+        const count = (n) => Number(n || 0).toLocaleString(i18n.language?.startsWith('es') ? 'es-SV' : 'en-US');
+        const address = !!caps.lightningAddress && (step === 'form' || (step === 'error' && unsupported));
+        const form = showForm && (requesting || !caps.lightningAddress);
+        if (step === 'paid') return <div data-testid="wallet-receive-paid">
+            <PageTitle title={t('wallet.receive.paidTitle', 'Payment received!')} />
+            <div className="lk-over"><TileIcon icon={CheckCircle} tone="leaf" /></div>
+            <div className="lk-box"><p>+{count(amount)} sats</p></div>
+            <Btn block icon={ArrowRight} onClick={onClose}>{t('wa.send.done')}</Btn>
+        </div>;
+        return <div data-testid="wallet-receive-page">
+            <PageTitle title={t('wa.receive.title')} lede={t(form ? 'wa.receive.requestLede' : step === 'invoice' ? 'wa.receive.invoiceLede' : 'wa.receive.lede')} />
+            {address && !form && <>
+                <div className="wa-qr-sample wa-qr-live">
+                    <QRCodeSVG value={`lightning:${caps.lightningAddress}`} size={168} level="M" marginSize={2} bgColor="#ffffff" fgColor="#000000"
+                        title={t('wa.receive.addressCode')} />
+                </div>
+                <div className="lk-box wa-address">
+                    <span className="lk-meta"><Zap strokeWidth={STROKE} aria-hidden="true" /><span>{caps.lightningAddress}</span></span>
+                    <button type="button" className="lk-mini-action" onClick={copyAddress}>
+                        {addressCopied ? <Check strokeWidth={STROKE} aria-hidden="true" /> : <Copy strokeWidth={STROKE} aria-hidden="true" />}
+                        {addressCopied ? t('wallet.copied', 'Copied') : t('wa.receive.copy')}</button>
+                    {walletType === 'nwc' && <p>{t('wallet.receive.profileAddressHint', 'This address comes from your profile — it may point to a different wallet than the one connected here.')}</p>}
+                </div>
+                {showForm && <Btn block variant="secondary" icon={Receipt} onClick={() => setRequesting(true)}>{t('wa.receive.request')}</Btn>}
+            </>}
+            {form && <form onSubmit={(e) => { e.preventDefault(); handleCreate(); }}>
+                <Field label={t('wa.receive.amount')} type="number" inputMode="numeric" min="1" step="1" placeholder="1000" data-testid="wallet-receive-amount"
+                    value={amount} disabled={step === 'creating'} onChange={(e) => setAmount(e.target.value)} />
+                <Field label={t('wa.receive.memo')} hint={t('wa.receive.optional')} data-testid="wallet-receive-memo" value={memo} maxLength={256}
+                    placeholder={t('wa.receive.memoHint')} disabled={step === 'creating'} onChange={(e) => setMemo(e.target.value)} />
+                {error && <p className="wa-alert" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{error}</p>}
+                <Btn block type="submit" data-testid="wallet-receive-submit" disabled={step === 'creating'} icon={step === 'creating' ? Loader2 : Receipt}>
+                    {step === 'creating' ? t('wallet.receive.creating', 'Creating invoice...') : t('wa.receive.create')}</Btn>
+            </form>}
+            {step === 'invoice' && <>
+                <div className="wa-qr-sample wa-qr-live" data-testid="wallet-invoice-qr">
+                    <QRCodeSVG value={`lightning:${invoice}`} size={200} level="M" marginSize={2} bgColor="#ffffff" fgColor="#000000"
+                        title={t('wa.receive.invoiceCode')} />
+                </div>
+                <div className="lk-box wa-address">
+                    <p><strong>{count(amount)} sats</strong>{memo.trim() && <> · {memo.trim()}</>}</p>
+                    <span className="lk-meta"><Receipt strokeWidth={STROKE} aria-hidden="true" /><code>{truncatedInvoice}</code></span>
+                    <button type="button" className="lk-mini-action" data-testid="wallet-invoice-copy" onClick={copyInvoice}>
+                        {invoiceCopied ? <Check strokeWidth={STROKE} aria-hidden="true" /> : <Copy strokeWidth={STROKE} aria-hidden="true" />}
+                        {invoiceCopied ? t('wallet.copied', 'Copied') : t('wallet.receive.copyInvoice', 'Copy invoice')}</button>
+                </div>
+                {hash && caps.canListTransactions && <p className="lk-meta" role="status">
+                    <Loader2 className="wa-spin" strokeWidth={STROKE} aria-hidden="true" />{t('wallet.receive.waiting', 'Waiting for payment...')}</p>}
+            </>}
+            {step === 'error' && <div className="lk-box" role="alert"><p>{unsupported
+                ? t('wallet.receive.unsupported', 'Your wallet cannot create invoices — share your Lightning address instead')
+                : error}</p>
+                {!unsupported && caps.canMakeInvoice && <Btn block variant="secondary" onClick={() => { setError(''); setStep('form'); }}>{t('common.back', 'Back')}</Btn>}
+            </div>}
+        </div>;
+    }
+
     return createPortal(
         <div
             className="rm-overlay"
@@ -199,7 +267,7 @@ const ReceiveModal = ({ open, onClose, onPaid }) => {
                     <h3 className="rm-title">{t('wallet.receive.title', 'Receive sats')}</h3>
                     <button
                         className="rm-close"
-                        aria-label={t('common.close', 'Close')}
+                        data-swipe-back="" aria-label={t('common.close', 'Close')}
                         onClick={onClose}
                     >
                         <X size={20} />

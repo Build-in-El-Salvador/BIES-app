@@ -69,7 +69,7 @@ async function signupWithNewKeys(page, context) {
     await expect(page.locator('text=Complete Profile')).toBeVisible({ timeout: 5000 });
     await page.fill('input[placeholder="e.g. Satoshi Nakamoto"]', 'Keytr E2E User');
     await page.click('button[type="submit"]');
-    await page.waitForURL('**/home', { timeout: 30_000 });
+    await page.waitForURL('**/hub', { timeout: 30_000 });
 
     // ...and no save-passkey modal after login
     await expect(page.locator('text=Save with Passkey')).toHaveCount(0);

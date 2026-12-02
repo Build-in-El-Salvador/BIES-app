@@ -15,7 +15,7 @@ BIES ships to iOS as a [Capacitor](https://capacitorjs.com/) app: the existing R
 
 ## Prerequisites
 
-- **macOS** with **Xcode 15+** (16 recommended) and its Command Line Tools
+- **macOS** with **Xcode 27** or later and its Command Line Tools for builds targeting the April 2027 upload requirement. Check the selected iOS SDK with `xcrun --sdk iphoneos --show-sdk-version`. [Apple submission requirements](https://developer.apple.com/app-store/submitting/)
 - **CocoaPods** (`sudo gem install cocoapods` or `brew install cocoapods`)
 - An enrolled **Apple Developer Program** account with access to [App Store Connect](https://appstoreconnect.apple.com)
 - **Node 20+** and the repo's dependencies installed (`npm install`)
@@ -42,12 +42,10 @@ Absolute production URLs must be baked in at build time:
 
 ```bash
 cp .env.native.example .env.native
-# Edit .env.native:
-#   VITE_API_URL=https://YOUR-PROD-HOST/api
-#   VITE_NOSTR_RELAY=wss://YOUR-PROD-HOST/relay
+# Public builds use VITE_MEMBER_LIVE=1, the live /api/member URL and the BIES relay.
 ```
 
-> `.env.native` is **not** in `.gitignore` yet — add it there (or name your copy `.env.native.local`, which Vite also loads for `--mode native` and which the existing `*.local` ignore rule covers).
+The packaged web bundle records its environment. Capacitor uses that marker when copying the bundle so the native sign-in origin matches the API.
 
 ### 0.2 Server CORS
 
@@ -151,11 +149,7 @@ In Xcode (target **App** → **General**): **Version** (`MARKETING_VERSION`, e.g
 
 1. In Organizer: **Distribute App** → **TestFlight & App Store** (Xcode 15+; on older Xcode: *App Store Connect → Upload*) → accept the defaults (App Store Connect distribution, automatic signing) → **Upload**.
 2. Wait for processing in App Store Connect (**TestFlight** tab) — typically 5–30 minutes; you'll get an email.
-3. **Export compliance:** you'll be asked about encryption. BIES uses only standard HTTPS/TLS (exempt). Answer accordingly, or preempt the prompt by adding to `Info.plist`:
-   ```xml
-   <key>ITSAppUsesNonExemptEncryption</key>
-   <false/>
-   ```
+3. **Export compliance.** The member app uses encrypted private messages as well as HTTPS. On December 1, 2026, BIES confirmed that its exemption covers encrypted messaging in internal build 48 and authorized the same answer as build 47. Revisit the classification when the encryption or distribution changes. [Apple export compliance guidance](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/)
 
 ### 4.5 Distribute to testers
 

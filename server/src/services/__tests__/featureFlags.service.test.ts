@@ -1,6 +1,6 @@
 /**
  * Unit tests for the runtime feature-toggle service — storage parsing
- * (unknown-slug tolerance, malformed-JSON fail-open), merge validation, and
+ * (unknown-slug tolerance and invalid stored values), merge validation, and
  * the cached read / invalidating write paths against a mocked Prisma client.
  */
 
@@ -18,7 +18,7 @@ vi.mock('../../lib/prisma', () => ({
 import prisma from '../../lib/prisma';
 import { cache, cacheKey } from '../redis.service';
 import {
-    FEATURE_SLUGS,
+    FEATURE_SLUGS, RETIRED_SLUGS,
     defaultFlags,
     parseStoredFlags,
     mergeFlags,
@@ -41,7 +41,7 @@ describe('parseStoredFlags (pure)', () => {
         for (const raw of [null, undefined, '', '{}']) {
             const flags = parseStoredFlags(raw as string | null | undefined);
             expect(flags).toEqual(defaultFlags());
-            for (const slug of FEATURE_SLUGS) expect(flags[slug]).toBe(true);
+            for (const slug of FEATURE_SLUGS) expect(flags[slug]).toBe(slug !== 'hub' && !RETIRED_SLUGS.has(slug));
         }
     });
 
@@ -50,7 +50,12 @@ describe('parseStoredFlags (pure)', () => {
         expect(flags.points).toBe(false);
         expect(flags.zaps).toBe(false);
         expect(flags.directories).toBe(true);
-        expect(flags.cowork).toBe(true);
+        expect(flags.talent).toBe(true);
+    });
+
+    it('keeps retired features off whatever is stored, and refuses to switch them on', () => {
+        expect(parseStoredFlags('{"cowork":true,"news":true,"bounties":true}')).toMatchObject({ cowork: false, news: false, bounties: false });
+        expect(mergeFlags(defaultFlags(), { media: true, investors: true })).toMatchObject({ media: false, investors: false });
     });
 
     it('ignores unknown slugs in storage (old rows never break)', () => {
@@ -59,15 +64,16 @@ describe('parseStoredFlags (pure)', () => {
         expect('retired_feature' in flags).toBe(false);
     });
 
-    it('ignores non-boolean values for known slugs', () => {
+    it('keeps a feature closed if its stored value is invalid', () => {
         const flags = parseStoredFlags('{"points":"off","events":0}');
-        expect(flags.points).toBe(true);
-        expect(flags.events).toBe(true);
+        expect(flags.points).toBe(false);
+        expect(flags.events).toBe(false);
+        expect(flags.directories).toBe(true);
     });
 
-    it('fails open (all enabled) on malformed JSON', () => {
+    it('keeps all gated features closed for a malformed stored map', () => {
         for (const raw of ['not json', '[1,2]', '"string"', '{broken']) {
-            expect(parseStoredFlags(raw)).toEqual(defaultFlags());
+            expect(Object.values(parseStoredFlags(raw)).every(value => value === false)).toBe(true);
         }
     });
 });
@@ -76,7 +82,7 @@ describe('mergeFlags (pure)', () => {
     it('overlays the partial onto the current map', () => {
         const merged = mergeFlags(defaultFlags(), { points: false });
         expect(merged.points).toBe(false);
-        expect(merged.news).toBe(true);
+        expect(merged.talent).toBe(true);
     });
 
     it('throws on unknown slugs', () => {
@@ -121,9 +127,11 @@ describe('getFlags / isEnabled (service)', () => {
         expect(await getFlags()).toEqual(defaultFlags());
     });
 
-    it('fails open on a DB error and does not cache the fallback', async () => {
+    it('leaves failed reads uncached and holds background work until the settings are available', async () => {
         mockedFind.mockRejectedValueOnce(new Error('db down'));
-        expect(await getFlags()).toEqual(defaultFlags());
+        await expect(getFlags()).rejects.toThrow('db down');
+        mockedFind.mockRejectedValueOnce(new Error('db down'));
+        expect(await isEnabled('news')).toBe(false);
 
         // Next read hits the DB again (the error fallback was not cached).
         mockedFind.mockResolvedValueOnce({ featureFlags: '{"news":false}' });

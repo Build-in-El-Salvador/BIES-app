@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Rocket, Store, Briefcase, HeartHandshake, Award } from 'lucide-react';
-import { OPPORTUNITY_TYPES, typeLine } from './opportunityOptions';
+import { Rocket, Store, Briefcase, HeartHandshake, Award, Target, Landmark } from 'lucide-react';
+import { OPPORTUNITY_TYPES, RETIRED_OPPORTUNITY_TYPES, typeLine } from './opportunityOptions';
 import { isNativePlatform } from '../../utils/platform';
 
 /** Each type's icon and colours (text on its tint passes WCAG AA). */
@@ -11,6 +11,8 @@ export const TYPE_STYLE = {
     job: { Icon: Briefcase, color: '#0047ab', tint: '#eef4fc' },
     partnership: { Icon: HeartHandshake, color: '#6d28d9', tint: '#f5f3ff' },
     program: { Icon: Award, color: '#0f766e', tint: '#f0fdfa' },
+    bounty: { Icon: Target, color: '#b45309', tint: '#fffbeb' },
+    loan: { Icon: Landmark, color: '#be123c', tint: '#fff1f2' },
 };
 
 export const styleOf = (type) => TYPE_STYLE[type] || TYPE_STYLE.investment;
@@ -24,7 +26,7 @@ export const styleOf = (type) => TYPE_STYLE[type] || TYPE_STYLE.investment;
 const TypeBadge = ({ opportunity, size = 'sm', withKind = false }) => {
     const { t } = useTranslation();
     const { Icon, color, tint } = styleOf(opportunity?.type);
-    const type = OPPORTUNITY_TYPES.includes(opportunity?.type) ? opportunity.type : 'investment';
+    const type = [...OPPORTUNITY_TYPES, ...RETIRED_OPPORTUNITY_TYPES].includes(opportunity?.type) ? opportunity.type : 'investment';
     const big = size === 'md';
     return (
         <span

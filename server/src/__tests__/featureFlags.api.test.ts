@@ -109,8 +109,9 @@ describe('GET /api/flags', () => {
         expect(res.status).toBe(200);
         const flags = (await res.json()) as Record<string, boolean>;
         expect(flags.directories).toBe(true);
-        expect(flags.cowork).toBe(true);
-        expect(Object.values(flags).every((v) => v === true)).toBe(true);
+        // Retired features read as off, so older apps hide them.
+        expect(flags.cowork).toBe(false);
+        expect(Object.entries(flags).every(([slug,v]) => v === (slug !== 'hub' && !['media','news','cowork','bounties','investors'].includes(slug)))).toBe(true);
     });
 
     it('reflects a disabled flag from storage', async () => {
@@ -118,7 +119,7 @@ describe('GET /api/flags', () => {
         const res = await fetch(`${base}/api/flags`);
         const flags = (await res.json()) as Record<string, boolean>;
         expect(flags.points).toBe(false);
-        expect(flags.news).toBe(true);
+        expect(flags.talent).toBe(true);
     });
 });
 
@@ -164,7 +165,7 @@ describe('PUT /api/admin/flags', () => {
         const flags = (await res.json()) as Record<string, boolean>;
         expect(flags.points).toBe(false);
         expect(flags.zaps).toBe(false);
-        expect(flags.news).toBe(true);
+        expect(flags.talent).toBe(true);
         expect(mockedSettingsUpsert).toHaveBeenCalledTimes(1);
     });
 
@@ -202,10 +203,11 @@ describe('featureGate', () => {
         expect(await res.json()).toEqual({ error: 'Feature disabled' });
     });
 
-    it('fails open when the flag read itself errors', async () => {
+    it('returns a temporary error on both the flags API and gated routes during a settings outage', async () => {
         mockedSettingsFind.mockRejectedValue(new Error('db down'));
         const res = await fetch(`${base}/api/directory`);
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(503);
+        expect((await fetch(`${base}/api/flags`)).status).toBe(503);
     });
 
     it('re-enabling restores the prefix after cache invalidation', async () => {
@@ -239,8 +241,16 @@ describe('featureGate — marketplace & bounties (runtime toggle)', () => {
         expect(await res.json()).toEqual({ error: 'Feature disabled' });
     });
 
-    it('bounties passes through when enabled (default)', async () => {
-        expect((await fetch(`${base}/api/bounties`)).status).toBe(200);
+    it('keeps a disabled rollout closed during a settings outage and retries when storage recovers', async () => {
+        mockedSettingsFind.mockRejectedValueOnce(new Error('Settings unavailable'));
+        expect((await fetch(`${base}/api/marketplace`)).status).toBe(503);
+        mockedSettingsFind.mockResolvedValue({ featureFlags: '{"marketplace":false}' });
+        expect((await fetch(`${base}/api/marketplace`)).status).toBe(404);
+    });
+
+    it('bounties is retired: 404 even when storage says on', async () => {
+        mockedSettingsFind.mockResolvedValue({ featureFlags: '{"bounties":true}' });
+        expect((await fetch(`${base}/api/bounties`)).status).toBe(404);
     });
 
     it('bounties 404s while disabled', async () => {

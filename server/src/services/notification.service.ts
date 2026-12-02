@@ -3,15 +3,20 @@
  * All notification creation goes through here to keep logic centralised.
  */
 
-import type { Prisma } from '@prisma/client';
+import { alertLevel, categoryKey, roomKey } from '../shared/communityAlerts';
+import type { Notification, Prisma } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { sendToUser } from './websocket.service';
-import { cache, cacheKey, TTL } from './redis.service';
+import { cache, cacheKey } from './redis.service';
 import { sendPushToUser, isWebPushEnabled } from './webpush.service';
 import { sendApnsToUser, isApnsEnabled } from './apns.service';
+import { memberTestServer, hasMembership, accessNotRefused } from './memberAccess';
 import { hasBlocked, hiddenFromIds } from './moderation.service';
+import { getFlags } from './featureFlags.service';
+import { noticeShown } from './noticeKinds';
 
 export type NotificationType =
+    | 'COMMUNITY_MESSAGE'
     | 'NEW_MESSAGE'
     | 'INVESTMENT_INTEREST'
     | 'PROJECT_VIEW'
@@ -149,56 +154,130 @@ export async function createNotification(params: CreateNotificationParams): Prom
             },
         });
 
-        // Invalidate notification count cache for this user
-        await cache.del(cacheKey.notificationCount(userId));
-
-        // Push to WebSocket if user is connected
-        sendToUser(userId, {
-            type: 'notification',
-            notification: {
-                id: notification.id,
-                type,
-                title,
-                body,
-                data,
-                isRead: false,
-                createdAt: notification.createdAt,
-            },
-        });
-
-        // Push only what the member asked for (Settings → Notifications).
-        if (!(await wantsPush(userId, type))) return;
-
-        // Web push: the service worker decides whether to show a system
-        // notification based on whether a BIES window is currently focused,
-        // so we don't double-notify an active user. sendPushToUser no-ops
-        // for users without subscriptions.
-        if (isWebPushEnabled()) {
-            sendPushToUser(userId, {
-                title,
-                body,
-                tag: `bies-${type.toLowerCase()}-${notification.id}`,
-                url: getNotificationUrl(type, data),
-                data: { notificationId: notification.id, type },
-            }).catch((err) => {
-                console.error('[Notification] Web push failed:', err);
-            });
-        }
-
-        // Parallel native push (APNs) for iOS devices. Additive and independent
-        // of web push — no-ops when APNs is not configured.
-        if (isApnsEnabled()) {
-            sendApnsToUser(userId, {
-                title,
-                body,
-                url: getNotificationUrl(type, data),
-                data: { notificationId: notification.id, type },
-            }).catch((err) => {
-                console.error('[Notification] APNs push failed:', err);
-            });
-        }
+        await deliverNotification(notification);
     } catch (error) {
         console.error('[Notification] Failed to create notification:', error);
+    }
+}
+
+/**
+ * Unread notices the app shows (noticeKinds.ts): on the web, and in the
+ * store app, which also leaves out pitch-deck and investment notices. Not
+ * those about a feature switched off or retired, nor, while Notifications is
+ * off, any but chat (all that alerts then; deliverNotification).
+ */
+export async function unreadNotificationCounts(userId: string): Promise<{ web: number; native: number }> {
+    const [flags, rows] = await Promise.all([
+        getFlags(),
+        prisma.notification.findMany({ where: { userId, isRead: false, ...(await notFromHiddenMembers(userId)) }, select: { type: true, data: true } }),
+    ]);
+    const memberApp = memberTestServer();
+    const shown = (native: boolean) => rows.filter((n) =>
+        (flags.notifications || CHAT_TYPES.has(n.type as NotificationType)) && noticeShown(n, flags, native, memberApp)).length;
+    return { web: shown(false), native: shown(true) };
+}
+
+/** The iPhone badge: the store app's unread count. */
+export async function unreadNotificationCount(userId: string) {
+    return (await unreadNotificationCounts(userId)).native;
+}
+
+/** Update other registered iPhones when a member clears an alert on any device. */
+export async function notificationsRead(userId: string) {
+    await cache.del(cacheKey.notificationCount(userId));
+    if (isApnsEnabled()) {
+        const badge = await unreadNotificationCount(userId);
+        sendApnsToUser(userId, { badge }).catch(err => console.error('[Notification] Badge update failed:', err));
+    }
+}
+
+/** What still alerts while Notifications is switched off: chat. */
+const CHAT_TYPES: ReadonlySet<NotificationType> = new Set(['NEW_MESSAGE', 'COMMUNITY_MESSAGE']);
+
+/** Deliver only after the transaction creating the inbox entry commits. */
+export async function deliverNotification(notification: Notification) {
+    const { userId, title, body } = notification;
+    const type = notification.type as NotificationType;
+    const data: Record<string, unknown> = JSON.parse(notification.data);
+    // Invalidate notification count cache for this user
+    await cache.del(cacheKey.notificationCount(userId));
+
+    // While Notifications is switched off, only chat still alerts: messages
+    // and channel posts belong to Messages and Community, which have their
+    // own switches. Everything else waits in the list, unpushed.
+    const flags = await getFlags();
+    if (!CHAT_TYPES.has(type) && !flags.notifications) return;
+    // Nor anything the app wouldn't show: about a feature switched off or
+    // retired, or a page that isn't there (noticeKinds.ts).
+    if (!noticeShown(notification, flags, false, memberTestServer())) return;
+    if (await fromBlockedMember(userId, data)) return;
+    if (memberTestServer()) {
+        const user = await prisma.user.findUnique({where:{id:userId},select:{email:true,nostrPubkey:true,isBanned:true,deletedAt:true,isAdmin:true,role:true}});
+        // Unknown membership (the roster not read yet) still gets it: only a definite no doesn't.
+        if (!user || user.isBanned || user.deletedAt || !accessNotRefused(user)) return;
+        if (type === 'COMMUNITY_MESSAGE') {
+            if (typeof data.channelId !== 'string' || typeof data.messageId !== 'string') return;
+            const room = await prisma.communityChannel.findUnique({where:{id:data.channelId}});
+            if (!room || room.archived || (room.staffOnly && !user.isAdmin && user.role !== 'MOD' && !hasMembership(user,Date.now(),true))) return;
+            if (!await prisma.communityMessage.count({where:{id:data.messageId,channel:room.id,removedAt:null}})) return;
+            const prefs=await prisma.communityAlertPreference.findMany({where:{userId,scope:{in:['default',categoryKey(room.categoryId),roomKey(room.id)]}}});
+            const mode=alertLevel(room,Object.fromEntries(prefs.map(p=>[p.scope,p])));
+            if (mode==='none' || (mode==='mentions' && data.mentioned!==true)) return;
+        }
+    }
+
+    // Push to WebSocket if user is connected
+    sendToUser(userId, {
+        type: 'notification',
+        notification: {
+            id: notification.id,
+            type,
+            title,
+            body,
+            data,
+            isRead: false,
+            createdAt: notification.createdAt,
+        },
+    });
+
+    // Push only what the member asked for (Settings → Notifications).
+    if (!(await wantsPush(userId, type))) {
+        // Muted alerts still appear in the private build's unread total. The
+        // APNs service also enforces the master push switch for badge updates.
+        if (memberTestServer() && isApnsEnabled()) await notificationsRead(userId);
+        return;
+    }
+
+    // Web push: the service worker decides whether to show a system
+    // notification based on whether a BIES window is currently focused,
+    // so we don't double-notify an active user. sendPushToUser no-ops
+    // for users without subscriptions.
+    if (isWebPushEnabled()) {
+        sendPushToUser(userId, {
+            title,
+            body,
+            tag: `bies-${type.toLowerCase()}-${notification.id}`,
+            url: getNotificationUrl(type, data),
+            data: { notificationId: notification.id, type },
+        }).catch((err) => {
+            console.error('[Notification] Web push failed:', err);
+        });
+    }
+
+    // Parallel native push (APNs) for iOS devices. Additive and independent
+    // of web push — no-ops when APNs is not configured. Not what the store
+    // app leaves out (pitch decks).
+    if (isApnsEnabled() && noticeShown(notification, flags, true, memberTestServer())) {
+        const badge = await unreadNotificationCount(userId);
+        sendApnsToUser(userId, {
+            badge,
+            title,
+            body,
+            url: getNotificationUrl(type, data),
+            data: { notificationId: notification.id, type },
+        }).catch((err) => {
+            console.error('[Notification] APNs push failed:', err);
+        });
     }
 }
 

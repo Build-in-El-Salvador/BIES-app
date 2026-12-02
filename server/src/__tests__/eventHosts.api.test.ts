@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { eventNight, shortEventDay } from './helpers/eventNight';
 
 const env = vi.hoisted(() => {
     const dir = `${process.env.TMPDIR || '/tmp'}/bies-event-hosts-test-${process.pid}-${Date.now()}`;
@@ -49,6 +50,7 @@ let base: string;
 
 beforeAll(async () => {
     fs.mkdirSync(env.dir, { recursive: true });
+    fs.closeSync(fs.openSync(path.join(env.dir, 'test.db'), 'a'));
     execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
     const app = express();
     app.use(express.json());
@@ -105,8 +107,7 @@ async function business(poster: Member, own = true, name = '') {
     return res.body.id as string;
 }
 
-// Sat 14 Nov 2026, 7:00 PM in El Salvador (UTC-6).
-const NIGHT = '2026-11-15T01:00:00.000Z';
+const NIGHT = eventNight();
 const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString();
 
 function event(host: Member, body: Record<string, unknown> = {}) {
@@ -663,7 +664,7 @@ describe('a shared event, signed out', () => {
 
         const card = await call('GET', `/api/preview/events/${created.body.id}/og`);
         // The day in its name (iMessage shows only that), the time and place under it.
-        expect(card.text).toContain('content="BIES Networking Night · Sat 14 Nov"');
+        expect(card.text).toContain(`content="BIES Networking Night · ${shortEventDay(NIGHT)}"`);
         expect(card.text).toContain('7:00 PM · Rooftop venue');
         expect(card.text).toContain('content="noindex"');
     });
@@ -732,5 +733,55 @@ describe("a BIES event's highlight card", () => {
         await call('PUT', `/api/events/${own.body.id}`, { token: host.token, body: { cardImage: CARD, cardFrame: FRAME } });
         const stored = await prisma.event.findUniqueOrThrow({ where: { id: own.body.id }, select: { cardImage: true, cardFrame: true } });
         expect(stored).toEqual({ cardImage: '', cardFrame: '' });
+    });
+});
+
+describe('co-host invitations (Staff → Co-host invitations)', () => {
+    it('lists the upcoming events that asked BIES to co-host; accepting names BIES as a co-host, so it is a BIES event', async () => {
+        const admin = await member({ admin: true });
+        const core = await member();
+        const host = await member({ name: 'Inés Host' });
+        const page = await business(core, true, 'BIES HQ');
+        expect((await call('PUT', `/api/admin/directory/${page}/official`, { token: admin.token, body: { official: true } })).status).toBe(200);
+        // BIES's own page: the first official listing (an earlier test may have made one).
+        const bies = (await prisma.directoryListing.findFirstOrThrow({ where: { isOfficial: true, status: 'active', isPublished: true }, orderBy: { createdAt: 'asc' } })).id;
+
+        const asked = await event(host, { title: 'Founders breakfast', endorsementRequested: true });
+        const quiet = await event(host, { title: 'Not asking' });
+        const over = await pastEvent(host, { startDate: inDays(-5), endorsementRequested: true });
+        expect(asked.status).toBe(201);
+        expect(quiet.status).toBe(201);
+
+        expect((await call('GET', '/api/admin/events?invited=true', { token: host.token })).status).toBe(403);
+        const listed = await call('GET', '/api/admin/events?invited=true', { token: admin.token });
+        const ids = listed.body.data.map((e: any) => e.id);
+        expect(ids).toContain(asked.body.id);
+        expect(ids).not.toContain(quiet.body.id);
+        expect(ids).not.toContain(over.body.id);
+
+        expect((await call('POST', `/api/admin/events/${asked.body.id}/cohost`, { token: host.token, body: { accept: true } })).status).toBe(403);
+        expect((await call('POST', `/api/admin/events/${asked.body.id}/cohost`, { token: admin.token, body: {} })).status).toBe(400);
+        expect((await call('POST', `/api/admin/events/${quiet.body.id}/cohost`, { token: admin.token, body: { accept: true } })).body.reason).toBe('not_invited');
+
+        const accepted = await call('POST', `/api/admin/events/${asked.body.id}/cohost`, { token: admin.token, body: { accept: true } });
+        expect(accepted.status).toBe(200);
+        const shown = await call('GET', `/api/events/${asked.body.id}`, { token: host.token });
+        expect(shown.body.isOfficial).toBe(true);
+        expect(shown.body.partners.some((p: any) => p.role === 'COHOST' && p.listingId === bies)).toBe(true);
+        const after = await call('GET', '/api/admin/events?invited=true', { token: admin.token });
+        expect(after.body.data.map((e: any) => e.id)).not.toContain(asked.body.id);
+        // Answered once: a second answer finds no invitation.
+        expect((await call('POST', `/api/admin/events/${asked.body.id}/cohost`, { token: admin.token, body: { accept: true } })).status).toBe(409);
+    });
+
+    it('declining answers the invitation and names no one', async () => {
+        const admin = await member({ admin: true });
+        const host = await member();
+        const asked = await event(host, { endorsementRequested: true });
+        const declined = await call('POST', `/api/admin/events/${asked.body.id}/cohost`, { token: admin.token, body: { accept: false } });
+        expect(declined.status).toBe(200);
+        const stored = await prisma.event.findUniqueOrThrow({ where: { id: asked.body.id }, select: { endorsementRequested: true, partners: true } });
+        expect(stored.endorsementRequested).toBe(false);
+        expect(stored.partners).toHaveLength(0);
     });
 });

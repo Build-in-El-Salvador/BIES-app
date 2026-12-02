@@ -1,0 +1,96 @@
+{
+    "Quick picks": {
+        "hash": ["Hash", "channel general"],
+        "chat": ["Conversation", "messages chat introductions"],
+        "calendar": ["Calendar", "events meetups schedule"],
+        "briefcase": ["Business", "entrepreneurs work"],
+        "sprout": ["Farming", "regenerative farming agriculture seedlings"],
+        "hammer": ["Building", "construction projects makers"],
+        "lock": ["Lock", "private staff"],
+        "people": ["People", "members community group"],
+        "announcement": ["Announcements", "megaphone updates news"],
+        "idea": ["Ideas", "brainstorm lightbulb"],
+        "coffee": ["Social", "coffee meetup"],
+        "camera": ["Photos", "photography camera content creators"]
+    },
+    "Community": {
+        "womens-group": ["Women’s group", "women female venus"],
+        "mens-group": ["Men’s group", "men male mars"],
+        "family": ["Families", "family parents parenting kids children"],
+        "volunteer": ["Volunteering", "volunteer mutual aid helping hands"],
+        "local": ["Local meetups", "location neighborhood chapter"],
+        "languages": ["Languages", "language exchange translation"],
+        "accessibility": ["Accessibility", "inclusive access disability"],
+        "global": ["International", "global travel countries expats"]
+    },
+    "Sports & games": {
+        "trophy": ["Sports", "tournament league trophy championships"],
+        "goal": ["Football", "soccer futsal goal"],
+        "basketball": ["Basketball", "hoops court"],
+        "cycling": ["Cycling", "bike bicycle riding"],
+        "running": ["Running", "jogging walking track"],
+        "hiking": ["Hiking", "mountains trekking outdoors"],
+        "swimming": ["Water sports", "swimming surfing ocean waves"],
+        "poker": ["Poker", "poker group playing cards spades"],
+        "dice": ["Tabletop games", "board games dice"],
+        "chess": ["Chess", "rook strategy board games"],
+        "gaming": ["Gaming", "video games esports"]
+    },
+    "AI & technology": {
+        "ai": ["Artificial intelligence", "ai machine learning models"],
+        "robot": ["Robotics", "ai automation bots"],
+        "cpu": ["Technology", "tech hardware chips processor"],
+        "code": ["Software development", "code coding programming developers tech"],
+        "network": ["Networks", "networking infrastructure internet"],
+        "phone": ["Mobile apps", "phone devices ios android tech"],
+        "security": ["Cybersecurity", "security privacy defense tech"],
+        "satellite": ["Satellites", "space communications"]
+    },
+    "Farming & environment": {
+        "leaf": ["Regenerative farming", "regeneration permaculture agriculture soil agroecology"],
+        "tractor": ["Farm equipment", "tractor farmers machinery"],
+        "harvest": ["Harvest", "wheat grain crops agriculture"],
+        "forest": ["Forestry", "trees forest agroforestry reforestation"],
+        "garden": ["Gardening", "flowers garden horticulture"],
+        "water": ["Water conservation", "irrigation watershed rain"],
+        "compost": ["Composting", "recycling zero waste soil sustainability"],
+        "solar": ["Solar energy", "renewables sunshine climate"]
+    },
+    "Health & wellness": {
+        "wellness": ["Wellness", "health and wellness wellbeing heart fitness"],
+        "healthcare": ["Healthcare", "health medicine clinic doctor"],
+        "fitness": ["Fitness", "gym weights strength training exercise sports"],
+        "mental-health": ["Mental health", "wellness therapy mindfulness psychology"],
+        "nutrition": ["Nutrition", "healthy food wellness diet salad"],
+        "rest": ["Rest & recovery", "sleep wellness relaxation"]
+    },
+    "Economics & markets": {
+        "economics": ["Economics", "economy banking markets policy"],
+        "markets": ["Financial markets", "trading economics stocks candlestick"],
+        "growth": ["Growth", "markets investing trend analytics"],
+        "bitcoin": ["Bitcoin", "sats lightning btc payments"],
+        "savings": ["Savings", "money finance budget"],
+        "retail": ["Local businesses", "retail shops merchants marketplace"],
+        "startup": ["Startups", "entrepreneurs founders launch"],
+        "law": ["Law & policy", "legal governance regulation"]
+    },
+    "Books & education": {
+        "book-club": ["Book club", "reading readers books literature"],
+        "library": ["Library", "books resources research"],
+        "education": ["Education", "school learning graduation teaching students"],
+        "workshop": ["Workshops", "presentation teaching class training"],
+        "science": ["Science", "lab chemistry experiments"],
+        "math": ["Mathematics", "math numbers calculator"],
+        "writing": ["Writing", "writers authors creative writing"]
+    },
+    "Content & media": {
+        "creators": ["Content creators", "video creators filmmaking production"],
+        "video": ["Video", "content creators recording streaming"],
+        "podcast": ["Podcasts", "content creators podcasting audio"],
+        "microphone": ["Microphone", "interviews public speaking voice"],
+        "music": ["Music", "musicians sound concerts"],
+        "art": ["Art & design", "artists painting artwork creative"],
+        "press": ["News", "journalism newsletter announcements"],
+        "broadcast": ["Broadcasting", "radio live streaming announcements"]
+    }
+}

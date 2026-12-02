@@ -18,6 +18,7 @@ import {
 } from '../services/moderation.service';
 import { recomputeListingScore } from '../services/directoryReputation.service';
 import { addToRelayWhitelist, requestEventRemoval } from '../services/relayWhitelist.service';
+import { hasMembership, memberTestServer } from '../services/memberAccess';
 import { publicUser } from './auth.controller';
 import { discardUploads, linksIn } from '../services/uploads.service';
 
@@ -44,9 +45,14 @@ export const reportSchema = z.object({
     reason: z.enum(REPORT_REASONS),
     // Never filtered: a report may need to quote what it reports.
     details: z.string().max(4000).optional(),
-}).refine((r) => r.targetType !== 'note' || !!r.event, {
+    // A member or private group reported from a message in Messages: that message.
+    messageId: z.string().regex(HEX64).optional(),
+}).refine((r) => !['note','marketplace'].includes(r.targetType) || !!r.event, {
     message: 'A reported note must come with the note itself',
     path: ['event'],
+}).refine((r) => !r.messageId || r.targetType === 'user' || r.targetType === 'group', {
+    message: 'Only a member or a private group is reported with a message',
+    path: ['messageId'],
 });
 
 export const blockSchema = z.object({
@@ -161,7 +167,7 @@ export async function acceptTerms(req: Request, res: Response): Promise<void> {
             include: { profile: true },
         });
         // The members' relay, from now on (sign-in waits for the terms).
-        if (user.role !== 'ATTENDEE') addToRelayWhitelist(user.nostrPubkey, { proven: true });
+        if ((user.role !== 'ATTENDEE' || memberTestServer()) && hasMembership(user)) addToRelayWhitelist(user.nostrPubkey, { proven: true });
         res.json({ user: publicUser(user) });
     } catch (error) {
         console.error('[Terms] Accept failed:', error);

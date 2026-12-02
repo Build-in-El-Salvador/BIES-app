@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
+import { memberSenderName } from '../services/memberPreviewProfile';
 import { notifyFollow } from '../services/notification.service';
 import { cache, TTL } from '../services/redis.service';
 import { blockedEitherWay, hasBlocked, hiddenFromIds, isStaffUser } from '../services/moderation.service';
@@ -73,13 +74,9 @@ export async function followUser(req: Request, res: Response): Promise<void> {
 
         // Notify the followed user. Follows aren't posted to the feed, as on
         // Facebook, Instagram and LinkedIn.
-        const follower = await prisma.user.findUnique({
-            where: { id: followerId },
-            include: { profile: { select: { name: true } } },
-        });
         await notifyFollow({
             followedId: followingId,
-            followerName: follower?.profile?.name || 'Someone',
+            followerName: await memberSenderName(followerId, true),
             followerId,
         });
 
@@ -119,6 +116,21 @@ export async function unfollowUser(req: Request, res: Response): Promise<void> {
         console.error('Unfollow error:', error);
         res.status(500).json({ error: 'Failed to unfollow user' });
     }
+}
+
+type Listed = { profile: { location: string; privacy: unknown; title?: string } | null };
+/**
+ * A member as a follow list shows them: what they do, and where only if
+ * their privacy setting lets members see it (the list is cached for every
+ * viewer, so it never depends on who's looking). The setting itself stays
+ * on the server.
+ */
+function listed<T extends Listed>(member: T) {
+    if (!member.profile) return member;
+    const { privacy, location, ...profile } = member.profile;
+    return { ...member, profile: { ...profile,
+        ...(typeof profile.title === 'string' && { title: profile.title.trim() }),
+        location: privacyOf(privacy).location === 'MEMBERS' ? (location || '').trim() : '' } };
 }
 
 /**
@@ -163,7 +175,7 @@ export async function getFollowers(req: Request, res: Response): Promise<void> {
                     follower: {
                         select: {
                             id: true, nostrPubkey: true, isVerified: true,
-                            profile: { select: { name: true, avatar: true, bio: true, company: true } },
+                            profile: { select: { name: true, avatar: true, bio: true, company: true, title: true, location: true, privacy: true } },
                         },
                     },
                 },
@@ -172,7 +184,7 @@ export async function getFollowers(req: Request, res: Response): Promise<void> {
         ]);
 
         const result = {
-            data: followers.map((f) => f.follower),
+            data: followers.map((f) => listed(f.follower)),
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
         };
 
@@ -226,7 +238,7 @@ export async function getFollowing(req: Request, res: Response): Promise<void> {
                     following: {
                         select: {
                             id: true, nostrPubkey: true, isVerified: true,
-                            profile: { select: { name: true, avatar: true, bio: true, company: true } },
+                            profile: { select: { name: true, avatar: true, bio: true, company: true, title: true, location: true, privacy: true } },
                         },
                     },
                 },
@@ -235,7 +247,7 @@ export async function getFollowing(req: Request, res: Response): Promise<void> {
         ]);
 
         const result = {
-            data: following.map((f) => f.following),
+            data: following.map((f) => listed(f.following)),
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
         };
 

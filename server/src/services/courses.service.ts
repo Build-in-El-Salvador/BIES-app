@@ -9,6 +9,7 @@
  */
 
 import prisma from '../lib/prisma';
+import { getFlags } from './featureFlags.service';
 import { applyPoints, isUniqueViolation, monthOf } from './points.service';
 import { publishBadgeAward } from './badges.publisher';
 import { createNotification } from './notification.service';
@@ -141,8 +142,13 @@ export function sanitizeLessonForLearner(lesson: {
 }
 
 /** Parse a Course row's JSON string fields for client responses. */
-export function serializeCourse<T extends { tags: string }>(course: T): T & { tags: string[] } {
-    return { ...course, tags: parseJson<string[]>(course.tags, []) };
+export function serializeCourse<T extends { tags: string; listingDetails?: string }>(course: T) {
+    const {tags, listingDetails, ...fields} = course;
+    return {
+        ...fields,
+        tags: parseJson<string[]>(tags, []),
+        ...(listingDetails === undefined ? {} : {listingDetails: parseJson<Record<string, unknown>>(listingDetails, {})}),
+    };
 }
 
 // ─── Entitlement ─────────────────────────────────────────────────────────────
@@ -231,8 +237,9 @@ async function awardCompletion(
 ): Promise<void> {
     // Points — deterministic synthetic event id makes the
     // (nostrEventId, userId, reason) unique constraint absorb replays.
+    // None while Points is switched off (no "Level up" for a hidden feature).
     try {
-        await applyPoints(userId, {
+        if ((await getFlags()).points) await applyPoints(userId, {
             nostrEventId: `course:${course.id}`,
             kind: null,
             reason: 'COURSE_COMPLETED',

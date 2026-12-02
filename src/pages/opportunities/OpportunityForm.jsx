@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { MEMBER_TEST } from '../../config/featureFlags';
+import OpportunityEditor from './OpportunityEditor';
 import { useNavigate, useParams, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Loader2, AlertCircle, X, Trash2, Bitcoin, ImagePlus, Star, FileText, ChevronRight, Move } from 'lucide-react';
@@ -10,7 +12,7 @@ import CoverPhoto from '../../components/CoverPhoto';
 import { useCoverFramer } from '../../components/CoverFramer';
 import { COVER_ASPECT } from '../../utils/coverFrame';
 import { getAssetUrl } from '../../utils/assets';
-import TypeBadge, { TYPE_STYLE, styleOf } from '../../components/opportunities/TypeBadge';
+import TypeBadge, { styleOf } from '../../components/opportunities/TypeBadge';
 import {
     typesShown, isTypeShown, kindsShown, OPPORTUNITY_KINDS, KIND_REQUIRED, INDUSTRIES, STAGES, MAX_PHOTOS, MAX_OPEN,
     asWebLink, elSalvadorToday, fullDollars, hasField, industryOf, isOpen, parseDollars, plainText,
@@ -380,7 +382,7 @@ const OpportunityForm = ({ editMode = false }) => {
                         </div>
                         <div className="of-types">
                             {TYPES.map((ty) => {
-                                const { Icon, color, tint } = TYPE_STYLE[ty];
+                                const { Icon, color, tint } = styleOf(ty);
                                 return (
                                     <button key={ty} type="button" className="of-type" onClick={() => chooseType(ty)}>
                                         <span className="of-type-icon" style={{ background: tint, color }}><Icon size={24} aria-hidden="true" /></span>
@@ -1152,4 +1154,7 @@ const FormStyles = () => (
     `}</style>
 );
 
-export default OpportunityForm;
+/** The member app has the design study's listing form (Mike's choice); the original web app keeps this one. */
+export default function OpportunityFormPage(props) {
+    return MEMBER_TEST ? <OpportunityEditor {...props} /> : <OpportunityForm {...props} />;
+}

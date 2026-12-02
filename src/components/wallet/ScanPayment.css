@@ -1,0 +1,4 @@
+.scan-view { display: grid; position: relative; place-items: center; aspect-ratio: 4/3; overflow: hidden; border-radius: var(--radius-lg); background: #0A192F; color: white; }
+.scan-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-frame { z-index: 1; width: 55%; aspect-ratio: 1; border: 2px solid white; border-radius: var(--radius-lg); box-shadow: 0 0 0 100vmax rgb(0 0 0 / 28%); }
+.scan-view > svg { position: relative; }

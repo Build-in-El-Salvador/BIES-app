@@ -85,7 +85,7 @@ export function TrustPanel({ listing, onRecommend }) {
                     >
                         <span style={{ width: `${progress * 100}%` }} />
                     </div>
-                    <p className="dir-trust-note">{t('directory.trust.toGo', { count: Math.max(1, threshold - score) })}</p>
+                    <p className="dir-trust-note">{t('directory.trust.toGo', { count: Math.max(1, threshold - vouches) })}</p>
                 </>
             )}
             {onRecommend && (

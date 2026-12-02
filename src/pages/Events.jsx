@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Search, Plus, ChevronRight, ChevronLeft, MapPin, Video, Users, CalendarDays, Loader2, Hand } from 'lucide-react';
+import { Plus, ChevronRight, ChevronLeft, MapPin, Video, Users, CalendarDays, Loader2, Hand } from 'lucide-react';
 import { eventsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import CoverPhoto from '../components/CoverPhoto';
+import SearchField from '../components/SearchField';
 import { BiesTag, PriceLine, RepeatLine, TicketButton, WhoLine } from '../components/events/EventBits';
 import EventRow from '../components/events/EventRow';
 import ProposalCard from '../components/events/ProposalCard';
@@ -40,6 +41,7 @@ const Events = () => {
     const [search, setSearch] = useState('');
     const [filter, setFilter] = useState('all');
     const [events, setEvents] = useState(null); // null while loading
+    const [stale, setStale] = useState(false);
     const [error, setError] = useState(false);
     const [going, setGoing] = useState({}); // eventId → true/false after a tap
     const [busy, setBusy] = useState({}); // proposal id → true while a tap is on its way
@@ -60,7 +62,10 @@ const Events = () => {
         setError(false);
         try {
             const res = await eventsApi.list({ ...(past ? { past: 'true' } : { upcoming: 'true' }), ...(q ? { search: q } : {}), limit: 50 });
-            if (ask === latest.current) setEvents(res?.data || []);
+            if (ask === latest.current) {
+                setEvents(res?.data || []);
+                setStale(!!res?.stale);
+            }
         } catch {
             if (ask !== latest.current) return;
             setError(true);
@@ -80,7 +85,6 @@ const Events = () => {
     const bies = past ? [] : shown.filter((e) => e.isOfficial);
     const community = past ? shown : shown.filter((e) => !e.isOfficial && !isProposal(e));
     const proposals = past ? [] : shown.filter(isProposal);
-    const showProposals = !past && (chip === 'all' || chip === 'proposed');
     const byMonth = useMemo(() => {
         const groups = [];
         for (const e of community) {
@@ -131,18 +135,13 @@ const Events = () => {
         <div className="events-page container">
             <h1 className="page-header events-header">{past ? t('events.page.past') : t('events.page.title')}</h1>
             <div className="ev-content">
+                {stale && !error && <p role="status">{lang.startsWith('es') ? 'Última copia del calendario.' : 'Showing the last available calendar.'}</p>}
                 <div className="ev-search-row">
-                    <label className="ev-search-bar">
-                        <Search size={20} className="ev-search-icon" aria-hidden="true" />
-                        <input
-                            type="search"
-                            className="ev-search-input"
-                            placeholder={t('events.page.search')}
-                            aria-label={t('events.page.search')}
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
-                    </label>
+                    <SearchField
+                        placeholder={t('events.page.search')}
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                    />
                     {canOrganize && <div className="ev-add-wrap">
                         <button type="button" className="ev-add" aria-label={t('events.page.add')} aria-haspopup="menu" aria-expanded={addMenu} onClick={() => setAddMenu((v) => !v)}>
                             <Plus size={22} />
@@ -179,7 +178,7 @@ const Events = () => {
                         <p>{t('events.page.loadError')}</p>
                         <button type="button" className="ev-retry" onClick={() => { setEvents(null); load(search.trim()); }}>{t('events.page.retry')}</button>
                     </div>
-                ) : shown.length === 0 && chip !== 'proposed' ? (
+                ) : shown.length === 0 ? (
                     <div className="ev-empty">
                         <CalendarDays size={28} aria-hidden="true" />
                         <p>{past ? t('events.page.noPast') : events.length ? t('events.page.noneFiltered') : t('events.page.none')}</p>
@@ -221,11 +220,11 @@ const Events = () => {
                     </>
                 )}
 
-                {events !== null && !error && showProposals && (
+                {events !== null && !error && proposals.length > 0 && (
                     // Not on yet, so under the confirmed ones.
                     <section aria-labelledby="ev-prop-title">
                         <h2 id="ev-prop-title" className="ev-sec-h">
-                            <Hand size={20} aria-hidden="true" /> {t('events.proposals.section')} {proposals.length > 0 && <span>{proposals.length}</span>}
+                            <Hand size={20} aria-hidden="true" /> {t('events.proposals.section')} <span>{proposals.length}</span>
                         </h2>
                         <p className="ev-sec-hint">{t('events.proposals.sectionHint')}</p>
                         {notice && <p className="ev-notice" role="alert">{notice}</p>}
@@ -245,15 +244,6 @@ const Events = () => {
                                     />
                                 </li>
                             ))}
-                            {canOrganize && <li>
-                                <Link to="/events/propose" className="ev-propose">
-                                    <span className="ev-propose-icon"><Plus size={20} aria-hidden="true" /></span>
-                                    <span className="ev-propose-text">
-                                        <b>{t('events.proposals.propose')}</b>
-                                        <small>{t('events.proposals.proposeHint')}</small>
-                                    </span>
-                                </Link>
-                            </li>}
                         </ul>
                     </section>
                 )}
@@ -272,14 +262,7 @@ const Events = () => {
                 @media (max-width: 768px) { .events-header { display: none; } }
                 .ev-content { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
                 .ev-search-row { display: flex; align-items: center; gap: 0.75rem; }
-                .ev-search-bar {
-                    display: flex; align-items: center; flex: 1; min-width: 0;
-                    background: var(--color-surface-raised); padding: 0.5rem; border-radius: var(--radius-full);
-                    border: 1px solid var(--color-gray-200); box-shadow: var(--shadow-sm); transition: all 0.2s;
-                }
-                .ev-search-bar:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 71, 171, 0.1); }
-                .ev-search-bar :global(.ev-search-icon) { margin-left: 0.75rem; color: var(--color-gray-400); flex-shrink: 0; }
-                .ev-search-input { flex: 1; min-width: 0; border: none; background: none; padding: 0.5rem 0.75rem; outline: none; font-size: 1rem; color: inherit; }
+                .ev-search-row > :global(.bies-search-field) { flex: 1; }
                 .ev-add-wrap { position: relative; flex-shrink: 0; }
                 .ev-add {
                     display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px;
@@ -299,14 +282,6 @@ const Events = () => {
                 .ev-add-menu :global(svg) { color: var(--color-primary); }
                 .ev-sec-hint { margin: -4px 0 10px; font-size: 0.85rem; color: var(--color-gray-500); }
                 .ev-notice { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-orange-tint); color: var(--color-orange-text); font-size: 0.875rem; }
-                .ev-content :global(.ev-propose) {
-                    display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; height: 100%; box-sizing: border-box;
-                    border: 1.5px dashed var(--color-gray-300); text-decoration: none; color: inherit;
-                }
-                .ev-propose-icon { width: 44px; height: 44px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; background: rgba(0, 71, 171, 0.08); color: var(--color-primary); }
-                .ev-propose-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-                .ev-propose-text b { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.1; color: var(--color-gray-900); }
-                .ev-propose-text small { font-size: 0.82rem; color: var(--color-gray-500); }
                 .ev-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
                 .ev-chips::-webkit-scrollbar { display: none; }
                 .ev-chip {

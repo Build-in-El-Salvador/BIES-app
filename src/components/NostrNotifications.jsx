@@ -1,5 +1,7 @@
+import { useDirectPreviews } from '../hooks/useDirectPreviews';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Bell, Heart, Repeat, MessageCircle, Info } from 'lucide-react';
 import { nostrService, BIES_RELAY } from '../services/nostrService';
 import { nostrSigner } from '../services/nostrSigner';
@@ -7,6 +9,8 @@ import { notificationsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { pathOrNotifications } from '../utils/appPaths';
+import { noticeShown } from '../utils/noticeKinds';
+import { isNativePlatform } from '../utils/platform';
 import { useBlocks, useMuted } from '../hooks/useBlocks';
 import { nip19 } from 'nostr-tools';
 import InitialAvatar from './InitialAvatar';
@@ -15,17 +19,17 @@ import InitialAvatar from './InitialAvatar';
 // a listing approved or taken down, a request to hand a listing over, a new
 // follower, a profile view, an invite to a meetup (Settings → Notifications:
 // "everything also shows under the bell").
-const APP_TYPES = new Set(['SYSTEM', 'FOLLOW', 'PROFILE_VIEW']);
+const APP_TYPES = new Set(['COMMUNITY_MESSAGE', 'SYSTEM', 'FOLLOW', 'PROFILE_VIEW']);
 const appData = (n) => {
     if (n.data && typeof n.data === 'object') return n.data;
     try { return JSON.parse(n.data || '{}'); } catch { return {}; }
 };
 const isInvite = (n) => n.type === 'EVENT_RSVP' && appData(n).status === 'INVITED';
-const inBell = (n) => APP_TYPES.has(n.type) || isInvite(n);
+const inBell = (n) => APP_TYPES.has(n.type) || isInvite(n) || (n.type === 'NEW_MESSAGE' && !!appData(n).link);
 // The member a follow, a profile view or an invite is from.
 const appActor = (n) => {
-    const { followerId, viewerId, inviterId } = appData(n);
-    const id = followerId || viewerId || inviterId;
+    const { followerId, viewerId, inviterId, senderId } = appData(n);
+    const id = followerId || viewerId || inviterId || senderId;
     return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
 };
 // Only links inside the app; an invite opens its event, a follow or a view
@@ -110,7 +114,13 @@ function keepSubscribed(open) {
  * icon with unread count badge and a dropdown list of clickable notifications,
  * with the app's own notices (APP_TYPES) mixed in by time.
  */
-const NostrNotifications = ({ mobile = false }) => {
+/**
+ * `appBar`: the member app bar's bell (design study F1/F32): a key that opens
+ * the Notifications page, with the unread count in a red pill: what's unread
+ * there, so no relay subscriptions.
+ */
+const NostrNotifications = ({ mobile = false, appBar = false }) => {
+    const { t } = useTranslation();
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState([]);
     const [profiles, setProfiles] = useState({});
@@ -124,7 +134,8 @@ const NostrNotifications = ({ mobile = false }) => {
     const navigate = useNavigate();
     const fetchedProfiles = useRef(new Set());
 
-    const { user, notifications: appNotifications, refreshNotifications } = useAuth();
+    const { user, notifications: appNotifications, unreadCount: serverUnreadCount, refreshNotifications } = useAuth();
+    const previews = useDirectPreviews(user, appNotifications, isOpen);
     const { flags } = useFeatureFlags();
     useEffect(() => { refreshNotifications?.(); }, []);
     // Nothing from members blocked either way, or muted on this device:
@@ -132,10 +143,18 @@ const NostrNotifications = ({ mobile = false }) => {
     const blocks = useBlocks();
     const muted = useMuted();
     const hiddenActor = (pubkey) => blocks.pubkeys.has(pubkey) || muted.has(pubkey);
+    // The phone app's bell leads to Notifications, which lists the app's own
+    // notices (a Feed like or reply reaches those too, through the server):
+    // it counts what that page shows, and nothing from the relay, which it
+    // could neither show nor clear. The website's dropdown lists Feed activity
+    // from the relay, while Feed is on.
+    const relayOn = !appBar && flags.feed !== false;
+    const native = isNativePlatform();
     const appItems = (appNotifications || [])
-        .filter((n) => inBell(n) && !(appActor(n) && blocks.ids.has(appActor(n))))
+        .filter((n) => (appBar || inBell(n)) && noticeShown(n, flags, native) && !(appActor(n) && blocks.ids.has(appActor(n))))
         .map((n) => ({ id: `app:${n.id}`, app: n, createdAt: Math.floor(new Date(n.createdAt).getTime() / 1000) }));
-    const items = [...notifications.filter((n) => !hiddenActor(n.actorPubkey)), ...appItems].sort((a, b) => b.createdAt - a.createdAt);
+    const relayItems = relayOn ? notifications.filter((n) => !hiddenActor(n.actorPubkey)) : [];
+    const items = [...relayItems, ...appItems].sort((a, b) => b.createdAt - a.createdAt);
     const isUnread = (item) => (item.app ? !item.app.isRead : !readIds.has(item.id));
     const unreadCount = items.filter(isUnread).length;
 
@@ -144,10 +163,10 @@ const NostrNotifications = ({ mobile = false }) => {
         const allIds = new Set(notifications.map(n => n.id));
         setReadIds(allIds);
         localStorage.setItem('bies_notif_read', JSON.stringify([...allIds]));
-        if (appItems.some(isUnread)) {
+        if (serverUnreadCount > 0) {
             notificationsApi.markAllRead().then(() => refreshNotifications?.()).catch(() => {});
         }
-    }, [notifications, appItems]);
+    }, [notifications, serverUnreadCount, refreshNotifications]);
 
     const markRead = useCallback((id) => {
         setReadIds(prev => {
@@ -164,12 +183,13 @@ const NostrNotifications = ({ mobile = false }) => {
     const accountPubkey = user?.nostrPubkey || null;
     useEffect(() => {
         if (accountPubkey) { setMyPubkey(accountPubkey); return undefined; }
+        if (!relayOn) return undefined;
         let cancelled = false;
         nostrSigner.getPublicKey().then(pk => {
             if (pk && !cancelled) setMyPubkey(pk);
         }).catch(() => {});
         return () => { cancelled = true; };
-    }, [accountPubkey]);
+    }, [accountPubkey, relayOn]);
 
     // Batch-fetch profiles for notification actors
     const fetchProfiles = useCallback(async (pubkeys) => {
@@ -192,7 +212,7 @@ const NostrNotifications = ({ mobile = false }) => {
     // (kept open: keepSubscribed). Opened again, the same posts leave step 2
     // as it is; a post that's new (since, or after it was opened) opens step 2 again with it.
     useEffect(() => {
-        if (!myPubkey) return undefined;
+        if (!myPubkey || !relayOn) return undefined;
 
         return keepSubscribed(({ onclose, oneose }) => {
             const postIds = new Set();
@@ -215,12 +235,12 @@ const NostrNotifications = ({ mobile = false }) => {
                 }
             );
         });
-    }, [myPubkey]);
+    }, [myPubkey, relayOn]);
 
     // Step 2: Subscribe to reactions, reposts, and replies on the BIES relay
     // (kept open: keepSubscribed; what it sends again is skipped by id).
     useEffect(() => {
-        if (!myPubkey || myPostIds.size === 0) return undefined;
+        if (!relayOn || !myPubkey || myPostIds.size === 0) return undefined;
 
         const postIdArray = [...myPostIds];
         const profileQueue = new Set();
@@ -286,7 +306,7 @@ const NostrNotifications = ({ mobile = false }) => {
             clearTimeout(debounceTimer);
             stop();
         };
-    }, [myPubkey, myPostIds, fetchProfiles]);
+    }, [relayOn, myPubkey, myPostIds, fetchProfiles]);
 
     // Format timestamp
     const timeAgo = (ts) => {
@@ -343,6 +363,16 @@ const NostrNotifications = ({ mobile = false }) => {
         navigate('/feed', { state: { scrollToPost: notif.targetPostId } });
     };
 
+    if (appBar) {
+        const label = unreadCount > 0 ? t('lk.unread', { count: unreadCount }) : t('lk.notifications');
+        return (
+            <button type="button" className="lk-key" data-lk-key="bell" aria-label={label} title={label} onClick={() => navigate('/notifications')}>
+                <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
+                {unreadCount > 0 && <span className="lk-badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+            </button>
+        );
+    }
+
     return (
         <div className={`nostr-notif-wrap ${mobile ? 'nostr-notif-mobile' : ''}`}>
             <button
@@ -391,7 +421,7 @@ const NostrNotifications = ({ mobile = false }) => {
                                         </div>
                                         <div className="nostr-notif-item-body">
                                             <p><strong>{notif.app.title}</strong></p>
-                                            {notif.app.body && <p className="nostr-notif-item-preview">{notif.app.body}</p>}
+                                            {notif.app.body && <p className="nostr-notif-item-preview">{previews[notif.app.id] || notif.app.body}</p>}
                                             <span className="nostr-notif-item-time">{timeAgo(notif.createdAt)}</span>
                                         </div>
                                         {isUnread(notif) && <div className="nostr-notif-dot" />}

@@ -2,14 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { cachedList, rememberList } from '../../utils/listCache';
 import { directoryKey, directoryPage, directoryRequest, joinPages, listOf, morePages } from '../../utils/listRequests';
 import useVisitState from '../../hooks/useVisitState';
-import SortBy from '../../components/SortBy';
 import { directorySorts, sortOf } from '../../utils/listSorts';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Search, SlidersHorizontal, Plus, Loader2, Bookmark } from 'lucide-react';
+import { Search, Bookmark } from 'lucide-react';
 import { directoryApi } from '../../services/api';
-import DirectoryListingCard from '../../components/directory/DirectoryListingCard';
-import { DIRECTORY_CATEGORIES } from '../../components/directory/categories';
+import { ArtCard, Empty, PageTitle, SearchField, Seg } from '../../design/kit';
+import { normalize } from '../discovery/memberCatalog';
+import { BrowseFilterSheet, ListArt } from './listingParts';
+import { sectionCategories } from '../../components/directory/categories';
 import { PRODUCE_KINDS, produceKind } from './produceIcons';
 
 const FARM_PRACTICES = [
@@ -20,14 +20,15 @@ const FARM_PRACTICES = [
 ];
 
 /**
- * Directory list page per the mockup: search row with filter toggle and
- * circular "+" button, tinted section header, listing cards, highest Trust
- * Score first. Farms and BIES Trusted (PROVIDER) are separate pages: farms
- * filter by what they sell, businesses by category.
+ * Services, Dining or Farms, as the design study's listing list: the title
+ * with its filter and add keys, the search, All / Saved, then one art card
+ * per listing (what it is · where · its badges). The filter sheet has the
+ * location, the category (a farm's produce, a venue's type), the sort and
+ * the app's own switches. Highest Trust Score first.
  *
  * @param {'FARM'|'PROVIDER'} type
  */
-const DirectoryList = ({ type = 'FARM' }) => {
+const DirectoryList = ({ type = 'FARM', section }) => {
     const { t } = useTranslation();
     const isFarm = type === 'FARM';
 
@@ -45,6 +46,7 @@ const DirectoryList = ({ type = 'FARM' }) => {
     const [category, setCategory] = useVisitState('directory.category', '');
     const [produce, setProduce] = useVisitState('directory.produce', ''); // FARM: a PRODUCE_KINDS key
     const [savedOnly, setSavedOnly] = useVisitState('directory.saved', false); // the member's saved listings
+    const [place, setPlace] = useVisitState('directory.place', ''); // a place typed or picked in the filter sheet
     // Top rated (''), or another order the directory offers (utils/listSorts.js).
     const sorts = directorySorts(type);
     const [sortChoice, setSort] = useVisitState('directory.sort', '');
@@ -53,7 +55,7 @@ const DirectoryList = ({ type = 'FARM' }) => {
     // The list for these filters, 50 at a time: more as its end comes near.
     // A list shown before (or fetched ahead by the bottom bar) is there from
     // the first frame, as far as it was scrolled, not a frame of spinner first.
-    const request = directoryRequest({ type, search: searchQuery, category, saved: savedOnly, sort });
+    const request = directoryRequest({ type, section, search: searchQuery, category, saved: savedOnly, sort });
     const key = directoryKey(request);
     const firstSeen = () => cachedList(key);
     const [listings, setListings] = useState(() => firstSeen()?.listings || []);
@@ -167,388 +169,72 @@ const DirectoryList = ({ type = 'FARM' }) => {
         return true;
     });
 
-    const activeFilterCount = (isFarm ? selectedPractices.length : (btcOnly ? 1 : 0)) + (certifiedOnly ? 1 : 0) + (sort ? 1 : 0);
-
-    const togglePractice = (id) => {
-        setSelectedPractices((prev) =>
-            prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
-        );
+    const dining = section === 'dining';
+    const kindKey = dining ? 'dining' : isFarm ? 'farms' : 'services';
+    const placeKey = normalize(place);
+    const shown = filtered.filter((l) => !placeKey || normalize(l.location).includes(placeKey));
+    const places = [...new Set(listings.map((l) => (l.location || '').trim()).filter(Boolean))].sort();
+    // The facet in the filter sheet: produce for farms, venue type for dining, else category.
+    const facet = isFarm
+        ? { label: t('lkd.list.produce'), options: PRODUCE_KINDS.map((k) => [k, t(`directory.produce.${k}`)]) }
+        : { label: t(dining ? 'lkd.list.venueType' : 'lkd.list.category'), options: sectionCategories(section).map((c) => [c, dining ? t('lkd.venue.' + c, { defaultValue: t(`directory.categories.${c}`) }) : t(`directory.categories.${c}`)]) };
+    const checks = isFarm
+        ? [...FARM_PRACTICES.map((p) => ({ key: p.id, label: t(p.tKey) })), { key: 'certified', label: t('directory.certifiedOnly') }]
+        : [{ key: 'btc', label: t('directory.acceptsBitcoin') }, { key: 'certified', label: t('directory.certifiedOnly') }];
+    const filterValue = {
+        place, facet: isFarm ? produce : category, sort, certified: certifiedOnly, btc: btcOnly,
+        ...Object.fromEntries(FARM_PRACTICES.map((p) => [p.id, selectedPractices.includes(p.id)])),
     };
+    const applyFilters = (v) => {
+        setPlace(v.place.trim());
+        if (isFarm) {
+            setProduce(v.facet);
+            setSelectedPractices(FARM_PRACTICES.filter((p) => v[p.id]).map((p) => p.id));
+        } else {
+            setCategory(v.facet);
+            setBtcOnly(!!v.btc);
+        }
+        setCertifiedOnly(!!v.certified);
+        setSort(v.sort);
+        setFiltersOpen(false);
+    };
+    const filtering = !!(place || (isFarm ? produce || selectedPractices.length : category || btcOnly) || certifiedOnly || sort);
+    // The study's one line: what it is, where, and its badges.
+    const meta = (l) => [
+        isFarm ? (l.products || []).map((p) => p?.label || p).filter(Boolean).slice(0, 3).join(', ')
+            : ['restaurant', 'cafe', 'bar'].includes(l.category) ? t('lkd.venue.' + l.category)
+                : l.category ? t(`directory.categories.${l.category}`) : '',
+        l.location,
+        l.verifiedOwner && t('lkd.list.memberVerified'),
+        l.isCertified && t('lkd.list.trusted'),
+    ].filter(Boolean).join(' · ');
+    const basePath = isFarm ? '/farms' : '/trusted';
+    const title = dining ? t('luma.dining') : isFarm ? t('pageTitles.farmDirectory') : t('pageTitles.certifiedDirectory');
 
     return (
-        <div className="directory-page container">
-            {/* Desktop-only header — navbar shows the title on mobile */}
-            <h1 className="page-header" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-                {isFarm ? t('pageTitles.farmDirectory') : t('pageTitles.certifiedDirectory')}
-            </h1>
+        <div className="lk-page lkd-list">
+            <PageTitle title={title}
+                filter={{ label: t('lkd.filters.label', { name: title }), active: filtering, expanded: filtersOpen, onClick: () => setFiltersOpen(true) }}
+                add={{ label: t(`lkd.list.${kindKey}.add`), to: dining ? '/dining/new' : isFarm ? '/farms/new' : '/trusted/new' }} />
+            <SearchField value={searchQuery} onChange={setSearchQuery} placeholder={t(`lkd.list.${kindKey}.search`)} />
+            <Seg items={[['all', t('lkd.list.all')], ['saved', t('lkd.list.saved')]]} value={savedOnly ? 'saved' : 'all'}
+                label={title} onChange={(v) => setSavedOnly(v === 'saved')} />
 
-            <div className="dir-content">
-                {/* Search row */}
-                <div className="dir-search-row">
-                    <div className="dir-search-bar">
-                        <Search size={20} className="dir-search-icon" />
-                        <input
-                            type="text"
-                            className="dir-search-input"
-                            placeholder={isFarm ? t('directory.searchFarms') : t('directory.searchProviders')}
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                        />
-                        <button
-                            className="dir-filter-toggle"
-                            onClick={() => setFiltersOpen(!filtersOpen)}
-                            aria-label={t('common.filters')}
-                        >
-                            <SlidersHorizontal size={20} />
-                            {activeFilterCount > 0 && <span className="dir-filter-badge">{activeFilterCount}</span>}
-                        </button>
-                    </div>
-                    <Link
-                        to={isFarm ? '/farms/new' : '/trusted/new'}
-                        className="directory-add-btn"
-                        title={isFarm ? t('directory.createTitleFarm') : t('directory.createTitleProvider')}
-                        aria-label={isFarm ? t('directory.createTitleFarm') : t('directory.createTitleProvider')}
-                        style={{
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            width: 44, height: 44, minWidth: 44, borderRadius: '50%',
-                            background: 'var(--color-primary)', color: 'white', textDecoration: 'none', flexShrink: 0
-                        }}
-                    >
-                        <Plus size={24} strokeWidth={2.5} />
-                    </Link>
+            {filtersOpen && <BrowseFilterSheet value={filterValue} places={places} facet={facet} checks={checks}
+                sorts={sorts.map((v) => [v, t(`sort.directory.${v || 'usual'}`)])}
+                onApply={applyFilters} onClose={() => setFiltersOpen(false)} />}
+
+            {/* While a filter here has matched none of the pages so far, the next pages are still to look through. */}
+            {loading || (shown.length === 0 && hasMore) ? <p className="lk-status" role="status">{t('lkd.list.loading')}</p>
+                : shown.length > 0 ? <div className="lk-stack">
+                    {shown.map((l) => <ArtCard key={l.id} to={`${basePath}/${l.id}`} state={{ preview: l }}
+                        art={<ListArt photo={l.photo || l.photos?.[0]} />} title={l.name} meta={meta(l)} />)}
                 </div>
-
-                {/* Filter drawer (minimal for now) */}
-                {filtersOpen && (
-                    <div className="dir-filters">
-                        <SortBy
-                            id="dir-sort"
-                            value={sort}
-                            onChange={setSort}
-                            options={sorts.map((s) => [s, t(`sort.directory.${s || 'usual'}`)])}
-                        />
-                        {isFarm ? (
-                            <>
-                                <div className="dir-filter-group">
-                                    <span className="dir-filter-label">{t('directory.practicesLabel')}</span>
-                                    <div className="dir-checkbox-list">
-                                        {FARM_PRACTICES.map((p) => (
-                                            <label key={p.id}>
-                                                <input
-                                                    type="checkbox"
-                                                    checked={selectedPractices.includes(p.id)}
-                                                    onChange={() => togglePractice(p.id)}
-                                                />
-                                                {t(p.tKey)}
-                                            </label>
-                                        ))}
-                                    </div>
-                                </div>
-                                <div className="dir-checkbox-list">
-                                    <label>
-                                        <input
-                                            type="checkbox"
-                                            checked={certifiedOnly}
-                                            onChange={() => setCertifiedOnly(!certifiedOnly)}
-                                        />
-                                        {t('directory.certifiedOnly')}
-                                    </label>
-                                </div>
-                            </>
-                        ) : (
-                            <>
-                                <div className="dir-checkbox-list">
-                                    <label>
-                                        <input
-                                            type="checkbox"
-                                            checked={btcOnly}
-                                            onChange={() => setBtcOnly(!btcOnly)}
-                                        />
-                                        {t('directory.acceptsBitcoin')}
-                                    </label>
-                                    <label>
-                                        <input
-                                            type="checkbox"
-                                            checked={certifiedOnly}
-                                            onChange={() => setCertifiedOnly(!certifiedOnly)}
-                                        />
-                                        {t('directory.certifiedOnly')}
-                                    </label>
-                                </div>
-                            </>
-                        )}
-                    </div>
-                )}
-
-                {/* Farms by what they sell; BIES Trusted by category */}
-                <div className="dir-category-row" role="group" aria-label={isFarm ? t('directory.whatTheyProduce') : t('directory.category')}>
-                    <button
-                        type="button"
-                        className={`dir-chip dir-chip-saved${savedOnly ? ' active' : ''}`}
-                        aria-pressed={savedOnly}
-                        onClick={() => setSavedOnly((v) => !v)}
-                    >
-                        <Bookmark size={14} aria-hidden="true" /> {t('directory.actions.saved')}
-                    </button>
-                    {isFarm
-                        ? ['', ...PRODUCE_KINDS].map((k) => (
-                            <button
-                                key={k || 'all'}
-                                type="button"
-                                className={`dir-chip${produce === k ? ' active' : ''}`}
-                                aria-pressed={produce === k}
-                                onClick={() => setProduce(k)}
-                            >
-                                {k ? t(`directory.produce.${k}`) : t('directory.allProduce')}
-                            </button>
-                        ))
-                        : ['', ...DIRECTORY_CATEGORIES].map((c) => (
-                            <button
-                                key={c || 'all'}
-                                type="button"
-                                className={`dir-chip${category === c ? ' active' : ''}`}
-                                aria-pressed={category === c}
-                                onClick={() => setCategory(c)}
-                            >
-                                {c ? t(`directory.categories.${c}`) : t('directory.allCategories')}
-                            </button>
-                        ))}
-                </div>
-
-                {/* Listing cards. While a filter here has matched none of the
-                    pages so far, the next pages are still to look through. */}
-                {loading || (filtered.length === 0 && hasMore) ? (
-                    <div className="dir-loading">
-                        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-                    </div>
-                ) : filtered.length > 0 ? (
-                    <div className="dir-list">
-                        {filtered.map((listing) => (
-                            <DirectoryListingCard key={listing.id} listing={listing} type={type} />
-                        ))}
-                        {loadingMore && (
-                            <div className="dir-loading-more">
-                                <Loader2 size={24} style={{ animation: 'spin 1s linear infinite' }} />
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    <div className="dir-empty">
-                        {searchQuery
-                            ? t('directory.noResultsSearch', { query: searchQuery })
-                            : savedOnly ? t('directory.noSaved')
-                                : isFarm ? t('directory.noFarms') : t('directory.noProviders')}
-                        {!searchQuery && !savedOnly && (
-                            <Link to={isFarm ? '/farms/new' : '/trusted/new'} className="dir-empty-cta">
-                                <Plus size={16} /> {isFarm ? t('directory.createTitleFarm') : t('directory.createTitleProvider')}
-                            </Link>
-                        )}
-                    </div>
-                )}
-                {hasMore && !loading && <div ref={listEnd} aria-hidden="true" />}
-            </div>
-
-            <style jsx>{`
-                .directory-page {
-                    padding-top: var(--page-top, 2rem);
-                    padding-bottom: 4rem;
-                    box-sizing: border-box;
-                }
-
-                .dir-content {
-                    max-width: 760px;
-                    margin: 0 auto;
-                }
-
-                .dir-search-row {
-                    display: flex;
-                    align-items: center;
-                    gap: 0.75rem;
-                    margin-bottom: 0.75rem;
-                }
-
-                .dir-search-bar {
-                    display: flex;
-                    align-items: center;
-                    flex: 1;
-                    min-width: 0;
-                    background: var(--color-surface-raised);
-                    padding: 0.5rem;
-                    border-radius: var(--radius-full);
-                    border: 1px solid var(--color-gray-200);
-                    box-shadow: var(--shadow-sm);
-                    transition: all 0.2s;
-                }
-                .dir-search-bar:focus-within {
-                    border-color: var(--color-primary);
-                    box-shadow: 0 0 0 3px rgba(0, 71, 171, 0.1);
-                }
-
-                .dir-search-icon {
-                    margin-left: 0.75rem;
-                    color: var(--color-gray-400);
-                    flex-shrink: 0;
-                }
-
-                .dir-search-input {
-                    flex: 1;
-                    min-width: 0;
-                    border: none;
-                    background: none;
-                    padding: 0.5rem 0.75rem;
-                    outline: none;
-                    font-size: 1rem;
-                    color: inherit;
-                }
-
-                .dir-filter-toggle {
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    width: 44px;
-                    height: 44px;
-                    border-radius: 50%;
-                    border: none;
-                    background: none;
-                    color: var(--color-gray-500);
-                    cursor: pointer;
-                    flex-shrink: 0;
-                    position: relative;
-                }
-                .dir-filter-badge {
-                    position: absolute;
-                    top: 2px;
-                    right: 2px;
-                    width: 16px;
-                    height: 16px;
-                    border-radius: 50%;
-                    background: var(--color-secondary);
-                    color: white;
-                    font-size: 0.65rem;
-                    font-weight: 700;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
-
-                .dir-category-row {
-                    display: flex;
-                    gap: 8px;
-                    overflow-x: auto;
-                    margin: 0 0 1rem;
-                    padding-bottom: 4px;
-                    scrollbar-width: none;
-                }
-                .dir-category-row::-webkit-scrollbar { display: none; }
-                .dir-chip {
-                    flex-shrink: 0;
-                    padding: 6px 14px;
-                    border-radius: var(--radius-full);
-                    border: 1px solid var(--color-gray-200);
-                    background: var(--color-surface);
-                    color: var(--color-gray-700);
-                    font-size: 0.85rem;
-                    font-weight: 500;
-                    cursor: pointer;
-                    white-space: nowrap;
-                }
-                .dir-chip-saved {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 5px;
-                }
-                .dir-chip.active {
-                    background: var(--color-primary);
-                    border-color: var(--color-primary);
-                    color: white;
-                }
-                .dir-empty :global(.dir-empty-cta) {
-                    display: flex;
-                    width: fit-content;
-                    align-items: center;
-                    gap: 6px;
-                    margin: 1rem auto 0;
-                    padding: 0.6rem 1.2rem;
-                    border-radius: var(--radius-full);
-                    background: var(--color-primary);
-                    color: white;
-                    font-weight: 600;
-                    text-decoration: none;
-                }
-                .dir-filters {
-                    background: var(--color-surface);
-                    border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-lg);
-                    padding: 1rem 1.25rem;
-                    margin-bottom: 1.5rem;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 1rem;
-                }
-
-                .dir-filter-label {
-                    display: block;
-                    font-size: 0.9rem;
-                    font-weight: 600;
-                    margin-bottom: 0.5rem;
-                }
-
-                .dir-checkbox-list {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 0.5rem;
-                    align-items: flex-start;
-                }
-                .dir-checkbox-list label {
-                    font-weight: normal;
-                    font-size: 0.9rem;
-                    color: var(--color-gray-600);
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
-                    cursor: pointer;
-                    margin: 0;
-                }
-                .dir-checkbox-list input[type='checkbox'] {
-                    width: 16px;
-                    height: 16px;
-                    margin: 0;
-                    accent-color: var(--color-primary);
-                    cursor: pointer;
-                }
-
-                .dir-list {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 1rem;
-                }
-
-                .dir-loading-more {
-                    display: flex;
-                    justify-content: center;
-                    padding: 1rem 0;
-                    color: var(--color-gray-500);
-                }
-
-                .dir-loading {
-                    display: flex;
-                    justify-content: center;
-                    padding: 3rem;
-                    color: var(--color-gray-500);
-                }
-
-                .dir-empty {
-                    text-align: center;
-                    padding: 3rem 1rem;
-                    color: var(--color-gray-500);
-                }
-
-                @media (max-width: 768px) {
-                    .page-header {
-                        display: none !important;
-                    }
-                }
-            `}</style>
+                    : searchQuery || filtering ? <Empty icon={Search} title={t('lkd.list.noMatches')}>{t('lkd.list.noMatchesHint')}</Empty>
+                        : savedOnly ? <Empty icon={Bookmark} title={t('lkd.list.noSaved')}>{t('lkd.list.noSavedHint')}</Empty>
+                            : <Empty icon={Bookmark} title={t('lkd.list.noneYet')}>{t('lkd.list.noneYetHint')}</Empty>}
+            {loadingMore && <p className="lkd-more" role="status">{t('lkd.list.loading')}</p>}
+            {hasMore && !loading && <div ref={listEnd} aria-hidden="true" />}
         </div>
     );
 };

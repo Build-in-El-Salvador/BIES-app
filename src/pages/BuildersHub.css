@@ -1,0 +1,55 @@
+/* The Hub has open space between icons where Home has opaque cards. Fade
+   the last part of the photograph behind the toolbar and the first row. */
+.builders-hub .home-hero::after {
+    content: ''; position: absolute; inset: auto 0 0; height: 124px; pointer-events: none;
+    background: linear-gradient(0deg, rgb(var(--home-fade)), rgba(var(--home-fade), .91) 64%, transparent);
+}
+.hub-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
+.hub-toolbar h2 { margin: 0 auto 0 0; color: var(--color-primary); font: 700 1.35rem/1.15 var(--font-sans); letter-spacing: -.025em; }
+.hub-views { display: flex; align-items: center; padding: 3px; border: 1px solid var(--color-gray-200); border-radius: 22px; background: var(--color-surface); }
+.hub-views button, .hub-arrange { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--color-gray-600); cursor: pointer; }
+.hub-views button { min-width: 37px; min-height: 33px; border-radius: 20px; }
+.hub-views [aria-pressed=true] { background: var(--color-primary); color: white; }
+.hub-arrange { gap: 5px; padding: 0 13px; min-height: 40px; color: var(--color-primary); border: 1px solid var(--color-gray-200); border-radius: 22px; font-family: inherit; font-weight: 650; font-size: .81rem; background: var(--color-surface); }
+.hub-surface { position: relative; display: grid; align-items: stretch; }
+.hub-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px 4px; padding: 0; }
+.hub-list { grid-template-columns: minmax(0,1fr); }
+.hub-slot { min-width: 0; }
+.hub-tile {
+    width: 100%; height: 100%; cursor: pointer; touch-action: pan-y;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.hub-grid-tile {
+    display: flex; align-items: center; flex-direction: column; gap: 8px; padding: 6px 1px 8px;
+    border: 0; border-radius: 16px; color: var(--color-gray-900); background: transparent; font-family: inherit;
+}
+.hub-grid-tile:active .app-glyph { transform: scale(.94); }
+.hub-icon { display: inline-flex; position: relative; flex: none; }
+.hub-pin { display: grid; place-items: center; background: var(--color-surface); border: 1px solid var(--color-gray-200); border-radius: 50%; color: var(--color-primary); width: 16px; height: 16px; position: absolute; right: -4px; bottom: -3px; }
+.hub-name { font-size: .77rem; font-weight: 650; line-height: 1.22; overflow-wrap: anywhere; }
+.hub-card-grip { display: grid; place-items: center; width: 34px; height: 34px; color: var(--color-gray-500); }
+.is-editing .hub-tile { cursor: grab; }
+.is-editing .home-card:active { transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+    .hub-grid.is-editing .hub-icon { transform-origin: 50% 55%; animation: hub-jiggle 310ms ease-in-out infinite alternate; }
+    .hub-grid.is-editing .hub-slot:nth-child(2n) .hub-icon { animation-delay: -180ms; }
+    .hub-grid.is-editing .hub-slot:nth-child(3n) .hub-icon { animation-duration: 285ms; animation-delay: -95ms; }
+}
+@keyframes hub-jiggle {
+    from { transform: rotate(-2.4deg) translateY(-.4px); }
+    to { transform: rotate(2.4deg) translateY(.4px); }
+}
+.is-dragging .hub-tile { transition: translate 190ms cubic-bezier(.22,.72,.2,1); }
+.hub-ghost.hub-tile { position: fixed; pointer-events: none; left: 0; top: 0; z-index: 10003; height: auto; transform: translate(-200vw,-200vh); transform-origin: top left; background: var(--color-surface); box-shadow: 0 8px 24px #17294632; }
+.hub-sheet-title { display: flex; align-items: center; gap: 12px; --glyph-size: 42px; }
+.hub-sheet > button { display: flex; align-items: center; gap: 13px; border: 0; border-top: 1px solid var(--color-gray-200); padding: 14px 4px; min-height: 49px; width: 100%; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hub-sheet > button svg { width: 19px; color: var(--color-primary); }
+.hub-sheet { animation: hub-appear 185ms cubic-bezier(.15,.7,.3,1); }
+.hub-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes hub-appear { from { opacity: .55; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media (min-width: 640px) { .hub-grid { grid-template-columns: repeat(6,minmax(0,1fr)); } }
+@media (max-width: 768px) {
+    .hub-grid .long-name { font-size: .7rem; }
+}
+@media (max-width: 340px) { .hub-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (prefers-reduced-motion: reduce) { .hub-sheet { animation: none; } .is-dragging .hub-tile { transition: none; } .hub-tile:active .app-glyph { transform: none; } }

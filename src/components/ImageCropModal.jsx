@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import Cropper from 'react-easy-crop';
 import { X, Check, ZoomIn, ZoomOut } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Crop an image and return a Blob.
@@ -39,6 +40,7 @@ function getCroppedImg(imageSrc, pixelCrop) {
  * @param {function} onCancel   - Called when modal is dismissed
  */
 export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', onCrop, onCancel }) {
+    const { t } = useTranslation();
     const [crop, setCrop] = useState({ x: 0, y: 0 });
     const [zoom, setZoom] = useState(1);
     const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
@@ -60,7 +62,8 @@ export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', o
     };
 
     return (
-        <div style={{
+        // A dialog, so a back swipe can't leave the page and lose unsaved edits.
+        <div role="dialog" aria-modal="true" aria-label="Crop photo" style={{
             // Above the bottom bar (10000), like the app's other sheets.
             position: 'fixed', inset: 0, zIndex: 10100,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -78,14 +81,14 @@ export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', o
                     <h3 style={{ fontWeight: 700, fontSize: '1.125rem', fontFamily: 'var(--font-display)' }}>
                         Crop Image
                     </h3>
-                    <button onClick={onCancel} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}>
+                    <button type="button" aria-label={t('common.close')} onClick={onCancel} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}>
                         <X size={20} />
                     </button>
                 </div>
 
                 {/* Cropper */}
                 {/* Short enough on a small phone for the buttons under it to show. */}
-                <div style={{ position: 'relative', width: '100%', height: 'min(400px, 55vh)', background: '#111' }}>
+                <div data-swipe-ignore="" style={{ position: 'relative', width: '100%', height: 'min(400px, 55vh)', background: '#111' }}>
                     <Cropper
                         image={imageSrc}
                         crop={crop}

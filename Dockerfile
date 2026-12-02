@@ -11,6 +11,7 @@ RUN npm ci
 COPY index.html membership-pair.html vite.config.js version.json ./
 COPY public/ public/
 COPY src/ src/
+COPY server/src/shared/ server/src/shared/
 
 # In production, API calls go through nginx at the same origin
 ENV VITE_API_URL=/api
@@ -59,7 +60,7 @@ COPY version.json /app/version.json
 
 # The compiled server resolves __dirname relative to dist/src/,
 # so symlink uploads where the code expects to find them
-RUN mkdir -p uploads data dist/uploads \
+RUN mkdir -p uploads data chat-delivery dist/uploads \
     && rm -rf dist/uploads \
     && ln -s /app/uploads dist/uploads \
     && chmod +x /app/docker-entrypoint.sh \

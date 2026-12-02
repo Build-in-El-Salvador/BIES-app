@@ -3,8 +3,12 @@ import prisma from '../lib/prisma';
 import { config } from '../config';
 import { cache, TTL } from '../services/redis.service';
 import { isEnabled } from '../services/featureFlags.service';
+import { sectionOn } from '../services/directorySections';
 import { removeTags } from '../middleware/sanitize';
 import { isOpen } from './project.controller';
+import { ADDED_AS_STAFF } from './listingTeam.controller';
+import { TRUSTED_THRESHOLD } from '../services/directoryReputation.service';
+import { satlantisAccess } from '../services/satlantisMemberships';
 import { isRepeat, repeatLabel, shownOccurrence } from '../utils/eventRepeat';
 import { dayView } from '../services/eventDates.service';
 import { proposalStage } from '../services/eventProposals.service';
@@ -62,8 +66,8 @@ async function listingTeaser(id: string) {
     const listing = await prisma.directoryListing.findUnique({
         where: { id },
         include: {
-            owner: { select: ACTIVE_FIELDS },
-            memberUser: { select: ACTIVE_FIELDS },
+            owner: { select: { ...ACTIVE_FIELDS, nostrPubkey: true } },
+            memberUser: { select: { ...ACTIVE_FIELDS, nostrPubkey: true } },
             endorsements: { where: { user: ACTIVE }, select: { comment: true } },
         },
     });
@@ -75,6 +79,8 @@ async function listingTeaser(id: string) {
     const cover = listing.photo || photos[0] || listing.logo || '';
     const about = summary(listing.about);
     const isFarm = listing.type === 'FARM';
+    // A business run by a member with an active membership ("Member verified"), as its page says.
+    const linked = listing.memberUser || (listing.isOwnBusiness && listing.addedAs !== ADDED_AS_STAFF ? listing.owner : null);
     return {
         section: (isFarm ? 'farms' : 'trusted') as Section,
         id: listing.id,
@@ -88,6 +94,10 @@ async function listingTeaser(id: string) {
         coverFrame: cover === listing.photo ? listing.coverFrame : '',
         about: about.text,
         vouchCount: listing.vouchCount,
+        // The BIES Trust Score: its votes and how many upvotes earn BIES Trusted.
+        downvoteCount: listing.downvoteCount,
+        trustedThreshold: TRUSTED_THRESHOLD,
+        memberVerified: !isFarm && !!linked?.nostrPubkey && satlantisAccess(linked.nostrPubkey, Date.now()),
         isCertified: listing.isCertified,
         btcAccepted: listing.btcAccepted,
         pricing: isFarm ? '' : listing.pricing,
@@ -256,24 +266,38 @@ export async function teaser(section: Section, id: string): Promise<Teaser | nul
     if (!SAFE_ID_RE.test(id) || !await isEnabled(FLAG[section])) return null;
     const key = `preview:${section}:${id}`;
     const cached = await cache.getJson<Teaser | { missing: true }>(key);
-    if (cached) return 'missing' in cached ? null : cached;
-    const found = section === 'opportunities' ? await opportunityTeaser(id)
-        : section === 'talents' ? await talentTeaser(id)
-            : section === 'events' ? await eventTeaser(id)
-                : await listingTeaser(id);
-    await cache.setJson(key, found ?? { missing: true }, TTL.PROJECT_DETAIL);
+    let found: Teaser | null;
+    if (cached) found = 'missing' in cached ? null : cached;
+    else {
+        found = section === 'opportunities' ? await opportunityTeaser(id)
+            : section === 'talents' ? await talentTeaser(id)
+                : section === 'events' ? await eventTeaser(id)
+                    : await listingTeaser(id);
+        await cache.setJson(key, found ?? { missing: true }, TTL.PROJECT_DETAIL);
+    }
+    // A farm or business also follows its own section's switch: Farms,
+    // Dining or Services (services/directorySections.ts).
+    if (found && (found.section === 'trusted' || found.section === 'farms')
+        && !(await sectionOn(found as { type: string; category: string | null }))) return null;
     return found;
 }
 
 const sectionOf = (value: string): Section | null => (SECTIONS as readonly string[]).includes(value) ? value as Section : null;
 
-/** GET /preview/:section/:id — no sign-in needed. */
+/** GET /preview/:section/:id — no sign-in needed (optionalAuth). */
 export async function getPreview(req: Request, res: Response): Promise<void> {
     try {
         const section = sectionOf(req.params.section);
         const found = section && await teaser(section, req.params.id);
         if (!found) {
             res.status(404).json({ error: 'Not found' });
+            return;
+        }
+        // Whether the member who runs a business pays for a membership is
+        // for members to see: not in the teaser anyone can open.
+        if (!req.user && 'memberVerified' in found) {
+            const { memberVerified: _members, ...open } = found;
+            res.json(open);
             return;
         }
         res.json(found);

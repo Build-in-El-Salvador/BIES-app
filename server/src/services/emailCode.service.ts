@@ -30,8 +30,9 @@ import prisma from '../lib/prisma';
 import { config } from '../config';
 import { sendEmail, type OutgoingEmail } from './email.service';
 import { createNotification } from './notification.service';
+import { REVIEW_CODE_RE, isReviewAddress } from './reviewLogin';
 
-export type EmailCodePurpose = 'login' | 'delete_account' | 'export_key';
+export type EmailCodePurpose = 'login' | 'delete_account' | 'export_key' | 'remote_login';
 export type EmailLang = 'en' | 'es';
 
 export const CODE_TTL_SECONDS = 10 * 60;
@@ -71,7 +72,6 @@ const MAX_WRONG_PER_WEEK = 15;
 const MEMBER_CODES_PAST_CEILING = 2;
 const MAX_PAST_CEILING = 20;
 
-const REVIEW_CODE_RE = /^\d{6}$/;
 if (config.reviewLogin.email && !REVIEW_CODE_RE.test(config.reviewLogin.code)) {
     console.warn('[EmailCode] REVIEW_LOGIN_EMAIL is set but REVIEW_LOGIN_CODE is not 6 digits; review sign-in is off');
 }
@@ -90,17 +90,11 @@ export function normalizeEmail(email: string): string {
     return email.trim().toLowerCase();
 }
 
-function hashCode(purpose: EmailCodePurpose, emailHash: string, code: string): string {
-    return hmac('code', `${purpose}:${emailHash}:${code}`);
+function hashCode(purpose: EmailCodePurpose, emailHash: string, code: string, binding?: string): string {
+    return hmac('code', `${purpose}:${emailHash}:${code}` + (binding ? ':' + binding : ''));
 }
 
-export function isReviewAddress(email: string): boolean {
-    return (
-        !!config.reviewLogin.email &&
-        REVIEW_CODE_RE.test(config.reviewLogin.code) &&
-        email === config.reviewLogin.email
-    );
-}
+export { isReviewAddress };
 
 /**
  * Milliseconds until another code for `purpose` may go to this address (0 =
@@ -147,6 +141,12 @@ const COPY: Record<EmailCodePurpose, Record<EmailLang, CodeCopy>> = {
             intro: 'Su código para iniciar sesión en BIES:',
             body: 'Vence en 10 minutos. BIES nunca le pedirá este código. Si usted no lo solicitó, ignore este correo: nadie puede entrar sin el código.',
         },
+    },
+    remote_login: {
+        en: { subject: 'Your code to sign in to another app', intro: 'Your code to approve a Nostr sign-in from BIES:',
+            body: 'Enter this code only in BIES, after checking the requesting app. It expires in 10 minutes.' },
+        es: { subject: 'Su código para entrar en otra aplicación', intro: 'Su código para aprobar un inicio de sesión Nostr desde BIES:',
+            body: 'Introduzca este código solo en BIES después de revisar la aplicación solicitante. Vence en 10 minutos.' },
     },
     delete_account: {
         en: {
@@ -342,7 +342,7 @@ async function reserveCode(
 export async function issueEmailCode(
     email: string,
     purpose: EmailCodePurpose,
-    opts: { ip?: string | null; lang?: EmailLang } = {},
+    opts: { ip?: string | null; lang?: EmailLang; binding?: string } = {},
 ): Promise<IssueResult> {
     const address = normalizeEmail(email);
     const emailHash = hmac('email', address);
@@ -360,7 +360,7 @@ export async function issueEmailCode(
     const newAddress = purpose === 'login'
         && (!account || account.createdAt.getTime() > Date.now() - ESTABLISHED_AFTER_MS);
     const reserved = await oneAtATime(() =>
-        reserveCode(emailHash, purpose, hashCode(purpose, emailHash, code), ipHash, review, newAddress));
+        reserveCode(emailHash, purpose, hashCode(purpose, emailHash, code, opts.binding), ipHash, review, newAddress));
     if (!reserved.ok && reserved.reason === 'quiet') {
         // New addresses' share is used up: answer as if it were sent (so the
         // answer never tells whether an address has an account), send nothing,
@@ -380,7 +380,7 @@ export async function issueEmailCode(
         console.log('[EmailCode] App Review address: fixed code issued, no email sent');
     } else {
         try {
-            await sendEmail(renderCodeEmail(address, code, opts.lang, purpose));
+            await sendEmail(renderCodeEmail(address, code, opts.lang, purpose), 'account-code');
         } catch (err) {
             console.error('[EmailCode] Send failed:', err instanceof Error ? err.message : err);
             // A failed send doesn't count against the limits, and the code
@@ -436,6 +436,7 @@ export async function verifyEmailCode(
     email: string,
     purpose: EmailCodePurpose,
     code: string,
+    binding?: string,
 ): Promise<VerifyResult> {
     const address = normalizeEmail(email);
     const emailHash = hmac('email', address);
@@ -455,7 +456,7 @@ export async function verifyEmailCode(
     if (claimed.count === 0) return { ok: false, reason: 'expired' };
 
     const expected = Buffer.from(row.codeHash, 'hex');
-    const actual = Buffer.from(hashCode(purpose, emailHash, code), 'hex');
+    const actual = Buffer.from(hashCode(purpose, emailHash, code, binding), 'hex');
     const matches = expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 
     if (!matches) {

@@ -1,0 +1,196 @@
+{
+    "lke": {
+        "event": {
+            "hostedBy": "Hosted by",
+            "hostCredit": "Hosted by {{name}}. View host calendar",
+            "unsave": "Remove from saved events",
+            "saveFailed": "Couldn’t save this event. Try again.",
+            "ended": "Event ended",
+            "viewCover": "View the cover of {{title}}",
+            "idea": "The idea",
+            "about": "About the event",
+            "photos": "Event photos",
+            "photo": "Photo {{n}}",
+            "going": "Who’s going",
+            "cohosts": "Co-hosted by",
+            "openMap": "Open in Maps",
+            "edit": "Edit event",
+            "editProposal": "Edit proposal",
+            "proposal": "Meetup proposal"
+        },
+        "tickets": {
+            "title": "Tickets",
+            "provider": "Satlantis",
+            "closed": "Ticket sales have ended",
+            "closedHint": "This event has already taken place.",
+            "live": "Live ticket options from Satlantis",
+            "liveHint": "Choose your tickets here. Satlantis completes the purchase and sends your ticket.",
+            "frame": "Satlantis tickets for {{title}}",
+            "note": "Tickets are sold and delivered by Satlantis, BIES’s event calendar.",
+            "load": "Load live ticket options"
+        },
+        "attendees": {
+            "title": "Event attendees",
+            "more": "And {{count}} more going."
+        },
+        "people": {
+            "find": "Find a member",
+            "noMatching": "No matching members",
+            "tryAnother": "Try another name or location.",
+            "noneHere": "No members here",
+            "tryName": "Try a different name."
+        },
+        "filter": {
+            "title": "Filter and sort",
+            "location": "Location",
+            "placeSearch": "Search city, area or venue",
+            "sort": "Sort by",
+            "reset": "Reset",
+            "apply": "Show results",
+            "joined": "Recently joined",
+            "name": "Name (A–Z)",
+            "date": "Event date",
+            "recent": "Most recent",
+            "mutualFirst": "Mutual first"
+        },
+        "host": {
+            "lede": "Host calendar",
+            "tag": "Community host",
+            "onCalendar": "On the calendar"
+        },
+        "yours": {
+            "going": "Going",
+            "saved": "Saved",
+            "hosting": "Hosting",
+            "failed": "Couldn’t load your events.",
+            "empty": "Nothing here yet",
+            "emptyHint": "Find a gathering to save or attend.",
+            "emptyHosting": "Create an event to see it here."
+        },
+        "kinds": {
+            "lede": "What kind of event do you have in mind?",
+            "social": "Social gathering",
+            "socialHint": "Bring people together in person.",
+            "workshop": "Workshop",
+            "workshopHint": "Host a class or hands-on session.",
+            "outing": "Community outing",
+            "outingHint": "Plan a walk, visit or field trip.",
+            "other": "Other event",
+            "otherHint": "Set up a different kind of gathering.",
+            "proposal": "Propose a meetup",
+            "proposalHint": "Float an idea before plans are set."
+        },
+        "form": {
+            "optional": "Optional",
+            "addCover": "Add cover photo",
+            "changeCover": "Change cover",
+            "gallery": "Event gallery",
+            "galleryHint": "Add up to six photos of the venue, meeting point, or a past event.",
+            "removePhoto": "Remove photo {{n}}",
+            "addPhotos": "Add photos",
+            "name": "Event name",
+            "namePlaceholder": "Give your event a name",
+            "start": "Start date and time",
+            "end": "End date and time",
+            "location": "Location",
+            "locationPlaceholder": "Venue or town",
+            "about": "About the event",
+            "aboutPlaceholder": "Let people know what to expect.",
+            "showHost": "Show hosted by",
+            "showHostHint": "Link your member profile on this event.",
+            "timing": "End time and repeats",
+            "place": "Address and map",
+            "importLink": "Event page link",
+            "saveChanges": "Save changes",
+            "saveDraft": "Save event draft"
+        },
+        "propose": {
+            "editTitle": "Edit meetup proposal",
+            "type": "Meetup type",
+            "general": "General meetup",
+            "photos": "Proposal photos",
+            "idea": "Meetup idea",
+            "ideaPlaceholder": "Coffee with local founders",
+            "day": "Suggested day",
+            "ends": "Ends (optional)",
+            "location": "Suggested location",
+            "about": "What do you have in mind?",
+            "aboutPlaceholder": "Share the idea with members.",
+            "goesAhead": "When it goes ahead",
+            "goesAheadSummary": "{{count}} people by {{date}}",
+            "decideTime": "At",
+            "details": "Map, capacity and cost",
+            "submit": "Submit proposal"
+        },
+        "members": {
+            "search": "Search names, skills or cities",
+            "everyone": "Everyone",
+            "following": "Following",
+            "followHint": "Follow a member to see their updates."
+        },
+        "profile": {
+            "membership": "Membership",
+            "shareUpdate": "Share an update",
+            "zap": "Send a zap",
+            "actions": "Profile actions"
+        },
+        "edit": {
+            "banner": "Banner",
+            "changePicture": "Change profile picture",
+            "details": "Details"
+        },
+        "album": {
+            "title": "Photo album",
+            "photos": "Photos",
+            "actions": "Album actions"
+        },
+        "notifications": {
+            "actions": "Notification actions",
+            "markAll": "Mark all as read",
+            "showAll": "Show all",
+            "showUnread": "Show unread only",
+            "unreadOnly": "Showing unread notifications.",
+            "none": "No notifications yet",
+            "noUnread": "No unread notifications",
+            "noneHint": "New activity will appear here.",
+            "yesterday": "Yesterday",
+            "unread": "Unread",
+            "markRead": "Mark as read",
+            "delete": "Delete notification",
+            "kinds": {
+                "follow": "New follower",
+                "profileView": "Profile view",
+                "message": "Messages",
+                "event": "Events",
+                "comment": "Feed",
+                "points": "Leaderboard",
+                "zap": "Zaps",
+                "community": "Community",
+                "course": "Courses",
+                "other": "BIES"
+            }
+        },
+        "leaderboard": {
+            "rank": "Rank {{rank}}",
+            "points_one": "{{count}} pt",
+            "points_other": "{{count}} pts",
+            "pastMonths": "Past months",
+            "thisMonth": "This month",
+            "allTime": "All time",
+            "contributors": "Community contributors",
+            "none": "No contributors yet",
+            "noneHint": "Member contributions will appear here.",
+            "month": "Month",
+            "failed": "Couldn’t load the leaderboard."
+        }
+    },
+    "profileView": {
+        "tabs": {
+            "talent": "Talent"
+        },
+        "openPhoto": "Open photo {{n}}"
+    },
+    "profileForm": {
+        "about": "Bio"
+    }
+}

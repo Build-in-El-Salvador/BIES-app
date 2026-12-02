@@ -1,4 +1,5 @@
 // This document has its own entry point. App navigation never mounts during pairing.
+import './polyfills.js';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';

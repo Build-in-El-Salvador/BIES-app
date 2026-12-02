@@ -1,1040 +1,340 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { BadgeCheck, Ban, ExternalLink, Loader2, Search, Trash2, RefreshCw, X, RotateCcw, AlertTriangle, UserX } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { ArrowRight, BadgeCheck, Ban, KeyRound, RefreshCw, RotateCcw, Search, Trash2, UserX } from 'lucide-react';
+import { MEMBER_TEST } from '../../config/featureFlags';
+import MembershipDetails from '../../components/MembershipDetails';
 import { adminApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { getAssetUrl } from '../../utils/assets';
-import InitialAvatar from '../../components/InitialAvatar';
+import { Btn, Empty, Field, GroupBox, PageTitle, Row, SearchField, SectionHead, STROKE, Tag } from '../../design/kit';
+import { BottomSheet } from '../../design/sheets';
+import { BrowseFilterSheet, MemberAvatar } from '../directory/listingParts';
+import { MoreButton, StaffError, StaffNote, dayLabel, filterLabel, nameSorts, sortRows } from './staffParts';
 
 // Addresses sign-up used to hand out: they work but aren't verified (server: services/nip05.ts).
 const GIVEN_AT_SIGNUP = /^nostr-[0-9a-f]{8}\d*$/;
+// Roles staff can give (Investors are retired); a member keeps one they have.
+const ROLES = ['MEMBER', 'BUILDER', 'EVENT_HOST', 'EDUCATOR', 'MOD', 'ADMIN'];
+const PAGE = 100;
+const shortKey = (pk) => (pk ? `${pk.slice(0, 8)}…${pk.slice(-4)}` : '');
+const nameOf = (u) => u?.profile?.name || '';
 
-const ROLE_OPTIONS = ['', 'ATTENDEE', 'MEMBER', 'BUILDER', 'INVESTOR', 'EVENT_HOST', 'EDUCATOR', 'MOD', 'ADMIN'];
+/**
+ * Where a member stands, as the row's tag: suspended; a paid membership;
+ * app access without one (admin, moderator or given by an admin); or the
+ * membership's state. On the website build (no memberships) only suspended
+ * or active.
+ */
+function standing(u) {
+    if (u.isBanned) return ['banned', 'warm'];
+    if (!MEMBER_TEST) return ['active', 'good'];
+    const status = u.satlantis?.status;
+    if (['active', 'free', 'grace', 'organizer'].includes(status)) return [status, 'good'];
+    if (u.satlantis?.exception) return [u.satlantis.exception, 'good'];
+    return [status || 'unavailable', 'warm'];
+}
 
-// ─── Sync Modal ──────────────────────────────────────────────────────────────
+/**
+ * Staff → Member management, as the design study has it: the browse head
+ * with its filter, "Find a member" and one box of members, each with their
+ * standing. A member's sheet holds what staff do (role, app access,
+ * suspend, trash). Deleted accounts and syncing two accounts are below.
+ */
+export default function AdminUsers() {
+    const [params] = useSearchParams();
+    return params.get('view') === 'trash' ? <DeletedAccounts /> : <Members />;
+}
 
-const SyncModal = ({ isOpen, onClose, users, onSync }) => {
-    const [sourceId, setSourceId] = useState('');
-    const [targetId, setTargetId] = useState('');
-    const [deleteSource, setDeleteSource] = useState(false);
-    const [step, setStep] = useState(1); // 1 = select, 2 = confirm
-    const [syncing, setSyncing] = useState(false);
-    const [result, setResult] = useState(null);
-    const [searchSource, setSearchSource] = useState('');
-    const [searchTarget, setSearchTarget] = useState('');
-
-    const resetModal = () => {
-        setSourceId('');
-        setTargetId('');
-        setDeleteSource(false);
-        setStep(1);
-        setSyncing(false);
-        setResult(null);
-        setSearchSource('');
-        setSearchTarget('');
-    };
-
-    const handleClose = () => {
-        resetModal();
-        onClose();
-    };
-
-    const sourceUser = users.find(u => u.id === sourceId);
-    const targetUser = users.find(u => u.id === targetId);
-
-    const filterUsers = (list, search, excludeId) =>
-        list.filter(u => {
-            if (u.id === excludeId) return false;
-            if (!search) return true;
-            const s = search.toLowerCase();
-            return (
-                (u.profile?.name || '').toLowerCase().includes(s) ||
-                (u.email || '').toLowerCase().includes(s) ||
-                (u.nostrPubkey || '').toLowerCase().includes(s)
-            );
-        });
-
-    const handleConfirm = async () => {
-        setSyncing(true);
+function useLoader(request, deps) {
+    const [state, setState] = useState({ rows: [], total: 0, page: 0, status: 'loading' });
+    const ask = useRef(0);
+    const load = useCallback(async (page = 1) => {
+        const n = ++ask.current;
+        setState((s) => ({ ...s, status: 'loading' }));
         try {
-            const res = await adminApi.syncAccounts(sourceId, targetId, deleteSource);
-            setResult(res);
-            onSync();
-        } catch (err) {
-            setResult({ error: err?.response?.data?.error || 'Sync failed' });
-        } finally {
-            setSyncing(false);
+            const res = await request(page);
+            if (n !== ask.current) return;
+            const rows = Array.isArray(res?.data) ? res.data : [];
+            setState((s) => ({ rows: page > 1 ? [...s.rows, ...rows] : rows, total: res?.pagination?.total ?? rows.length, page, status: 'ready' }));
+        } catch {
+            if (n === ask.current) setState((s) => ({ ...s, status: 'error' }));
         }
-    };
+    }, deps);
+    useEffect(() => { load(1); }, [load]);
+    return [state, load, setState];
+}
 
-    if (!isOpen) return null;
+function useDebounced(value, ms = 300) {
+    const [debounced, setDebounced] = useState(value);
+    useEffect(() => {
+        const timer = setTimeout(() => setDebounced(value), ms);
+        return () => clearTimeout(timer);
+    }, [value, ms]);
+    return debounced;
+}
 
-    return (
-        <div className="modal-overlay" onClick={handleClose}>
-            <div className="modal-content" onClick={e => e.stopPropagation()}>
-                <div className="modal-header">
-                    <h2>Sync Accounts</h2>
-                    <button className="modal-close" onClick={handleClose}><X size={20} /></button>
-                </div>
-
-                {result ? (
-                    <div className="modal-body">
-                        {result.error ? (
-                            <div className="sync-error">{result.error}</div>
-                        ) : (
-                            <div className="sync-success">
-                                <h3>Sync Complete</h3>
-                                <ul>
-                                    {result.results?.map((r, i) => <li key={i}>{r}</li>)}
-                                </ul>
-                            </div>
-                        )}
-                        <div className="modal-actions">
-                            <button className="btn btn-primary" onClick={handleClose}>Done</button>
-                        </div>
-                    </div>
-                ) : step === 1 ? (
-                    <div className="modal-body">
-                        <p className="sync-desc">
-                            Transfer all data (profile, projects, events, investments, follows) from one account to another.
-                            This is an <strong>admin-only</strong> action.
-                        </p>
-
-                        <div className="sync-field">
-                            <label>Source Account (copy FROM)</label>
-                            <input
-                                type="text"
-                                placeholder="Search by name, email, or pubkey..."
-                                value={searchSource}
-                                onChange={e => setSearchSource(e.target.value)}
-                                className="sync-search"
-                            />
-                            <div className="user-list">
-                                {filterUsers(users, searchSource, targetId).map(u => (
-                                    <div
-                                        key={u.id}
-                                        className={`user-option ${sourceId === u.id ? 'selected' : ''}`}
-                                        onClick={() => setSourceId(u.id)}
-                                    >
-                                        <div className="user-option-info">
-                                            {u.profile?.avatar ? (
-                                                <img src={getAssetUrl(u.profile.avatar)} alt="" className="user-option-avatar" />
-                                            ) : (
-                                                <div className="user-option-avatar placeholder">
-                                                    <InitialAvatar name={u.profile?.name} />
-                                                </div>
-                                            )}
-                                            <div>
-                                                <div className="user-option-name">{u.profile?.name || '(unnamed)'}</div>
-                                                <div className="user-option-meta">{u.email || truncatePubkey(u.nostrPubkey)}</div>
-                                            </div>
-                                        </div>
-                                        <span className={`role-badge ${(u.role || '').toLowerCase()}`}>{u.role}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="sync-field">
-                            <label>Target Account (copy TO)</label>
-                            <input
-                                type="text"
-                                placeholder="Search by name, email, or pubkey..."
-                                value={searchTarget}
-                                onChange={e => setSearchTarget(e.target.value)}
-                                className="sync-search"
-                            />
-                            <div className="user-list">
-                                {filterUsers(users, searchTarget, sourceId).map(u => (
-                                    <div
-                                        key={u.id}
-                                        className={`user-option ${targetId === u.id ? 'selected' : ''}`}
-                                        onClick={() => setTargetId(u.id)}
-                                    >
-                                        <div className="user-option-info">
-                                            {u.profile?.avatar ? (
-                                                <img src={getAssetUrl(u.profile.avatar)} alt="" className="user-option-avatar" />
-                                            ) : (
-                                                <div className="user-option-avatar placeholder">
-                                                    <InitialAvatar name={u.profile?.name} />
-                                                </div>
-                                            )}
-                                            <div>
-                                                <div className="user-option-name">{u.profile?.name || '(unnamed)'}</div>
-                                                <div className="user-option-meta">{u.email || truncatePubkey(u.nostrPubkey)}</div>
-                                            </div>
-                                        </div>
-                                        <span className={`role-badge ${(u.role || '').toLowerCase()}`}>{u.role}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="modal-actions">
-                            <button className="btn btn-secondary" onClick={handleClose}>Cancel</button>
-                            <button
-                                className="btn btn-primary"
-                                disabled={!sourceId || !targetId}
-                                onClick={() => setStep(2)}
-                            >
-                                Next
-                            </button>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="modal-body">
-                        <h3>Confirm Sync</h3>
-                        <div className="sync-confirm-details">
-                            <div className="sync-confirm-row">
-                                <span className="sync-label">From:</span>
-                                <strong>{sourceUser?.profile?.name || '(unnamed)'}</strong>
-                                <span className="sync-meta">{sourceUser?.email || truncatePubkey(sourceUser?.nostrPubkey)}</span>
-                            </div>
-                            <div className="sync-arrow">&#8595;</div>
-                            <div className="sync-confirm-row">
-                                <span className="sync-label">To:</span>
-                                <strong>{targetUser?.profile?.name || '(unnamed)'}</strong>
-                                <span className="sync-meta">{targetUser?.email || truncatePubkey(targetUser?.nostrPubkey)}</span>
-                            </div>
-                        </div>
-
-                        <div className="sync-delete-option">
-                            <label className="checkbox-label">
-                                <input
-                                    type="checkbox"
-                                    checked={deleteSource}
-                                    onChange={e => setDeleteSource(e.target.checked)}
-                                />
-                                Delete the source account after syncing
-                            </label>
-                            {deleteSource && (
-                                <p className="sync-warning">
-                                    The source account will be permanently deleted after data is transferred. This cannot be undone.
-                                </p>
-                            )}
-                        </div>
-
-                        <p className="sync-info">
-                            This will transfer profile data, projects, events, investments, team memberships,
-                            watchlist items, follows, and event RSVPs to the target account. Non-empty target profile
-                            fields will be overwritten with source data.
-                        </p>
-
-                        <div className="modal-actions">
-                            <button className="btn btn-secondary" onClick={() => setStep(1)}>Back</button>
-                            <button
-                                className="btn btn-danger"
-                                onClick={handleConfirm}
-                                disabled={syncing}
-                            >
-                                {syncing ? <><Loader2 size={16} className="spin" /> Syncing...</> : 'Are you sure? Sync Now'}
-                            </button>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            <style jsx>{`
-                .modal-overlay {
-                    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
-                    background: rgba(0,0,0,0.5); display: flex;
-                    align-items: center; justify-content: center; z-index: 1000;
-                }
-                .modal-content {
-                    background: var(--color-surface); border-radius: var(--radius-lg);
-                    width: 90%; max-width: 600px; max-height: 85vh;
-                    overflow-y: auto; box-shadow: var(--shadow-xl);
-                }
-                .modal-header {
-                    display: flex; justify-content: space-between; align-items: center;
-                    padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--color-gray-200);
-                }
-                .modal-header h2 { margin: 0; font-size: 1.1rem; }
-                .modal-close {
-                    background: none; border: none; cursor: pointer;
-                    color: var(--color-gray-400); padding: 0.25rem;
-                    border-radius: var(--radius-md);
-                }
-                .modal-close:hover { background: var(--color-gray-100); color: var(--color-gray-600); }
-                .modal-body { padding: 1.5rem; }
-                .modal-actions {
-                    display: flex; gap: 0.75rem; justify-content: flex-end;
-                    margin-top: 1.5rem; padding-top: 1rem;
-                    border-top: 1px solid var(--color-gray-100);
-                }
-                .sync-desc { color: var(--color-gray-600); margin-bottom: 1.25rem; font-size: 0.9rem; line-height: 1.5; }
-                .sync-field { margin-bottom: 1.25rem; }
-                .sync-field label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.875rem; }
-                .sync-search {
-                    width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-md); font-size: 0.875rem; margin-bottom: 0.5rem;
-                    box-sizing: border-box;
-                }
-                .user-list {
-                    max-height: 180px; overflow-y: auto; border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-md);
-                }
-                .user-option {
-                    display: flex; align-items: center; justify-content: space-between;
-                    padding: 0.6rem 0.75rem; cursor: pointer;
-                    border-bottom: 1px solid var(--color-gray-100);
-                    transition: background 0.15s;
-                }
-                .user-option:last-child { border-bottom: none; }
-                .user-option:hover { background: var(--color-gray-50); }
-                .user-option.selected { background: var(--color-blue-tint); border-left: 3px solid var(--color-primary); }
-                .user-option-info { display: flex; align-items: center; gap: 0.5rem; }
-                .user-option-avatar {
-                    width: 28px; height: 28px; border-radius: 50%;
-                    object-fit: cover; flex-shrink: 0;
-                }
-                .user-option-avatar.placeholder {
-                    background: var(--color-gray-200); display: flex;
-                    align-items: center; justify-content: center;
-                    font-size: 0.7rem; color: var(--color-gray-500);
-                }
-                .user-option-name { font-weight: 500; font-size: 0.875rem; }
-                .user-option-meta { font-size: 0.75rem; color: var(--color-gray-400); }
-                .sync-confirm-details {
-                    background: var(--color-gray-50); border-radius: var(--radius-md);
-                    padding: 1rem; margin: 1rem 0;
-                }
-                .sync-confirm-row { display: flex; align-items: center; gap: 0.5rem; }
-                .sync-label { color: var(--color-gray-500); min-width: 40px; font-size: 0.875rem; }
-                .sync-meta { color: var(--color-gray-400); font-size: 0.8rem; }
-                .sync-arrow { text-align: center; font-size: 1.2rem; color: var(--color-gray-400); margin: 0.5rem 0; }
-                .sync-delete-option { margin: 1rem 0; }
-                .checkbox-label {
-                    display: flex; align-items: center; gap: 0.5rem;
-                    font-size: 0.9rem; cursor: pointer;
-                }
-                .checkbox-label input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
-                .sync-warning {
-                    color: var(--color-error); font-size: 0.8rem; margin-top: 0.5rem;
-                    padding: 0.5rem; background: var(--color-red-tint); border-radius: var(--radius-md);
-                }
-                .sync-info {
-                    color: var(--color-gray-500); font-size: 0.8rem;
-                    line-height: 1.5; margin-top: 0.75rem;
-                }
-                .sync-success {
-                    background: var(--color-green-tint); color: var(--badge-success-text); padding: 1rem;
-                    border-radius: var(--radius-md);
-                }
-                .sync-success h3 { margin: 0 0 0.5rem; }
-                .sync-success ul { margin: 0; padding-left: 1.25rem; }
-                .sync-success li { margin-bottom: 0.25rem; font-size: 0.875rem; }
-                .sync-error {
-                    background: var(--color-red-tint); color: var(--badge-error-text); padding: 1rem;
-                    border-radius: var(--radius-md); font-size: 0.9rem;
-                }
-                .btn {
-                    padding: 0.5rem 1rem; border-radius: var(--radius-md);
-                    font-size: 0.875rem; font-weight: 500; cursor: pointer;
-                    border: 1px solid transparent; display: inline-flex;
-                    align-items: center; gap: 0.4rem;
-                }
-                .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-                .btn-primary { background: var(--color-primary); color: white; }
-                .btn-primary:hover:not(:disabled) { opacity: 0.9; }
-                .btn-secondary { background: var(--color-surface); color: var(--color-gray-600); border-color: var(--color-gray-200); }
-                .btn-secondary:hover:not(:disabled) { background: var(--color-gray-50); }
-                .btn-danger { background: #dc2626; color: white; }
-                .btn-danger:hover:not(:disabled) { background: #b91c1c; }
-                .spin { animation: spin 1s linear infinite; }
-                @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-            `}</style>
-        </div>
-    );
-};
-
-const truncatePubkey = (pk) => pk ? `${pk.substring(0, 8)}...${pk.substring(pk.length - 4)}` : '—';
-
-// ─── Main Component ──────────────────────────────────────────────────────────
-
-const AdminUsers = () => {
+function Members() {
+    const { t, i18n } = useTranslation();
     const { isAdmin } = useAuth();
-    const [view, setView] = useState('active'); // 'active' | 'trash'
-    const [roleFilter, setRoleFilter] = useState('');
-    const [bannedFilter, setBannedFilter] = useState('');
     const [search, setSearch] = useState('');
-    const [users, setUsers] = useState([]);
-    const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
-    const [loading, setLoading] = useState(true);
-    const [actionLoading, setActionLoading] = useState(null);
-    const [syncModalOpen, setSyncModalOpen] = useState(false);
+    const query = useDebounced(search.trim());
+    const [filters, setFilters] = useState({ place: '', facet: '', role: '', account: '', sort: '' });
+    const [picking, setPicking] = useState(false);
+    const [openId, setOpenId] = useState(null);
+    const [syncing, setSyncing] = useState(false);
+    const [{ rows, total, page, status }, load] = useLoader((p) => adminApi.users({
+        page: p, limit: PAGE,
+        ...(filters.role && { role: filters.role }),
+        ...(filters.account && { banned: filters.account === 'banned' ? 'true' : 'false' }),
+        ...(query && { search: query }),
+    }), [filters.role, filters.account, query]);
 
-    // Trash state
-    const [trashUsers, setTrashUsers] = useState([]);
-    const [trashPagination, setTrashPagination] = useState({ page: 1, total: 0, totalPages: 1 });
-    const [trashSearch, setTrashSearch] = useState('');
-    const [trashLoading, setTrashLoading] = useState(false);
+    const shown = useMemo(() => sortRows(rows.filter((u) => !filters.facet || standing(u)[0] === filters.facet), filters.sort, nameOf),
+        [rows, filters.facet, filters.sort]);
+    const standings = [...new Set(rows.map((u) => standing(u)[0]))];
+    const roleLabel = (u) => t('lks.users.roles.' + (u.isAdmin ? 'ADMIN' : u.role), u.role);
+    const open = rows.find((u) => u.id === openId);
+    const chosen = [filters.facet && t('lks.users.tags.' + filters.facet), filters.role && t('lks.users.roles.' + filters.role),
+        filters.account && t(filters.account === 'banned' ? 'lks.users.accountSuspended' : 'lks.users.accountActive')];
 
-    const fetchUsers = useCallback(async (page = 1) => {
-        setLoading(true);
-        try {
-            const params = { page, limit: 20 };
-            if (roleFilter) params.role = roleFilter;
-            if (bannedFilter) params.banned = bannedFilter;
-            if (search) params.search = search;
-            const res = await adminApi.users(params);
-            setUsers(Array.isArray(res?.data) ? res.data : []);
-            setPagination(res?.pagination || { page: 1, total: 0, totalPages: 1 });
-        } catch (err) {
-            console.error('Failed to fetch users:', err);
-        } finally {
-            setLoading(false);
-        }
-    }, [roleFilter, bannedFilter, search]);
+    return <>
+        <PageTitle title={t('lks.pages.users')}
+            filter={{ label: filterLabel(t, t('lks.pages.users'), chosen), active: chosen.some(Boolean) || !!filters.sort, expanded: picking, onClick: () => setPicking(true) }} />
+        <SearchField value={search} onChange={setSearch} placeholder={t('lks.users.search')} />
+        {status === 'error' && !rows.length ? <StaffError onRetry={() => load(1)}>{t('lks.queue.failed')}</StaffError>
+            : status === 'loading' && !rows.length ? <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>
+                : shown.length ? <GroupBox>
+                    {shown.map((u) => {
+                        const [tag, tone] = standing(u);
+                        // Access an admin gave shows on the tag, or here beside a membership.
+                        const meta = [roleLabel(u), MEMBER_TEST && tag !== 'granted' && u.satlantis?.exception === 'granted' && t('lks.users.grantedNote')].filter(Boolean).join(' · ');
+                        return <Row key={u.id} lead={<MemberAvatar person={u} />} title={nameOf(u) || t('lks.users.unnamed')} meta={meta}
+                            end={<Tag tone={tone}>{t('lks.users.tags.' + tag)}</Tag>} onClick={() => setOpenId(u.id)} aria-haspopup="dialog" />;
+                    })}
+                </GroupBox>
+                    : <Empty icon={Search} title={t('lks.users.noneTitle')}>{t('lks.users.noneHint')}</Empty>}
+        {rows.length < total && <MoreButton busy={status === 'loading'} onClick={() => load(page + 1)} />}
 
-    const fetchTrash = useCallback(async (page = 1) => {
-        setTrashLoading(true);
-        try {
-            const params = { page, limit: 20 };
-            if (trashSearch) params.search = trashSearch;
-            const res = await adminApi.trashedUsers(params);
-            setTrashUsers(Array.isArray(res?.data) ? res.data : []);
-            setTrashPagination(res?.pagination || { page: 1, total: 0, totalPages: 1 });
-        } catch (err) {
-            console.error('Failed to fetch trash:', err);
-        } finally {
-            setTrashLoading(false);
-        }
-    }, [trashSearch]);
-
-    useEffect(() => { fetchUsers(1); }, [fetchUsers]);
-    useEffect(() => { if (view === 'trash') fetchTrash(1); }, [view, fetchTrash]);
-
-    const handleBan = async (id, currentBanned, name) => {
-        const action = currentBanned ? 'unban' : 'ban';
-        if (!window.confirm(`Are you sure you want to ${action} ${name || 'this user'}? ${!currentBanned ? 'This will also remove their npub from the relay whitelist.' : 'This will restore their relay access.'}`)) return;
-        setActionLoading(id);
-        try {
-            await adminApi.banUser(id, !currentBanned);
-            fetchUsers(pagination.page);
-        } catch (err) {
-            alert(`Failed to ${action} user`);
-        } finally {
-            setActionLoading(null);
-        }
-    };
-
-    const handleRemoveNip05 = async (id, address, name) => {
-        if (!window.confirm(`Remove ${address}@buildinelsalvador.com from ${name || 'this member'}?\n\nThey lose the verified tick, other Nostr apps stop showing the address, and the name becomes free to claim. They can claim another.`)) return;
-        setActionLoading(id);
-        try {
-            await adminApi.removeNip05(id);
-            fetchUsers(pagination.page);
-        } catch (err) {
-            alert('Failed to remove the BIES address');
-        } finally {
-            setActionLoading(null);
-        }
-    };
-
-    const handleRoleChange = async (id, newRole) => {
-        const isGrantingAdmin = newRole === 'ADMIN';
-        const confirmMsg = isGrantingAdmin
-            ? 'Grant ADMIN access to this user? They will have full admin panel privileges.'
-            : `Change role to ${newRole}?`;
-        if (!window.confirm(confirmMsg)) return;
-        setActionLoading(id);
-        try {
-            if (isGrantingAdmin) {
-                // Grant admin flag (keeps their current role)
-                await adminApi.setAdmin(id, true);
-            } else {
-                // If user was admin and we're changing to a non-admin role, revoke admin
-                const user = users.find(u => u.id === id);
-                if (user?.isAdmin) {
-                    await adminApi.setAdmin(id, false);
-                }
-                await adminApi.setRole(id, newRole);
-            }
-            fetchUsers(pagination.page);
-        } catch (err) {
-            alert(err?.message || 'Failed to change role');
-        } finally {
-            setActionLoading(null);
-        }
-    };
-
-    const handleDelete = async (id, name) => {
-        if (!window.confirm(`Move "${name || 'this user'}" to trash?\n\nThey will be signed out and hidden from the platform. You can restore them from the Trash tab or permanently delete them later.`)) return;
-        setActionLoading(id);
-        try {
-            await adminApi.deleteUser(id);
-            fetchUsers(pagination.page);
-        } catch (err) {
-            alert(err?.response?.data?.error || 'Failed to move user to trash');
-        } finally {
-            setActionLoading(null);
-        }
-    };
-
-    const handleRestore = async (id, name) => {
-        if (!window.confirm(`Restore "${name || 'this user'}" from trash? Their account will be re-activated.`)) return;
-        setActionLoading(id);
-        try {
-            await adminApi.restoreUser(id);
-            fetchTrash(trashPagination.page);
-        } catch (err) {
-            alert(err?.response?.data?.error || 'Failed to restore user');
-        } finally {
-            setActionLoading(null);
-        }
-    };
-
-    // deletionRequest: the member asked to be deleted (e.g. by email). Relays
-    // then forget the account too: BIES's relay deletes their posts, and for
-    // an email account other relays are asked to. Leave it off for spam and
-    // merged accounts (a merged account's posts now belong to the other one).
-    const handlePurge = async (id, name, { deletionRequest = false } = {}) => {
-        const what = deletionRequest
-            ? `Delete "${name || 'this user'}" at their request?\n\nThis removes ALL their data, and their posts from the BIES relay; for an email account, other Nostr relays are asked to delete them too. It cannot be undone.`
-            : `Permanently delete "${name || 'this user'}"?\n\nThis will remove ALL their data (profile, projects, messages, etc.) and cannot be undone. Their posts stay on the relays.`;
-        if (!window.confirm(what)) return;
-        if (!window.confirm(`FINAL WARNING: Permanently delete "${name || id}"? This cannot be undone.`)) return;
-        setActionLoading(id);
-        try {
-            await adminApi.purgeUser(id, { deletionRequest });
-            fetchTrash(trashPagination.page);
-        } catch (err) {
-            alert(err?.response?.data?.error || 'Failed to purge user');
-        } finally {
-            setActionLoading(null);
-        }
-    };
-
-    return (
-        <>
-            <div className="header">
-                <div>
-                    <h1>User Management</h1>
-                    <p className="subtitle">Manage platform users and access</p>
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                    {isAdmin && (
-                        <button className="sync-btn" onClick={() => setSyncModalOpen(true)}>
-                            <RefreshCw size={16} /> Sync Accounts
-                        </button>
-                    )}
-                    {isAdmin && (
-                        <button
-                            className={`tab-btn ${view === 'trash' ? 'tab-btn-active' : ''}`}
-                            onClick={() => setView(view === 'trash' ? 'active' : 'trash')}
-                        >
-                            <Trash2 size={16} /> Trash
-                        </button>
-                    )}
-                </div>
+        {isAdmin && <>
+            <SectionHead title={t('lks.users.tools')} />
+            <div className="lk-list lks-links">
+                <Row icon={Trash2} tone="rose" title={t('lks.users.trashPage')} to="/admin/users?view=trash" />
+                <Row icon={RefreshCw} tone="rose" title={t('lks.users.sync')} onClick={() => setSyncing(true)} aria-haspopup="dialog" />
             </div>
+        </>}
 
-            {view === 'active' ? (
-                <>
-                    <div className="toolbar">
-                        <div className="filters">
-                            <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className="filter-select">
-                                <option value="">All Roles</option>
-                                {ROLE_OPTIONS.filter(Boolean).map(r => <option key={r} value={r}>{r}</option>)}
-                            </select>
-                            <select value={bannedFilter} onChange={(e) => setBannedFilter(e.target.value)} className="filter-select">
-                                <option value="">All Status</option>
-                                <option value="true">Banned</option>
-                                <option value="false">Active</option>
-                            </select>
-                        </div>
-                        <div className="search-wrap">
-                            <Search size={16} />
-                            <input
-                                type="text"
-                                placeholder="Search by name or email..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                            />
-                        </div>
-                    </div>
+        {picking && <BrowseFilterSheet value={filters} places={null}
+            facet={MEMBER_TEST ? { label: t('lks.users.membership'), options: standings.map((s) => [s, t('lks.users.tags.' + s)]) } : undefined}
+            facets={[
+                { key: 'role', label: t('lks.users.role'), options: ['ATTENDEE', 'MEMBER', 'BUILDER', 'EVENT_HOST', 'EDUCATOR', 'MOD'].map((r) => [r, t('lks.users.roles.' + r)]) },
+                { key: 'account', label: t('lks.users.account'), options: [['active', t('lks.users.accountActive')], ['banned', t('lks.users.accountSuspended')]] },
+            ]}
+            sorts={nameSorts(t, t('lks.queue.sortNewest'))}
+            onApply={(next) => { setFilters(next); setPicking(false); }} onClose={() => setPicking(false)} />}
+        {open && <MemberSheet user={open} lang={i18n.language} onClose={() => setOpenId(null)} onChanged={() => load(1)} />}
+        {syncing && <SyncSheet users={rows} onClose={() => setSyncing(false)} onSynced={() => load(1)} />}
+    </>;
+}
 
-                    {loading ? (
-                        <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
-                            <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-                        </div>
-                    ) : users.length === 0 ? (
-                        <div className="empty-state"><p>No users found.</p></div>
-                    ) : (
-                        <div className="table-container">
-                            <table className="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>User</th>
-                                        <th>Email</th>
-                                        <th>Npub</th>
-                                        <th>Role</th>
-                                        <th>Projects</th>
-                                        <th>BIES address</th>
-                                        <th>Status</th>
-                                        <th>Joined</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {users.map(u => (
-                                        <tr key={u.id} className={u.isBanned ? 'row-banned' : ''}>
-                                            <td>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                    {u.profile?.avatar ? (
-                                                        <img src={getAssetUrl(u.profile.avatar)} alt="" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover' }} />
-                                                    ) : (
-                                                        <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--color-gray-200)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', color: 'var(--color-gray-500)' }}>
-                                                            <InitialAvatar name={u.profile?.name} />
-                                                        </div>
-                                                    )}
-                                                    <span className="font-semibold">{u.profile?.name || '—'}</span>
-                                                </div>
-                                            </td>
-                                            <td data-label="Email">{u.email || '—'}</td>
-                                            <td data-label="Npub" className="mobile-hide" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>{truncatePubkey(u.nostrPubkey)}</td>
-                                            <td data-label="Role">
-                                                <select
-                                                    value={u.isAdmin ? 'ADMIN' : u.role}
-                                                    onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                                                    disabled={actionLoading === u.id || ((u.isAdmin || ['ATTENDEE','MOD'].includes(u.role)) && !isAdmin)}
-                                                    className="role-select"
-                                                    title={(u.isAdmin || u.role === 'MOD') && !isAdmin ? 'Only admins can change admin/mod roles' : ''}
-                                                >
-                                                    {u.role === 'ATTENDEE' && <option value="ATTENDEE">ATTENDEE</option>}
-                                                    <option value="MEMBER">MEMBER</option>
-                                                    <option value="BUILDER">BUILDER</option>
-                                                    <option value="INVESTOR">INVESTOR</option>
-                                                    <option value="EVENT_HOST">EVENT HOST</option>
-                                                    <option value="EDUCATOR">EDUCATOR</option>
-                                                    {isAdmin && <option value="MOD">MOD</option>}
-                                                    {!isAdmin && u.role === 'MOD' && <option value="MOD">MOD</option>}
-                                                    {isAdmin && <option value="ADMIN">ADMIN</option>}
-                                                    {!isAdmin && u.isAdmin && <option value="ADMIN">ADMIN</option>}
-                                                </select>
-                                            </td>
-                                            <td data-label="Projects" className="mobile-hide">{u._count?.projects || 0}</td>
-                                            {/* A claimed BIES address is what "verified" means (Settings → Nostr). */}
-                                            <td data-label="BIES address" className="mobile-hide">
-                                                {u.profile?.nip05Name ? (
-                                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.85rem', color: GIVEN_AT_SIGNUP.test(u.profile.nip05Name) ? 'var(--color-gray-500)' : undefined }}>
-                                                        {!GIVEN_AT_SIGNUP.test(u.profile.nip05Name) && <BadgeCheck size={14} style={{ color: 'var(--color-primary)' }} aria-label="Verified" />}
-                                                        {u.profile.nip05Name}
-                                                        {isAdmin && (
-                                                            <button
-                                                                className="icon-btn delete"
-                                                                onClick={() => handleRemoveNip05(u.id, u.profile.nip05Name, u.profile?.name)}
-                                                                title="Remove this BIES address"
-                                                                disabled={actionLoading === u.id}
-                                                            >
-                                                                <X size={14} />
-                                                            </button>
-                                                        )}
-                                                    </span>
-                                                ) : <span style={{ color: 'var(--color-gray-400)' }}>—</span>}
-                                            </td>
-                                            <td data-label="Status">
-                                                <span className={`status-badge ${u.isBanned ? 'banned' : 'active'}`}>
-                                                    {u.isBanned ? 'Banned' : 'Active'}
-                                                </span>
-                                            </td>
-                                            <td data-label="Joined" className="mobile-hide">{new Date(u.createdAt).toLocaleDateString()}</td>
-                                            <td>
-                                                <div className="action-group">
-                                                    {/* Ban / Unban — admin only */}
-                                                    {isAdmin && (
-                                                    <button
-                                                        className={`icon-btn ${u.isBanned ? 'approve' : 'delete'}`}
-                                                        onClick={() => handleBan(u.id, u.isBanned, u.profile?.name)}
-                                                        title={u.isBanned ? 'Unban (restore relay access)' : 'Ban (remove from relay whitelist)'}
-                                                        disabled={actionLoading === u.id}
-                                                    >
-                                                        <Ban size={16} />
-                                                    </button>
-                                                    )}
-                                                    {/* Move to trash — admin only */}
-                                                    {isAdmin && (
-                                                        <button
-                                                            className="icon-btn delete"
-                                                            onClick={() => handleDelete(u.id, u.profile?.name)}
-                                                            title="Move to trash"
-                                                            disabled={actionLoading === u.id}
-                                                        >
-                                                            <Trash2 size={16} />
-                                                        </button>
-                                                    )}
-                                                    {/* View profile */}
-                                                    <Link
-                                                        to={`/${u.role === 'INVESTOR' ? 'investor' : 'builder'}/${u.id}`}
-                                                        className="icon-btn"
-                                                        title="View profile"
-                                                    >
-                                                        <ExternalLink size={16} />
-                                                    </Link>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
+/** One member's sheet: who they are, their membership, and what staff can change. */
+function MemberSheet({ user: u, lang, onClose, onChanged }) {
+    const { t } = useTranslation();
+    const { isAdmin } = useAuth();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const name = nameOf(u) || t('lks.users.unnamed');
+    const [tag, tone] = standing(u);
+    const role = u.isAdmin ? 'ADMIN' : u.role;
+    const staffRole = u.isAdmin || u.role === 'MOD';
+    const roleLocked = (staffRole || u.role === 'ATTENDEE') && !isAdmin;
+    const granted = u.satlantis?.exception === 'granted';
+    const address = u.profile?.nip05Name;
 
-                    {pagination.totalPages > 1 && (
-                        <div className="pagination">
-                            <button disabled={pagination.page <= 1} onClick={() => fetchUsers(pagination.page - 1)}>Previous</button>
-                            <span>Page {pagination.page} of {pagination.totalPages}</span>
-                            <button disabled={pagination.page >= pagination.totalPages} onClick={() => fetchUsers(pagination.page + 1)}>Next</button>
-                        </div>
-                    )}
-                </>
-            ) : (
-                <>
-                    <div className="trash-banner">
-                        <AlertTriangle size={16} />
-                        <span>Trashed accounts are hidden from the platform. Restore them to re-activate or permanently delete to remove all data.</span>
-                    </div>
+    async function run(action, after = onChanged) {
+        setBusy(true);
+        setError('');
+        try {
+            await action();
+            await after();
+        } catch (err) {
+            setError(err?.data?.error || err?.response?.data?.error || t('lks.queue.failedAction'));
+        } finally {
+            setBusy(false);
+        }
+    }
+    function changeRole(next) {
+        if (next === role) return;
+        const ask = next === 'ADMIN' ? t('lks.users.confirmAdmin', { name }) : t('lks.users.confirmRole', { name, role: t('lks.users.roles.' + next) });
+        if (!window.confirm(ask)) return;
+        run(async () => {
+            // Admin is a flag beside the role: granting it keeps their role.
+            if (next === 'ADMIN') return adminApi.setAdmin(u.id, true);
+            if (u.isAdmin) await adminApi.setAdmin(u.id, false);
+            return adminApi.setRole(u.id, next);
+        });
+    }
+    const options = [...new Set([...(ROLES.includes(u.role) ? [] : [u.role]), ...ROLES])]
+        .filter((r) => isAdmin || !['MOD', 'ADMIN'].includes(r) || r === role);
 
-                    <div className="toolbar">
-                        <div />
-                        <div className="search-wrap">
-                            <Search size={16} />
-                            <input
-                                type="text"
-                                placeholder="Search trash by name or email..."
-                                value={trashSearch}
-                                onChange={(e) => setTrashSearch(e.target.value)}
-                            />
-                        </div>
-                    </div>
+    return <BottomSheet title={name} onClose={onClose} className="lks-sheet">
+        <div className="lks-person">
+            <MemberAvatar person={u} />
+            <span className="lk-rowtext"><strong>{t('lks.users.roles.' + role, role)}</strong><small>{u.email || shortKey(u.nostrPubkey)}</small></span>
+            <Tag tone={tone}>{t('lks.users.tags.' + tag)}</Tag>
+        </div>
+        <div className="lks-facts">
+            {u.email && u.nostrPubkey && <span>{shortKey(u.nostrPubkey)}</span>}
+            <span>{t('lks.users.joined', { date: dayLabel(u.createdAt, t, lang) })}</span>
+            {u._count?.projects > 0 && <span>{t('lks.users.opportunities', { count: u._count.projects })}</span>}
+            {address && <span>
+                {t('lks.users.address')}: {!GIVEN_AT_SIGNUP.test(address) && <BadgeCheck size={13} strokeWidth={STROKE} aria-label="✓" />} {address}
+                {GIVEN_AT_SIGNUP.test(address) && <> · {t('lks.users.addressGiven')}</>}
+            </span>}
+        </div>
+        {MEMBER_TEST && <div className="lk-box lks-box"><MembershipDetails membership={u.satlantis} /></div>}
+        {address && isAdmin && <button type="button" className="lk-textlink" disabled={busy}
+            onClick={() => window.confirm(t('lks.users.confirmRemoveAddress', { address, name })) && run(() => adminApi.removeNip05(u.id))}>
+            {t('lks.users.removeAddress')}</button>}
 
-                    {trashLoading ? (
-                        <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
-                            <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-                        </div>
-                    ) : trashUsers.length === 0 ? (
-                        <div className="empty-state"><p>Trash is empty.</p></div>
-                    ) : (
-                        <div className="table-container">
-                            <table className="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>User</th>
-                                        <th>Email</th>
-                                        <th>Npub</th>
-                                        <th>Role</th>
-                                        <th>Projects</th>
-                                        <th>Deleted</th>
-                                        <th>Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {trashUsers.map(u => (
-                                        <tr key={u.id} style={{ opacity: 0.75 }}>
-                                            <td>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                    {u.profile?.avatar ? (
-                                                        <img src={getAssetUrl(u.profile.avatar)} alt="" style={{ width: 28, height: 28, borderRadius: '50%', objectFit: 'cover', filter: 'grayscale(1)' }} />
-                                                    ) : (
-                                                        <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--color-gray-200)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem', color: 'var(--color-gray-500)' }}>
-                                                            <InitialAvatar name={u.profile?.name} />
-                                                        </div>
-                                                    )}
-                                                    <span className="font-semibold">{u.profile?.name || '—'}</span>
-                                                </div>
-                                            </td>
-                                            <td data-label="Email">{u.email || '—'}</td>
-                                            <td data-label="Npub" className="mobile-hide" style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>{truncatePubkey(u.nostrPubkey)}</td>
-                                            <td data-label="Role"><span style={{ fontSize: '0.8rem', color: 'var(--color-gray-500)' }}>{u.role}</span></td>
-                                            <td data-label="Projects" className="mobile-hide">{u._count?.projects || 0}</td>
-                                            <td data-label="Deleted" style={{ fontSize: '0.8rem', color: 'var(--color-gray-500)' }}>
-                                                {u.deletedAt ? new Date(u.deletedAt).toLocaleDateString() : '—'}
-                                            </td>
-                                            <td>
-                                                <div className="action-group">
-                                                    <button
-                                                        className="icon-btn approve"
-                                                        onClick={() => handleRestore(u.id, u.profile?.name)}
-                                                        title="Restore account"
-                                                        disabled={actionLoading === u.id}
-                                                    >
-                                                        <RotateCcw size={16} />
-                                                    </button>
-                                                    <button
-                                                        className="icon-btn delete"
-                                                        onClick={() => handlePurge(u.id, u.profile?.name)}
-                                                        title="Permanently delete (posts stay on the relays)"
-                                                        disabled={actionLoading === u.id}
-                                                    >
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                    <button
-                                                        className="icon-btn delete"
-                                                        onClick={() => handlePurge(u.id, u.profile?.name, { deletionRequest: true })}
-                                                        title="Delete at the member's request (also removes their posts from the relays)"
-                                                        disabled={actionLoading === u.id}
-                                                    >
-                                                        <UserX size={16} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
+        <Field label={t('lks.users.role')} hint={roleLocked ? t('lks.users.roleLocked') : undefined}>
+            <select value={role} disabled={busy || roleLocked} onChange={(e) => changeRole(e.target.value)}>
+                {options.map((r) => <option key={r} value={r} disabled={!ROLES.includes(r)}>{t('lks.users.roles.' + r, r)}</option>)}
+            </select>
+        </Field>
 
-                    {trashPagination.totalPages > 1 && (
-                        <div className="pagination">
-                            <button disabled={trashPagination.page <= 1} onClick={() => fetchTrash(trashPagination.page - 1)}>Previous</button>
-                            <span>Page {trashPagination.page} of {trashPagination.totalPages}</span>
-                            <button disabled={trashPagination.page >= trashPagination.totalPages} onClick={() => fetchTrash(trashPagination.page + 1)}>Next</button>
-                        </div>
-                    )}
-                </>
-            )}
+        {error && <StaffError>{error}</StaffError>}
+        <Btn variant="secondary" block icon={ArrowRight} to={`/builder/${u.id}`}>{t('lks.users.viewProfile')}</Btn>
+        {/* App access without a membership: admins give it, in the member app; staff have it already. */}
+        {isAdmin && MEMBER_TEST && !staffRole && <>
+            <Btn block icon={KeyRound} disabled={busy} aria-pressed={granted}
+                onClick={() => window.confirm(t(granted ? 'lks.users.confirmRemove' : 'lks.users.confirmGive', { name }))
+                    && run(() => adminApi.setAppAccess(u.id, !granted))}>
+                {t(granted ? 'lks.users.removeAccess' : 'lks.users.giveAccess')}</Btn>
+            <StaffNote>{t('lks.users.accessHint')}</StaffNote>
+        </>}
+        {isAdmin && <Btn variant="secondary" block icon={u.isBanned ? RotateCcw : Ban} disabled={busy}
+            onClick={() => window.confirm(t(u.isBanned ? 'lks.users.confirmUnsuspend' : 'lks.users.confirmSuspend', { name }))
+                && run(() => adminApi.banUser(u.id, !u.isBanned))}>
+            {t(u.isBanned ? 'lks.users.unsuspend' : 'lks.users.suspend')}</Btn>}
+        {isAdmin && <button type="button" className="lk-textlink lks-quiet" disabled={busy}
+            onClick={() => window.confirm(t('lks.users.confirmTrash', { name })) && run(() => adminApi.deleteUser(u.id), async () => { await onChanged(); onClose(); })}>
+            <Trash2 strokeWidth={STROKE} aria-hidden="true" />{t('lks.users.trash')}</button>}
+    </BottomSheet>;
+}
 
-            {/* Sync Modal — admin only */}
-            <SyncModal
-                isOpen={syncModalOpen}
-                onClose={() => setSyncModalOpen(false)}
-                users={users}
-                onSync={() => fetchUsers(pagination.page)}
-            />
+/** Deleted accounts: the trash, where staff restore an account or delete it for good. */
+function DeletedAccounts() {
+    const { t, i18n } = useTranslation();
+    const [search, setSearch] = useState('');
+    const query = useDebounced(search.trim());
+    const [openId, setOpenId] = useState(null);
+    const [{ rows, total, page, status }, load] = useLoader((p) => adminApi.trashedUsers({ page: p, limit: PAGE, ...(query && { search: query }) }), [query]);
+    const open = rows.find((u) => u.id === openId);
+    return <>
+        <PageTitle title={t('lks.users.trashPage')} lede={t('lks.users.trashLede')} />
+        <SearchField value={search} onChange={setSearch} placeholder={t('lks.users.trashSearch')} />
+        {status === 'error' && !rows.length ? <StaffError onRetry={() => load(1)}>{t('lks.queue.failed')}</StaffError>
+            : status === 'loading' && !rows.length ? <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>
+                : rows.length ? <GroupBox>{rows.map((u) => <Row key={u.id} lead={<MemberAvatar person={u} />}
+                    title={nameOf(u) || t('lks.users.unnamed')} meta={u.email || shortKey(u.nostrPubkey)}
+                    end={u.deletedAt ? <Tag tone="warm">{dayLabel(u.deletedAt, t, i18n.language)}</Tag> : undefined}
+                    onClick={() => setOpenId(u.id)} aria-haspopup="dialog" />)}</GroupBox>
+                    : <Empty icon={Trash2} title={t('lks.users.trashEmpty')}>{t('lks.users.trashEmptyHint')}</Empty>}
+        {rows.length < total && <MoreButton busy={status === 'loading'} onClick={() => load(page + 1)} />}
+        {open && <DeletedSheet user={open} lang={i18n.language} onClose={() => setOpenId(null)} onChanged={async () => { await load(1); setOpenId(null); }} />}
+    </>;
+}
 
-            <style jsx>{`
-                .header {
-                    margin-bottom: 1.5rem;
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                }
-                .subtitle { color: var(--color-gray-500); }
-                .sync-btn {
-                    display: inline-flex; align-items: center; gap: 0.4rem;
-                    padding: 0.5rem 1rem; background: var(--color-primary);
-                    color: white; border: none; border-radius: var(--radius-md);
-                    font-size: 0.875rem; font-weight: 500; cursor: pointer;
-                    transition: opacity 0.15s;
-                }
-                .sync-btn:hover { opacity: 0.9; }
-                .tab-btn {
-                    display: inline-flex; align-items: center; gap: 0.4rem;
-                    padding: 0.5rem 1rem; background: var(--color-surface);
-                    color: var(--color-gray-500); border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-md); font-size: 0.875rem; font-weight: 500;
-                    cursor: pointer; transition: all 0.15s;
-                }
-                .tab-btn:hover { background: var(--color-gray-100); color: var(--color-neutral-dark); }
-                .tab-btn-active { background: var(--color-red-tint); color: #dc2626; border-color: #fca5a5; }
-                .tab-btn-active:hover { background: var(--color-red-tint); color: #b91c1c; }
-                .trash-banner {
-                    display: flex; align-items: center; gap: 0.5rem;
-                    background: var(--color-amber-tint); color: var(--badge-warning-text);
-                    border: 1px solid #fcd34d; border-radius: var(--radius-md);
-                    padding: 0.75rem 1rem; margin-bottom: 1.5rem; font-size: 0.875rem;
-                }
-                .toolbar {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: center;
-                    margin-bottom: 1.5rem;
-                    gap: 1rem;
-                    flex-wrap: wrap;
-                }
-                .filters { display: flex; gap: 0.5rem; }
-                .filter-select {
-                    padding: 0.5rem 0.75rem;
-                    border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-md);
-                    background: var(--color-surface);
-                    font-size: 0.875rem;
-                    color: var(--color-gray-600);
-                    cursor: pointer;
-                }
-                .search-wrap {
-                    display: flex;
-                    align-items: center;
-                    gap: 0.5rem;
-                    background: var(--color-surface);
-                    border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-md);
-                    padding: 0.5rem 0.75rem;
-                    color: var(--color-gray-400);
-                }
-                .search-wrap input {
-                    border: none;
-                    outline: none;
-                    font-size: 0.875rem;
-                    background: transparent;
-                    width: 220px;
-                }
-                .empty-state {
-                    background: var(--color-surface);
-                    border-radius: var(--radius-lg);
-                    padding: 3rem;
-                    text-align: center;
-                    color: var(--color-gray-500);
-                    border: 1px solid var(--color-gray-200);
-                }
-                .table-container {
-                    background: var(--color-surface);
-                    border-radius: var(--radius-lg);
-                    box-shadow: var(--shadow-sm);
-                    overflow-x: auto;
-                }
-                .data-table { width: 100%; border-collapse: collapse; }
-                .data-table th {
-                    text-align: left;
-                    padding: 1rem 1rem;
-                    border-bottom: 1px solid var(--color-gray-200);
-                    color: var(--color-gray-500);
-                    font-size: 0.8rem;
-                    font-weight: 600;
-                    text-transform: uppercase;
-                    white-space: nowrap;
-                }
-                .data-table td {
-                    padding: 0.75rem 1rem;
-                    border-bottom: 1px solid var(--color-gray-100);
-                    font-size: 0.875rem;
-                }
-                .data-table tr:last-child td { border-bottom: none; }
-                .row-banned { background: var(--color-red-tint); }
-                .font-semibold { font-weight: 600; }
-                .role-select {
-                    padding: 0.25rem 0.5rem;
-                    border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-md);
-                    font-size: 0.8rem;
-                    background: var(--color-surface);
-                    cursor: pointer;
-                }
-                .status-badge {
-                    display: inline-block;
-                    font-size: 0.7rem;
-                    padding: 2px 8px;
-                    border-radius: 99px;
-                    font-weight: 600;
-                    text-transform: uppercase;
-                }
-                .status-badge.active { background: var(--color-green-tint); color: var(--badge-success-text); }
-                .status-badge.banned { background: var(--color-red-tint); color: var(--badge-error-text); }
-                .role-badge {
-                    display: inline-block;
-                    font-size: 0.7rem;
-                    padding: 2px 8px;
-                    border-radius: 99px;
-                    font-weight: 600;
-                    text-transform: uppercase;
-                }
-                .role-badge.mod { background: var(--badge-info-bg); color: var(--badge-info-text); }
-                .role-badge.admin { background: var(--color-blue-tint); color: var(--color-primary); }
-                .role-badge.builder { background: var(--color-blue-tint); color: var(--badge-info-text); }
-                .role-badge.investor { background: var(--color-amber-tint); color: var(--badge-warning-text); }
-                .action-group { display: flex; gap: 0.25rem; align-items: center; }
-                .icon-btn {
-                    display: inline-flex;
-                    align-items: center;
-                    justify-content: center;
-                    padding: 0.4rem;
-                    border-radius: var(--radius-md);
-                    border: none;
-                    background: none;
-                    cursor: pointer;
-                    color: var(--color-gray-400);
-                    transition: all 0.15s;
-                    text-decoration: none;
-                }
-                .icon-btn:hover { background: var(--color-gray-100); color: var(--color-neutral-dark); }
-                .icon-btn.approve { color: #16a34a; }
-                .icon-btn.approve:hover { background: var(--color-green-tint); }
-                .icon-btn.delete { color: #dc2626; }
-                .icon-btn.delete:hover { background: var(--color-red-tint); }
-                .icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-                .pagination {
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-                    gap: 1rem;
-                    margin-top: 1.5rem;
-                }
-                .pagination button {
-                    padding: 0.5rem 1rem;
-                    border: 1px solid var(--color-gray-200);
-                    border-radius: var(--radius-md);
-                    background: var(--color-surface);
-                    cursor: pointer;
-                    font-size: 0.875rem;
-                }
-                .pagination button:disabled { opacity: 0.5; cursor: not-allowed; }
-                .pagination span { font-size: 0.875rem; color: var(--color-gray-500); }
-                @media (max-width: 768px) {
-                    .header { flex-direction: column; gap: 0.75rem; }
-                    .header h1 { font-size: 1.25rem; }
-                    .toolbar { flex-direction: column; align-items: stretch; }
-                    .filters { flex-wrap: wrap; }
-                    .search-wrap { display: flex; }
-                    .search-wrap input { width: 100%; }
-                    .table-container { background: none; box-shadow: none; overflow: visible; }
-                    .data-table,
-                    .data-table thead,
-                    .data-table tbody,
-                    .data-table tr,
-                    .data-table th,
-                    .data-table td { display: block; }
-                    .data-table thead { display: none; }
-                    .data-table tr {
-                        background: var(--color-surface);
-                        border: 1px solid var(--color-gray-200);
-                        border-radius: var(--radius-lg);
-                        padding: 1rem;
-                        margin-bottom: 0.75rem;
-                    }
-                    .data-table tr.row-banned {
-                        border-color: #fca5a5;
-                    }
-                    .data-table td {
-                        display: flex;
-                        align-items: center;
-                        padding: 0.3rem 0;
-                        border-bottom: none;
-                        gap: 0.5rem;
-                    }
-                    .data-table td::before {
-                        content: attr(data-label);
-                        font-weight: 600;
-                        font-size: 0.7rem;
-                        color: var(--color-gray-400);
-                        text-transform: uppercase;
-                        letter-spacing: 0.05em;
-                        min-width: 60px;
-                        flex-shrink: 0;
-                    }
-                    .data-table td:first-child {
-                        font-size: 1rem;
-                        font-weight: 600;
-                        padding-bottom: 0.5rem;
-                        margin-bottom: 0.25rem;
-                        border-bottom: 1px solid var(--color-gray-100);
-                    }
-                    .data-table td:first-child::before { display: none; }
-                    .data-table td.mobile-hide { display: none; }
-                    .data-table td:last-child {
-                        padding-top: 0.5rem;
-                        margin-top: 0.25rem;
-                        border-top: 1px solid var(--color-gray-100);
-                    }
-                    .data-table td:last-child::before { display: none; }
-                    .action-group { gap: 0.5rem; }
-                    .icon-btn { padding: 0.5rem; }
-                    .role-select { min-height: 36px; }
-                }
-            `}</style>
-        </>
-    );
-};
+function DeletedSheet({ user: u, lang, onClose, onChanged }) {
+    const { t } = useTranslation();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const name = nameOf(u) || t('lks.users.unnamed');
+    async function run(confirms, action) {
+        if (!confirms.every((text) => window.confirm(text))) return;
+        setBusy(true);
+        setError('');
+        try {
+            await action();
+            await onChanged();
+        } catch (err) {
+            setError(err?.data?.error || err?.response?.data?.error || t('lks.queue.failedAction'));
+            setBusy(false);
+        }
+    }
+    return <BottomSheet title={name} onClose={onClose} className="lks-sheet">
+        <div className="lks-person">
+            <MemberAvatar person={u} />
+            <span className="lk-rowtext"><strong>{t('lks.users.roles.' + u.role, u.role)}</strong><small>{u.email || shortKey(u.nostrPubkey)}</small></span>
+        </div>
+        <div className="lks-facts">
+            {u.deletedAt && <span>{t('lks.users.deleted', { date: dayLabel(u.deletedAt, t, lang) })}</span>}
+        </div>
+        {error && <StaffError>{error}</StaffError>}
+        <Btn block icon={RotateCcw} disabled={busy} onClick={() => run([t('lks.users.confirmRestore', { name })], () => adminApi.restoreUser(u.id))}>
+            {t('lks.users.restore')}</Btn>
+        <Btn variant="danger" block icon={Trash2} disabled={busy}
+            onClick={() => run([t('lks.users.confirmPurge', { name }), t('lks.users.confirmFinal', { name })], () => adminApi.purgeUser(u.id))}>
+            {t('lks.users.purge')}</Btn>
+        <StaffNote>{t('lks.users.purgeHint')}</StaffNote>
+        <Btn variant="danger" block icon={UserX} disabled={busy}
+            onClick={() => run([t('lks.users.confirmPurgeRequest', { name }), t('lks.users.confirmFinal', { name })], () => adminApi.purgeUser(u.id, { deletionRequest: true }))}>
+            {t('lks.users.purgeRequest')}</Btn>
+        <StaffNote>{t('lks.users.purgeRequestHint')}</StaffNote>
+    </BottomSheet>;
+}
 
-export default AdminUsers;
+/** Sync two accounts: everything one has moves to the other (admins only). */
+function SyncSheet({ users, onClose, onSynced }) {
+    const { t } = useTranslation();
+    const [from, setFrom] = useState('');
+    const [to, setTo] = useState('');
+    const [step, setStep] = useState(1);
+    const [deleteSource, setDeleteSource] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [result, setResult] = useState(null);
+    const label = (u) => [nameOf(u) || t('lks.users.unnamed'), u.email || shortKey(u.nostrPubkey)].join(' · ');
+    const pick = (value, onChange, exclude, title) => <Field label={title}>
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+            <option value="" disabled>{t('lks.users.syncChoose')}</option>
+            {users.filter((u) => u.id !== exclude).map((u) => <option key={u.id} value={u.id}>{label(u)}</option>)}
+        </select>
+    </Field>;
+    async function sync() {
+        setBusy(true);
+        try {
+            const res = await adminApi.syncAccounts(from, to, deleteSource);
+            setResult({ ok: true, lines: res?.results || [] });
+            onSynced();
+        } catch (err) {
+            setResult({ ok: false, lines: [err?.data?.error || err?.response?.data?.error || t('lks.users.syncFailed')] });
+        } finally {
+            setBusy(false);
+        }
+    }
+    const source = users.find((u) => u.id === from);
+    const target = users.find((u) => u.id === to);
+    return <BottomSheet title={t('lks.users.sync')} onClose={onClose} className="lks-sheet">
+        {result ? <>
+            {result.ok ? <Tag tone="good">{t('lks.users.syncDone')}</Tag> : <StaffError>{result.lines[0]}</StaffError>}
+            {result.ok && result.lines.length > 0 && <ul className="lks-note">{result.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>}
+            <Btn block onClick={onClose}>{t('lks.queue.done')}</Btn>
+        </> : step === 1 ? <>
+            <StaffNote>{t('lks.users.syncLede')}</StaffNote>
+            {pick(from, setFrom, to, t('lks.users.syncFrom'))}
+            {pick(to, setTo, from, t('lks.users.syncTo'))}
+            <Btn block disabled={!from || !to} onClick={() => setStep(2)}>{t('lks.users.syncNext')}</Btn>
+        </> : <>
+            <div className="lks-facts">
+                <span>{t('lks.users.syncFrom')}: <strong>{label(source)}</strong></span>
+                <span>{t('lks.users.syncTo')}: <strong>{label(target)}</strong></span>
+            </div>
+            <label className="lk-check-field">
+                <input type="checkbox" checked={deleteSource} onChange={(e) => setDeleteSource(e.target.checked)} />
+                <span>{t('lks.users.syncDelete')}{deleteSource && <small>{t('lks.users.syncDeleteWarning')}</small>}</span>
+            </label>
+            <Btn variant="danger" block disabled={busy} onClick={sync}>{busy ? t('lks.users.syncing') : t('lks.users.syncNow')}</Btn>
+            <Btn variant="secondary" block disabled={busy} onClick={() => setStep(1)}>{t('lks.users.syncBack')}</Btn>
+        </>}
+    </BottomSheet>;
+}

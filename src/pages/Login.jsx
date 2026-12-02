@@ -1,22 +1,28 @@
+import { afterSignInPath } from '../utils/appPaths';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { AlertCircle, Loader2, Key, KeyRound, Globe, FileText, FileKey, Smartphone, QrCode } from 'lucide-react';
+import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
+import { AlertCircle, Loader2, Key, KeyRound, Globe, FileText, FileKey, Smartphone, QrCode, ChevronRight, Radio,
+    Lock, Compass, Plus, ShieldCheck } from 'lucide-react';
+import { AccessEmblem, Btn, Field, GroupBox, PageTitle, Row, SectionHead, Seg, STROKE, TileIcon } from '../design/kit';
+import { LEGAL_PAGES } from '../config/legal';
+import { openExternal } from '../utils/openExternal';
+import '../design/areas/wallet.css';
 import { nip19, getPublicKey } from 'nostr-tools';
 import { privateKeyFromSeedWords, validateWords } from 'nostr-tools/nip06';
-import { PASSKEY_ENABLED, NIP46_ENABLED, AMBER_NIP55_ENABLED } from '../config/featureFlags';
+import { MEMBER_TEST, PASSKEY_ENABLED, NIP46_ENABLED, AMBER_NIP55_ENABLED } from '../config/featureFlags';
 import { isLikelyExtensionInterference } from '../services/keytrService';
 import { isNativePlatform } from '../utils/platform';
 import { authService } from '../services/authService';
 import { isMobileUA, isAndroid } from '../utils/device';
 import logoIcon from '../assets/logo-icon.svg';
+import highlands from '../assets/guest-highlands.webp';
 import NostrConnectQR from '../components/NostrConnectQR';
 import EmailSignIn from '../components/EmailSignIn';
 import { readKeyInput, unlockBackup } from '../services/accountKey';
 import { declineSave, getSavedKey, rememberSaved, saveKey, savedKeyAvailable, shouldOfferToSave } from '../services/savedKey';
 import BackButton from '../components/BackButton';
-import { useInviteOnly } from '../hooks/useInviteOnly';
 
 // A new Nostr key while sign-up is invite-only: the way on is an invite code.
 const INVITE_REASONS = ['invite_required', 'invite_invalid'];
@@ -25,15 +31,15 @@ const INVITE_REASONS = ['invite_required', 'invite_invalid'];
  * Sign-in, on two screens: /login is email, and /login/nostr (`nostr`) holds
  * the Nostr methods, with a Back to the email screen.
  */
-const Login = ({ nostr = false, onPaired }) => {
-    const { t } = useTranslation();
+const Login = ({ nostr = false, onPaired, guest = false }) => {
+    const { t, i18n } = useTranslation();
+    const es = i18n.language.startsWith('es');
     const { user: authedUser, loading: authLoading, loginWithNostr, loginWithNsec, loginWithSeedPhrase, loginWithBunker, loginWithPasskey } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const [error, setError] = useState('');
     // The error the "Enter your invite code" button goes with (a new key, invite-only sign-up).
     const [inviteError, setInviteError] = useState(null);
-    const inviteOnly = useInviteOnly();
     const [loading, setLoading] = useState(false);
     const [nsecInput, setNsecInput] = useState('');
     const [seedInput, setSeedInput] = useState('');
@@ -65,13 +71,12 @@ const Login = ({ nostr = false, onPaired }) => {
 
     // Back to the page that asked for sign-in (a shared post), or Home.
     const from = location.state?.from;
-    const afterSignIn = from?.pathname && !from.pathname.startsWith('/login')
-        ? `${from.pathname}${from.search || ''}`
-        : '/home';
+    const afterSignIn = afterSignInPath(from);
     const openNostr = () => navigate('/login/nostr', { state: { fromEmail: true, from } });
     // Back through history when the email screen is behind this one, so the
     // device's own back button agrees; arriving by a link replaces instead.
     const backToEmail = () => {
+        if (MEMBER_TEST) { navigate('/login', { replace: true }); return; }
         if (location.state?.fromEmail) navigate(-1);
         else navigate('/login', { replace: true });
     };
@@ -373,24 +378,34 @@ const Login = ({ nostr = false, onPaired }) => {
 
 
 
+    // ─── The member app: the design study's sign-in ─────────────────────────
+    if (guest && !onPaired) return <GuestSignIn {...{
+        t, i18n, nostr, offer, offerNote, offerBusy, saveOfferedKey, skipOffer, handleResult, from, navigate, error, setError, loading,
+        canSaveKeys, hasNostrExtension, amberAvailable, passkeyAvailable, nsecInput, setNsecInput, nsecNpub, handleNsecLogin,
+        seedInput, setSeedInput, handleSeedLogin, keyFileText, setKeyFileText, keyFileName, setKeyFileName, keyFilePassword,
+        setKeyFilePassword, keyFileInput, openKeyFile, handleKeyFileLogin, bunkerInput, setBunkerInput, handleBunkerLogin,
+        handleSavedKeyLogin, handleExtensionLogin, handleAmberLogin, handlePasskeyLogin, setLoading,
+    }} />;
+
     // ─── Main login form ─────────────────────────────────────────────────────
     return (
         <div className="login-container">
             <div className="login-card">
-                {nostr && !onPaired && !offer && (
-                    <BackButton onClick={backToEmail} label={t('login.backToEmail')} className="login-back" />
+                {nostr && !guest && !onPaired && !offer && (
+                    <BackButton onClick={backToEmail} label={t('common.back')} className="login-back" />
                 )}
 
-                <div className="logo mb-6">
-                    <img src={logoIcon} alt="BIES" style={{ height: '64px', width: 'auto' }} />
-                </div>
+                {guest && !nostr && !offer ? <div className="guest-login-art"><img src={highlands} alt=""/><span><img src={logoIcon} alt="BIES"/></span></div> : <div className={nostr ? "logo mb-6" : "welcome-logo"}>
+                    <img src={logoIcon} alt="BIES" style={{ height: nostr ? '64px' : '48px', width: 'auto' }} />
+                </div>}
 
                 <h2 className="login-heading" style={{ fontSize: '1.5rem', textAlign: 'center' }}>
-                    {offer ? t('savedKey.offerTitle') : nostr ? t('emailSignIn.useNostr') : t('login.welcomeBack')}
+                    {offer ? t('savedKey.offerTitle') : nostr ? t('emailSignIn.useNostr') : guest ? (es ? 'Te damos la bienvenida a BIES' : 'Welcome to BIES') : t('login.welcomeBack')}
                 </h2>
-                <p className="login-subtext" style={{ marginBottom: nostr ? '1.5rem' : '2rem', textAlign: 'center' }}>
-                    {offer ? t('savedKey.offerBody') : nostr ? t('emailSignIn.nostrIntro') : t('login.accessEcosystem')}
-                </p>
+                {MEMBER_TEST && !nostr && !offer && <p className="membership-signin-note">{t('login.satlantisIdentity')}</p>}
+                {(nostr || offer) && <p className="login-subtext" style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
+                    {offer ? t('savedKey.offerBody') : t('emailSignIn.nostrIntro')}
+                </p>}
 
                 {offer && (<>
                 {offerNote && (
@@ -418,24 +433,27 @@ const Login = ({ nostr = false, onPaired }) => {
                 {!nostr && (<>
                 <EmailSignIn
                     onSuccess={handleResult}
-                    newHere={inviteOnly ? (
-                        <button type="button" className="login-link-btn" style={{ fontSize: '0.875rem' }} onClick={() => navigate('/invite')}>
-                            {t('invite.newHereLink')}
-                        </button>
-                    ) : undefined}
                 />
 
                 <div className="divider"><span>{t('common.or')}</span></div>
+                <div className="quick-login-buttons">
+                <button type="button" onClick={() => navigate('/login/private', { state: { from } })}
+                    className="w-full btn-nostr flex items-center justify-center gap-3 py-3 rounded-full">
+                    <KeyRound size={20} /><span>{t('privateAccount.continue')}{guest && <small>{es ? 'Cuenta privada sin correo electrónico' : 'Private account · No email needed'}</small>}</span>{guest && <ChevronRight size={17}/>}
+                </button>
 
                 <button
                     type="button"
                     onClick={openNostr}
                     className="w-full btn-nostr flex items-center justify-center gap-3 py-3 rounded-full"
                 >
-                    <KeyRound size={20} color="#8b5cf6" />
-                    <span>{t('emailSignIn.useNostr')}</span>
+                    <Radio size={20} />
+                    <span>{t('emailSignIn.useNostr')}{guest && <small>{es ? 'Conecta un firmante o usa tu clave' : 'Connect a signer or use an existing key'}</small>}</span>{guest && <ChevronRight size={17}/>}
                 </button>
+                </div>
                 </>)}
+
+                {guest && !nostr && !offer && <Link className="guest-browse" to="/events">{es ? 'Explorar como invitado' : 'Browse as a guest'}</Link>}
 
                 {nostr && !offer && (<>
                 {error && (
@@ -443,11 +461,6 @@ const Login = ({ nostr = false, onPaired }) => {
                         <AlertCircle size={16} />
                         <span>{error}</span>
                     </div>
-                )}
-                {!onPaired && error && error === inviteError && (
-                    <button type="button" className="w-full btn-login" style={{ marginBottom: '1rem' }} onClick={() => navigate('/invite')}>
-                        {t('invite.enterCode')}
-                    </button>
                 )}
 
                 {/* In the app: a key kept in the phone's password manager */}
@@ -591,7 +604,7 @@ const Login = ({ nostr = false, onPaired }) => {
                             disabled={loading || !keyFileText.trim()}
                             className="w-full btn-login flex items-center justify-center gap-3 py-3 rounded-full"
                         >
-                            {loading ? <Loader2 size={20} className="spin" /> : <KeyRound size={20} color="#8b5cf6" />}
+                            {loading ? <Loader2 size={20} className="spin" /> : <Radio size={20} />}
                             <span>{loading ? t('login.keyFileUnlocking') : t('login.keyFileSignIn')}</span>
                         </button>
                     </form>
@@ -634,7 +647,7 @@ const Login = ({ nostr = false, onPaired }) => {
                             {loading && nsecInput.trim() ? (
                                 <Loader2 size={20} className="spin" />
                             ) : (
-                                <KeyRound size={20} color="#8b5cf6" />
+                                <Radio size={20} />
                             )}
                             <span>{loading && nsecInput.trim() ? t('login.connecting') : t('login.loginWithNsec')}</span>
                         </button>
@@ -660,7 +673,7 @@ const Login = ({ nostr = false, onPaired }) => {
                             {loading && seedInput.trim() ? (
                                 <Loader2 size={20} className="spin" />
                             ) : (
-                                <KeyRound size={20} color="#8b5cf6" />
+                                <Radio size={20} />
                             )}
                             <span>{loading && seedInput.trim() ? t('login.connecting') : t('login.loginWithSeed')}</span>
                         </button>
@@ -715,7 +728,7 @@ const Login = ({ nostr = false, onPaired }) => {
                                     {loading && bunkerInput.trim() ? (
                                         <Loader2 size={20} className="spin" />
                                     ) : (
-                                        <KeyRound size={20} color="#8b5cf6" />
+                                        <Radio size={20} />
                                     )}
                                     <span>{loading && bunkerInput.trim() ? t('login.connectingToSigner') : t('login.loginWithRemoteSigner')}</span>
                                 </button>
@@ -793,6 +806,13 @@ const Login = ({ nostr = false, onPaired }) => {
                     background: var(--color-gray-50);
                     padding: clamp(1rem, 3vh, 2rem) clamp(0.5rem, 2vh, 1rem);
                 }
+                @media (max-width: 768px) {
+                    .login-container {
+                        box-sizing: border-box;
+                        min-height: calc(100dvh - 145px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+                        padding-block: 0.75rem;
+                    }
+                }
                 .login-card {
                     background: var(--color-surface);
                     color: var(--color-text, inherit);
@@ -806,6 +826,10 @@ const Login = ({ nostr = false, onPaired }) => {
                     flex-direction: column;
                     align-items: center;
                 }
+                .welcome-logo { margin: 0 0 0.5rem; }
+                .welcome-logo + .login-heading { margin: 0 0 0.65rem; }
+                .membership-signin-note { margin: 0 0 0.85rem; text-align: center; color: var(--color-gray-500); font-size: 0.875rem; line-height: 1.4; }
+                .quick-login-buttons .btn-nostr { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
                 .login-heading {
                     font-size: clamp(1.25rem, 3vh, 1.5rem);
                     font-weight: 700;
@@ -1034,5 +1058,168 @@ const Login = ({ nostr = false, onPaired }) => {
         </div>
     );
 };
+
+// The Nostr ways in: [name, note, icon, tile tone] (the study's nostrMethods).
+const NOSTR_METHODS = {
+    saved: ['savedKey', Key, 'fig'], remote: ['remote', QrCode, 'sky'], nsec: ['nsec', Key, 'gold'],
+    seed: ['seed', FileText, 'leaf'], file: ['file', Lock, 'fig'], extension: ['extension', Globe, 'sky'],
+    amber: ['amber', Smartphone, 'gold'], passkey: ['passkey', ShieldCheck, 'leaf'],
+};
+// The access emblem has four tones; the study maps fig to plum.
+const emblemTone = (tone) => ({ fig: 'plum', sky: undefined }[tone] ?? tone);
+
+/** The Terms and Privacy consent, in the app's own words (Decreto 144). */
+function Consent({ t, lang }) {
+    const open = (e, page) => { e.preventDefault(); openExternal(LEGAL_PAGES[lang][page]); };
+    return <p className="wa-legal">
+        {t('emailSignIn.consentBefore')}
+        <a href={LEGAL_PAGES[lang].terms} onClick={(e) => open(e, 'terms')}>{t('emailSignIn.terms')}</a>
+        {t('emailSignIn.consentMiddle')}
+        <a href={LEGAL_PAGES[lang].privacy} onClick={(e) => open(e, 'privacy')}>{t('emailSignIn.privacy')}</a>
+        {t('emailSignIn.consentAfter')}
+    </p>;
+}
+
+/** "Approve sign-in" (the study's amber): while a signer or extension is asked. */
+function ApproveSignIn({ t, provider, onCancel }) {
+    return <>
+        <AccessEmblem icon={ShieldCheck} />
+        <PageTitle title={t('wa.login.approveTitle')} lede={t('wa.login.approveLede', { provider: t('wa.login.provider_' + provider) })} />
+        <div className="wa-auth-request">
+            <img src={logoIcon} alt="" />
+            <div><strong>Build in El Salvador</strong><small>{t('emailSignIn.useNostr')}</small></div>
+        </div>
+        <p className="lk-meta wa-pair-status" role="status"><Loader2 className="wa-spin" strokeWidth={STROKE} aria-hidden="true" />{t('wa.login.waitingApproval')}</p>
+        <Btn block variant="secondary" onClick={onCancel}>{t('common.cancel')}</Btn>
+    </>;
+}
+
+/**
+ * Sign-in in the member app (the design study's login, loginCode, nostrLogin,
+ * nostrMethod and amber): the same handlers as Login, drawn with the kit.
+ * Each Nostr method is a page of its own (/login/nostr?method=…).
+ */
+function GuestSignIn(p) {
+    const { t, i18n, nostr, offer, error, loading } = p;
+    const lang = i18n.language?.startsWith('es') ? 'es' : 'en';
+    const [params, setParams] = useSearchParams();
+    const [emailStep, setEmailStep] = useState('email');
+    const [qrStatus, setQrStatus] = useState('');
+    const [pairView, setPairView] = useState('scan');
+    const [fileView, setFileView] = useState('file');
+    const method = nostr ? params.get('method') || '' : '';
+    const alert = error && <p className="wa-alert" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{error}</p>;
+    const page = (children) => <main className="lk-page wa-page wa-auth">{children}</main>;
+    const openMethod = (id) => { p.setError(''); setParams({ method: id }); };
+    const toMethods = () => { p.setError(''); setParams({}, { replace: true }); };
+    const methods = {
+        saved: p.canSaveKeys, remote: NIP46_ENABLED, nsec: true, seed: true, file: true,
+        extension: p.hasNostrExtension || !isNativePlatform(), amber: p.amberAvailable, passkey: p.passkeyAvailable,
+    };
+    const nostrRow = (id) => {
+        const [key, icon, tone] = NOSTR_METHODS[id];
+        return methods[id] && <Row key={id} icon={icon} tone={tone} title={t('wa.login.m_' + key)} meta={t('wa.login.m_' + key + 'Note')} onClick={() => openMethod(id)} />;
+    };
+
+    // In the app, after a key signed in: keep it in the phone's password manager?
+    if (offer) return page(<>
+        <AccessEmblem icon={KeyRound} tone="plum" />
+        <PageTitle title={t('savedKey.offerTitle')} lede={t('savedKey.offerBody')} />
+        {p.offerNote && <p className="wa-alert" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{p.offerNote}</p>}
+        <Btn block icon={p.offerBusy ? Loader2 : KeyRound} disabled={p.offerBusy} onClick={p.saveOfferedKey}>{t('savedKey.save')}</Btn>
+        <Btn block variant="secondary" disabled={p.offerBusy} onClick={p.skipOffer}>{t('savedKey.notNow')}</Btn>
+    </>);
+
+    if (!nostr) return page(<>
+        {emailStep === 'email' && <>
+            <div className="wa-login-art"><img src={highlands} alt={t('wa.login.artAlt')} /><div className="wa-login-brand"><img src={logoIcon} alt="BIES" /></div></div>
+            <PageTitle title={t('wa.login.welcome')} lede={t('wa.login.welcomeLede')} />
+        </>}
+        <EmailSignIn design onSuccess={p.handleResult} onStep={setEmailStep} />
+        {emailStep === 'email' && <>
+            <div className="wa-auth-divider"><span>{t('common.or')}</span></div>
+            <div className="wa-auth-options">
+                <button type="button" className="wa-login-choice" onClick={() => p.navigate('/login/private', { state: { from: p.from } })}>
+                    <Lock strokeWidth={STROKE} aria-hidden="true" /><span><strong>{t('privateAccount.continue')}</strong><small>{t('wa.login.privateNote')}</small></span>
+                    <ChevronRight className="wa-choice-arrow" strokeWidth={STROKE} aria-hidden="true" /></button>
+                <button type="button" className="wa-login-choice" onClick={() => p.navigate('/login/nostr', { state: { fromEmail: true, from: p.from } })}>
+                    <Radio strokeWidth={STROKE} aria-hidden="true" /><span><strong>{t('emailSignIn.useNostr')}</strong><small>{t('wa.login.nostrNote')}</small></span>
+                    <ChevronRight className="wa-choice-arrow" strokeWidth={STROKE} aria-hidden="true" /></button>
+            </div>
+            <Link className="wa-auth-link" to="/events"><Compass strokeWidth={STROKE} aria-hidden="true" />{t('wa.login.browse')}</Link>
+            <Consent t={t} lang={lang} />
+        </>}
+    </>);
+
+    // A Nostr method's own page.
+    if (method && NOSTR_METHODS[method] && methods[method]) {
+        const [key, icon, tone] = NOSTR_METHODS[method];
+        const approving = (method === 'remote' && qrStatus === 'connecting') || (loading && ['extension', 'amber'].includes(method)) ||
+            (loading && method === 'remote' && pairView === 'bunker');
+        const others = <button type="button" className="wa-auth-link" onClick={toMethods}>{t('wa.login.otherOptions')}</button>;
+        const action = (label, onClick, disabled, type = 'button') => <Btn block type={type} icon={loading ? Loader2 : icon} disabled={loading || disabled} onClick={onClick}>
+            {loading ? t('login.connecting') : label}</Btn>;
+        let content = null;
+        if (method === 'nsec') content = <form onSubmit={p.handleNsecLogin} className="wa-auth-form">
+            <input type="text" name="username" autoComplete="username" value={p.nsecNpub} onChange={() => {}} tabIndex={-1} aria-hidden="true" className="pm-username" />
+            <Field label={t('wa.login.m_nsec')} type="password" name="password" placeholder="nsec1…" value={p.nsecInput}
+                onChange={(e) => p.setNsecInput(e.target.value)} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+            {action(t('wa.login.signInKey'), undefined, !p.nsecInput.trim(), 'submit')}
+        </form>;
+        else if (method === 'seed') content = <form onSubmit={p.handleSeedLogin} className="wa-auth-form">
+            <Field as="textarea" label={t('wa.login.m_seed')} placeholder={t('login.seedPlaceholder')} value={p.seedInput}
+                onChange={(e) => p.setSeedInput(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} rows={3} />
+            {action(t('wa.login.signInSeed'), undefined, !p.seedInput.trim(), 'submit')}
+        </form>;
+        else if (method === 'file') content = <form onSubmit={p.handleKeyFileLogin} className="wa-auth-form">
+            <Seg label={t('wa.login.m_file')} value={fileView} onChange={setFileView} items={[['file', t('wa.login.keyFile')], ['text', t('wa.login.encryptedText')]]} />
+            {fileView === 'file' ? <>
+                <Btn block variant="secondary" icon={FileKey} onClick={() => p.keyFileInput.current?.click()}>{p.keyFileName || t('login.keyFileChoose')}</Btn>
+                <input ref={p.keyFileInput} type="file" accept=".nostrkey,.txt,.json,application/json,text/plain,application/octet-stream" onChange={p.openKeyFile} hidden />
+            </> : <Field as="textarea" label={t('login.keyFileBackupLabel')} placeholder="ncryptsec1…" rows={3} value={p.keyFileName ? '' : p.keyFileText}
+                onChange={(e) => { p.setKeyFileText(e.target.value); p.setKeyFileName(''); }} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} />}
+            <Field label={t('wa.login.backupPassword')} type="password" value={p.keyFilePassword} onChange={(e) => p.setKeyFilePassword(e.target.value)} autoComplete="current-password" />
+            <Btn block type="submit" icon={loading ? Loader2 : Lock} disabled={loading || !p.keyFileText.trim()}>{loading ? t('login.keyFileUnlocking') : t('login.keyFileSignIn')}</Btn>
+        </form>;
+        else if (method === 'remote') content = <>
+            <Seg label={t('wa.login.m_remote')} value={pairView} onChange={(v) => { p.setError(''); setPairView(v); }}
+                items={[['scan', t('wa.login.scanQr')], ['bunker', t('wa.login.bunker')]]} />
+            {pairView === 'scan' ? <NostrConnectQR design onSuccess={p.handleResult} onError={(msg) => p.setError(msg)} onStatus={setQrStatus} />
+                : <form onSubmit={p.handleBunkerLogin} className="wa-auth-form">
+                    <Field label={t('wa.login.bunker')} placeholder={t('login.bunkerPlaceholder')} value={p.bunkerInput}
+                        onChange={(e) => p.setBunkerInput(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
+                    {action(t('wa.login.connect'), undefined, !p.bunkerInput.trim(), 'submit')}
+                </form>}
+        </>;
+        else if (method === 'saved') content = action(t('savedKey.useSaved'), p.handleSavedKeyLogin);
+        else if (method === 'extension') content = action(t('wa.login.useExtension'), p.handleExtensionLogin);
+        else if (method === 'amber') content = <>{action(t('wa.login.openAmber'), p.handleAmberLogin)}<p className="wa-access-hint">{t('login.amberHint')}</p></>;
+        else if (method === 'passkey') content = action(t('wa.login.usePasskey'), p.handlePasskeyLogin);
+        return page(<>
+            {approving && <ApproveSignIn t={t} provider={method} onCancel={() => { p.setLoading(false); toMethods(); }} />}
+            {/* Hidden, not gone, while approving: a QR pairing stays alive under it. */}
+            <div hidden={approving}>
+                <AccessEmblem icon={icon} tone={emblemTone(tone)} />
+                <PageTitle title={t('wa.login.m_' + key)} lede={t('wa.login.m_' + key + 'Note')} />
+                {alert}
+                {content}
+                {others}
+            </div>
+        </>);
+    }
+
+    // The Nostr methods (nostrLogin).
+    const more = ['extension', 'amber', 'passkey'].filter((id) => methods[id]);
+    return page(<>
+        <PageTitle title={t('emailSignIn.useNostr')} lede={t('wa.login.nostrLede')} />
+        <div className="lk-over"><TileIcon icon={Radio} tone="fig" /></div>
+        {alert}
+        {(methods.saved || methods.remote) && <GroupBox>{nostrRow('saved')}{nostrRow('remote')}</GroupBox>}
+        <SectionHead title={t('wa.login.importKey')} />
+        <GroupBox>{nostrRow('nsec')}{nostrRow('seed')}{nostrRow('file')}</GroupBox>
+        {more.length > 0 && <details className="wa-auth-more"><summary>{t('wa.login.moreOptions')}</summary><GroupBox>{more.map(nostrRow)}</GroupBox></details>}
+        <Link className="wa-auth-link" to="/signup"><Plus strokeWidth={STROKE} aria-hidden="true" />{t('wa.login.createKey')}</Link>
+    </>);
+}
 
 export default Login;

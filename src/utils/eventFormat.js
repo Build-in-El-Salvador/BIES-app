@@ -36,6 +36,11 @@ export function whenShort(date, lang) {
     return `${weekday} ${day} ${month} · ${timeOf(date, lang)}`;
 }
 
+/** "Wed, Dec 16" (English) or "mié, 16 dic" (Spanish): the design study's day lines. */
+export function dayLine(date, lang) {
+    return new Intl.DateTimeFormat(localeOf(lang), { timeZone: EVENT_TIME_ZONE, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(date));
+}
+
 /** "Saturday 14 November". */
 export function fullDay(date, lang) {
     const p = parts(date, lang, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -92,6 +97,7 @@ export function endAfterMidnight(startIso, endIso) {
 }
 
 const PROVIDERS = [
+    [/^(www\.)?satlantis\.io$/, 'Satlantis'],
     [/(^|\.)lu\.ma$|(^|\.)luma\.com$/, 'Luma'],
     [/(^|\.)pretix\.(eu|com)$|^pretix\./, 'pretix'],
     [/(^|\.)eventbrite\.[a-z.]+$/, 'Eventbrite'],
@@ -108,6 +114,7 @@ export function ticketProvider(url) {
 
 /** An event's host as the app shows it: its business, or the member who created it. */
 export function hostOf(event) {
+    if (event.source === 'satlantis') return { kind: 'listing', name: event.host.profile.name, isOfficial: event.isOfficial };
     if (event.hostListing) {
         const l = event.hostListing;
         return { kind: 'listing', name: l.name, image: l.logo || l.photo || '', path: `${l.type === 'FARM' ? '/farms' : '/trusted'}/${l.id}`, isOfficial: !!l.isOfficial };
@@ -130,6 +137,11 @@ export const isFree = (event) => /^(free|gratis)$/i.test((event.priceLabel || ''
 
 /** A ticket link and a bitcoin one: the two buttons sit side by side under the price. */
 export const bothTicketLinks = (event) => !!(event.ticketUrl && event.bitcoinUrl);
+
+// These checkout providers sell outside the stores. A link with no published
+// price can still sell paid tickets. Keep free online RSVPs available.
+export const needsStoreBilling = (event, native) => Boolean(native && event?.isOnline &&
+    (event.priceSats > 0 || event.bitcoinUrl || (event.ticketUrl && !isFree(event))));
 
 /** A business or farm's page in the app. */
 export const listingPath = (l) => `${l.type === 'FARM' ? '/farms' : '/trusted'}/${l.id}`;

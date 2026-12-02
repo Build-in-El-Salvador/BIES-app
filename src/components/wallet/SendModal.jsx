@@ -1,10 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
-    X, Zap, ClipboardPaste, CheckCircle, AlertCircle, AlertTriangle, Loader2,
+    X, Zap, ClipboardPaste, CheckCircle, AlertCircle, AlertTriangle, Loader2, Users,
+    Check, Pencil, ScanLine, Wallet as WalletIcon, ArrowRight, XCircle,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useWallet } from '../../hooks/useWallet';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import WalletContactPicker from './WalletContactPicker';
+import { Btn, Field, PageTitle, Row, STROKE, Tag, TileIcon } from '../../design/kit';
+import { useRegisterBack } from '../../design/chrome';
+import { satlantisWalletApi } from '../../services/api';
 import {
     isBolt11, decodeBolt11Amount, isBolt12Offer, isLnurl,
     resolveLud16, requestInvoice,
@@ -18,12 +23,16 @@ import {
  * addresses/LNURLs resolve via the existing lightningService (msats = sats*1000).
  * Payment goes through the untouched useWallet.payInvoice.
  */
-const SendModal = ({ open, onClose, onPaid }) => {
-    const { t } = useTranslation();
-    const { payInvoice, balance, refreshBalance, walletType } = useWallet();
+const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsOwner, page = false }) => {
+    const { t, i18n } = useTranslation();
+    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const { payInvoice, balance, refreshBalance, walletType } = wallet;
 
     const [step, setStep] = useState('input'); // 'input' | 'resolving' | 'confirm' | 'paying' | 'success' | 'error' | 'unknown'
     const [input, setInput] = useState('');
+    const [selectingContact, setSelectingContact] = useState(false);
+    const [contact, setContact] = useState(null);
     const [amount, setAmount] = useState('');
     const [inlineError, setInlineError] = useState('');
     const [resolved, setResolved] = useState(null); // { bolt11, amountSats, destination }
@@ -36,17 +45,27 @@ const SendModal = ({ open, onClose, onPaid }) => {
     useEffect(() => {
         sessionRef.current += 1;
         if (!open) return;
-        setStep('input');
-        setInput('');
+        const sats = isBolt11(initialInput) ? decodeBolt11Amount(initialInput) : null;
+        setStep(sats > 0 ? 'confirm' : 'input');
+        setInput(initialInput);
+        setSelectingContact(false);
+        setContact(null);
         setAmount('');
         setInlineError('');
-        setResolved(null);
+        setResolved(sats > 0 ? { bolt11: initialInput, amountSats: sats, destination: null } : null);
         setPayError('');
-    }, [open]);
+    }, [open, initialInput]);
+
+    // As a page (the member app), the app bar's back key steps back through
+    // the flow: from the contacts or the review to the form.
+    useRegisterBack(() => {
+        if (selectingContact) setSelectingContact(false);
+        else setStep('input');
+    }, page && open && (selectingContact || step === 'confirm' || step === 'error'));
 
     // Idempotent body scroll lock — skip if another modal already locked it.
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open || page) return undefined;
         if (document.body.style.position === 'fixed') return undefined;
         const scrollY = window.scrollY;
         document.body.style.position = 'fixed';
@@ -66,7 +85,7 @@ const SendModal = ({ open, onClose, onPaid }) => {
 
     // ESC to close (never mid-payment).
     useEffect(() => {
-        if (!open) return undefined;
+        if (!open || page) return undefined;
         const onKey = (e) => {
             if (e.key !== 'Escape') return;
             if (step === 'paying') return;
@@ -79,7 +98,7 @@ const SendModal = ({ open, onClose, onPaid }) => {
     if (!open) return null;
 
     // ── Live classification of the destination field ────────────────────────
-    const cleaned = input.trim().replace(/^lightning:/i, '');
+    const cleaned = (contact?.address ?? input).trim().replace(/^lightning:/i, '');
     const bolt11Detected = !!cleaned && isBolt11(cleaned);
     const bolt12Detected = !bolt11Detected && !!cleaned && isBolt12Offer(cleaned);
     const lnurlDetected = !bolt11Detected && !bolt12Detected && !!cleaned && isLnurl(cleaned);
@@ -144,9 +163,16 @@ const SendModal = ({ open, onClose, onPaid }) => {
         const session = sessionRef.current;
         setStep('resolving');
         try {
+            if (contact) {
+                const { contacts } = await satlantisWalletApi.contacts(contactsOwner, contact.id);
+                if (sessionRef.current !== session) return;
+                if (contacts[0]?.address !== cleaned) {
+                    throw new Error(t('wallet.contacts.changed', 'This receiving address is no longer available. Choose a contact again.'));
+                }
+            }
             const lnurlData = await resolveLud16(cleaned);
             if (sessionRef.current !== session) return; // modal closed/reopened mid-resolve
-            if (!lnurlData || !lnurlData.callback) {
+            if (lnurlData?.tag !== 'payRequest' || !lnurlData.callback?.startsWith('https://')) {
                 throw new Error(t('wallet.send.resolveFailed', 'Could not resolve that Lightning address'));
             }
             const msats = amountSats * 1000;
@@ -170,7 +196,7 @@ const SendModal = ({ open, onClose, onPaid }) => {
             if (invSats == null || invSats !== amountSats) {
                 throw new Error(t('wallet.send.amountMismatch', 'The invoice returned does not match the requested amount'));
             }
-            setResolved({ bolt11: invoiceData.pr, amountSats, destination: cleaned });
+            setResolved({ bolt11: invoiceData.pr, amountSats, destination: cleaned, name: contact?.name });
             setStep('confirm');
         } catch (err) {
             if (sessionRef.current !== session) return; // stale session — drop it
@@ -207,6 +233,83 @@ const SendModal = ({ open, onClose, onPaid }) => {
     const showInput = step === 'input' || step === 'resolving';
     const showConfirm = step === 'confirm' || step === 'paying';
 
+    if (page) {
+        const lang = i18n.language?.startsWith('es') ? 'es-SV' : 'en-US';
+        const count = (n) => Number(n || 0).toLocaleString(lang);
+        const choose = (person) => {
+            setContact(person);
+            setAmount('');
+            setInlineError('');
+            setSelectingContact(false);
+        };
+        const scan = () => {
+            const next = new URLSearchParams(params);
+            next.set('pay', 'scan');
+            navigate({ search: '?' + next }, { replace: true });
+        };
+        // The design study's walletContacts.
+        if (showInput && selectingContact) return <>
+            <PageTitle browse title={t('wa.send.contactsTitle')} />
+            <WalletContactPicker page owner={contactsOwner} onSelect={choose} onBack={() => setSelectingContact(false)} />
+        </>;
+        // send
+        if (showInput) return <form data-testid="wallet-send-page" onSubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
+            <PageTitle title={t('wa.send.title')} />
+            {contact ? <div className="lk-list wa-recipient">
+                <Row lead={<span className="lk-avatar lk-tone-sky">{contact.name.slice(0, 1).toUpperCase()}</span>} title={contact.name} meta={contact.address}
+                    end={<button type="button" className="lk-mini-action" disabled={busy} onClick={() => { setContact(null); setAmount(''); setInlineError(''); setInput(''); }}>
+                        {t('wallet.contacts.remove', 'Remove')}</button>} />
+            </div> : <Field label={t('wa.send.recipient')} name="recipient" data-testid="wallet-send-input" value={input}
+                placeholder={t('wa.send.recipientHint')} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false}
+                disabled={step === 'resolving'} onChange={(e) => { setInput(e.target.value); setInlineError(''); }} />}
+            {!contact && <div className="lk-actions wa-send-tools">
+                {contactsOwner && !initialInput && <Btn className="lk-mini-action" variant="secondary" icon={Users} disabled={busy}
+                    onClick={() => setSelectingContact(true)}>{t('wa.send.chooseContact')}</Btn>}
+                <Btn className="lk-mini-action" variant="secondary" icon={ClipboardPaste} disabled={step === 'resolving'} onClick={handlePaste}>
+                    {t('wa.send.paste')}</Btn>
+            </div>}
+            <Field label={t('wa.send.amount')} type="number" inputMode="numeric" min="1" step="1" data-testid="wallet-send-amount"
+                value={bolt11Detected && decodedAmount != null ? String(decodedAmount) : amount}
+                disabled={step === 'resolving' || bolt11Detected} placeholder="1000"
+                onChange={(e) => { setAmount(e.target.value); setInlineError(''); }} />
+            {balance != null && <p className="lk-meta">{t('wa.send.available', { amount: count(Math.floor(balance / 1000)) })}</p>}
+            {(inlineError || liveError) && <p className="wa-alert" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{inlineError || liveError}</p>}
+            <Btn block type="submit" data-testid="wallet-send-submit" disabled={step === 'resolving' || !!liveError}
+                icon={step === 'resolving' ? Loader2 : undefined}>
+                {step === 'resolving' ? t('wallet.send.resolving', 'Fetching invoice...') : t('wa.send.review')}</Btn>
+            <Btn block variant="secondary" icon={ScanLine} disabled={busy} onClick={scan}>{t('wa.send.scan')}</Btn>
+        </form>;
+        // paymentReview
+        if (showConfirm && resolved) return <div data-testid="wallet-send-confirm">
+            <PageTitle title={t('wa.send.reviewTitle')} />
+            <div className="wa-balance">
+                <small>{t('wa.send.sendingTo', { name: resolved.name || resolved.destination || t('wallet.send.invoiceDest', 'Lightning invoice') })}</small>
+                <p><strong>{count(resolved.amountSats)}</strong> sats</p>
+            </div>
+            {resolved.name && resolved.destination && <span className="lk-meta">{resolved.destination}</span>}
+            <span className="lk-meta"><WalletIcon strokeWidth={STROKE} aria-hidden="true" />{walletType === 'satlantis' ? t('wa.wallet.satlantis') : t('wa.wallet.nwc')}</span>
+            {insufficient && <p className="wa-alert" role="alert"><AlertTriangle strokeWidth={STROKE} aria-hidden="true" />{t('wallet.send.insufficient', 'Not enough balance for this payment')}</p>}
+            <Btn block data-testid="wallet-send-pay" disabled={step === 'paying' || insufficient} icon={step === 'paying' ? Loader2 : Check} onClick={handlePay}>
+                {step === 'paying' ? t('wallet.send.paying', 'Paying...') : t('wa.send.confirm')}</Btn>
+            <Btn block variant="secondary" icon={Pencil} disabled={step === 'paying'} onClick={() => setStep('input')}>{t('wa.send.edit')}</Btn>
+        </div>;
+        // The outcome: a state page.
+        const outcome = step === 'success' ? { title: t('wa.send.sentTitle'), icon: CheckCircle, tone: 'leaf', tag: true,
+                body: '−' + count(resolved?.amountSats) + ' sats' + (resolved?.destination ? ' → ' + resolved.destination : '') }
+            : step === 'unknown' ? { title: t('wallet.send.unknownTitle', 'Payment status unknown'), icon: AlertTriangle, tone: 'gold',
+                body: t('wallet.send.unknownBody', 'Your wallet did not respond in time, but the payment may still have gone through. Check your balance and transactions before trying again — paying again could send the sats twice.') }
+            : { title: t('wa.send.failedTitle'), icon: XCircle, tone: 'rose', body: payError };
+        return <div data-testid={'wallet-send-' + step}>
+            <PageTitle title={outcome.title} />
+            <div className="lk-over"><TileIcon icon={outcome.icon} tone={outcome.tone} /></div>
+            <div className="lk-box"><p>{outcome.body}</p>{outcome.tag && <Tag tone="good">{t('wa.send.sentTag')}</Tag>}</div>
+            {step === 'error'
+                ? <Btn block variant="secondary" onClick={() => setStep('confirm')}>{t('common.back', 'Back')}</Btn>
+                : <Btn block icon={ArrowRight} onClick={onClose}>{t(step === 'success' ? 'wa.send.done' : 'lk.close')}</Btn>}
+            {step === 'unknown' && <Btn block variant="secondary" onClick={() => setStep('confirm')}>{t('wallet.send.retryAnyway', 'I checked — it did not go through')}</Btn>}
+        </div>;
+    }
+
     return createPortal(
         <div
             className="sm-overlay"
@@ -219,8 +322,8 @@ const SendModal = ({ open, onClose, onPaid }) => {
                     <h3 className="sm-title">{t('wallet.send.title', 'Send sats')}</h3>
                     <button
                         className="sm-close"
-                        aria-label={t('common.close', 'Close')}
-                        disabled={step === 'paying'}
+                        data-swipe-back="" aria-label={t('common.close', 'Close')}
+                        disabled={busy}
                         onClick={onClose}
                     >
                         <X size={20} />
@@ -229,31 +332,50 @@ const SendModal = ({ open, onClose, onPaid }) => {
 
                 <div className="sm-body">
                     {/* input / resolving */}
-                    {showInput && (
+                    {showInput && selectingContact && <WalletContactPicker owner={contactsOwner} onBack={() => setSelectingContact(false)} onSelect={person => {
+                        setContact(person);
+                        setAmount('');
+                        setInlineError('');
+                        setSelectingContact(false);
+                    }} />}
+                    {showInput && !selectingContact && (
                         <>
-                            <label className="sm-field">
-                                <span className="sm-label">
-                                    {t('wallet.send.inputLabel', 'Invoice or Lightning address')}
-                                </span>
-                                <textarea
-                                    className="sm-input sm-textarea"
-                                    data-testid="wallet-send-input"
-                                    placeholder={t('wallet.send.inputPlaceholder', 'lnbc... or name@domain.com')}
-                                    value={input}
-                                    rows={3}
-                                    disabled={step === 'resolving'}
-                                    onChange={(e) => { setInput(e.target.value); setInlineError(''); }}
-                                />
-                            </label>
+                            {contact ? <div className="wallet-contact-selected">
+                                <span className="wallet-contact-identity"><strong>{contact.name}</strong><small>{contact.address}</small></span>
+                                <button type="button" className="sm-paste-btn" disabled={busy} onClick={() => {
+                                    setContact(null);
+                                    setAmount('');
+                                    setInlineError('');
+                                    setInput('');
+                                }}>{t('wallet.contacts.remove', 'Remove')}</button>
+                            </div> : <>
+                                {contactsOwner && !initialInput && <button type="button" className="sm-btn-ghost" disabled={busy}
+                                    onClick={() => setSelectingContact(true)}><Users size={16} /> {t('wallet.contacts.choose', 'Choose a BIES contact')}</button>}
+                                <label className="sm-field">
+                                    <span className="sm-label">
+                                        {t('wallet.send.inputLabel', 'Invoice or Lightning address')}
+                                    </span>
+                                    <textarea
+                                        className="sm-input sm-textarea"
+                                        data-testid="wallet-send-input"
+                                        placeholder={t('wallet.send.inputPlaceholder', 'lnbc... or name@domain.com')}
+                                        value={input}
+                                        rows={3}
+                                        disabled={step === 'resolving'}
+                                        onChange={(e) => { setInput(e.target.value); setInlineError(''); }}
+                                    />
+                                </label>
 
-                            <button
-                                className="sm-paste-btn"
-                                disabled={step === 'resolving'}
-                                onClick={handlePaste}
-                            >
-                                <ClipboardPaste size={15} />
-                                {t('wallet.send.paste', 'Paste from clipboard')}
-                            </button>
+                                <button
+                                    className="sm-paste-btn"
+                                    disabled={step === 'resolving'}
+                                    onClick={handlePaste}
+                                >
+                                    <ClipboardPaste size={15} />
+                                    {t('wallet.send.paste', 'Paste from clipboard')}
+                                </button>
+
+                            </>}
 
                             {bolt11Detected && decodedAmount != null && (
                                 <p className="sm-preview">
@@ -307,6 +429,7 @@ const SendModal = ({ open, onClose, onPaid }) => {
                             <div className="sm-confirm-row">
                                 <span className="sm-confirm-label">{t('wallet.send.to', 'To')}</span>
                                 <span className="sm-confirm-value sm-confirm-dest">
+                                    {resolved.name && <><strong>{resolved.name}</strong><br /></>}
                                     {resolved.destination || t('wallet.send.invoiceDest', 'Lightning invoice')}
                                 </span>
                             </div>

@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, AlertTriangle, CheckCircle, HelpCircle, Loader2 } from 'lucide-react';
+import { ArrowRight, CheckCircle, HelpCircle, Key, Loader2, Lock, MessageSquare, Trash2, User } from 'lucide-react';
 import BackButton from '../../components/BackButton';
 import { useAuth } from '../../context/AuthContext';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
+import { MEMBER_TEST, hasCommunityAccess } from '../../config/featureFlags';
 import { accountApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
 import { endSession, getAccessToken } from '../../services/session';
 import { confirmationTemplate } from '../../services/accountKey';
 import CodeField, { isCompleteCode, useCountdown } from '../../components/account/CodeField';
 import { accountErrorMessage } from '../../components/account/accountErrors';
-import './AccountFlows.css';
+import { Btn, GroupBox, PageTitle, Row, TileIcon } from '../../design/kit';
+import { ErrorLine, Notice } from './SettingsKit';
 
 /**
- * Settings → Delete account. Explains what goes, confirms it is the owner
+ * Settings → Delete account (the design study's deleteAccount): what goes,
+ * as the study's rows, then a review (the checkbox), then it confirms it is the owner
  * (an emailed code for email accounts, a signature for Nostr accounts), then
  * deletes the account for good (server/src/services/account.service.ts).
  *
@@ -32,7 +36,8 @@ const DeleteAccount = () => {
     const navigate = useNavigate();
     const lang = i18n.language?.startsWith('es') ? 'es' : 'en';
 
-    const [step, setStep] = useState('intro'); // intro | confirm | deleting | done | unknown
+    const { flags } = useFeatureFlags();
+    const [step, setStep] = useState('intro'); // intro | review | confirm | deleting | done | unknown
     const [understood, setUnderstood] = useState(false);
     const [method, setMethod] = useState(null); // 'email' | 'nostr'
     const [email, setEmail] = useState('');
@@ -47,12 +52,19 @@ const DeleteAccount = () => {
 
     // Each step starts where a screen reader or keyboard can find it.
     useEffect(() => { stepRef.current?.focus(); }, [step]);
+    // While it deletes, and after, nothing else in the app can be opened.
+    const settled = ['deleting', 'done', 'unknown'].includes(step);
+    useEffect(() => {
+        document.documentElement.classList.toggle('st-chrome-off', settled);
+        return () => document.documentElement.classList.remove('st-chrome-off');
+    }, [settled]);
 
     if (loading) return <div className="p-10 text-center">{t('common.loading')}</div>;
     if (!user && !['deleting', 'done', 'unknown'].includes(step)) {
         return <Navigate to="/login" state={{ from: location }} replace />;
     }
 
+    const returnPage = MEMBER_TEST && !hasCommunityAccess(user) ? '/events' : '/settings';
     const hosted = !!user?.hostedKey;
 
     const fail = (err) => {
@@ -125,13 +137,15 @@ const DeleteAccount = () => {
             setStep('done');
             // Signed out here too: forget the session and this device's secrets.
             endSession({ force: true });
+            import('../../services/deviceAttachments').then(({eraseAccountAttachments}) =>
+                eraseAccountAttachments(user?.nostrPubkey)).catch(() => console.warn('Could not erase local attachment storage.'));
         } catch (err) {
             if (!getAccessToken()) {
                 // The session is gone, but no answer came: the account may or
                 // may not be deleted. Say so rather than pretend either way.
                 setStep('unknown');
             } else {
-                setStep(err?.data?.reason === 'challenge_expired' ? 'intro' : 'confirm');
+                setStep(err?.data?.reason === 'challenge_expired' ? 'review' : 'confirm');
                 setCode('');
                 fail(err);
             }
@@ -141,106 +155,77 @@ const DeleteAccount = () => {
         }
     };
 
-    const errorBox = error && (
-        <div className="acct-error" role="alert">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-        </div>
-    );
+    const errorBox = error && <ErrorLine>{error}</ErrorLine>;
 
     if (step === 'done' || step === 'unknown') {
         const done = step === 'done';
         return (
-            <div className="acct-page">
-                <div className="acct-card acct-done" ref={stepRef} tabIndex={-1}>
-                    {done ? <CheckCircle size={40} /> : <HelpCircle size={40} />}
-                    <h1 className="acct-title">{done ? t('account.delete.doneTitle') : t('account.delete.unknownTitle')}</h1>
-                    {done && emailedTo && <p className="acct-muted">{t('account.delete.doneEmailed', { email: emailedTo })}</p>}
-                    <p className="acct-muted">{done ? t('account.delete.doneBody') : t('account.delete.unknownBody')}</p>
-                    <button type="button" className="acct-button secondary" onClick={() => navigate('/login', { replace: true })}>
-                        {t('account.delete.doneButton')}
-                    </button>
+            <div className="lk-page st-page lk-state" ref={stepRef} tabIndex={-1}>
+                <PageTitle title={done ? t('account.delete.doneTitle') : t('account.delete.unknownTitle')} />
+                <div className="lk-over st-state-tile"><TileIcon icon={done ? CheckCircle : HelpCircle} tone={done ? 'leaf' : 'sand'} /></div>
+                <div className="lk-box st-state-box">
+                    {done && emailedTo && <p>{t('account.delete.doneEmailed', { email: emailedTo })}</p>}
+                    <p>{done ? t('account.delete.doneBody') : t('account.delete.unknownBody')}</p>
                 </div>
+                <Btn block icon={ArrowRight} onClick={() => navigate('/login', { replace: true })}>{t('account.delete.doneButton')}</Btn>
             </div>
         );
     }
 
     const deleting = step === 'deleting';
+    const on = (flag) => flags[flag] !== false;
+    // What goes, in the study's rows. Nothing names a feature that's off.
+    const shared = on('feed') || on('messages') || on('community') || on('marketplace');
 
     return (
-        <div className="acct-page">
-            <div className="back-head acct-head">
-                {!deleting && <BackButton to="/settings" label={t('account.backToSettings')} />}
-                <h1 className="acct-title">{t('account.delete.title')}</h1>
-            </div>
+        <div className="lk-page st-page" ref={stepRef} tabIndex={-1}>
+            {!deleting && <BackButton to={step === 'intro' ? returnPage : undefined} onClick={step === 'intro' ? undefined : () => { setError(''); setStep('intro'); }}
+                label={t('common.back')} />}
+            <PageTitle title={t('st.delete.title')} lede={step === 'intro' ? t('st.delete.lede') : undefined} />
 
-            {step === 'intro' && (
-                <div className="acct-card" ref={stepRef} tabIndex={-1}>
-                    <p className="acct-muted">{t('account.delete.intro')}</p>
-                    <h2>{t('account.delete.whatGoes')}</h2>
-                    <ul className="acct-list">
-                        <li>{t('account.delete.goesProfile')}</li>
-                        <li>{t('account.delete.goesMessages')}</li>
-                        <li>{t('account.delete.goesSessions')}</li>
-                        {hosted && <li>{t('account.delete.goesKeyHosted')}</li>}
-                    </ul>
-                    {!hosted && <p className="acct-muted">{t('account.delete.keepIdentityNostr')}</p>}
-                    <p className="acct-hint">{t('account.delete.backups')}</p>
-                    {hosted && (
-                        <div className="acct-warning">
-                            <AlertTriangle size={16} />
-                            <span>
-                                {t('account.delete.takeKeyFirst')}{' '}
-                                <Link to="/settings/your-key" className="acct-link">{t('account.delete.takeKeyFirstLink')}</Link>
-                            </span>
-                        </div>
-                    )}
-                    <label className="acct-check">
-                        <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-                        <span>{t('account.delete.understand')}</span>
-                    </label>
-                    {errorBox}
-                    <button type="button" className="acct-button danger" disabled={!understood || busy} onClick={start}>
-                        {busy && <Loader2 size={18} className="acct-spin" />}
-                        {busy && hosted ? t('account.code.sending') : t('account.delete.continue')}
-                    </button>
-                    <Link to="/settings" className="acct-link">{t('account.delete.cancel')}</Link>
-                </div>
-            )}
+            {step === 'intro' && <>
+                <GroupBox>
+                    <Row icon={User} tone="rose" title={t('st.delete.profile')}
+                        meta={t(on('directory') ? 'st.delete.profileMetaListings' : 'st.delete.profileMeta')} />
+                    {shared && <Row icon={MessageSquare} tone="fig" title={t('st.delete.shared')} meta={t('st.delete.sharedMeta')} />}
+                    <Row icon={Lock} tone="fig" title={t('st.delete.access')} meta={t('st.delete.accessMeta')} />
+                    {hosted && <Row icon={Key} tone="gold" title={t('st.key.title')} meta={t('st.delete.keyMeta')} />}
+                </GroupBox>
+                {errorBox}
+                <Btn block variant="danger" icon={Trash2} onClick={() => { setError(''); setStep('review'); }} data-testid="delete-review">{t('st.delete.review')}</Btn>
+                <Btn block variant="secondary" to={returnPage}>{t('account.delete.cancel')}</Btn>
+            </>}
 
-            {(step === 'confirm' || deleting) && (
-                <div className="acct-card" ref={stepRef} tabIndex={-1}>
-                    {method === 'email' ? (
-                        <>
-                            <p className="acct-muted">{t('account.delete.emailStep')}</p>
-                            <CodeField
-                                id="delete-account-code"
-                                email={email}
-                                value={code}
-                                onChange={setCode}
-                                onResend={start}
-                                resendIn={resendIn}
-                                busy={busy}
-                            />
-                        </>
-                    ) : (
-                        <p className="acct-muted">{t('account.delete.nostrStep')}</p>
-                    )}
-                    {errorBox}
-                    <button
-                        type="button"
-                        className="acct-button danger"
-                        disabled={busy || (method === 'email' && !isCompleteCode(code))}
-                        onClick={confirm}
-                    >
-                        {busy && <Loader2 size={18} className="acct-spin" />}
-                        {deleting
-                            ? t('account.delete.deleting')
-                            : method === 'email' ? t('account.delete.confirmButton') : t('account.delete.signButton')}
-                    </button>
-                    {!deleting && <Link to="/settings" className="acct-link">{t('account.delete.cancel')}</Link>}
+            {step === 'review' && <>
+                <div className="lk-box st-state-box">
+                    <p><strong>{t('account.delete.intro')}</strong></p>
+                    {hosted ? <p>{t('account.delete.goesKeyHosted')}</p> : <p>{t('account.delete.keepIdentityNostr')}</p>}
+                    <p className="st-muted">{t('account.delete.backups')}</p>
                 </div>
-            )}
+                {hosted && <Notice action={<Btn variant="secondary" to="/settings/your-key">{t('account.delete.takeKeyFirstLink')}</Btn>}>
+                    {t('account.delete.takeKeyFirst')}</Notice>}
+                <label className="lk-check-field st-check">
+                    <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} data-testid="delete-understand" />
+                    <span>{t('account.delete.understand')}</span>
+                </label>
+                {errorBox}
+                <Btn block variant="danger" icon={busy ? Loader2 : Trash2} disabled={!understood || busy} onClick={start}>
+                    {busy && hosted ? t('account.code.sending') : t('account.delete.continue')}</Btn>
+                <Btn block variant="secondary" to={returnPage}>{t('account.delete.cancel')}</Btn>
+            </>}
+
+            {(step === 'confirm' || deleting) && <>
+                {method === 'email'
+                    ? <>
+                        <p className="st-step">{t('account.delete.emailStep')}</p>
+                        <CodeField id="delete-account-code" email={email} value={code} onChange={setCode} onResend={start} resendIn={resendIn} busy={busy} />
+                    </>
+                    : <p className="st-step">{t('account.delete.nostrStep')}</p>}
+                {errorBox}
+                <Btn block variant="danger" icon={busy ? Loader2 : Trash2} disabled={busy || (method === 'email' && !isCompleteCode(code))} onClick={confirm}>
+                    {deleting ? t('account.delete.deleting') : method === 'email' ? t('account.delete.confirmButton') : t('account.delete.signButton')}</Btn>
+                {!deleting && <Btn block variant="secondary" to={returnPage}>{t('account.delete.cancel')}</Btn>}
+            </>}
         </div>
     );
 };

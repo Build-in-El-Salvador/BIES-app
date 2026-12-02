@@ -217,18 +217,30 @@ const MAX_CATEGORY_TAGS = 8;
  * relays (external Shopstr visibility is the point) — same selection as the
  * calendar 'both' target, extended with Shopstr's default relay set.
  */
-function marketplaceRelays(): string[] {
+const LOOPBACK_RELAY = /^wss?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i;
+
+/**
+ * Whether this server publishes to public relays at all: not under tests,
+ * and not a local or demo server whose NOSTR_RELAYS are all on this machine
+ * (so trying a listing out there never puts it on Shopstr's public relays).
+ */
+export function publishesPublicly(): boolean {
+    return process.env.NODE_ENV !== 'test' && config.nostrRelays.some((relay) => !LOOPBACK_RELAY.test(relay.trim()));
+}
+
+export function marketplaceRelays(): string[] {
     const relays: string[] = [];
     if (config.nostrPrivateRelay) {
         relays.push(config.nostrPrivateRelay);
     }
-    for (const relay of [...config.nostrRelays, ...SHOPSTR_RELAYS]) {
+    for (const relay of [...config.nostrRelays, ...(publishesPublicly() ? SHOPSTR_RELAYS : [])]) {
         if (!relays.includes(relay)) relays.push(relay);
     }
     return relays;
 }
 
 export interface MarketplaceListingInput {
+    contact?: Partial<Record<'phone' | 'whatsapp' | 'email' | 'website' | 'social',string>>;
     title: string;
     summary?: string;
     description?: string;
@@ -273,6 +285,10 @@ function buildMarketplaceListingTags(
         if (image) tags.push(['image', image]);
     }
     if (form.location) tags.push(['location', form.location]);
+    for (const method of ['phone','whatsapp','email','website','social'] as const) {
+        const value=form.contact?.[method]?.trim();
+        if (value) tags.push(['bies-contact',method,value]);
+    }
     tags.push(['status', form.status === 'sold' ? 'sold' : 'active']);
 
     const seen = new Set(MARKETPLACE_TOPIC_TAGS);

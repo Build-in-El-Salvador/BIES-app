@@ -47,14 +47,6 @@ export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 8;
 const PREFIX = 'BIES';
 
-/** How long a new code works. One number, easy to change (INVITE_CODE_DAYS). */
-export const INVITE_DAYS = Math.min(30, Math.max(1, parseInt(process.env.INVITE_CODE_DAYS || '7', 10) || 7));
-/** Open codes at once, across all admins. */
-export const MAX_OPEN_INVITES = 100;
-export const NOTE_MAX = 80;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * The 8 characters of a code as typed or pasted, or null if it can't be one.
  * Case, spaces, dashes and the BIES- in front don't matter.
@@ -73,21 +65,15 @@ export function formatInviteCode(body: string): string {
     return `${PREFIX}-${body.slice(0, 4)}-${body.slice(4)}`;
 }
 
-function newCodeBody(): string {
-    let body = '';
-    for (let i = 0; i < CODE_LENGTH; i++) body += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
-    return body;
-}
-
 // One key per use, derived from ENCRYPTION_SECRET (which is never rotated: it
 // also protects the Nostr keys BIES holds), so open codes survive a JWT_SECRET
 // rotation.
 function derivedKey(info: string): Buffer {
     return Buffer.from(crypto.hkdfSync('sha256', config.encryptionSecret, 'bies-invite-codes', info, 32));
 }
-let keys: { hash: Buffer; seal: Buffer; ticket: Buffer } | null = null;
-function key(name: 'hash' | 'seal' | 'ticket'): Buffer {
-    keys ??= { hash: derivedKey('code-hash-v1'), seal: derivedKey('code-seal-v1'), ticket: derivedKey('signup-ticket-v1') };
+let keys: { hash: Buffer; ticket: Buffer } | null = null;
+function key(name: 'hash' | 'ticket'): Buffer {
+    keys ??= { hash: derivedKey('code-hash-v1'), ticket: derivedKey('signup-ticket-v1') };
     return keys[name];
 }
 
@@ -95,52 +81,16 @@ export function hashInviteCode(body: string): string {
     return crypto.createHmac('sha256', key('hash')).update(body).digest('hex');
 }
 
-function seal(body: string): string {
-    const iv = crypto.randomBytes(12);
-    const cipher = crypto.createCipheriv('aes-256-gcm', key('seal'), iv);
-    const ciphertext = Buffer.concat([cipher.update(body, 'utf8'), cipher.final()]);
-    return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString('base64');
-}
+// ─── The switch (removed 2026-12-01) ─────────────────────────────────────────
 
-function unseal(sealed: string | null): string | null {
-    if (!sealed) return null;
-    try {
-        const raw = Buffer.from(sealed, 'base64');
-        const decipher = crypto.createDecipheriv('aes-256-gcm', key('seal'), raw.subarray(0, 12));
-        decipher.setAuthTag(raw.subarray(12, 28));
-        return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString('utf8');
-    } catch {
-        return null;
-    }
-}
-
-// ─── The switch ──────────────────────────────────────────────────────────────
-
-/** Whether new accounts need an invite code. Read fresh every time: never a stale "off". */
+/**
+ * Invite-only sign-up was retired: a paid BIES membership is now what opens
+ * the app. Old app builds still ask /api/invites/status before sign-up, so the
+ * answer stays, always "not invite-only". A code an old link still sends is
+ * used only to record who invited whom (createAccount).
+ */
 export async function isInviteOnly(): Promise<boolean> {
-    const settings = await prisma.siteSettings.findUnique({ where: { id: 'default' }, select: { inviteOnly: true } });
-    return settings?.inviteOnly === true;
-}
-
-export async function inviteGate() {
-    const settings = await prisma.siteSettings.findUnique({
-        where: { id: 'default' },
-        select: { inviteOnly: true, inviteOnlyChangedAt: true, inviteOnlyChangedBy: true },
-    });
-    const by = settings?.inviteOnlyChangedBy
-        ? await prisma.user.findUnique({ where: { id: settings.inviteOnlyChangedBy }, select: { id: true, profile: { select: { name: true } } } })
-        : null;
-    return {
-        inviteOnly: settings?.inviteOnly === true,
-        changedAt: settings?.inviteOnlyChangedAt ?? null,
-        changedBy: by ? { id: by.id, name: by.profile?.name || '' } : null,
-    };
-}
-
-export async function setInviteOnly(inviteOnly: boolean, adminId: string) {
-    const data = { inviteOnly, inviteOnlyChangedAt: new Date(), inviteOnlyChangedBy: adminId };
-    await prisma.siteSettings.upsert({ where: { id: 'default' }, create: { id: 'default', ...data }, update: data });
-    return inviteGate();
+    return false;
 }
 
 // ─── Guessing ────────────────────────────────────────────────────────────────
@@ -310,109 +260,4 @@ export function signupTicketValid(email: string, ticket: unknown, now = Date.now
     const expected = ticketSignature(email, expires);
     const given = Buffer.from(signature, 'base64url');
     return given.length === expected.length && crypto.timingSafeEqual(given, expected);
-}
-
-// ─── Admin Panel → Invites ───────────────────────────────────────────────────
-
-export class InviteLimitReached extends Error {
-    constructor() {
-        super(`There are already ${MAX_OPEN_INVITES} open invites`);
-        this.name = 'InviteLimitReached';
-    }
-}
-
-type Status = 'open' | 'used' | 'expired' | 'revoked';
-
-const listSelect = {
-    id: true, codeSealed: true, note: true, createdAt: true, expiresAt: true, usedAt: true, revokedAt: true,
-    createdBy: { select: { id: true, profile: { select: { name: true } } } },
-    usedBy: { select: { id: true, profile: { select: { name: true } } } },
-} as const;
-
-type ListRow = Prisma.InviteCodeGetPayload<{ select: typeof listSelect }>;
-
-function statusOf(row: { usedAt: Date | null; revokedAt: Date | null; expiresAt: Date }, now: Date): Status {
-    if (row.usedAt) return 'used';
-    if (row.revokedAt) return 'revoked';
-    return row.expiresAt <= now ? 'expired' : 'open';
-}
-
-function forAdmins(row: ListRow, now: Date) {
-    const status = statusOf(row, now);
-    const body = status === 'open' ? unseal(row.codeSealed) : null;
-    return {
-        id: row.id,
-        status,
-        // The code only while it's open; afterwards nobody needs it.
-        code: body ? formatInviteCode(body) : null,
-        note: row.note,
-        createdAt: row.createdAt,
-        expiresAt: row.expiresAt,
-        usedAt: row.usedAt,
-        revokedAt: row.revokedAt,
-        createdBy: { id: row.createdBy.id, name: row.createdBy.profile?.name || '' },
-        // Used, and the account since deleted: no one.
-        usedBy: row.usedBy ? { id: row.usedBy.id, name: row.usedBy.profile?.name || '' } : null,
-        accountDeleted: status === 'used' && !row.usedBy,
-    };
-}
-
-const openWhere = (now: Date) => ({ usedAt: null, revokedAt: null, expiresAt: { gt: now } });
-
-/**
- * Before listing or counting: expired codes lose their encrypted copy (nobody
- * can share them again), and open codes whose admin no longer is one, which
- * already don't work, are revoked for good.
- */
-async function tidyInvites(now: Date): Promise<void> {
-    await prisma.inviteCode.updateMany({ where: { codeSealed: { not: null }, expiresAt: { lte: now } }, data: { codeSealed: null } });
-    await prisma.inviteCode.updateMany({
-        where: { ...openWhere(now), createdBy: { is: { OR: [{ isAdmin: false }, { isBanned: true }, { deletedAt: { not: null } }] } } },
-        data: { revokedAt: now, codeSealed: null },
-    });
-}
-
-export async function createInvite(adminId: string, note = '', now = new Date()) {
-    await tidyInvites(now);
-    if (await prisma.inviteCode.count({ where: openWhere(now) }) >= MAX_OPEN_INVITES) throw new InviteLimitReached();
-    const expiresAt = new Date(now.getTime() + INVITE_DAYS * DAY_MS);
-    // A clash between two random codes is about one in a billion; try again if so.
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const body = newCodeBody();
-        try {
-            const row = await prisma.inviteCode.create({
-                data: { codeHash: hashInviteCode(body), codeSealed: seal(body), note: note.trim().slice(0, NOTE_MAX), createdById: adminId, createdAt: now, expiresAt },
-                select: listSelect,
-            });
-            return forAdmins(row, now);
-        } catch (err) {
-            if ((err as { code?: string }).code !== 'P2002') throw err;
-        }
-    }
-    throw new Error('Could not make a unique invite code');
-}
-
-/** Every open invite and the newest 200 others, newest first, and the switch. */
-export async function listInvites(now = new Date()) {
-    await tidyInvites(now);
-    const [open, closed] = await Promise.all([
-        prisma.inviteCode.findMany({ where: openWhere(now), orderBy: { createdAt: 'desc' }, select: listSelect }),
-        prisma.inviteCode.findMany({ where: { NOT: openWhere(now) }, orderBy: { createdAt: 'desc' }, take: 200, select: listSelect }),
-    ]);
-    const rows = [...open, ...closed].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    return { ...(await inviteGate()), invites: rows.map((row) => forAdmins(row, now)), openCount: open.length, maxOpen: MAX_OPEN_INVITES, days: INVITE_DAYS };
-}
-
-/** Stop an open code working at once. False if it wasn't open. */
-export async function revokeInvite(id: string, now = new Date()): Promise<boolean> {
-    const { count } = await prisma.inviteCode.updateMany({
-        where: { id, ...openWhere(now) },
-        data: { revokedAt: now, codeSealed: null },
-    });
-    return count === 1;
-}
-
-export async function setInviteNote(id: string, note: string, now = new Date()) {
-    const row = await prisma.inviteCode.update({ where: { id }, data: { note: note.trim().slice(0, NOTE_MAX) }, select: listSelect }).catch(() => null);
-    return row ? forAdmins(row, now) : null;
 }

@@ -1,0 +1,21 @@
+.app-glyph {
+    display: inline-grid;
+    place-items: center;
+    width: var(--glyph-size, 56px);
+    height: var(--glyph-size, 56px);
+    flex: none;
+    color: var(--color-primary);
+    background: var(--glyph-tint, rgba(0, 71, 171, .09));
+    border-radius: 29%;
+    transition: transform 160ms ease;
+}
+.app-glyph svg { width: 61%; height: 61%; }
+.app-glyph .app-line-icon { fill: transparent; }
+@supports (background: color-mix(in srgb, red 50%, blue)) { .app-glyph .app-line-icon { fill: color-mix(in srgb, var(--color-primary) 8%, transparent); } }
+.app-line-icon :is(circle, line):last-child { stroke: var(--color-secondary); }
+.tint-peach { --glyph-tint: rgba(255, 91, 0, .10); }
+.tint-lilac { --glyph-tint: rgba(124, 58, 237, .10); }
+.tint-leaf { --glyph-tint: rgba(22, 163, 74, .10); }
+.tint-sky { --glyph-tint: rgba(14, 165, 233, .11); }
+.tint-gold { --glyph-tint: rgba(245, 158, 11, .14); }
+@media (prefers-reduced-motion: reduce) { .app-glyph { transition: none; } }

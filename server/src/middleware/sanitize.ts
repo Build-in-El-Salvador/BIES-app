@@ -326,7 +326,11 @@ function sanitizeObject(obj: Record<string, unknown>): Record<string, unknown> {
 // content: any change would break the signature. They store no text.
 // Reports carry a signed note the same way; the report text they store is
 // only ever shown escaped (React in Admin → Reports, the moderator email).
-const UNSANITIZED_PREFIXES = ['/api/signer/', '/api/account/', '/api/reports'];
+// Community chat: posts are end-to-end signed and encrypted envelopes, or
+// plain text the server seals; changing a character breaks a signature or
+// rewrites what someone typed ("set online = true"). The app shows them as
+// text, never as HTML.
+const UNSANITIZED_PREFIXES = ['/api/signer/', '/api/account/', '/api/reports', '/api/community/'];
 // Settings → Nostr publish carries a signed event: changing a character of
 // it breaks the signature. It's checked and sent on, never stored or shown.
 // That route only (with or without a trailing slash), nothing under it.

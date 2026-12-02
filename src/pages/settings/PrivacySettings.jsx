@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlignLeft, Ban, Briefcase, Eye, Link2, MapPin, Newspaper, Users, UserSearch } from 'lucide-react';
+import { AlignLeft, Ban, Briefcase, Link2, Mail, MapPin, Users } from 'lucide-react';
 import { profilesApi, settingsApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
 import { nostrService } from '../../services/nostrService';
 import { nostrLinkFields } from '../../services/nostrProfileLinks';
 import { followUpPublicProfile } from '../../services/publicNostrProfile';
-import { SettingsPage, SettingsGroup, SettingsRow, SettingsSelect, Switch } from '../../components/settings/SettingsUI';
+import { SettingsSelect } from '../../components/settings/SettingsUI';
+import BackButton from '../../components/BackButton';
+import { useFeature } from '../../context/FeatureFlagsContext';
+import { GroupBox, PageTitle, Row, SectionHead } from '../../design/kit';
+import { ErrorLine, Note, Toggle } from './SettingsKit';
 import { isNativePlatform } from '../../utils/platform';
 
 // Who can see each part of a profile (server: services/profilePrivacy.ts).
@@ -16,6 +20,7 @@ const AUDIENCE_ROWS = [
     { key: 'links', Icon: Link2, choices: ['MEMBERS', 'ONLY_ME'] },
     { key: 'details', Icon: Briefcase, choices: ['MEMBERS', 'ONLY_ME'] },
     { key: 'network', Icon: Users, choices: ['MEMBERS', 'ONLY_ME'] },
+    { key: 'emailLookup', Icon: Mail, choices: ['MEMBERS', 'ONLY_ME'] },
 ];
 
 /**
@@ -78,43 +83,41 @@ const PrivacySettings = () => {
         });
     };
 
+    const membersOn = useFeature('members');
+    const feedOn = useFeature('feed');
+    const part = (key) => t(`privacySettings.parts.${partKey(key)}`);
+
+    // The study's Privacy: one box of switches, then Blocked members. Who
+    // sees each part of the profile (the study has no such list) follows,
+    // in the same style (Mike, 2026-12-01).
     return (
-        <SettingsPage title={t('privacySettings.title')} back="/settings">
-            {error && <p className="set-error" role="alert" style={{ margin: '0 14px 12px' }}>{error}</p>}
-            {privacy && (
-                <>
-                    <SettingsGroup title={t('privacySettings.whoSees')} footer={t('privacySettings.whoSeesFooter')}>
-                        {AUDIENCE_ROWS.map(({ key, Icon, choices }) => (
-                            <SettingsRow key={key} icon={Icon} label={t(`privacySettings.parts.${partKey(key)}`)} desc={t(`privacySettings.partsDesc.${partKey(key)}`)}>
-                                <SettingsSelect
-                                    label={t(`privacySettings.parts.${partKey(key)}`)}
-                                    value={privacy[key]}
-                                    onChange={(value) => save({ [key]: value })}
-                                    options={choices.map((c) => ({ value: c, label: t(`privacySettings.audiences.${c}`) }))}
-                                    testId={`privacy-${key}`}
-                                />
-                            </SettingsRow>
-                        ))}
-                    </SettingsGroup>
+        <div className="lk-page st-page">
+            <BackButton fallback="/settings" />
+            <PageTitle title={t('privacySettings.title')} />
+            {error && <ErrorLine>{error}</ErrorLine>}
+            {privacy && <>
+                <GroupBox>
+                    {membersOn && <Toggle label={t('st.privacy.directory')} checked={privacy.showInDirectory}
+                        onChange={(on) => save({ showInDirectory: on })} testId="privacy-directory" />}
+                    {feedOn && <Toggle label={t('st.privacy.posts')} checked={privacy.postsOnProfile}
+                        onChange={(on) => save({ postsOnProfile: on })} testId="privacy-posts" />}
+                    <Toggle label={t('st.privacy.browsePrivately')} checked={privacy.browsePrivately}
+                        onChange={(on) => save({ browsePrivately: on })} testId="privacy-browse" />
+                </GroupBox>
+                <div className="st-links">
+                    <Row icon={Ban} tone="sand" title={t('moderation.blocked.title')} to="/settings/blocked" data-testid="settings-blocked" />
+                </div>
 
-                    <SettingsGroup title={t('privacySettings.onBies')}>
-                        <SettingsRow icon={UserSearch} label={t('privacySettings.directory')} desc={t('privacySettings.directoryDesc')}>
-                            <Switch checked={privacy.showInDirectory} onChange={(on) => save({ showInDirectory: on })} label={t('privacySettings.directory')} testId="privacy-directory" />
-                        </SettingsRow>
-                        <SettingsRow icon={Newspaper} label={t('privacySettings.posts')} desc={t('privacySettings.postsDesc')}>
-                            <Switch checked={privacy.postsOnProfile} onChange={(on) => save({ postsOnProfile: on })} label={t('privacySettings.posts')} testId="privacy-posts" />
-                        </SettingsRow>
-                        <SettingsRow icon={Eye} label={t('privacySettings.browsePrivately')} desc={t('privacySettings.browsePrivatelyDesc')}>
-                            <Switch checked={privacy.browsePrivately} onChange={(on) => save({ browsePrivately: on })} label={t('privacySettings.browsePrivately')} testId="privacy-browse" />
-                        </SettingsRow>
-                    </SettingsGroup>
-
-                    <SettingsGroup footer={t('privacySettings.nostrFooter')}>
-                        <SettingsRow icon={Ban} label={t('moderation.settings.blockedLabel')} desc={t('moderation.settings.blockedDesc')} to="/settings/blocked" testId="settings-blocked" />
-                    </SettingsGroup>
-                </>
-            )}
-        </SettingsPage>
+                <SectionHead title={t('privacySettings.whoSees')} />
+                <GroupBox>
+                    {AUDIENCE_ROWS.map(({ key, Icon, choices }) => <Row key={key} icon={Icon} tone="sand" title={part(key)}
+                        meta={t(`privacySettings.partsDesc.${partKey(key)}`)}
+                        end={<SettingsSelect label={part(key)} value={privacy[key]} onChange={(value) => save({ [key]: value })}
+                            options={choices.map((c) => ({ value: c, label: t(`privacySettings.audiences.${c}`) }))} testId={`privacy-${key}`} />} />)}
+                </GroupBox>
+                <Note>{t('privacySettings.whoSeesFooter')} {t('privacySettings.nostrFooter')}</Note>
+            </>}
+        </div>
     );
 };
 

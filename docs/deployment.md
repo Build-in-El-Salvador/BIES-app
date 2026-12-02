@@ -523,3 +523,10 @@ LibreTranslate downloads language models on first boot. The health check has a 6
 - Check Nginx `proxy_read_timeout` is set to a high value (86400 for 24h)
 - Check external reverse proxy WebSocket upgrade headers
 - The backend sends heartbeats every 30 seconds to prevent proxy timeouts
+
+
+## Live member app
+
+Public-testing build 49 uses the production database, uploads, relay and relay access list that served build 19. The API container runs with `BIES_MEMBER_LIVE=1`. The member app uses `/api/member`, while build 19 uses `/api`. The membership reader uses the BIES Membership Sync credential mounted read-only at `SATLANTIS_ROSTER_KEY_FILE`. The live container uses public DNS for the website calendar and stores encrypted chat deliveries in `/app/data/chat-delivery` on its protected data volume.
+
+The December 1 migration updates the categories of identified legacy food listings in place. Older Food listings without a specific dining category remain visible in Services. A live update starts with an online SQLite backup and an isolated migration rehearsal. Compare the original listing IDs, owners, media, votes, saved items and recommendations against the migrated copy. The release backup, comparison and original Compose configuration for build 49 are on the production host under `/var/backups/bies-luma49`. The relay continues serving the original signed events.

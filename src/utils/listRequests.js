@@ -6,8 +6,9 @@
  */
 
 /** Businesses (PROVIDER) or Farms (FARM), best Trust Score first, or in `sort`'s order (listSorts.js). */
-export function directoryRequest({ type, search = '', category = '', saved = false, sort = '' }) {
+export function directoryRequest({ type, section, search = '', category = '', saved = false, sort = '' }) {
     const params = { type, limit: 50, sort: sort || 'score' };
+    if (section) params.section = section;
     if (search) params.search = search;
     if (category) params.category = category;
     if (saved) params.saved = 'true';

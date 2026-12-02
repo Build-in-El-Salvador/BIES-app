@@ -1,0 +1,277 @@
+{
+    "lkd": {
+        "venue": {
+            "restaurant": "Restaurant",
+            "cafe": "Café",
+            "bar": "Bar"
+        },
+        "locations": {
+            "country": "El Salvador",
+            "none": "No matching locations",
+            "tryAnother": "Try another place."
+        },
+        "local": {
+            "upcoming": "Upcoming events",
+            "noEvents": "Nothing scheduled here yet.",
+            "fromDirectory": "From the directory",
+            "none": "Nothing listed in {{place}} yet",
+            "noneHint": "Use + on the Directory to add the first listing."
+        },
+        "network": {
+            "lede": "Discoveries from people in the BIES community.",
+            "recommendedBy": "Recommended by {{name}}",
+            "none": "No picks from your network yet",
+            "noneHint": "Listings members upvote show up here.",
+            "calendar": "From the BIES calendar"
+        },
+        "saved": {
+            "none": "Save places for later",
+            "noneHint": "Tap Save on a listing to find it here.",
+            "noMatches": "No matching listings",
+            "noMatchesHint": "Try another location or listing type.",
+            "explore": "Explore the directory"
+        },
+        "interests": {
+            "title": "Your interests",
+            "lede": "Choose the topics you want to follow.",
+            "explore": "Explore network picks"
+        },
+        "owner": {
+            "verified": "Member verified",
+            "unverified": "Owner unverified",
+            "verifiedBody": "A BIES member with an active paid membership runs this business and linked their profile as its owner.",
+            "unverifiedBody": "No member with an active BIES membership has linked their profile as this business's owner yet. A member recommended it."
+        },
+        "trust": {
+            "title": "BIES Trust Score",
+            "trusted": "BIES Trusted",
+            "positive": "Positive votes",
+            "upvotes_one": "{{count}} upvote",
+            "upvotes_other": "{{count}} upvotes",
+            "downvotes_one": "{{count}} downvote",
+            "downvotes_other": "{{count}} downvotes",
+            "progress": "{{count}} of {{threshold}} member upvotes",
+            "progressLabel": "Progress toward BIES Trusted",
+            "remaining_one": "1 more upvote unlocks the score and BIES Trusted badge.",
+            "remaining_other": "{{count}} more upvotes unlock the score and BIES Trusted badge.",
+            "yourVote": "Your vote",
+            "upvote": "Upvote",
+            "downvote": "Downvote",
+            "how": "How the score works",
+            "howBody": "When a listing's member upvotes outnumber its downvotes by {{threshold}}, it earns BIES Trusted. The score shows the share of all votes that are positive, rounded down. Each member has one vote and can change or withdraw it."
+        },
+        "photos": {
+            "open": "Open {{name}}, photo {{n}} of {{count}}"
+        },
+        "preview": {
+            "shared": "Shared listing",
+            "about": "About this listing",
+            "signIn": "Sign in to see member details",
+            "join": "Join BIES to see member details",
+            "missing": "This listing isn't available",
+            "missingHint": "It may have been taken down, or the link is incomplete.",
+            "events": "See BIES events",
+            "membersOnly": "Shared with BIES members",
+            "membersOnlyHint": "Sign in with your BIES membership to see this listing.",
+            "membersOnlyJoin": "Listings are for BIES members. Join BIES to see this one.",
+            "check": "Check membership to see member details",
+            "membersOnlyCheck": "Listings are for BIES members. If you're a member, check your membership to see this one."
+        },
+        "detail": {
+            "actions": "Listing actions",
+            "owner": "Owner",
+            "postedBy": "Posted by",
+            "offeredBy": "Offered by",
+            "seller": "Seller",
+            "call": "Call",
+            "location": "Location",
+            "socials": "Socials",
+            "edit": "Edit listing",
+            "details": "Details"
+        },
+        "team": {
+            "edit": "Edit team",
+            "add": "Add members"
+        },
+        "filters": {
+            "title": "Filter and sort",
+            "location": "Location",
+            "placeSearch": "Search city, area or venue",
+            "suggested": "Suggested locations",
+            "all": "All",
+            "sort": "Sort by",
+            "reset": "Reset",
+            "apply": "Show results",
+            "label": "Filter and sort {{name}}"
+        },
+        "list": {
+            "all": "All",
+            "saved": "Saved",
+            "category": "Category",
+            "produce": "Produce",
+            "venueType": "Venue type",
+            "noMatches": "No matching listings",
+            "noMatchesHint": "Try another search or save a listing.",
+            "noneYet": "Nothing listed yet",
+            "noneYetHint": "Use + to add the first listing.",
+            "noSaved": "Save places for later",
+            "noSavedHint": "Tap Save on a listing to find it here.",
+            "loading": "Loading…",
+            "memberVerified": "Member verified",
+            "trusted": "BIES Trusted",
+            "services": {
+                "search": "Search services",
+                "add": "Add a service"
+            },
+            "farms": {
+                "search": "Search farms",
+                "add": "Add a farm"
+            },
+            "dining": {
+                "search": "Search dining spots",
+                "add": "Add a dining venue"
+            }
+        },
+        "form": {
+            "addService": "Add a service",
+            "addDining": "Add a dining venue",
+            "addFarm": "Add a farm",
+            "editListing": "Edit listing",
+            "editFarm": "Edit farm",
+            "serviceName": "Service name",
+            "venueName": "Venue name",
+            "listingName": "Listing name",
+            "farmName": "Farm name",
+            "listingType": "Listing type",
+            "chooseType": "Choose a type",
+            "service": "Service",
+            "typeRequired": "Choose a listing type",
+            "serviceCategory": "Service category",
+            "produce": "Produce",
+            "produceHint": "(separate with commas)",
+            "description": "Description",
+            "owner": "I am the owner",
+            "ownerHint": "Link my personal BIES profile as the owner. An active paid membership earns the Member verified badge.",
+            "ownFarm": "I own this farm",
+            "ownFarmHint": "Show my profile as the owner.",
+            "actionsTitle": "Listing actions",
+            "actionsHint": "Choose how people can reach you. Only the details you add appear on this listing.",
+            "groups": {
+                "contact": "Contact",
+                "location": "Location",
+                "links": "Website & socials"
+            },
+            "optional": "Optional",
+            "added_one": "{{count}} added",
+            "added_other": "{{count}} added",
+            "fields": {
+                "phone": "Phone number",
+                "whatsapp": "WhatsApp number",
+                "email": "Email address",
+                "location": "Location",
+                "mapUrl": "Map link",
+                "website": "Website",
+                "instagram": "Instagram",
+                "social": "Other social profile"
+            },
+            "hints": {
+                "phone": "+503 …",
+                "whatsapp": "Include country code",
+                "email": "name@example.com",
+                "location": "City, address, or pickup point",
+                "mapUrl": "Paste a map link",
+                "website": "your-site.com",
+                "instagram": "@username or profile link",
+                "social": "Paste a profile link"
+            },
+            "photos": "Photos",
+            "photosHint": "Add images to the gallery.",
+            "addPhotos": "Add photos",
+            "editPhoto": "Edit photo {{n}}",
+            "photo": "Photo {{n}}",
+            "makeCover": "Make it the cover",
+            "removePhoto": "Remove photo",
+            "uploadFailed": "That photo didn't upload. Try again.",
+            "teamHint": "Add other members who work on this listing.",
+            "teamTitle": "Team",
+            "teamSheetHint": "People on the team can host events as this listing. Only the owner edits it.",
+            "done": "Done",
+            "save": "Save listing",
+            "saveChanges": "Save changes",
+            "saving": "Saving…",
+            "saveFailed": "Couldn't save the listing. Try again.",
+            "cantEdit": "You can't edit this listing",
+            "teamOwnerOnly": "Add other members who work on this listing. Check “I am the owner” first: the owner picks the team.",
+            "teamOwnerOnlyFarm": "Add other members who work on this farm. Check “I own this farm” first: the owner picks the team.",
+            "chooseOne": "Choose one"
+        },
+        "talent": {
+            "add": "Add a talent",
+            "search": "Search skills or services",
+            "mine": "Only mine",
+            "noSavedHint": "Tap Save on a talent to find it here.",
+            "noMatches": "No matching talents",
+            "noMatchesHint": "Try another search or filter.",
+            "none": "No talents yet",
+            "edit": "Edit talent",
+            "photoHint": "Add a photo of your work. It's the cover of your talent.",
+            "deleteYes": "Delete talent"
+        },
+        "opportunity": {
+            "type": "Opportunity type",
+            "kind": "Kind",
+            "min": "Min amount",
+            "max": "Max amount",
+            "any": "Any",
+            "add": "Add an opportunity",
+            "noSavedHint": "Tap Save on an opportunity to find it here.",
+            "noMatches": "No matching opportunities",
+            "none": "No opportunities yet",
+            "problem": "Problem to solve",
+            "edit": "Edit opportunity",
+            "title": "Opportunity title",
+            "typeRequired": "Choose an opportunity type",
+            "deleteYes": "Delete opportunity",
+            "types": {
+                "investment": "Investment",
+                "business-for-sale": "Business for sale",
+                "job": "Job",
+                "partnership": "Partnership",
+                "program": "Program"
+            }
+        },
+        "market": {
+            "add": "Sell an item",
+            "search": "Search marketplace",
+            "sold": "Sold",
+            "from": "Listings from",
+            "newest": "Newest",
+            "name": "Name (A–Z)",
+            "failed": "The marketplace didn't load",
+            "failedHint": "Check your connection and try again.",
+            "untitled": "Untitled listing",
+            "noSavedHint": "Tap Save on a listing to find it here.",
+            "none": "Nothing for sale yet",
+            "edit": "Edit listing",
+            "editTitle": "Edit market listing",
+            "title": "Listing title",
+            "price": "Price",
+            "priceHint": "(in sats or USD)",
+            "currency": "Currency",
+            "note": "Your listing also appears on Shopstr and other Nostr marketplaces.",
+            "noteApp": "Your listing is published on Nostr, so other Nostr apps can show it too.",
+            "priceUsd": "Price in US dollars",
+            "keepPrice": "Leave it empty to keep the current price.",
+            "priceOnRequest": "Price on request"
+        }
+    },
+    "talent": {
+        "proofOfWork": "Proof of work"
+    },
+    "hub": {
+        "descriptions": {
+            "directory": "Browse what members list across BIES.",
+            "dining": "Find restaurants, cafés and bars."
+        }
+    }
+}

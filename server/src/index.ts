@@ -1,6 +1,7 @@
 import { pruneMembershipReservations } from './services/membershipProspect.service';
 import express from 'express';
 import cors from 'cors';
+import { publicSatlantisCalendar } from './services/publicSatlantisCalendar';
 import helmet from 'helmet';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
@@ -32,6 +33,15 @@ const appVersion: string = fs.existsSync(versionFile)
     : process.env.APP_VERSION || '0.0.0';
 
 // ─── Route imports ────────────────────────────────────────────────────────────
+import { startMemberTestRelay } from './services/relayWhitelist.service';
+import { liveMemberServer, memberTestServer } from './services/memberAccess';
+import { membershipRoutes, startMembershipVerification } from './routes/membership.routes';
+import { authenticate } from './middleware/auth';
+import { memberTestGate } from './middleware/memberTest';
+import communityRoutes from './routes/community.routes';
+import discoveryRoutes from './routes/memberDiscovery';
+import { startBuildyJobs } from './services/buildyJobs';
+import { startChatDeliverySweep } from './services/chatDelivery';
 import authRoutes from './routes/auth.routes';
 import profileRoutes from './routes/profile.routes';
 import projectRoutes from './routes/project.routes';
@@ -54,6 +64,7 @@ import newsRoutes from './routes/news.routes';
 import mediaRoutes from './routes/media.routes';
 import matchRoutes from './routes/match.routes';
 import nip05Routes from './routes/nip05.routes';
+import satlantisWalletRoutes from './routes/satlantisWallet.routes';
 import walletRoutes from './routes/wallet.routes';
 import feedbackRoutes, { adminFeedbackRouter } from './routes/feedback.routes';
 import pointsRoutes from './routes/points.routes';
@@ -72,6 +83,40 @@ import moderationRoutes from './routes/moderation.routes';
 import { servableUploadsOnly } from './middleware/uploads';
 
 const app = express();
+const DINING = new Set(['restaurant', 'cafe', 'bar']);
+function legacyListingCategories(value: unknown, depth = 0): unknown {
+    if (depth > 8 || !value || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return value.map(item => legacyListingCategories(item, depth + 1));
+    // Plain objects only: a Date (or any other class) must reach res.json as
+    // it is, or it serialises as {} instead of its ISO string.
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = legacyListingCategories(item, depth + 1);
+    if (out.type === 'PROVIDER' && typeof out.category === 'string' && DINING.has(out.category)) out.category = 'food';
+    return out;
+}
+// Keep build 19 and website integrations on their existing API contract. The
+// new native release uses the same database and authenticated relay through
+// a membership-gated entry point. Only the server sets this request marker.
+app.use((req, res, next) => {
+    if (liveMemberServer() && req.url.startsWith('/api/member/')) {
+        res.locals.liveMemberApp = true;
+        req.url = '/api/' + req.url.slice('/api/member/'.length);
+    }
+    next();
+});
+// Restaurants, cafés and bars were split out of "food" on 1 Dec 2026. Clients
+// from before then (build 19, the old website) have no names for the new
+// categories, so they keep seeing and filtering one "food" category.
+app.use('/api', (req, res, next) => {
+    res.vary('X-BIES-Client');
+    if (res.locals.liveMemberApp === true || req.get('X-BIES-Client') === 'luma' || process.env.BIES_MEMBER_TEST === '1') return next();
+    res.locals.legacyCategories = true;
+    const json = res.json.bind(res);
+    res.json = (body: unknown) => json(legacyListingCategories(body));
+    next();
+});
 
 // ─── Trust proxy (for correct IP behind Nginx / load balancer) ───────────────
 // Must match the number of proxies in front of the server, or every visitor
@@ -142,7 +187,7 @@ app.use(cors({
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-BIES-Client'],
     // The phone app (capacitor://localhost) is cross-origin, so each API call
     // first sends an OPTIONS check. Let the app reuse that answer for 10
     // minutes (WebKit's ceiling) instead of 5 seconds: one round trip fewer
@@ -192,7 +237,26 @@ const searchLimiter = rateLimit({
 });
 
 
-app.use('/api/', generalLimiter);
+// Existing mobile clients poll for incoming calls even while another page is open.
+const callStatusLimiter = rateLimit({
+    windowMs: 60_000, max: 60, keyGenerator: rateLimitKey,
+    standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Call status checks are temporarily limited.' },
+});
+const callDeviceLimiter = rateLimit({
+    windowMs: 60_000, max: 8, keyGenerator: rateLimitKey,
+    standardHeaders: true, legacyHeaders: false,
+    message: { error: 'Call device registration is temporarily limited.' },
+});
+app.use('/api/', (req, res, next) => {
+    if (memberTestServer()) {
+        const path = req.path.replace(/\/$/, '').toLowerCase();
+        const limiter = req.method === 'GET' && path === '/community/calls/current' ? callStatusLimiter
+            : req.method === 'POST' && path === '/community/calls/device' ? callDeviceLimiter : undefined;
+        if (limiter && rateLimitKey(req).startsWith('user:')) return limiter(req, res, next);
+    }
+    return generalLimiter(req, res, next);
+});
 app.use('/api/upload', uploadLimiter);
 app.use('/api/search', searchLimiter);
 
@@ -231,12 +295,37 @@ app.use(auditLog);
 // gated per-endpoint inside its router because the Media page and the admin
 // panel depend on `/api/news/settings`. The watchlist belongs to projects,
 // matches to investors, and articles (`/api/content`) to news.
+if (memberTestServer()) {
+    app.use('/api/membership', membershipRoutes);
+    if (!liveMemberServer()) app.use('/api/satlantis-wallet', satlantisWalletRoutes);
+    app.get('/api/satlantis-calendar', publicSatlantisCalendar);
+    // The original address (build 19, the old website) stays open to any
+    // account until BIES_GATE_LEGACY_API=1, set once the member app is in the
+    // stores (Mike, 1 Dec 2026). Then membership is required there too, for
+    // signed-in requests: signed-out ones (link cards, share previews, public
+    // stats) keep what each route allows without an account.
+    app.use('/api', (req,res,next) => {
+        const legacyGate = process.env.BIES_GATE_LEGACY_API === '1' && Boolean(req.headers.authorization);
+        if (!liveMemberServer() || res.locals.liveMemberApp || legacyGate ||
+            /^\/community(?:\/|$)/i.test(req.path)) return memberTestGate(req,res,next);
+        next();
+    });
+    app.use('/api/community/discovery', discoveryRoutes);
+    app.use('/api/community', communityRoutes);
+} else {
+    app.get('/api/satlantis-calendar', publicSatlantisCalendar);
+    app.use('/api/community/discovery', authenticate, discoveryRoutes);
+}
 app.use('/api/flags', flagsRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/signer', signerRoutes);
 app.use('/api/profiles', profileRoutes);
 app.use('/api/projects', featureGate('projects'), projectRoutes);
 app.use('/api/upload', uploadRoutes);
+// The member app's Messages is the BIES inbox (/api/community, mutual friends
+// only). The older direct-message endpoint has none of its rules, so on a
+// member server it never sends, even when Messages is switched on.
+if (memberTestServer()) app.post(/^\/api\/messages\/?$/i, (_req, res) => { res.status(410).json({ error: 'Use the BIES Messages tab to send a direct message.' }); });
 app.use('/api/messages', featureGate('messages'), messageRoutes);
 app.use('/api/watchlist', featureGate('projects'), watchlistRoutes);
 app.use('/api/investments', featureGate('investors'), investmentRoutes);
@@ -308,15 +397,19 @@ server.listen(config.port, () => {
 ╚══════════════════════════════════════════════════════════════════╝
   `);
 
+    // Both the store app and the isolated member service register iPhones.
+    initApns();
+    if (memberTestServer()) {
+        startBuildyJobs(); startChatDeliverySweep(); startMembershipVerification();
+        if (!liveMemberServer()) { startMemberTestRelay(); return; }
+    }
+
     // Start background Twitter feed refresh
     startTwitterRefreshLoop();
 
     // Initialize Web Push notifications
     initWebPush();
     cleanupStaleSubscriptions().catch(() => {});
-
-    // Initialize native push (APNs) — no-ops when unconfigured
-    initApns();
 
     // Delete sessions that ended over 30 days ago and reports closed over 12
     // months ago, and blank audit entries' IP addresses after 90 days

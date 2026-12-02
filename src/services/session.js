@@ -15,7 +15,7 @@
  */
 
 import { isNativePlatform } from '../utils/platform.js';
-import { secureGet, secureRemove, secureSet } from './secureStore.js';
+import { flushSecureWrites, secureGet, secureRead, secureRemove, secureSet } from './secureStore.js';
 
 export const API_BASE = import.meta.env?.VITE_API_URL || '/api';
 
@@ -48,6 +48,8 @@ export const sessionGeneration = () => generation;
 /** Store what sign-in or a refresh returned. */
 export function saveSession({ token, refreshToken }) {
     if (token) {
+        const previous = getAccessToken();
+        if (!previous || claims(previous).sid !== claims(token).sid) generation++;
         localStorage.setItem(ACCESS_KEY, token);
         // How far this device's clock is from the server's, from when the
         // token was issued, so expiry is judged on the server's time.
@@ -158,6 +160,7 @@ if (typeof document !== 'undefined') {
 // ─── Refresh ──────────────────────────────────────────────────────────────────
 
 let inFlight = null;
+let refreshingGeneration;
 
 /**
  * Get a new access token. One request at a time: callers that arrive while
@@ -168,8 +171,10 @@ let inFlight = null;
  * in time, which leaves the session as it is.
  */
 export function refreshSession() {
-    if (!inFlight) {
-        inFlight = doRefresh().finally(() => { inFlight = null; });
+    if (!inFlight || refreshingGeneration !== generation) {
+        refreshingGeneration = generation;
+        const request = doRefresh().finally(() => { if (inFlight === request) inFlight = null; });
+        inFlight = request;
     }
     return inFlight;
 }
@@ -178,7 +183,10 @@ async function doRefresh() {
     const startedIn = generation;
     const stale = getAccessToken();
     const native = isNativePlatform();
-    const refreshToken = native ? secureGet('refresh') : undefined;
+    const refreshToken = native ? await secureRead('refresh') : undefined;
+    if (startedIn !== generation) return null;
+    if (native && !(await flushSecureWrites())) throw new Error('Device secure storage is temporarily unavailable');
+    if (startedIn !== generation) return null;
     if (native && !refreshToken) {
         endSession();
         return null;
@@ -200,6 +208,9 @@ async function doRefresh() {
 
     if (startedIn !== generation) return null; // signed out meanwhile
     if (res.status === 401) {
+        const { reason } = await res.json().catch(() => ({}));
+        if (startedIn !== generation) return null;
+        if (!isSessionOver(reason)) throw new Error('Session refresh was not confirmed');
         endSession({ force: true });
         return null;
     }
@@ -208,7 +219,8 @@ async function doRefresh() {
     const data = await res.json();
     if (startedIn !== generation) return null;
     saveSession(data);
-    return data.token;
+    if (native) await flushSecureWrites();
+    return startedIn === generation ? data.token : null;
 }
 
 /**
@@ -252,9 +264,9 @@ export function logoutSession({ pushToken = null } = {}) {
         refreshToken: isNativePlatform() ? secureGet('refresh') : null,
         pushToken,
     };
-    generation++;
-    localStorage.removeItem(ACCESS_KEY);
-    localStorage.removeItem(USER_KEY);
+    // Queue the removal even if iOS has not finished reading the Keychain.
+    // A subsequent sign-in queues its new credential after this removal.
+    clearSession();
 
     logoutInFlight = (async () => {
         if (!(await tellServerLogout(record))) {
@@ -262,8 +274,6 @@ export function logoutSession({ pushToken = null } = {}) {
             // a new sign-in still ends the old one and leaves the new one.
             writePending([...readPending(), record].slice(-5));
         }
-        // Unless a new sign-in has replaced it meanwhile.
-        if (secureGet('refresh') === record.refreshToken) secureRemove('refresh');
     })().finally(() => { logoutInFlight = null; });
     return logoutInFlight;
 }

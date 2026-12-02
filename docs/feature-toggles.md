@@ -38,13 +38,12 @@ bounty's incoming zap still settles.
 
 ## Semantics
 
-- **Default enabled.** Every flag defaults to `true`. Missing slugs in
-  storage read as enabled, so new features ship on and old DB rows never
-  break. Unknown slugs in storage are ignored.
-- **Fail-open everywhere.** A DB/cache error on the server yields
-  all-enabled (uncached). On the client, flags default to all-enabled while
-  loading and keep the last known values on fetch errors — a flaky API can
-  never hide the app.
+- Missing slugs use release defaults. Hub starts hidden. The other flags
+  start enabled. Unknown slugs are ignored. A malformed stored value keeps
+  the affected features closed until an admin saves valid settings.
+- If the server cannot read either cached or stored settings, gated endpoints return
+  HTTP 503 and background jobs skip gated work. The next request retries.
+  Clients retain their last known flags on a fetch failure.
 - **Storage.** JSON map in `site_settings.feature_flags` (SiteSettings
   singleton, `id = "default"`).
 - **Cache.** Server reads are cached (`feature_flags:default`,

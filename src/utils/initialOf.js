@@ -15,3 +15,25 @@ export function initialOf(name) {
     const first = Array.from(name.trim())[0] || '';
     return /^[\p{L}\p{N}]$/u.test(first) ? first.toLocaleUpperCase() : '';
 }
+
+/**
+ * The member app's no-photo initials (the design study's avatar, Mike
+ * 2026-12-01): the first letters of the first and last words of the name,
+ * "Mara León" → "ML", one letter for one word. '' where initialOf gives ''.
+ */
+export function initialsOf(name) {
+    if (!initialOf(name)) return '';
+    const words = name.trim().split(/\s+/).map((w) => Array.from(w)[0] || '').filter((c) => /^[\p{L}\p{N}]$/u.test(c));
+    const picked = words.length > 1 ? [words[0], words[words.length - 1]] : words.slice(0, 1);
+    return picked.join('').toLocaleUpperCase();
+}
+
+const AVATAR_TONES = ['fig', 'leaf', 'sky', 'rose', 'gold', 'sand'];
+
+/** One of the study's six tile tones for a member, the same one every time. */
+export function avatarTone(name) {
+    const text = typeof name === 'string' ? name.trim().toLocaleLowerCase() : '';
+    let hash = 0;
+    for (const ch of text) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    return AVATAR_TONES[hash % AVATAR_TONES.length];
+}

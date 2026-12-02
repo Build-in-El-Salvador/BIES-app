@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { eventNight, shortEventDay } from './helpers/eventNight';
 
 const env = vi.hoisted(() => {
     const dir = `${process.env.TMPDIR || '/tmp'}/bies-share-card-test-${process.pid}-${Date.now()}`;
@@ -59,6 +60,7 @@ const CARDS = () => path.join(process.env.UPLOAD_DIR!, 'cards');
 
 beforeAll(async () => {
     fs.mkdirSync(env.dir, { recursive: true });
+    fs.closeSync(fs.openSync(path.join(env.dir, 'test.db'), 'a'));
     execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
 
     const app = express();
@@ -124,8 +126,7 @@ async function uploaded(m: Member): Promise<string> {
     return body.url as string;
 }
 
-// Sat 14 Nov 2026, 7:00 PM in El Salvador (UTC-6).
-const NIGHT = '2026-11-15T01:00:00.000Z';
+const NIGHT = eventNight();
 
 async function event(host: Member, body: Record<string, unknown> = {}) {
     const res = await call('POST', '/api/events', {
@@ -162,7 +163,7 @@ describe("a community event's link card", () => {
         const link = await cardLink(id);
         expect(link.image).toMatch(new RegExp(`^https://app\\.example\\.test/api/preview/events/${id}/card\\.jpg\\?v=[0-9a-f]{16}$`));
         expect([link.width, link.height]).toEqual([1200, 630]);
-        expect(link.og).toContain('content="BIES Networking Night · Sat 14 Nov"');
+        expect(link.og).toContain(`content="BIES Networking Night · ${shortEventDay(NIGHT)}"`);
         expect(link.og).toContain('7:00 PM · Rooftop venue — BIES Networking night. Just a room full of interesting people.');
         expect(link.og).not.toContain('| BIES');
 
@@ -245,7 +246,7 @@ describe('positioning the cover for the link card', () => {
 describe("a proposed meetup's link card", () => {
     it('says it is proposed, and what it needs to go ahead', async () => {
         const host = await member();
-        const id = await event(host, { decideBy: '2026-11-14T01:00:00.000Z', minAttendees: 4, description: '' });
+        const id = await event(host, { decideBy: eventNight(-1), minAttendees: 4, description: '' });
         const preview = (await call('GET', `/api/preview/events/${id}`)).body;
         expect(preview).toMatchObject({ stage: 'proposed', minAttendees: 4 });
         expect((await cardLink(id)).og).toContain('7:00 PM · Proposed meetup · Rooftop venue');
@@ -266,7 +267,7 @@ describe('what the card says', () => {
     });
 
     it('says when as the BIES posters do, in El Salvador', () => {
-        expect(cardDate(NIGHT)).toBe('Saturday, November 14 · 7 PM');
+        expect(cardDate('2026-11-15T01:00:00.000Z')).toBe('Saturday, November 14 · 7 PM');
         expect(cardDate('2026-11-07T14:30:00.000Z')).toBe('Saturday, November 7 · 8:30 AM');
     });
 
@@ -439,13 +440,13 @@ describe('how a repeating event says it repeats', () => {
     it('is said from the date its rule makes, not one moved to another day', async () => {
         const host = await member();
         const id = await event(host, { title: 'Soccer', repeat: 'WEEKLY' });
-        // Its first date (Saturday 14 Nov) is moved to Sunday 15 Nov, 7 PM.
-        await prisma.eventDateChange.create({ data: { eventId: id, occurrenceStart: new Date(NIGHT), startDate: new Date('2026-11-16T01:00:00.000Z') } });
+        // Its first Saturday occurrence moves to Sunday at the same time.
+        await prisma.eventDateChange.create({ data: { eventId: id, occurrenceStart: new Date(NIGHT), startDate: new Date(eventNight(1)) } });
         const preview = (await call('GET', `/api/preview/events/${id}`)).body;
         expect(preview.occurrence).toBe(NIGHT);
         expect(eventCardSpec(preview).extra).toBe('Every Saturday');
         const og = (await cardLink(id)).og;
-        expect(og).toContain('content="Soccer · Sun 15 Nov"');
+        expect(og).toContain(`content="Soccer · ${shortEventDay(eventNight(1))}"`);
         expect(og).toContain('7:00 PM · Every Saturday · Rooftop venue');
         expect(og).not.toContain('Every Sunday');
     });

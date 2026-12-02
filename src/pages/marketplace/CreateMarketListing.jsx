@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { MEMBER_TEST } from '../../config/featureFlags';
+import MarketEditor from './MarketEditor';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Loader2, AlertCircle, Camera, X, Store, Globe } from 'lucide-react';
@@ -8,6 +10,8 @@ import { nostrSigner } from '../../services/nostrSigner';
 import { MARKETPLACE_CATEGORIES } from '../../utils/nip99';
 import { getAssetUrl } from '../../utils/assets';
 import { marketCategoryLabel } from '../../components/marketplace/MarketListingCard';
+import { objectionableMessage } from '../../components/moderation/objectionable';
+import { findObjectionable } from '../../utils/contentFilter';
 import BackButton from '../../components/BackButton';
 
 const MAX_IMAGES = 5;
@@ -48,6 +52,7 @@ const CreateMarketListing = ({ editMode = false }) => {
     const [amount, setAmount] = useState('');
     const [currency, setCurrency] = useState('SATS');
     const [categories, setCategories] = useState([]);
+    const [contact,setContact] = useState({});
     const [location, setLocation] = useState('');
     const [images, setImages] = useState([]);
 
@@ -78,6 +83,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                 setCurrency(String(listing.price?.currency || 'SATS').toUpperCase());
                 setCategories(Array.isArray(listing.categories) ? listing.categories : []);
                 setLocation(listing.location || '');
+                setContact(listing.contact || {});
                 setImages(Array.isArray(listing.images) ? listing.images.filter(Boolean).slice(0, MAX_IMAGES) : []);
                 setDTag(listing.dTag || '');
                 setPublishedAt(listing.publishedAt || null);
@@ -137,6 +143,12 @@ const CreateMarketListing = ({ editMode = false }) => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
+        // The community rules' word filter, as for every post.
+        if ([title, description, location].some((text) => findObjectionable(text))) {
+            setSubmitError(t('moderation.objectionable'));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            return;
+        }
         setSubmitting(true);
         try {
             const desc = description.trim();
@@ -147,6 +159,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                 price: { amount: amountNum, currency },
                 images,
                 location: location.trim(),
+                contact: Object.fromEntries(Object.entries(contact).map(([k,v])=>[k,v.trim()]).filter(([,v])=>v)),
                 categories,
                 status,
                 ...(editMode && dTag ? { dTag } : {}),
@@ -162,7 +175,7 @@ const CreateMarketListing = ({ editMode = false }) => {
             if (editMode && window.history.state?.idx > 0) navigate(-1);
             else navigate(`/market/${published?.naddr || naddr}`, { replace: true });
         } catch (err) {
-            setSubmitError(err.message || 'Failed to publish listing');
+            setSubmitError(objectionableMessage(t, err) || err.message || 'Failed to publish listing');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } finally {
             setSubmitting(false);
@@ -305,6 +318,11 @@ const CreateMarketListing = ({ editMode = false }) => {
                             </div>
                         </div>
 
+                        <fieldset className="luma-market-fields"><legend>{t('luma.contact')}</legend>
+                            {['phone','whatsapp','email','website','social'].map(key=><label key={key}>{t('luma.'+key)}
+                                <input className="mk-input" type={key==='email'?'email':['website','social'].includes(key)?'url':'tel'} value={contact[key] || ''} maxLength={['phone','whatsapp'].includes(key)?64:key==='email'?200:500} onChange={e=>setContact({...contact,[key]:e.target.value})}/>
+                            </label>)}
+                        </fieldset>
                         <div className="mk-form-group">
                             <label className="mk-label">{t('marketplace.formCategory')}</label>
                             <div className="mk-category-select">
@@ -545,4 +563,7 @@ const CreateMarketListing = ({ editMode = false }) => {
     );
 };
 
-export default CreateMarketListing;
+/** The member app has the design study's listing form (Mike's choice); the original web app keeps this one. */
+export default function CreateMarketListingPage(props) {
+    return MEMBER_TEST ? <MarketEditor {...props} /> : <CreateMarketListing {...props} />;
+}

@@ -2,12 +2,13 @@
  * Notification controller — list, read, and manage user notifications.
  */
 
+import { hasProfileName, noticeActorNames } from '../services/memberPreviewProfile';
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { cache, cacheKey } from '../services/redis.service';
-import { notFromHiddenMembers, notifyFeedInteraction } from '../services/notification.service';
+import { notFromHiddenMembers, notificationsRead, notifyFeedInteraction, unreadNotificationCounts } from '../services/notification.service';
 import { findObjectionable } from '../services/contentFilter';
 import { config } from '../config';
 import { isPushServiceEndpoint } from '../services/webpush.service';
@@ -60,7 +61,18 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
             data: JSON.parse(n.data || '{}'),
         }));
 
-        res.json({
+        const legacy = parsed.filter(n => n.type === 'NEW_MESSAGE' && n.id.startsWith('dm-') && n.title === 'New direct message' && typeof n.data?.senderId === 'string');
+        const follows = parsed.filter(n => {
+            if (n.type !== 'FOLLOW' || typeof n.data?.followerId !== 'string') return false;
+            const actor = n.title.replace(/ (?:started following|followed) you$/i, '');
+            return !hasProfileName(actor) || ['Someone', 'BIES member'].includes(actor);
+        });
+        if (legacy.length || follows.length) {
+            const names = await noticeActorNames(userId, [...legacy.map(n => n.data.senderId), ...follows.map(n => n.data.followerId)]);
+            for (const n of legacy) n.title = names.get(n.data.senderId) || 'BIES member';
+            for (const n of follows) n.title = (names.get(n.data.followerId) || 'BIES member') + ' started following you';
+        }
+        res.set('Cache-Control', 'private, no-store').json({
             data: parsed,
             unreadCount,
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
@@ -73,25 +85,24 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
 
 /**
  * GET /notifications/count
- * Get unread notification count (fast, cached).
+ * Get unread notification count (fast, cached): of the notices the app shows
+ * (services/noticeKinds.ts), in the store app as it shows them there.
  */
 export async function getUnreadCount(req: Request, res: Response): Promise<void> {
     try {
         const userId = req.user!.id;
         const cKey = cacheKey.notificationCount(userId);
 
-        const cached = await cache.get(cKey);
-        if (cached !== null) {
-            res.json({ count: parseInt(cached, 10) });
-            return;
+        type Counts = { web: number; native: number };
+        const cached = await cache.getJson<Counts>(cKey);
+        let counts: Counts;
+        if (cached && typeof cached === 'object' && Number.isInteger(cached.web) && Number.isInteger(cached.native)) counts = cached;
+        else {
+            counts = await unreadNotificationCounts(userId);
+            await cache.setJson(cKey, counts, 30);
         }
-
-        const count = await prisma.notification.count({
-            where: { userId, isRead: false, ...(await notFromHiddenMembers(userId)) },
-        });
-
-        await cache.set(cKey, String(count), 30);
-        res.json({ count });
+        const session = req.sessionId ? await prisma.session.findUnique({ where: { id: req.sessionId }, select: { client: true } }) : null;
+        res.json({ count: session?.client === 'native' ? counts.native : counts.web });
     } catch (error) {
         console.error('Notification count error:', error);
         res.status(500).json({ error: 'Failed to get notification count' });
@@ -119,7 +130,7 @@ export async function markRead(req: Request, res: Response): Promise<void> {
             data: { isRead: true, readAt: new Date() },
         });
 
-        await cache.del(cacheKey.notificationCount(userId));
+        await notificationsRead(userId);
 
         res.json({ message: 'Notification marked as read' });
     } catch (error) {
@@ -141,7 +152,7 @@ export async function markAllRead(req: Request, res: Response): Promise<void> {
             data: { isRead: true, readAt: new Date() },
         });
 
-        await cache.del(cacheKey.notificationCount(userId));
+        await notificationsRead(userId);
 
         res.json({ message: 'All notifications marked as read' });
     } catch (error) {
@@ -167,7 +178,7 @@ export async function deleteNotification(req: Request, res: Response): Promise<v
         }
 
         await prisma.notification.delete({ where: { id: req.params.id } });
-        await cache.del(cacheKey.notificationCount(userId));
+        await notificationsRead(userId);
 
         res.json({ message: 'Notification deleted' });
     } catch (error) {

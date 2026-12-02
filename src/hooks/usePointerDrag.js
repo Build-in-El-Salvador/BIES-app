@@ -237,6 +237,7 @@ export default function usePointerDrag({
             const s = sessionRef.current;
             if (!s || s.active || !s.el) return;
             s.holdElapsed = true;
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             const cur = s.el.style.transform;
             // Mid-animation (e.g. a FLIP still settling on this element): skip
             // the visual lift so we never capture — and later restore — a

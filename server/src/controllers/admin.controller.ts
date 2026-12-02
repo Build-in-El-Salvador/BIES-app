@@ -16,6 +16,9 @@ import { deleteAccount } from '../services/account.service';
 import { moderatorsOwn } from '../services/moderation.service';
 import { isAdminPubkey } from '../middleware/auth';
 import { config } from '../config';
+import { hasMembershipException, memberTestServer, refreshAccessExceptions } from '../services/memberAccess';
+import { grantMemberPrivileges } from '../services/memberPrivileges';
+import { adminMembership } from '../services/satlantisMemberships';
 import { recomputeListingScore, recomputeAllScores as recomputeAllDirectoryScores } from '../services/directoryReputation.service';
 import {
     applyPoints,
@@ -24,6 +27,7 @@ import {
     isUniqueViolation,
 } from '../services/points.service';
 import { BADGES } from '../services/badges.catalog';
+import { MAX_PARTNERS } from '../services/eventPeople.service';
 import { publishProfileUpdate } from '../services/nostr.service';
 import { nostrProfileFor, privacyOf } from '../services/profilePrivacy';
 import { recordReleasedNip05 } from '../services/releasedNip05';
@@ -67,7 +71,7 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
                 orderBy: { createdAt: 'desc' },
                 select: {
                     id: true, email: true, nostrPubkey: true, role: true, isAdmin: true,
-                    isVerified: true, isBanned: true, createdAt: true,
+                    isVerified: true, isBanned: true, createdAt: true, appAccessGrantedAt: true,
                     profile: { select: { name: true, avatar: true, company: true, nip05Name: true } },
                     _count: { select: { projects: true, investments: true } },
                 },
@@ -76,7 +80,8 @@ export async function listUsers(req: Request, res: Response): Promise<void> {
         ]);
 
         res.json({
-            data: users,
+            data: memberTestServer() ? users.map(u => ({...u, satlantis:{...adminMembership(u.nostrPubkey),
+                exception:u.isAdmin ? 'admin' : u.role === 'MOD' ? 'moderator' : u.appAccessGrantedAt ? 'granted' : hasMembershipException(u)}})) : users,
             pagination: { page: parseInt(page as string, 10), limit: take, total, totalPages: Math.ceil(total / take) },
         });
     } catch (error) {
@@ -140,6 +145,7 @@ export async function banUser(req: Request, res: Response): Promise<void> {
             },
         });
 
+        await refreshAccessExceptions().catch(() => {});
         res.json(user);
     } catch (error) {
         console.error('Ban user error:', error);
@@ -173,6 +179,9 @@ export async function setUserRole(req: Request, res: Response): Promise<void> {
             data: { role },
             select: { id: true, email: true, role: true },
         });
+        // Moderators have app access without a membership (member app).
+        await refreshAccessExceptions().catch(() => {});
+        if (role === 'MOD') await grantMemberPrivileges(user.id).catch(() => {});
 
         await prisma.auditLog.create({
             data: {
@@ -228,10 +237,43 @@ export async function setUserAdmin(req: Request, res: Response): Promise<void> {
             },
         });
 
+        // Admins have app access without a membership (member app).
+        await refreshAccessExceptions().catch(() => {});
+        if (isAdmin) await grantMemberPrivileges(user.id).catch(() => {});
         res.json(user);
     } catch (error) {
         console.error('Set admin error:', error);
         res.status(500).json({ error: 'Failed to update admin status' });
+    }
+}
+
+/**
+ * PUT /admin/users/:id/app-access  { granted: boolean }
+ * Give someone the member app without a Satlantis membership, or take that
+ * back. Admins have it already. Admin only, audit-logged.
+ */
+export async function setAppAccess(req: Request, res: Response): Promise<void> {
+    try {
+        if (!req.user!.isAdmin) { res.status(403).json({ error: 'Only admins can grant app access' }); return; }
+        const { granted } = req.body;
+        if (typeof granted !== 'boolean') { res.status(400).json({ error: '"granted" must be a boolean' }); return; }
+        const target = await prisma.user.findUnique({ where: { id: req.params.id, deletedAt: null }, select: { id: true } });
+        if (!target) { res.status(404).json({ error: 'User not found' }); return; }
+        const user = await prisma.user.update({
+            where: { id: target.id },
+            data: granted ? { appAccessGrantedAt: new Date(), appAccessGrantedById: req.user!.id } : { appAccessGrantedAt: null, appAccessGrantedById: null },
+            select: { id: true, appAccessGrantedAt: true },
+        });
+        await prisma.auditLog.create({ data: {
+            userId: req.user!.id, action: granted ? 'APP_ACCESS_GRANTED' : 'APP_ACCESS_REVOKED',
+            resource: `user:${user.id}`, metadata: JSON.stringify({ granted }),
+        } });
+        await refreshAccessExceptions();
+        if (granted) await grantMemberPrivileges(user.id).catch(() => {});
+        res.json({ id: user.id, appAccessGranted: !!user.appAccessGrantedAt });
+    } catch (error) {
+        console.error('Set app access error:', error);
+        res.status(500).json({ error: 'Failed to update app access' });
     }
 }
 
@@ -536,6 +578,7 @@ export async function deleteUser(req: Request, res: Response): Promise<void> {
             },
         });
 
+        await refreshAccessExceptions().catch(() => {});
         res.json({ message: 'User moved to trash' });
     } catch (error) {
         console.error('Delete user error:', error);
@@ -1205,12 +1248,19 @@ export async function reviewProject(req: Request, res: Response): Promise<void> 
  */
 export async function listAdminEvents(req: Request, res: Response): Promise<void> {
     try {
-        const { search, category, page = '1', limit = '20' } = req.query;
+        const { search, category, invited, page = '1', limit = '20' } = req.query;
         const skip = (parseInt(page as string, 10) - 1) * parseInt(limit as string, 10);
         const take = Math.min(parseInt(limit as string, 10), 100);
 
         const where: any = {};
         if (category && typeof category === 'string') where.category = category.toUpperCase();
+        // invited=true: Co-host invitations, the events whose hosts asked BIES
+        // to co-host and that haven't ended (answered ones aren't asking any more).
+        if (invited === 'true') {
+            const now = new Date();
+            where.endorsementRequested = true;
+            where.AND = [{ OR: [{ endDate: { gte: now } }, { endDate: null, startDate: { gte: new Date(now.getTime() - 6 * 3_600_000) } }] }];
+        }
         if (search && typeof search === 'string') {
             where.OR = [
                 { title: { contains: search } },
@@ -1249,6 +1299,55 @@ export async function listAdminEvents(req: Request, res: Response): Promise<void
     } catch (error) {
         console.error('Admin list events error:', error);
         res.status(500).json({ error: 'Failed to list events' });
+    }
+}
+
+/**
+ * POST /admin/events/:id/cohost { accept }
+ * Answer a host's invitation for BIES to co-host their event (the event's
+ * endorsementRequested). Accepting names BIES's own page (the official
+ * listing) as a co-host, which makes it a BIES event; either way the
+ * invitation is answered.
+ */
+export async function answerCohostInvite(req: Request, res: Response): Promise<void> {
+    try {
+        const { accept } = req.body || {};
+        if (typeof accept !== 'boolean') {
+            res.status(400).json({ error: '"accept" must be a boolean' }); return;
+        }
+        const event = await prisma.event.findUnique({
+            where: { id: req.params.id },
+            select: { id: true, endorsementRequested: true, hostListingId: true, partners: { select: { role: true, listingId: true, position: true } } },
+        });
+        if (!event) { res.status(404).json({ error: 'Event not found' }); return; }
+        if (!event.endorsementRequested) { res.status(409).json({ error: 'This event has no open invitation', reason: 'not_invited' }); return; }
+        if (accept) {
+            const bies = await prisma.directoryListing.findFirst({
+                where: { isOfficial: true, status: 'active', isPublished: true }, orderBy: { createdAt: 'asc' }, select: { id: true },
+            });
+            if (!bies) { res.status(409).json({ error: "BIES's own page isn't set up", reason: 'no_official_listing' }); return; }
+            const named = event.hostListingId === bies.id || event.partners.some((p) => p.role === 'COHOST' && p.listingId === bies.id);
+            if (!named && event.partners.length >= MAX_PARTNERS) {
+                res.status(409).json({ error: `At most ${MAX_PARTNERS} co-hosts and sponsors`, reason: 'too_many_partners' }); return;
+            }
+            await prisma.$transaction([
+                ...(named ? [] : [prisma.eventPartner.create({ data: {
+                    eventId: event.id, role: 'COHOST', listingId: bies.id,
+                    position: event.partners.reduce((top, p) => Math.max(top, p.position + 1), 0),
+                } })]),
+                prisma.event.update({ where: { id: event.id }, data: { endorsementRequested: false, isEndorsed: true } }),
+            ]);
+        } else {
+            await prisma.event.update({ where: { id: event.id }, data: { endorsementRequested: false } });
+        }
+        await prisma.auditLog.create({
+            data: { userId: req.user!.id, action: accept ? 'EVENT_COHOST_ACCEPTED' : 'EVENT_COHOST_DECLINED', resource: `event:${event.id}` },
+        });
+        await Promise.all([cache.delPattern('events:'), cache.delPattern('preview:events:')]);
+        res.json({ id: event.id, accepted: accept });
+    } catch (error) {
+        console.error('Answer co-host invitation error:', error);
+        res.status(500).json({ error: 'Failed to answer the invitation' });
     }
 }
 
@@ -1840,7 +1939,7 @@ export async function reviewCourse(req: Request, res: Response): Promise<void> {
 
         const existing = await prisma.course.findUnique({
             where: { id: req.params.id },
-            select: { id: true, authorId: true, title: true, coverImage: true, status: true },
+            select: { id: true, authorId: true, title: true, coverImage: true, status: true, priceSats: true },
         });
         if (!existing) {
             res.status(404).json({ error: 'Course not found' }); return;
@@ -1848,6 +1947,11 @@ export async function reviewCourse(req: Request, res: Response): Promise<void> {
         // Moderation integrity: no self-approval, even for full admins.
         if (existing.authorId === req.user!.id) {
             res.status(403).json({ error: 'You cannot review your own course' }); return;
+        }
+        // Courses are free for now: one priced from before goes live only once
+        // its author has saved it free (courses.controller FREE_ONLY).
+        if (action === 'approve' && existing.priceSats > 0) {
+            res.status(400).json({ error: 'Courses are free for now, so a course with a price cannot be approved' }); return;
         }
 
         const data: any = action === 'approve'

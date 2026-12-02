@@ -360,3 +360,29 @@ test('a refresh gives up after a while instead of holding every request', async 
     const refresh = calls.find((c) => c.url === '/auth/refresh');
     assert.ok(refresh.signal instanceof AbortSignal, 'the refresh request has a timeout');
 });
+
+test('a late close from a disconnected socket cannot log out a replacement session', async () => {
+    const sockets = [];
+    globalThis.WebSocket = class { constructor() { sockets.push(this); } close() {} };
+    store.set('bies_token', tokenExpiringIn(600, 'A'));
+    const old = new api.BiesWebSocket();
+    await old.connect();
+    old.disconnect();
+    session.clearSession();
+    const replacement = tokenExpiringIn(600, 'B');
+    session.saveSession({ token:replacement });
+    sockets[0].onclose({code:4003});
+    assert.equal(session.getAccessToken(), replacement);
+    assert.deepEqual(events, []);
+});
+
+test('an unrecognized refresh failure preserves the native credential for retry', async () => {
+    native = true;
+    store.set('bies_token', tokenExpiringIn(-10));
+    store.set('bies_refresh', 'test-refresh');
+    server = () => ({status:401, body:{error:'Upstream unavailable'}});
+    await assert.rejects(session.refreshSession());
+    assert.ok(session.getAccessToken());
+    assert.equal(store.get('bies_refresh'), 'test-refresh');
+    assert.deepEqual(events, []);
+});

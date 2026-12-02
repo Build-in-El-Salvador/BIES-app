@@ -1,3 +1,4 @@
+import { withPreviewProfile } from '../utils/profileComplete';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -5,21 +6,26 @@ import { useTranslation } from 'react-i18next';
 import { useUserMode } from '../context/UserModeContext';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
-import { Search, ChevronDown, LogIn, LogOut, Trophy, X } from 'lucide-react';
+import { Menu, ChevronLeft, Search, ChevronDown, LogIn, LogOut, MoreHorizontal, Trophy, X } from 'lucide-react';
 import NostrNotifications from './NostrNotifications';
 import useMediaQuery from '../hooks/useMediaQuery';
 import { addBackHandler } from '../utils/backHandlers';
-import { BOUNTIES_ENABLED, COWORK_ENABLED, MARKETPLACE_ENABLED } from '../config/featureFlags';
-import { MENU_PAGES, MENU_BOTTOM_PAGES, menuPages } from '../config/navPages';
+import { BOUNTIES_ENABLED, COWORK_ENABLED, MARKETPLACE_ENABLED, MEMBER_TEST } from '../config/featureFlags';
+import { canPin, MENU_PAGES, MENU_BOTTOM_PAGES, menuPages, pageEnabled } from '../config/navPages';
 import logoHorizontalWhite from '../assets/logo-horizontal-white.svg';
 import logoIconDark from '../assets/logo-icon-dark.svg';
+import useHubLayout from '../hooks/useHubLayout';
 import Avatar from './Avatar';
 import InitialAvatar from './InitialAvatar';
+import AppBar, { MoreSheet, ShortcutDrawer } from '../design/AppChrome';
+import { useChrome } from '../design/chrome';
+import { sectionOf } from '../design/sections';
 
-const Navbar = () => {
+const Navbar = ({ chatPreview = false, guestActions }) => {
   const { t } = useTranslation();
   const { mode, selectMode, clearMode } = useUserMode();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, previewProfile } = useAuth();
+  const memberProfile = withPreviewProfile(user?.profile, previewProfile);
   const { flags } = useFeatureFlags();
   const featureOn = (slug) => flags[slug] !== false;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -48,19 +54,17 @@ const Navbar = () => {
   // disappear from the nav entirely.
   // `more:` links sit under "More" on desktop, so the bar fits; `squeeze:`
   // links join them there on narrow desktops (under 1024px).
-  const navLinks = [
-    { label: t('nav.members'), path: '/members' },
-    { label: t('nav.opportunities'), path: '/opportunities', flag: 'projects' },
-    { label: t('mobileNav.farms'), path: '/farms', flag: 'directories' },
-    { label: t('nav.trusted'), path: '/trusted', flag: 'directories' },
-    { label: t('nav.talent'), path: '/talents', flag: 'talent' },
-    ...(MARKETPLACE_ENABLED ? [{ label: t('marketplace.entryLabel'), path: '/market', flag: 'marketplace' }] : []),
-    { label: t('nav.events'), path: '/events', flag: 'events', squeeze: true },
-    { label: t('nav.media'), path: '/media', flag: 'media', squeeze: true },
-    ...(BOUNTIES_ENABLED ? [{ label: t('nav.bounties'), path: '/bounties', flag: 'bounties', more: true }] : []),
-    { label: t('nav.leaderboard'), path: '/leaderboard', icon: Trophy, flag: 'points', more: true },
-    { label: t('nav.news'), path: '/news', flag: 'news', more: true },
-    { label: t('nav.about'), path: '/about', more: true },
+  const navLinks = guestActions ? [
+    { label: t('nav.events'), path: '/events' }, { label: t('nav.wallet'), path: '/wallet' },
+  ] : [
+    { label: t('memberDirectory.title'), path: '/directory', flag: 'directory' },
+    { label: t('nav.events'), path: '/events', flag: 'events' },
+    { label: t('nav.members'), path: '/members', flag: 'members' },
+    { label: t('marketplace.navLabel'), path: '/market', flag: 'marketplace', squeeze: true },
+    { label: t('hub.shortTitle'), path: '/hub', flag: 'hub', more: true },
+    ...(MEMBER_TEST || chatPreview ? [{ label: t('nav.community'), path: '/community', flag: 'community', more: true }] : []),
+    { label: t('nav.messages'), path: '/messages', flag: 'messages', more: true },
+    { label: t('nav.leaderboard'), path: '/leaderboard', flag: 'points', more: true },
   ].filter((link) => !link.flag || featureOn(link.flag));
   const moreLinks = navLinks.filter((link) => link.more);
   const squeezeLinks = navLinks.filter((link) => link.squeeze);
@@ -68,15 +72,32 @@ const Navbar = () => {
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(`${path}/`);
   // The side menu's links: pages whose feature is on, and, signed out, only
   // the ones that don't need an account.
-  const menuLinks = (ids) => menuPages(ids, (page) => (!page.flag || featureOn(page.flag))
-    && (!page.auth || isAuthenticated)
-    && (page.id !== 'cowork' || COWORK_ENABLED))
-    .map((page) => ({ to: page.path, label: t(page.menuLabelKey || page.labelKey) }));
+  const [editingPins, setEditingPins] = useState(false);
+  const { order, pins, togglePin } = useHubLayout(user?.id);
+  const personalMenu = isAuthenticated && !chatPreview;
+  const menuLinks = ids => menuPages(ids, page => pageEnabled(page, flags, user) && (!page.auth || isAuthenticated))
+    .map(page => ({ to: page.path, label: t(page.labelKey), Icon: page.icon }));
+  const mainMenu = personalMenu
+    ? menuLinks(order.filter(id => pins.includes(id)))
+    : menuLinks(MENU_PAGES);
+
+  // The member app on a phone: the design study's app bar (design/AppChrome.jsx).
+  const memberBar = MEMBER_TEST && phoneWidth && !chatPreview && !guestActions;
+  // Wider screens keep this navbar; a page's own actions (share, save, edit,
+  // report, block: the phone's "…" sheet) get a "…" key here too.
+  const { actions: pageActions } = useChrome();
+  const [pageSheet, setPageSheet] = useState(false);
+  useEffect(() => setPageSheet(false), [location.key]);
+  const deskMore = MEMBER_TEST && isAuthenticated && !phoneWidth && Boolean(pageActions);
 
   // Derive mobile navbar title from route
   const getPageTitle = () => {
     const path = location.pathname;
     if (path === '/' || path === '/feed') return t('pageTitles.biesFeed');
+    if (path === '/hub') return t('hub.shortTitle');
+    if (path === '/dining' || path === '/dining/new') return t('luma.dining');
+    if (path === '/directory') return t('memberDirectory.title');
+    if (MEMBER_TEST && path === '/events') return t('nav.events');
     if (path.startsWith('/farms')) return t('pageTitles.farmDirectory');
     if (path.startsWith('/trusted')) return t('pageTitles.certifiedDirectory');
     if (path.startsWith('/talents')) return t('pageTitles.talent');
@@ -88,27 +109,32 @@ const Navbar = () => {
     if (path.startsWith('/news')) return t('pageTitles.news');
     if (path.startsWith('/members') || path.startsWith('/investors') || path.startsWith('/builders')) return t('pageTitles.members');
     if (path.startsWith('/media')) return t('pageTitles.media');
-    if (path.startsWith('/about')) return t('pageTitles.about');
     if (path.startsWith('/cowork')) return t('pageTitles.cowork');
     if (path.startsWith('/wallet')) return t('pageTitles.wallet', 'Wallet');
     if (path.startsWith('/profile')) return t('pageTitles.profile');
     if (path.startsWith('/dashboard')) return t('pageTitles.dashboard');
     if (path.startsWith('/notifications')) return t('pageTitles.notifications');
+    if (path.startsWith('/community')) return t('nav.community');
     if (path.startsWith('/messages')) return t('pageTitles.messages');
     if (path.startsWith('/settings')) return t('pageTitles.settings');
     if (path.startsWith('/albums')) return t('albums.title');
     if (path.startsWith('/feedback')) return t('pageTitles.feedback');
-    if (path.startsWith('/admin')) return t('pageTitles.adminPanel');
+    if (path.startsWith('/admin')) return t('luma.staff');
     return '';
   };
 
+  if (memberBar) return <AppBar />;
+
   return (
     <nav className="navbar" style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 100, display: 'flex', flexDirection: 'column' }}>
+      <div id="navbar-call" />
       <div className="container flex items-center justify-between" style={{ minHeight: '70px', position: 'relative' }}>
 
         {/* Logo */}
         <div style={{ display: 'flex', alignItems: 'center' }}>
-          <Link to={isAuthenticated ? "/home" : "/"} className="logo">
+          {!guestActions && <button className="luma-menu" onClick={() => {setEditingPins(false); setIsMenuOpen(true);}} aria-expanded={isMenuOpen} aria-label={t('nav.openMenu')}><Menu size={22}/></button>}
+          {(location.state?.fromPage || location.pathname.startsWith('/admin/')) && <button className="luma-header-back" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate(location.pathname.startsWith('/admin/') ? '/admin' : location.state?.fromPage || '/directory', { replace: true })} aria-label={t('common.back')}><ChevronLeft size={22}/></button>}
+          <Link to={guestActions ? "/events" : isAuthenticated ? "/directory" : "/"} className="logo">
             <img src={logoHorizontalWhite} alt="Build in El Salvador" className="logo-desktop" style={{ height: '40px' }} />
             <img src={logoIconDark} alt="BIES" className="logo-mobile-pwa" style={{ height: '36px', display: 'none' }} />
           </Link>
@@ -175,8 +201,8 @@ const Navbar = () => {
         </div>
 
         {/* Right Actions */}
-        <div className="actions flex items-center gap-md">
-          <div className="search-container relative flex items-center">
+        {guestActions || <div className="actions flex items-center gap-md">
+          {!(MEMBER_TEST && ['/events', '/directory'].includes(location.pathname)) && <div className="search-container relative flex items-center">
             {isSearchOpen ? (
               <form onSubmit={handleSearchSubmit} className="search-form flex items-center">
                 <input
@@ -202,10 +228,15 @@ const Navbar = () => {
                 <Search size={20} />
               </button>
             )}
-          </div>
+          </div>}
           <div className="notifications-menu relative">
             {isAuthenticated && !phoneWidth && <NostrNotifications />}
           </div>
+          {deskMore && <button type="button" className="icon-btn" aria-haspopup="dialog" aria-expanded={pageSheet}
+            aria-label={pageActions.title || t('lk.actions.more')} title={pageActions.title || t('lk.actions.more')} onClick={() => setPageSheet(true)}>
+            <MoreHorizontal size={20} />
+          </button>}
+          {deskMore && pageSheet && <MoreSheet section={sectionOf(location.pathname, featureOn)} actions={pageActions} isOn={featureOn} onClose={() => setPageSheet(false)} />}
 
           {/* User Profile / Mode Switcher */}
           {isAuthenticated ? (
@@ -215,10 +246,10 @@ const Navbar = () => {
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
               >
                 <div className="avatar">
-                  <Avatar src={user?.profile?.avatar} size={32} fallback={<InitialAvatar name={user?.profile?.name} />} />
+                  <Avatar src={memberProfile?.avatar} size={32} fallback={<InitialAvatar name={memberProfile?.name} />} />
                 </div>
                 <div className="flex flex-col items-start hidden-mobile" style={{ lineHeight: 1.2, color: 'white' }}>
-                  <span className="text-sm font-semibold">{user?.profile?.name || user?.name || 'Guest'}</span>
+                  <span className="text-sm font-semibold">{memberProfile?.name || user?.name || 'Guest'}</span>
                 </div>
                 <ChevronDown size={14} style={{ transform: isUserMenuOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
               </button>
@@ -254,14 +285,14 @@ const Navbar = () => {
                       )}
                       <Link to="/settings" className="dropdown-item" onClick={() => setIsUserMenuOpen(false)}>{t('nav.settings')}</Link>
                       {featureOn('feedback') && (
-                        <Link to="/feedback" className="dropdown-item" onClick={() => setIsUserMenuOpen(false)}>{t('feedback.title')}</Link>
+                        <Link to="/feedback" className="dropdown-item" onClick={() => setIsUserMenuOpen(false)}>{t('customNav.pages.feedback')}</Link>
                       )}
                     </div>
 
                     <div className="dropdown-divider"></div>
 
                     {isAuthenticated ? (
-                      <button onClick={() => { logout(); clearMode(); setIsUserMenuOpen(false); navigate('/'); }} className="dropdown-item text-error">
+                      <button onClick={() => { setIsUserMenuOpen(false); navigate('/logout'); }} className="dropdown-item text-error">
                         <LogOut size={14} style={{ marginRight: 8 }} /> {t('common.logOut')}
                       </button>
                     ) : (
@@ -273,7 +304,7 @@ const Navbar = () => {
                 </>
               )}
             </div>
-          ) : (
+          ) : !chatPreview && (
             <Link to="/login" className="login-btn flex items-center gap-sm" style={{ color: 'white', fontWeight: 600, fontSize: '0.9rem', padding: '6px 16px', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 'var(--radius-full)' }}>
               <LogIn size={16} />
               <span>{t('common.login')}</span>
@@ -283,24 +314,16 @@ const Navbar = () => {
           {/* Mobile Notification Bell + Menu Toggle */}
           <div className="mobile-actions">
             {isAuthenticated && phoneWidth && <NostrNotifications mobile />}
-            <button
-              className="mobile-toggle"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              aria-label={t('nav.openMenu')}
-              aria-expanded={isMenuOpen}
-            >
-              <div className="avatar" style={{ width: 32, height: 32 }}>
-                <Avatar src={user?.profile?.avatar} size={32} fallback={<InitialAvatar name={user?.profile?.name} />} />
-              </div>
-            </button>
+
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* Mode Indicator Strip - Removed since it conflicts with the bottom orange border in this layout */}
 
       {/* Mobile Slide-Out Menu — portalled to <body> so it sits above the bottom bar (the navbar is its own z-index 100 layer) */}
-      {isMenuOpen && createPortal(
+      {isMenuOpen && MEMBER_TEST && !chatPreview && <ShortcutDrawer onClose={() => setIsMenuOpen(false)} />}
+      {isMenuOpen && !(MEMBER_TEST && !chatPreview) && createPortal(
         <>
           <div className="mobile-overlay" onClick={() => setIsMenuOpen(false)} />
           <div className="mobile-drawer">
@@ -315,42 +338,37 @@ const Navbar = () => {
             <div className="mobile-drawer-scroll">
               <div className="mobile-drawer-body">
                 <div style={{ padding: '0.75rem 0', display: 'flex', flexDirection: 'column' }}>
-                  {/* Top Section: every page the bottom bar can hold (MENU_PAGES),
-                      then Admin and About. The pages go by their short names, as
-                      in the bottom bar, so each fits on one line. */}
-                  {[
-                    ...menuLinks(MENU_PAGES),
-                    ...((user?.isAdmin || user?.role === 'MOD') ? [{ to: '/admin', label: t('nav.adminPanel'), isAdmin: true }] : []),
-                    { to: '/about', label: t('nav.about') },
-                  ].map((link) => {
+                  {personalMenu && <div className="luma-pins-head"><strong>{t('luma.shortcuts')}</strong><button type="button" aria-expanded={editingPins} onClick={() => setEditingPins(!editingPins)}>{t(editingPins ? 'hub.done' : 'luma.edit')}</button></div>}
+                  {editingPins && menuPages(order.filter(canPin), page => pageEnabled(page, flags, user)).map(page => <label className="luma-pin" key={page.id}><page.icon size={19}/>{t(page.labelKey)}<input type="checkbox" checked={pins.includes(page.id)} onChange={() => togglePin(page.id)}/></label>)}
+                  {!editingPins && mainMenu.map((link) => {
                     const active = isActive(link.to);
                     const linkStyle = {
-                      display: 'block',
+                      display: 'flex', alignItems: 'center', gap: '12px',
                       padding: '0.9rem 1.5rem',
-                      color: link.isAdmin ? 'var(--color-secondary)' : active ? 'white' : 'rgba(255,255,255,0.8)',
+                      color: active ? 'white' : 'rgba(255,255,255,0.8)',
                       fontSize: '1rem',
-                      fontWeight: link.isAdmin ? 700 : active ? 700 : 500,
+                      fontWeight: link.to === '/hub' || active ? 700 : 500,
                       textDecoration: 'none',
                       borderLeft: active ? '3px solid var(--color-secondary)' : '3px solid transparent',
                       background: active ? 'rgba(255,255,255,0.1)' : 'none',
                     };
                     return (
                       <Link key={link.to} to={link.to} style={linkStyle} onClick={() => setIsMenuOpen(false)}>
-                        {link.label}
+                        {link.Icon && <link.Icon size={19} aria-hidden="true" />} {link.label}
                       </Link>
                     );
                   })}
                 </div>
                 <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.15)', padding: '0.5rem 0', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}>
                   {/* Bottom Section: Feedback, Settings, Log Out */}
-                  {menuLinks(MENU_BOTTOM_PAGES).map(item => (
-                    <Link key={item.to} to={item.to} style={{ display: 'block', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
-                      {item.label}
+                  {menuLinks(['admin', ...MENU_BOTTOM_PAGES.filter(id => !(personalMenu && pins.includes(id)))]).map(item => (
+                    <Link key={item.to} to={item.to} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
+                      <item.Icon size={18} aria-hidden="true" /> {item.label}
                     </Link>
                   ))}
               
                   {isAuthenticated ? (
-                    <button onClick={() => { logout(); clearMode(); setIsMenuOpen(false); navigate('/'); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: '#ef4444', fontSize: '1rem', fontWeight: 500, background: 'none', border: 'none', borderLeft: '3px solid transparent', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+                    <button onClick={() => { setIsMenuOpen(false); navigate('/logout'); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: '#ef4444', fontSize: '1rem', fontWeight: 500, background: 'none', border: 'none', borderLeft: '3px solid transparent', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
                       <LogOut size={16} /> {t('common.logOut')}
                     </button>
                   ) : (
@@ -395,8 +413,8 @@ const Navbar = () => {
           }
         }
 
-        /* Catch-all for very narrow mobile screens even if not standalone */
-        @media (max-width: 768px) {
+        /* Use the compact header for phones and portrait tablets. */
+        @media (max-width: 1023px) {
           .navbar {
             box-shadow: 0 2px 0 0 var(--color-gray-50);
           }
@@ -758,7 +776,7 @@ const Navbar = () => {
           padding: 0.5rem 0;
         }
 
-        @media (max-width: 768px) {
+        @media (max-width: 1023px) {
           .desktop-links { display: none; }
           .hidden-mobile { display: none; }
           .mobile-toggle { display: block; }

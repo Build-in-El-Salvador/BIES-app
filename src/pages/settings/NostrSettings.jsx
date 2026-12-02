@@ -2,14 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { nip19 } from 'nostr-tools';
 import { QRCodeSVG } from 'qrcode.react';
-import { AtSign, BadgeCheck, CheckCircle, Copy, Globe, Key, Loader2, QrCode, User, X } from 'lucide-react';
+import { ArrowRight, AtSign, BadgeCheck, Check, CheckCircle, Copy, Key, Link as LinkIcon, QrCode, ScanLine, User, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { profilesApi, settingsApi, signerApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
 import { nostrService } from '../../services/nostrService';
 import { followUpPublicProfile, publishPublicProfile } from '../../services/publicNostrProfile';
+import RemoteLoginSheet from '../../components/RemoteLoginSheet';
 import { isNativePlatform } from '../../utils/platform';
-import { SettingsPage, SettingsGroup, SettingsRow, Switch } from '../../components/settings/SettingsUI';
+import { ticketsOnly } from '../../utils/storeBuild';
+import { secureGet } from '../../services/secureStore';
+import { useFeature } from '../../context/FeatureFlagsContext';
+import BackButton from '../../components/BackButton';
+import { Btn, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag, TileIcon } from '../../design/kit';
+import { ErrorLine, Note, Toggle } from './SettingsKit';
+import { keyPagePath } from './keyPath';
 
 const DOMAIN = 'buildinelsalvador.com';
 const NAME_RE = /^[a-z0-9._-]{3,30}$/;
@@ -30,27 +37,49 @@ const KIND_LABELS = {
 };
 
 /**
- * Settings → Nostr: the member's Nostr identity (npub, with a QR code, and
- * where their key is), their BIES address, which is what makes them
- * verified, their profile on public Nostr, and, for keys BIES holds, what
- * BIES signed for them. The key itself (reveal, passkeys, take your key)
- * is one level down, at /settings/nostr/key.
+ * Settings → Nostr settings (the design study's nostr): a page of links to
+ * the member's Nostr identity, their key, and on the website a connected
+ * wallet. With `identity`, the identity itself (the study's nostrKey): the
+ * public ID, then copy, QR code and signing in elsewhere, the BIES address
+ * (which is what makes a member verified), their profile on public Nostr,
+ * and, for keys BIES holds, what BIES signed for them.
  *
  * Public Nostr is off until the member switches it on, and nothing goes out
  * until they press Publish. It's on the website only for now: the phone
  * apps show only what can be changed in them (Mike, 2026-11-02). A public
  * profile published on the website still follows changes made in the app.
  */
-const NostrSettings = () => {
+const NostrSettings = ({ identity = false }) => {
+    const { t } = useTranslation();
+    const { user } = useAuth();
+    const walletOn = useFeature('wallet');
+    if (identity) return <NostrIdentity />;
+    const npub = user?.nostrPubkey ? nip19.npubEncode(user.nostrPubkey) : null;
+    // A wallet connection is the website's (the store apps' wallet is Tickets).
+    const walletRow = walletOn && !ticketsOnly() && secureGet('nwc');
+    return <div className="lk-page st-page">
+        <BackButton fallback="/settings" />
+        <PageTitle title={t('lk.settings.nostr')} lede={t('st.nostr.lede')} />
+        {!npub ? <div className="lk-box"><p>{t('settings.noNostrKey')}</p></div> : <GroupBox>
+            <Row icon={Key} tone="sand" title={t('st.nostr.identity')} to="/settings/nostr/identity" data-testid="nostr-identity" />
+            <Row icon={Key} tone="sand" title={t('st.key.title')} to={keyPagePath(user)} data-testid="nostr-your-key" />
+            {walletRow && <Row icon={LinkIcon} tone="gold" title={t('wa.connected.title')} to="/settings/wallet/connected" />}
+        </GroupBox>}
+    </div>;
+};
+
+/** Settings → Nostr settings → Nostr identity. */
+function NostrIdentity() {
     const { t, i18n } = useTranslation();
     const { user, refreshUser } = useAuth();
     const native = isNativePlatform();
     const npub = user?.nostrPubkey ? nip19.npubEncode(user.nostrPubkey) : null;
-    const method = nostrSigner.storedMethod; // 'extension' | 'nsec' | 'bunker' | 'amber' | 'hosted' | null
 
     const [state, setState] = useState(null);
     const [loadError, setLoadError] = useState('');
     const [copied, setCopied] = useState(false);
+    const [scanning, setScanning] = useState(false);
+    const closeScan = useCallback(() => setScanning(false), []);
     const [showQr, setShowQr] = useState(false);
 
     const load = useCallback(() => {
@@ -60,7 +89,7 @@ const NostrSettings = () => {
             .then(setState)
             .catch(() => setLoadError(t('nostrSettings.loadFailed')));
     }, [t, native]);
-    useEffect(() => { load(); }, [load]);
+    useEffect(() => { if (npub) load(); }, [load, npub]);
 
     const copyNpub = () => {
         navigator.clipboard?.writeText(npub);
@@ -68,103 +97,35 @@ const NostrSettings = () => {
         setTimeout(() => setCopied(false), 2000);
     };
 
-    const keyWhere = {
-        hosted: t('nostrSettings.keyHosted'),
-        extension: t('nostrSettings.keyExtension'),
-        bunker: t('nostrSettings.keyBunker'),
-        amber: t('nostrSettings.keyAmber'),
-    }[method] || t('nostrSettings.keyDevice');
-
-    if (!npub) {
-        return (
-            <SettingsPage title={t('nostrSettings.title')} back="/settings">
-                <SettingsGroup><div className="set-pad"><p className="ns-muted">{t('settings.noNostrKey')}</p></div></SettingsGroup>
-            </SettingsPage>
-        );
-    }
-
-    return (
-        <SettingsPage title={t('nostrSettings.title')} back="/settings">
-            <div className="nostr-settings">
-                <SettingsGroup title={t('nostrSettings.identity')} footer={t('nostrSettings.identityFooter')}>
-                    <div className="set-pad">
-                        {/* Shortened to one line; Copy and the QR code copy or show all of it. */}
-                        <div className="ns-key">
-                            <code className="ns-key-value" title={npub} data-testid="nostr-npub">{shortNpub(npub)}</code>
-                            <button type="button" onClick={copyNpub} className="ns-icon-btn" aria-label={copied ? t('nostrSettings.copied') : t('nostrSettings.copy')} title={t('nostrSettings.copy')}>
-                                {copied ? <CheckCircle size={18} /> : <Copy size={18} />}
-                            </button>
-                            <button type="button" onClick={() => setShowQr((v) => !v)} className={`ns-icon-btn${showQr ? ' on' : ''}`} aria-expanded={showQr} aria-label={showQr ? t('nostrSettings.hideQr') : t('nostrSettings.showQr')} title={t('nostrSettings.showQr')}>
-                                <QrCode size={18} />
-                            </button>
-                        </div>
-                        {copied && <p className="ns-ok" role="status">{t('nostrSettings.copied')}</p>}
-                        {showQr && <div className="ns-qr"><QRCodeSVG value={`nostr:${npub}`} size={184} /></div>}
-                    </div>
-                    <SettingsRow icon={Key} label={t('nostrSettings.yourKey')} desc={keyWhere} to="/settings/nostr/key" testId="nostr-your-key" />
-                </SettingsGroup>
-
-                {loadError && (
-                    <SettingsGroup>
-                        <div className="set-pad">
-                            <p className="ns-error" role="alert">{loadError}</p>
-                            <button type="button" className="btn btn-outline btn-sm ns-start" onClick={load}>{t('nostrSettings.retry')}</button>
-                        </div>
-                    </SettingsGroup>
-                )}
-                {!state && !loadError && (
-                    <div className="ns-loading"><Loader2 size={20} className="ns-spin" aria-label={t('nostrSettings.loading')} /></div>
-                )}
-
-                {state && (
-                    <>
-                        <BiesAddress state={state} native={native} onSaved={() => { load(); refreshUser?.(); }} />
-                        {!native && <PublicProfile state={state} setState={setState} reload={load} />}
-                        {state.hosted && <SigningLog language={i18n.language} />}
-                    </>
-                )}
+    return <div className="lk-page st-page">
+        <BackButton fallback="/settings/nostr" />
+        <PageTitle title={t('st.nostr.identity')} />
+        <div className="lk-over st-state-tile"><TileIcon icon={Key} tone="sand" /></div>
+        {!npub ? <div className="lk-box"><p>{t('settings.noNostrKey')}</p></div> : <>
+            <div className="lk-box st-state-box">
+                <p>{t('st.nostr.identityBody')}</p>
+                <span title={npub} data-testid="nostr-npub"><Tag>{t('st.nostr.publicId', { npub: shortNpub(npub) })}</Tag></span>
             </div>
-            <style jsx>{`
-                .nostr-settings :global(.ns-key) { display: flex; align-items: center; gap: 0.25rem; background: var(--color-gray-50); border: 1px solid var(--color-gray-200); border-radius: var(--radius-md); padding: 0.25rem 0.35rem 0.25rem 0.75rem; min-width: 0; }
-                .nostr-settings :global(.ns-key-value) { flex: 1; min-width: 0; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-gray-700); background: none; padding: 0; }
-                .nostr-settings :global(.ns-icon-btn) { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: none; border-radius: 50%; background: none; color: var(--color-primary); cursor: pointer; }
-                .nostr-settings :global(.ns-icon-btn:active), .nostr-settings :global(.ns-icon-btn.on) { background: var(--color-gray-200); }
-                .nostr-settings :global(.ns-link-btn) { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; background: none; border: none; color: var(--color-primary); cursor: pointer; padding: 0.25rem 0; white-space: nowrap; }
-                .nostr-settings :global(.ns-start) { align-self: flex-start; }
-                .nostr-settings :global(.ns-qr) { align-self: center; background: #fff; padding: 12px; border-radius: var(--radius-md); border: 1px solid var(--color-gray-200); }
-                .nostr-settings :global(.ns-muted) { margin: 0; font-size: 0.88rem; line-height: 1.45; color: var(--color-gray-600); }
-                .nostr-settings :global(.ns-error) { margin: 0; font-size: 0.85rem; color: var(--color-danger, #dc2626); }
-                .nostr-settings :global(.ns-ok) { margin: 0; font-size: 0.85rem; color: var(--color-green-700, #15803d); }
-                .nostr-settings :global(.ns-loading) { display: flex; justify-content: center; padding: 24px; color: var(--color-gray-400); }
-                .nostr-settings :global(.ns-spin) { animation: spin 1s linear infinite; }
-                .nostr-settings :global(.ns-address) { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; word-break: break-all; }
-                .nostr-settings :global(.ns-address svg) { flex-shrink: 0; color: var(--color-primary); }
-                .nostr-settings :global(.ns-name-field) { display: flex; align-items: center; border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); background: var(--color-surface, #fff); overflow: hidden; }
-                .nostr-settings :global(.ns-name-field:focus-within) { border-color: var(--color-primary); }
-                .nostr-settings :global(.ns-name-field input) { flex: 1; min-width: 0; border: none; outline: none; background: none; padding: 0.6rem 0.4rem 0.6rem 0.75rem; font-size: 1rem; color: inherit; }
-                .nostr-settings :global(.ns-name-suffix) { padding-right: 0.75rem; font-size: 0.9rem; color: var(--color-gray-500); white-space: nowrap; }
-                .nostr-settings :global(.ns-hint) { margin: 0; font-size: 0.82rem; color: var(--color-gray-500); display: flex; align-items: center; gap: 0.3rem; }
-                .nostr-settings :global(.ns-hint.bad) { color: var(--color-danger, #dc2626); }
-                .nostr-settings :global(.ns-hint.good) { color: var(--color-green-700, #15803d); }
-                .nostr-settings :global(.ns-actions) { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-                .nostr-settings :global(.btn-sm) { font-size: 0.88rem; padding: 0.5rem 1rem; }
-                .nostr-settings :global(.ns-danger) { border-color: var(--color-danger, #dc2626); color: var(--color-danger, #dc2626); }
-                .nostr-settings :global(.ns-preview-label) { margin: 0; font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-gray-500); }
-                .nostr-settings :global(.ns-card) { border: 1px solid var(--color-gray-200); border-radius: var(--radius-md); overflow: hidden; }
-                .nostr-settings :global(.ns-card-banner) { display: block; width: 100%; height: 72px; object-fit: cover; background: var(--color-gray-100); }
-                .nostr-settings :global(.ns-card-body) { display: flex; gap: 12px; padding: 12px; }
-                .nostr-settings :global(.ns-card-photo) { width: 52px; height: 52px; border-radius: 50%; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--color-gray-100); color: var(--color-gray-400); }
-                .nostr-settings :global(.ns-card-photo img) { width: 100%; height: 100%; object-fit: cover; }
-                .nostr-settings :global(.ns-card-text) { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; color: var(--color-gray-600); }
-                .nostr-settings :global(.ns-card-name) { font-size: 1rem; font-weight: 700; color: var(--color-gray-900); word-break: break-word; }
-                .nostr-settings :global(.ns-card-line) { word-break: break-all; }
-                .nostr-settings :global(.ns-card-about) { margin-top: 4px; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-word; }
-                .nostr-settings :global(.ns-details summary) { cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--color-primary); }
-                .nostr-settings :global(.ns-details[open] summary) { margin-bottom: 8px; }
-            `}</style>
-        </SettingsPage>
-    );
-};
+            <Btn block icon={ArrowRight} to={keyPagePath(user)}>{t('st.nostr.viewKey')}</Btn>
+            <div className="st-links">
+                <Row icon={copied ? Check : Copy} tone="sand" title={copied ? t('nostrSettings.copied') : t('st.nostr.copyId')} onClick={copyNpub} chevron={false} />
+                <Row icon={QrCode} tone="sand" title={showQr ? t('nostrSettings.hideQr') : t('nostrSettings.showQr')} onClick={() => setShowQr((v) => !v)}
+                    aria-expanded={showQr} chevron={false} />
+                {showQr && <div className="st-qr"><QRCodeSVG value={`nostr:${npub}`} size={184} /></div>}
+                <Row icon={ScanLine} tone="sand" title={t('remoteLogin.scan')} meta={t('remoteLogin.row')} onClick={() => setScanning(true)} data-testid="nostr-scan-login" />
+            </div>
+            {scanning && <RemoteLoginSheet key={user.nostrPubkey} user={user} onClose={closeScan}/>}
+
+            {loadError && <ErrorLine action={<button type="button" className="lk-textlink" onClick={load}>{t('nostrSettings.retry')}</button>}>{loadError}</ErrorLine>}
+            {!state && !loadError && <p className="st-note" role="status">{t('nostrSettings.loading')}…</p>}
+            {state && <>
+                <BiesAddress state={state} native={native} onSaved={() => { load(); refreshUser?.(); }} />
+                {!native && <PublicProfile state={state} setState={setState} reload={load} />}
+                {state.hosted && <SigningLog language={i18n.language} />}
+            </>}
+        </>}
+    </div>;
+}
 
 /** Why a name can't be had, as a message, or '' when it can. */
 function nameProblem(t, name, check) {
@@ -247,89 +208,48 @@ function BiesAddress({ state, native, onSaved }) {
     const problem = nameProblem(t, name, check);
     const available = !problem && check?.name === name && check.available === true;
 
-    return (
-        <SettingsGroup title={t('nostrSettings.addressTitle')} footer={t(native ? 'nostrSettings.addressFooterApp' : 'nostrSettings.addressFooter')}>
-            <div className="set-pad">
-                {verified && (
-                    <div className="ns-address" data-testid="nostr-address">
-                        <BadgeCheck size={18} aria-hidden="true" />
-                        <span>{current}@{DOMAIN}</span>
-                    </div>
-                )}
-                {verified && !editing && <p className="ns-muted">{t('nostrSettings.verifiedNote')}</p>}
-                {!verified && current && (
-                    <p className="ns-muted">{t('nostrSettings.signupAddress', { address: `${current}@${DOMAIN}` })}</p>
-                )}
-                {!verified && !current && <p className="ns-muted">{t('nostrSettings.claimIntro')}</p>}
+    return <>
+        <SectionHead title={t('nostrSettings.addressTitle')} />
+        <div className="lk-box st-address-box">
+            {verified && <p className="st-address" data-testid="nostr-address">
+                <BadgeCheck strokeWidth={STROKE} aria-hidden="true" /><span>{current}@{DOMAIN}</span></p>}
+            {verified && !editing && <p>{t('nostrSettings.verifiedNote')}</p>}
+            {!verified && current && <p>{t('nostrSettings.signupAddress', { address: `${current}@${DOMAIN}` })}</p>}
+            {!verified && !current && <p>{t('nostrSettings.claimIntro')}</p>}
 
-                {formOpen && (
-                    <form
-                        onSubmit={(e) => { e.preventDefault(); if (available && !saving) save(name); }}
-                        style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-                    >
-                        <label className="ns-name-field">
-                            <AtSign size={16} style={{ marginLeft: 10, color: 'var(--color-gray-400)', flexShrink: 0 }} aria-hidden="true" />
-                            <input
-                                value={name}
-                                onChange={(e) => { setName(e.target.value.toLowerCase().replace(/\s/g, '')); setError(''); setDone(''); }}
-                                placeholder={t('nostrSettings.namePlaceholder')}
-                                autoCapitalize="none"
-                                autoCorrect="off"
-                                spellCheck={false}
-                                maxLength={30}
-                                aria-label={t('nostrSettings.nameLabel')}
-                                data-testid="nostr-address-input"
-                            />
-                            <span className="ns-name-suffix">@{DOMAIN}</span>
-                        </label>
-                        {problem && <p className="ns-hint bad"><X size={13} /> {problem}</p>}
-                        {available && <p className="ns-hint good"><CheckCircle size={13} /> {t('nostrSettings.nameFree')}</p>}
-                        <div className="ns-actions">
-                            <button type="submit" className="btn btn-primary btn-sm" disabled={!available || saving} data-testid="nostr-address-claim">
-                                {saving ? t('nostrSettings.saving') : verified ? t('nostrSettings.change') : t('nostrSettings.claim')}
-                            </button>
-                            {editing && (
-                                <button type="button" className="btn btn-outline btn-sm" onClick={() => { setEditing(false); setName(''); }}>
-                                    {t('common.cancel')}
-                                </button>
-                            )}
-                        </div>
-                    </form>
-                )}
+            {formOpen && <form onSubmit={(e) => { e.preventDefault(); if (available && !saving) save(name); }}>
+                <label className="st-name-field">
+                    <AtSign strokeWidth={STROKE} aria-hidden="true" />
+                    <input value={name}
+                        onChange={(e) => { setName(e.target.value.toLowerCase().replace(/\s/g, '')); setError(''); setDone(''); }}
+                        placeholder={t('nostrSettings.namePlaceholder')} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                        maxLength={30} aria-label={t('nostrSettings.nameLabel')} data-testid="nostr-address-input" />
+                    <span>@{DOMAIN}</span>
+                </label>
+                {problem && <p className="st-hint st-bad"><X strokeWidth={STROKE} aria-hidden="true" /> {problem}</p>}
+                {available && <p className="st-hint st-good"><CheckCircle strokeWidth={STROKE} aria-hidden="true" /> {t('nostrSettings.nameFree')}</p>}
+                <div className="lk-actions">
+                    <Btn type="submit" disabled={!available || saving} data-testid="nostr-address-claim">
+                        {saving ? t('nostrSettings.saving') : verified ? t('nostrSettings.change') : t('nostrSettings.claim')}</Btn>
+                    {editing && <Btn variant="secondary" onClick={() => { setEditing(false); setName(''); }}>{t('common.cancel')}</Btn>}
+                </div>
+            </form>}
 
-                {!verified && current && !editing && (
-                    <button
-                        type="button"
-                        className="ns-link-btn ns-start"
-                        disabled={saving}
-                        onClick={() => (confirmRemove ? save('') : setConfirmRemove(true))}
-                        data-testid="nostr-signup-address-remove"
-                    >
-                        {confirmRemove ? t('nostrSettings.removeOldConfirm') : t('nostrSettings.removeOld')}
-                    </button>
-                )}
-                {verified && !editing && (
-                    <div className="ns-actions">
-                        <button type="button" className="btn btn-outline btn-sm" onClick={() => { setEditing(true); setDone(''); }} data-testid="nostr-address-change">
-                            {t('nostrSettings.changeName')}
-                        </button>
-                        <button
-                            type="button"
-                            className="btn btn-outline btn-sm ns-danger"
-                            disabled={saving}
-                            onClick={() => (confirmRemove ? save('') : setConfirmRemove(true))}
-                            data-testid="nostr-address-remove"
-                        >
-                            {confirmRemove ? t('nostrSettings.removeConfirm') : t('nostrSettings.remove')}
-                        </button>
-                    </div>
-                )}
-                {confirmRemove && <p className="ns-muted">{t(verified ? 'nostrSettings.removeWarning' : 'nostrSettings.removeOldWarning')}</p>}
-                {error && <p className="ns-error" role="alert">{error}</p>}
-                {done && <p className="ns-ok" role="status">{done}</p>}
-            </div>
-        </SettingsGroup>
-    );
+            {!verified && current && !editing && <button type="button" className="lk-textlink" disabled={saving}
+                onClick={() => (confirmRemove ? save('') : setConfirmRemove(true))} data-testid="nostr-signup-address-remove">
+                {confirmRemove ? t('nostrSettings.removeOldConfirm') : t('nostrSettings.removeOld')}</button>}
+            {verified && !editing && <div className="lk-actions">
+                <Btn variant="secondary" onClick={() => { setEditing(true); setDone(''); }} data-testid="nostr-address-change">{t('nostrSettings.changeName')}</Btn>
+                <Btn variant={confirmRemove ? 'danger' : 'secondary'} disabled={saving}
+                    onClick={() => (confirmRemove ? save('') : setConfirmRemove(true))} data-testid="nostr-address-remove">
+                    {confirmRemove ? t('nostrSettings.removeConfirm') : t('nostrSettings.remove')}</Btn>
+            </div>}
+            {confirmRemove && <p className="st-muted">{t(verified ? 'nostrSettings.removeWarning' : 'nostrSettings.removeOldWarning')}</p>}
+            {error && <ErrorLine>{error}</ErrorLine>}
+            {done && <p className="st-hint st-good" role="status">{done}</p>}
+        </div>
+        <Note>{t(native ? 'nostrSettings.addressFooterApp' : 'nostrSettings.addressFooter')}</Note>
+    </>;
 }
 
 // A photo address from a Nostr profile, which anyone can write: web addresses only.
@@ -343,17 +263,18 @@ function ProfileCard({ profile }) {
     const banner = webImage(profile.banner);
     const picture = webImage(profile.picture);
     return (
-        <div className="ns-card">
-            {banner && <img className="ns-card-banner" src={banner} alt="" />}
-            <div className="ns-card-body">
-                <div className="ns-card-photo">{picture ? <img src={picture} alt="" /> : <User size={24} />}</div>
-                <div className="ns-card-text">
-                    <span className="ns-card-name">{name || t('nostrSettings.noName')}</span>
-                    {text(profile.name) && text(profile.display_name) && profile.name !== profile.display_name && <span className="ns-card-line">@{profile.name}</span>}
-                    {text(profile.nip05) && <span className="ns-card-line">{profile.nip05}</span>}
-                    {text(profile.website) && <span className="ns-card-line">{profile.website}</span>}
-                    {(text(profile.lud16) || text(profile.lud06)) && <span className="ns-card-line">⚡ {text(profile.lud16) || t('nostrSettings.lnurl')}</span>}
-                    {text(profile.about) && <span className="ns-card-about">{profile.about}</span>}
+        <div className="st-card">
+            {banner && <img className="st-card-banner" src={banner} alt="" />}
+            <div className="st-card-body">
+                <div className="st-card-photo">{picture ? <img src={picture} alt="" /> : <User strokeWidth={STROKE} aria-hidden="true" />}</div>
+                <div className="st-card-text">
+                    <span className="st-card-name">{name || t('nostrSettings.noName')}</span>
+                    {text(profile.name) && text(profile.display_name) && profile.name !== profile.display_name && <span className="st-card-line">@{profile.name}</span>}
+                    {text(profile.nip05) && <span className="st-card-line">{profile.nip05}</span>}
+                    {text(profile.website) && <span className="st-card-line">{profile.website}</span>}
+                    {/* No Lightning address in the store apps (utils/storeBuild.js). */}
+                    {!ticketsOnly() && (text(profile.lud16) || text(profile.lud06)) && <span className="st-card-line">⚡ {text(profile.lud16) || t('nostrSettings.lnurl')}</span>}
+                    {text(profile.about) && <span className="st-card-about">{profile.about}</span>}
                 </div>
             </div>
         </div>
@@ -426,74 +347,45 @@ function PublicProfile({ state, setState, reload }) {
         : null;
     const hiddenParts = state.hiddenParts || [];
 
-    return (
-        <>
-            <SettingsGroup title={t('nostrSettings.publicTitle')} footer={state.on ? t('nostrSettings.publicFooterOn') : t('nostrSettings.publicFooterOff')}>
-                <SettingsRow icon={Globe} label={t('nostrSettings.publicSwitch')} desc={t('nostrSettings.publicSwitchDesc')}>
-                    <Switch
-                        checked={state.on}
-                        onChange={(on) => change({ on })}
-                        disabled={busy}
-                        label={t('nostrSettings.publicSwitch')}
-                        testId="nostr-public-switch"
-                    />
-                </SettingsRow>
-                {state.on && PARTS.map((part) => {
-                    const hidden = hiddenParts.includes(part);
-                    return (
-                        <SettingsRow
-                            key={part}
-                            label={t(`nostrSettings.parts.${part}`)}
-                            desc={hidden
-                                ? t('nostrSettings.parts.hiddenByPrivacy')
-                                : part === 'nip05' && !state.verified ? t('nostrSettings.parts.nip05None') : undefined}
-                            disabled={hidden}
-                        >
-                            <Switch
-                                checked={!hidden && state.parts.includes(part)}
-                                onChange={(on) => togglePart(part, on)}
-                                disabled={hidden || busy}
-                                label={t(`nostrSettings.parts.${part}`)}
-                                testId={`nostr-part-${part}`}
-                            />
-                        </SettingsRow>
-                    );
-                })}
-            </SettingsGroup>
+    return <>
+        <SectionHead title={t('nostrSettings.publicTitle')} />
+        <GroupBox>
+            <Toggle label={t('nostrSettings.publicSwitch')} note={t('nostrSettings.publicSwitchDesc')} checked={state.on}
+                onChange={(on) => change({ on })} disabled={busy} testId="nostr-public-switch" />
+            {state.on && PARTS.map((part) => {
+                const hidden = hiddenParts.includes(part);
+                return <Toggle key={part} label={t(`nostrSettings.parts.${part}`)}
+                    note={hidden ? t('nostrSettings.parts.hiddenByPrivacy') : part === 'nip05' && !state.verified ? t('nostrSettings.parts.nip05None') : undefined}
+                    checked={!hidden && state.parts.includes(part)} onChange={(on) => togglePart(part, on)}
+                    disabled={hidden || busy} testId={`nostr-part-${part}`} />;
+            })}
+        </GroupBox>
+        <Note>{state.on ? t('nostrSettings.publicFooterOn') : t('nostrSettings.publicFooterOff')}</Note>
 
-            {state.on && (
-                <SettingsGroup title={t('nostrSettings.previewTitle')} footer={t('nostrSettings.previewFooter')}>
-                    <div className="set-pad">
-                        {state.reachable === false ? (
-                            // Too few public relays answered: what's there now is unknown.
-                            <>
-                                <p className="ns-muted" role="status">{t('nostrSettings.couldNotCheck')}</p>
-                                <button type="button" className="btn btn-outline btn-sm ns-start" onClick={reload} disabled={busy}>{t('nostrSettings.retry')}</button>
-                            </>
-                        ) : state.next ? (
-                            <>
-                                <p className="ns-preview-label">{t('nostrSettings.afterPublishing')}</p>
-                                <ProfileCard profile={state.next} />
-                                <details className="ns-details">
-                                    <summary>{t('nostrSettings.nowOnPublic')}</summary>
-                                    {state.current ? <ProfileCard profile={state.current} /> : <p className="ns-muted">{t('nostrSettings.nothingYet')}</p>}
-                                </details>
-                                {!state.current && !state.publishedAt && <p className="ns-muted">{t('nostrSettings.nothingFoundNote')}</p>}
-                            </>
-                        ) : (
-                            <div className="ns-loading"><Loader2 size={18} className="ns-spin" aria-label={t('nostrSettings.loading')} /></div>
-                        )}
-                        <button type="button" className="btn btn-primary btn-sm ns-start" onClick={publish} disabled={busy || !state.next} data-testid="nostr-publish">
-                            {busy ? t('nostrSettings.publishing') : t('nostrSettings.publish')}
-                        </button>
-                        <p className="ns-muted">{when ? t('nostrSettings.lastPublished', { when }) : t('nostrSettings.notPublished')}</p>
-                        {error && <p className="ns-error" role="alert">{error}</p>}
-                        {done && <p className="ns-ok" role="status">{done}</p>}
-                    </div>
-                </SettingsGroup>
-            )}
-        </>
-    );
+        {state.on && <>
+            <SectionHead title={t('nostrSettings.previewTitle')} />
+            <div className="lk-box st-preview">
+                {state.reachable === false ? <>
+                    <p role="status">{t('nostrSettings.couldNotCheck')}</p>
+                    <Btn variant="secondary" onClick={reload} disabled={busy}>{t('nostrSettings.retry')}</Btn>
+                </> : state.next ? <>
+                    <p className="st-over">{t('nostrSettings.afterPublishing')}</p>
+                    <ProfileCard profile={state.next} />
+                    <details className="st-details">
+                        <summary>{t('nostrSettings.nowOnPublic')}</summary>
+                        {state.current ? <ProfileCard profile={state.current} /> : <p className="st-muted">{t('nostrSettings.nothingYet')}</p>}
+                    </details>
+                    {!state.current && !state.publishedAt && <p className="st-muted">{t('nostrSettings.nothingFoundNote')}</p>}
+                </> : <p className="st-muted" role="status">{t('nostrSettings.loading')}…</p>}
+                <Btn block onClick={publish} disabled={busy || !state.next} data-testid="nostr-publish">
+                    {busy ? t('nostrSettings.publishing') : t('nostrSettings.publish')}</Btn>
+                <p className="st-muted">{when ? t('nostrSettings.lastPublished', { when }) : t('nostrSettings.notPublished')}</p>
+                {error && <ErrorLine>{error}</ErrorLine>}
+                {done && <p className="st-hint st-good" role="status">{done}</p>}
+            </div>
+            <Note>{t('nostrSettings.previewFooter')}</Note>
+        </>}
+    </>;
 }
 
 /** What BIES signed with the key it keeps for the member. */
@@ -517,21 +409,19 @@ function SigningLog({ language }) {
     }, []);
     useEffect(() => { loadPage(null); }, [loadPage]);
 
-    return (
-        <SettingsGroup title={t('nostrSettings.logTitle')} footer={t('nostrSettings.logFooter')}>
-            {error && <div className="set-pad"><p className="ns-error">{t('nostrSettings.logFailed')}</p></div>}
-            {!error && rows === null && <div className="ns-loading"><Loader2 size={18} className="ns-spin" aria-label={t('nostrSettings.loading')} /></div>}
-            {rows?.length === 0 && <div className="set-pad"><p className="ns-muted">{t('nostrSettings.logEmpty')}</p></div>}
-            {rows?.map((s) => (
-                <SettingsRow
-                    key={s.id}
-                    label={KIND_LABELS[s.kind] ? t(`nostrSettings.kinds.${KIND_LABELS[s.kind]}`) : t('nostrSettings.kinds.other', { kind: s.kind })}
-                    desc={`${s.source === 'app' ? t('nostrSettings.byYou') : t('nostrSettings.byBies')} · ${new Date(s.createdAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}`}
-                />
-            ))}
-            {next && <SettingsRow label={t('nostrSettings.showMore')} onClick={() => loadPage(next)} disabled={loading} center />}
-        </SettingsGroup>
-    );
+    return <>
+        <SectionHead title={t('nostrSettings.logTitle')} />
+        {error && <ErrorLine>{t('nostrSettings.logFailed')}</ErrorLine>}
+        {!error && rows === null && <p className="st-note" role="status">{t('nostrSettings.loading')}…</p>}
+        {rows?.length === 0 && <div className="lk-box"><p>{t('nostrSettings.logEmpty')}</p></div>}
+        {rows?.length > 0 && <GroupBox>
+            {rows.map((s) => <Row key={s.id}
+                title={KIND_LABELS[s.kind] ? t(`nostrSettings.kinds.${KIND_LABELS[s.kind]}`) : t('nostrSettings.kinds.other', { kind: s.kind })}
+                meta={`${s.source === 'app' ? t('nostrSettings.byYou') : t('nostrSettings.byBies')} · ${new Date(s.createdAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}`} />)}
+        </GroupBox>}
+        {next && <Btn variant="secondary" block onClick={() => loadPage(next)} disabled={loading}>{t('nostrSettings.showMore')}</Btn>}
+        <Note>{t('nostrSettings.logFooter')}</Note>
+    </>;
 }
 
 export default NostrSettings;

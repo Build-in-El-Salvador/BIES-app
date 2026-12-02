@@ -15,9 +15,10 @@ const appRoot = () => document.getElementById('root');
  * it, unless `onClose` is left out. Give each step its own `key`, so the new
  * step takes focus and is announced.
  */
-const ModerationSheet = ({ title, onClose, children, className = '' }) => {
+const ModerationSheet = ({ title, onClose, children, className = '', avoidKeyboard = false, closeLabel, closeIcon: CloseIcon = X }) => {
     const { t } = useTranslation();
     const sheetRef = useRef(null);
+    const overlayRef = useRef(null);
     const titleId = useId();
     // Kept in a ref: a new onClose each render must not re-run the effect,
     // which would pull focus out of a field being typed in.
@@ -41,10 +42,32 @@ const ModerationSheet = ({ title, onClose, children, className = '' }) => {
         };
     }, []);
 
+    useEffect(() => {
+        const viewport = window.visualViewport;
+        const overlay = overlayRef.current;
+        if (!avoidKeyboard || !viewport || !overlay) return;
+        const fitViewport = () => {
+            overlay.style.top = viewport.offsetTop + 'px';
+            overlay.style.height = viewport.height + 'px';
+            overlay.style.bottom = 'auto';
+        };
+        fitViewport();
+        viewport.addEventListener('resize', fitViewport);
+        viewport.addEventListener('scroll', fitViewport);
+        return () => {
+            viewport.removeEventListener('resize', fitViewport);
+            viewport.removeEventListener('scroll', fitViewport);
+            overlay.style.removeProperty('top');
+            overlay.style.removeProperty('height');
+            overlay.style.removeProperty('bottom');
+        };
+    }, [avoidKeyboard]);
+
     return createPortal(
-        <div className="mod-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onCloseRef.current?.(); }}>
+        <div ref={overlayRef} className="mod-overlay" onPointerDown={(e) => { if (e.target === e.currentTarget) onCloseRef.current?.(); }}>
             <div
                 className={`mod-sheet ${className}`}
+                style={avoidKeyboard ? { maxHeight: '100%' } : undefined}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
@@ -54,8 +77,8 @@ const ModerationSheet = ({ title, onClose, children, className = '' }) => {
                 <div className="mod-head">
                     <h2 className="mod-title" id={titleId}>{title}</h2>
                     {onClose && (
-                        <button type="button" className="mod-close" onClick={onClose} aria-label={t('common.close')}>
-                            <X size={20} />
+                        <button type="button" data-swipe-back="" className="mod-close" onClick={onClose} aria-label={closeLabel || t('common.close')}>
+                            <CloseIcon size={20} />
                         </button>
                     )}
                 </div>

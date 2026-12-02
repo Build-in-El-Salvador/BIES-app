@@ -19,6 +19,7 @@ export const PRIVACY_CHOICES = {
     links: ['MEMBERS', 'ONLY_ME'],
     details: ['MEMBERS', 'ONLY_ME'],
     network: ['MEMBERS', 'ONLY_ME'],
+    emailLookup: ['MEMBERS', 'ONLY_ME'],
 } as const;
 
 export type PrivacyKey = keyof typeof PRIVACY_CHOICES;
@@ -30,6 +31,8 @@ export const PRIVACY_DEFAULTS: Privacy = {
     links: 'MEMBERS',
     details: 'MEMBERS',
     network: 'MEMBERS',
+    // Finding someone by their email address is opt-in (Settings → Privacy).
+    emailLookup: 'ONLY_ME',
 };
 
 /** The stored JSON as settings: unknown or invalid values take the default. */

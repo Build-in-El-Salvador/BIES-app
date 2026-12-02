@@ -1,0 +1,483 @@
+.md-view.container {
+    width: 100%;
+    max-width: 780px;
+    margin-inline: auto;
+    padding: 0 clamp(14px, 4vw, 32px) 5rem;
+    color: var(--color-gray-900);
+}
+/* :where(): no weight, so the design kit's buttons (lk-) keep their own look. */
+:where(.md-view, .md-sheet) button {
+    font: inherit;
+    cursor: pointer;
+    color: inherit;
+    border: 0;
+    background: transparent;
+}
+:where(.md-view, .md-sheet) a {
+    text-decoration: none;
+    color: inherit;
+}
+:where(.md-view, .md-sheet) :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+.md-context,
+.md-views,
+.md-actions,
+.md-heading,
+.md-segment,
+.md-round,
+.md-icon,
+.md-option,
+.md-person,
+.md-row-actions,
+.md-tags,
+.md-card-text span,
+.md-attending,
+.md-add,
+.md-filters > span,
+.md-recommended > button {
+    display: flex;
+    align-items: center;
+}
+.md-context {
+    min-height: 32px;
+    padding: 1px 0;
+    gap: 12px;
+    color: var(--color-gray-600);
+    font-size: 0.78rem;
+}
+.md-context button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 30px;
+    margin-left: auto;
+}
+.md-views {
+    gap: clamp(8px, 4vw, 30px);
+    border-bottom: 1px solid var(--color-gray-200);
+}
+.md-views button {
+    position: relative;
+    padding: 8px 2px 10px;
+    min-height: 40px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--color-gray-600);
+}
+.md-views button[aria-current] {
+    color: var(--color-primary);
+}
+.md-views button[aria-current]::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 3px;
+    border-radius: 5px;
+    background: currentColor;
+}
+.md-heading {
+    justify-content: space-between;
+    gap: 8px;
+    margin: 20px 0 10px;
+    flex-wrap: wrap;
+}
+.md-heading h2,
+.md-sheet h2,
+.md-view h3 {
+    margin: 0;
+    color: var(--color-gray-900);
+    line-height: 1.12;
+}
+.md-heading h2,
+.md-sheet h2 {
+    font: 700 clamp(1.45rem, 5.5vw, 2.05rem)/1.05 var(--font-display);
+}
+.md-view h3 {
+    margin: 1rem 0 0.25rem;
+    font-size: 1rem;
+}
+.md-actions {
+    gap: 5px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+.md-segment {
+    padding: 3px;
+    border-radius: 999px;
+    background: var(--color-gray-100);
+}
+.md-segment button {
+    padding: 5px 10px;
+    min-height: 30px;
+    font-size: 0.76rem;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-weight: 600;
+}
+.md-segment button[aria-pressed='true'] {
+    background: var(--color-surface-raised);
+    color: var(--color-primary);
+    box-shadow: var(--shadow-sm);
+}
+.md-actions .md-round,
+.md-row-actions .md-icon,
+.md-card-text .md-icon,
+.md-sheet header button {
+    border: 1px solid var(--color-gray-200);
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    justify-content: center;
+}
+.md-filters {
+    margin: 10px 0;
+    min-width: 0;
+}
+.md-filters > span {
+    font-size: 0.72rem;
+    gap: 4px;
+    margin-bottom: 6px;
+    color: var(--color-gray-600);
+}
+.md-rail,
+.md-locations {
+    display: flex;
+    flex-flow: row nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    min-width: 0;
+    gap: 6px;
+    padding: 3px 2px 5px;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+}
+.md-rail::-webkit-scrollbar,
+.md-locations::-webkit-scrollbar {
+    display: none;
+}
+.md-rail button,
+.md-locations button,
+.md-add,
+.md-option {
+    flex: none;
+    border: 1px solid var(--color-gray-200);
+    border-radius: 999px;
+    padding: 6px 12px;
+    min-height: 34px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: var(--color-surface);
+}
+.md-rail button[aria-pressed='true'],
+.md-locations button[aria-pressed='true'],
+.md-sheet .md-option[aria-pressed='true'] {
+    background: var(--color-primary-nav, #00004e);
+    color: white;
+    border-color: transparent;
+}
+.md-locations button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.md-locations small {
+    opacity: 0.8;
+}
+.md-panel,
+.md-card {
+    border: 1px solid var(--color-gray-200);
+    background: var(--color-surface);
+    border-radius: 16px;
+    overflow: hidden;
+}
+.md-panel {
+    padding: 0 12px;
+}
+.md-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    gap: 6px;
+    border-bottom: 1px solid var(--color-gray-200);
+}
+.md-row:last-child {
+    border-bottom: 0;
+}
+.md-row > a {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    padding: 10px 0;
+}
+.md-row > a > span:last-child {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.md-row b,
+.md-card b {
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.md-row small,
+.md-card-text small,
+.md-card-text > span,
+.md-empty,
+.md-view section > small {
+    color: var(--color-gray-600);
+    font-size: 0.76rem;
+}
+.md-art {
+    background: var(--color-blue-tint);
+    color: var(--color-primary);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+}
+.md-art img,
+.md-faces img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.md-row .md-art {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    border-radius: 10px;
+}
+.md-tags {
+    flex-wrap: wrap;
+    gap: 3px;
+}
+.md-tags small {
+    color: var(--color-primary);
+    background: var(--color-blue-tint);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 0.65rem;
+}
+.md-row-actions {
+    gap: 2px;
+}
+.md-view .md-icon {
+    background: transparent;
+    border: none;
+    color: var(--color-gray-600);
+}
+.md-view .md-icon[aria-pressed='true'] {
+    color: var(--color-primary);
+}
+.md-view button:disabled {
+    opacity: 0.55;
+}
+.md-cover {
+    position: relative;
+}
+.md-cover .md-art {
+    aspect-ratio: 2.7/1;
+    min-height: 92px;
+    max-height: 220px;
+}
+.md-cover .md-art > svg {
+    width: 36px;
+    height: 36px;
+}
+.md-card {
+    margin: 8px 0;
+}
+.md-card-text {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    padding: 12px 48px 14px 14px;
+}
+.md-card-text b {
+    font-size: 1.18rem;
+}
+.md-card-text > .md-icon {
+    position: absolute;
+    right: 9px;
+    top: 10px;
+}
+.md-card-text span {
+    gap: 3px;
+}
+.md-cover .md-attending {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    gap: 6px;
+    border-radius: 999px;
+    color: white;
+    background: rgba(13, 21, 42, 0.88);
+    padding: 4px 8px;
+    font-size: 0.77rem;
+    font-weight: 600;
+}
+.md-faces {
+    display: inline-flex;
+    padding-left: 4px;
+}
+.md-faces > span {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 50%;
+    margin-left: -4px;
+    width: 23px;
+    height: 23px;
+    border: 1px solid var(--color-surface);
+    background: var(--color-blue-tint);
+    color: var(--color-primary);
+    font-size: 10px;
+}
+.md-recommended {
+    margin-bottom: 8px;
+}
+.md-recommended > button {
+    font-size: 0.75rem;
+    gap: 8px;
+    text-align: left;
+    padding: 8px 0;
+}
+.md-recommended > button b {
+    display: block;
+}
+.md-add {
+    gap: 5px;
+    margin: 22px 0;
+}
+.md-empty,
+.md-error {
+    padding: 12px 0;
+}
+.md-heading > button,
+.md-error button {
+    color: var(--color-primary);
+    text-decoration: underline;
+}
+.md-sheet {
+    background: var(--color-surface);
+    border: 1px solid var(--color-gray-200);
+    border-radius: 18px;
+    color: var(--color-gray-900);
+    width: min(94vw, 530px);
+    padding: 0;
+    max-height: 80dvh;
+    margin: auto;
+    overscroll-behavior: contain;
+}
+.md-sheet::backdrop {
+    background: rgba(10, 18, 35, 0.5);
+}
+.md-sheet section {
+    padding: 18px;
+}
+.md-sheet header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+.md-sheet input {
+    width: 100%;
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--color-gray-300);
+    border-radius: 12px;
+    background: var(--color-surface);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+.md-sheet .md-option {
+    width: 100%;
+    border-radius: 10px;
+    justify-content: space-between;
+    margin: 4px 0;
+}
+.md-person {
+    gap: 8px;
+    padding: 8px 0;
+}
+@media (max-width: 480px) {
+    .md-sheet {
+        margin: auto auto 0;
+        width: 100%;
+        max-width: 100%;
+        border-radius: 18px 18px 0 0;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .md-heading h2 {
+        font-size: 1.52rem;
+    }
+}
+.md-context .md-today {
+    margin-left: 0;
+}
+.md-view .md-follow {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    border: 1px solid var(--color-gray-200);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+.md-follow[aria-pressed='true'] {
+    color: var(--color-primary);
+    background: var(--color-blue-tint);
+}
+.md-places-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(138px, 43%), 1fr));
+    gap: 10px;
+}
+.md-places-grid button {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+    border: 1px solid var(--color-gray-200);
+    border-radius: 12px;
+    padding: 0 0 8px;
+    overflow: hidden;
+    text-align: left;
+}
+.md-places-grid .md-art {
+    grid-column: 1/-1;
+    width: 100%;
+    height: 70px;
+}
+.md-places-grid b {
+    padding-left: 8px;
+}
+.md-places-grid small {
+    padding-right: 8px;
+}
+.md-places-grid [aria-pressed='true'] {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+@media (max-width: 390px) {
+    .md-follow svg {
+        display: none;
+    }
+    .md-row .md-art {
+        width: 44px;
+        height: 44px;
+    }
+    .md-heading:has(.md-actions) h2 {
+        font-size: 1.28rem;
+    }
+}

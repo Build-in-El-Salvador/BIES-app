@@ -255,7 +255,16 @@ async function prepareVideo(source: string, container: Container, { poster = fal
         // A WebM a browser recorded may not say how long it is (NaN): it's cut at the limit instead (-t).
         if (original.duration > MAX_VIDEO_SECONDS + 1) throw new VideoTooLongError(original.duration);
         if (original.width * original.height > MAX_VIDEO_PIXELS || original.frames > MAX_VIDEO_FRAMES) throw new VideoTooLargeError();
-        await run(ffmpeg(), videoArgs(source, container, made, original), signal);
+        let useSwscale = false;
+        if (HDR_TRANSFERS.has(original.transfer ?? '')) {
+            const filters = await run(ffmpeg(), ['-hide_banner', '-filters'], signal);
+            useSwscale = !/\bzscale\s+V->V\b/.test(filters.stdout);
+            if (useSwscale) {
+                const scale = await run(ffmpeg(), ['-hide_banner', '-h', 'filter=scale'], signal);
+                if (!scale.stdout.includes('out_transfer')) throw new MediaToolError('HDR conversion requires FFmpeg with zscale or color-managed swscale');
+            }
+        }
+        await run(ffmpeg(), videoArgs(source, container, made, original, useSwscale), signal);
 
         const buffer = await fs.promises.readFile(made);
         stripVideoMetadata(buffer); // all that's left is ffmpeg's name
@@ -331,12 +340,20 @@ async function probeVideo(file: string, container: Container, signal?: AbortSign
 const HDR_TRANSFERS = new Set(['arib-std-b67', 'smpte2084']); // HLG (iPhones), PQ
 
 /** ffmpeg's arguments to make the stored video from the original. */
-function videoArgs(source: string, container: Container, out: string, original: VideoInfo): string[] {
+function videoArgs(source: string, container: Container, out: string, original: VideoInfo, useSwscale: boolean): string[] {
     // Upright first (ffmpeg turns it as the phone said), then fitted inside
     // 1280x1280 without growing, with even sides as H.264 needs.
     const filters = [`scale=w='min(${VIDEO_MAX_SIDE},iw)':h='min(${VIDEO_MAX_SIDE},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`];
     const hdr = HDR_TRANSFERS.has(original.transfer ?? '');
-    if (hdr) {
+    if (hdr && useSwscale) {
+        // FFmpeg 8 can convert the transfer function and primaries in swscale
+        // when the optional zimg library isn't part of the distribution.
+        filters.push(
+            'scale=in_transfer=' + original.transfer + ':in_primaries=bt2020:in_color_matrix=bt2020:out_transfer=linear:out_primaries=bt709',
+            'format=gbrpf32le', 'tonemap=tonemap=hable:desat=0',
+            'scale=in_transfer=linear:in_primaries=bt709:out_transfer=bt709:out_color_matrix=bt709:out_range=tv',
+        );
+    } else if (hdr) {
         // To linear light, tone-mapped into ordinary range, then BT.709 as phones and screens expect.
         filters.push(
             `zscale=tin=${original.transfer}:pin=bt2020:min=bt2020nc:t=linear:npl=100`,

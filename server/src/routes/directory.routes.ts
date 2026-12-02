@@ -17,6 +17,7 @@ import {
     removeEndorsement,
     saveListing,
     unsaveListing,
+    listingSectionOpen,
 } from '../controllers/directory.controller';
 import {
     claimListing,
@@ -49,24 +50,27 @@ router.get('/similar', authenticate, listSimilar);
 router.get('/represented', authenticate, listRepresented);
 router.get('/:id', authenticate, getListing);
 
+// Everything on one listing below follows its section's switch (Services,
+// Dining, Farms) as GET /:id does: listingSectionOpen.
+
 // Handing a listing to the member who runs it
 router.post('/transfers/:transferId/accept', authenticate, acceptTransfer);
 router.post('/transfers/:transferId/decline', authenticate, declineTransfer);
 router.post('/transfers/:transferId/cancel', authenticate, cancelTransfer);
-router.post('/:id/claim', authenticate, requireTerms, validate(claimSchema), screenContent(['message']), claimListing);
-router.post('/:id/transfer', authenticate, requireTerms, validate(offerSchema), screenContent(['message']), offerListing);
+router.post('/:id/claim', authenticate, listingSectionOpen, requireTerms, validate(claimSchema), screenContent(['message']), claimListing);
+router.post('/:id/transfer', authenticate, listingSectionOpen, requireTerms, validate(offerSchema), screenContent(['message']), offerListing);
 
 // Its team: members who represent it beside the member who runs it
-router.post('/:id/team', authenticate, requireTerms, validate(addTeamMemberSchema), addTeamMember);
-router.delete('/:id/team/:userId', authenticate, removeTeamMember);
+router.post('/:id/team', authenticate, listingSectionOpen, requireTerms, validate(addTeamMemberSchema), addTeamMember);
+router.delete('/:id/team/:userId', authenticate, listingSectionOpen, removeTeamMember);
 
 // Member routes
 router.post('/', authenticate, requireTerms, validate(createDirectoryListingSchema), screenContent(LISTING_TEXT), createListing);
-router.put('/:id', authenticate, requireTerms, validate(updateDirectoryListingSchema), screenContent(LISTING_TEXT), updateListing);
-router.delete('/:id', authenticate, deleteListing);
-router.post('/:id/endorse', authenticate, requireTerms, validate(endorseSchema), screenContent(['comment']), endorseListing);
-router.delete('/:id/endorse', authenticate, removeEndorsement);
-router.post('/:id/save', authenticate, saveListing);
-router.delete('/:id/save', authenticate, unsaveListing);
+router.put('/:id', authenticate, listingSectionOpen, requireTerms, validate(updateDirectoryListingSchema), screenContent(LISTING_TEXT), updateListing);
+router.delete('/:id', authenticate, listingSectionOpen, deleteListing);
+router.post('/:id/endorse', authenticate, listingSectionOpen, requireTerms, validate(endorseSchema), screenContent(['comment']), endorseListing);
+router.delete('/:id/endorse', authenticate, listingSectionOpen, removeEndorsement);
+router.post('/:id/save', authenticate, listingSectionOpen, saveListing);
+router.delete('/:id/save', authenticate, listingSectionOpen, unsaveListing);
 
 export default router;

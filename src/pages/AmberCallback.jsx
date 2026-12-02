@@ -95,7 +95,7 @@ const AmberCallback = ({ onPaired }) => {
                     break;
                 }
                 case 'resume-same-tab': {
-                    navigate(directive.returnPath || '/feed', { replace: true });
+                    navigate(directive.returnPath || '/directory', { replace: true });
                     break;
                 }
                 case 'close-me': {

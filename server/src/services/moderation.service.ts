@@ -26,8 +26,11 @@ import { createNotification } from './notification.service';
 import { nip19 } from 'nostr-tools';
 import { verifyEvent, type Event as NostrEvent } from 'nostr-tools/pure';
 import { linksIn, uploadNameOf } from './uploads.service';
+import { hasMembership, visibleChannels } from './memberAccess';
+import { getFlags } from './featureFlags.service';
+import { readRoom } from './communityChat';
 
-export const REPORT_TARGETS = ['user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
+export const REPORT_TARGETS = ['course', 'marketplace', 'group', 'channel_message', 'user', 'listing', 'endorsement', 'event', 'note', 'album', 'photo', 'talent', 'opportunity'] as const;
 export const REPORT_REASONS = [
     'harassment',
     'sexual',
@@ -67,15 +70,33 @@ const CLOSED_REPORT_RETENTION_MS = 365 * DAY_MS;
 
 // ─── Reports ──────────────────────────────────────────────────────────────────
 
-/**
- * Who answers for the reported thing: its member's id, null when that isn't
- * a BIES member (a note from elsewhere on Nostr), undefined when there is no
- * such thing.
- */
-async function responsibleMember(type: ReportTarget, id: string, pubkey?: string | null): Promise<string | null | undefined> {
+function satlantisEventUrl(id: string): string | null {
+    const match = /^satlantis-([1-9]\d{0,15})$/.exec(id);
+    return match ? 'https://www.satlantis.io/events/' + match[1] : null;
+}
+
+/** A BIES member ID, null for externally owned content, or undefined for a missing local target. */
+async function responsibleMember(type: ReportTarget, id: string, pubkey: string | null | undefined, reporterId:string): Promise<string | null | undefined> {
     switch (type) {
         case 'user':
+            if (/^[0-9a-f]{64}$/.test(id)) {
+                const sender = await prisma.user.findFirst({ where: { nostrPubkey: id, deletedAt: null }, select: { id: true } });
+                return sender?.id ?? null;
+            }
             return (await prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true } }))?.id;
+        case 'group':
+            return await prisma.privateChatMember.count({where:{groupId:id,userId:reporterId,state:{not:'left'}}}) ? null : undefined;
+        case 'channel_message': {
+            const reporter = await prisma.user.findUnique({ where: { id: reporterId }, select: { isAdmin: true, role: true, nostrPubkey: true, email: true } });
+            if (!reporter || !hasMembership(reporter) || !(await getFlags()).community) return undefined;
+            const post = await prisma.communityMessage.findFirst({ where: { id, recipient: null, removedAt: null }, select: { author: true, channel: true } });
+            if (!post || !await prisma.communityChannel.count({ where: { id: post.channel, ...visibleChannels(reporter) } })) return undefined;
+            const sender = await prisma.user.findUnique({ where: { nostrPubkey: post.author }, select: { id: true } });
+            if (sender && await blockedEitherWay(reporterId, sender.id)) return undefined;
+            return sender?.id ?? null;
+        }
+        case 'course':
+            return (await prisma.course.findFirst({where:{id,isPublished:true,status:'active'},select:{authorId:true}}))?.authorId;
         case 'listing': {
             // Its linked member when staff entered it for them (directory.controller.ts listingMember).
             const listing = await prisma.directoryListing.findUnique({ where: { id }, select: { ownerId: true, memberUserId: true } });
@@ -88,7 +109,10 @@ async function responsibleMember(type: ReportTarget, id: string, pubkey?: string
         case 'opportunity': // a project, by its model's name
             return (await prisma.project.findUnique({ where: { id }, select: { ownerId: true } }))?.ownerId;
         case 'event':
+            // The provider owns the event. Accept a canonical reference even if it has left the calendar.
+            if (satlantisEventUrl(id)) return null;
             return (await prisma.event.findUnique({ where: { id }, select: { hostId: true } }))?.hostId;
+        case 'marketplace':
         case 'note': {
             if (!pubkey) return null;
             const author = await prisma.user.findUnique({ where: { nostrPubkey: pubkey }, select: { id: true } });
@@ -118,7 +142,54 @@ export type ReportInput = {
     event?: NostrEvent;
     reason: ReportReason;
     details?: string;
+    /**
+     * For a member or private group reported from a message in Messages:
+     * that message (the reporter's copy), so staff can find it. It stays
+     * encrypted: only its id and room are kept, never its words.
+     */
+    messageId?: string;
 };
+
+/**
+ * The message a report from Messages points at: one the reporter received
+ * (their own copy), from the member reported, or in the group reported.
+ * Null when there's no such message.
+ */
+async function reportedMessage(reporterId: string, input: ReportInput) {
+    if (input.targetType !== 'user' && input.targetType !== 'group') return null;
+    const reporter = await prisma.user.findUnique({ where: { id: reporterId }, select: { nostrPubkey: true } });
+    if (!reporter) return null;
+    const row = await prisma.communityMessage.findFirst({
+        where: { id: input.messageId, recipient: reporter.nostrPubkey },
+        select: { id: true, channel: true, author: true },
+    });
+    if (!row) return null;
+    if (input.targetType === 'group') {
+        if (row.channel !== input.targetId) return null;
+    } else {
+        const sender = /^[0-9a-f]{64}$/.test(input.targetId) ? input.targetId
+            : (await prisma.user.findUnique({ where: { id: input.targetId }, select: { nostrPubkey: true } }))?.nostrPubkey;
+        if (row.author !== sender) return null;
+    }
+    const authorId = (await prisma.user.findUnique({ where: { nostrPubkey: row.author }, select: { id: true } }))?.id ?? null;
+    return { id: row.id, room: row.channel, author: row.author, authorId };
+}
+
+/** The message a report from Messages points at, as stored in its snapshot (reportedMessage), or null. */
+export function reportedMessageOf(snapshot: string): { id: string; room: string } | null {
+    if (!snapshot.startsWith('{')) return null;
+    try {
+        const { messageId, room } = JSON.parse(snapshot);
+        return typeof messageId === 'string' && typeof room === 'string' ? { id: messageId, room } : null;
+    } catch { return null; }
+}
+
+/** Where staff find a reported message: " · message <id> in a direct conversation". */
+function messageReference(snapshot: string): string {
+    const message = reportedMessageOf(snapshot);
+    if (!message) return '';
+    return ` · message ${message.id} in ${message.room === 'direct' ? 'a direct conversation' : `the private group ${message.room}`}`;
+}
 
 export type ReportResult =
     | { ok: true; reportId: string; duplicate: boolean }
@@ -127,9 +198,9 @@ export type ReportResult =
 export async function createReport(reporterId: string, input: ReportInput): Promise<ReportResult> {
     let author: string | null = null;
     let snapshot = '';
-    if (input.targetType === 'note') {
+    if (input.targetType === 'note' || input.targetType === 'marketplace') {
         const event = input.event;
-        if (!event || event.id !== input.targetId || event.kind !== 1 || !verifyEvent(event)) {
+        if (!event || event.id !== input.targetId || event.kind !== (input.targetType === 'marketplace' ? 30402 : 1) || !verifyEvent(event)) {
             return { ok: false, reason: 'bad_event' };
         }
         author = event.pubkey;
@@ -144,12 +215,23 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
         if (media.length) snapshot = `${snapshot}\n${[...new Set(media)].join('\n')}`;
     }
 
-    const targetUserId = await responsibleMember(input.targetType, input.targetId, author);
+    let targetUserId = await responsibleMember(input.targetType, input.targetId, author, reporterId);
     if (targetUserId === undefined) return { ok: false, reason: 'not_found' };
+    if (input.messageId) {
+        const message = await reportedMessage(reporterId, input);
+        if (!message) return { ok: false, reason: 'not_found' };
+        snapshot = JSON.stringify({ messageId: message.id, room: message.room });
+        // In a group, the member who sent it answers for it.
+        if (input.targetType === 'group') { targetUserId = message.authorId; author = message.author; }
+    }
     if (targetUserId === reporterId) return { ok: false, reason: 'own_content' };
+    // A private conversation identifies its sender by public key. Keep one
+    // canonical staff record for the same member across profiles and DMs.
+    const targetId = input.targetType === 'user' && targetUserId ? targetUserId : input.targetId;
+    if (input.targetType === 'user' && !targetUserId) author = input.targetId;
 
     const open = await prisma.report.findFirst({
-        where: { reporterId, targetType: input.targetType, targetId: input.targetId, status: 'OPEN' },
+        where: { reporterId, targetType: input.targetType, targetId, status: 'OPEN' },
         select: { id: true },
     });
     if (open) return { ok: true, reportId: open.id, duplicate: true };
@@ -161,7 +243,7 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
         data: {
             reporterId,
             targetType: input.targetType,
-            targetId: input.targetId,
+            targetId,
             targetUserId,
             targetPubkey: author,
             reason: input.reason,
@@ -184,6 +266,10 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
 
 /** What was reported, in a notification: "A post was reported." */
 const TARGET_NOUNS: Record<ReportTarget, string> = {
+    course: 'course',
+    marketplace: 'marketplace listing',
+    group: 'private group',
+    channel_message: 'channel message',
     user: 'profile',
     listing: 'listing',
     endorsement: 'recommendation',
@@ -230,9 +316,28 @@ const listingPath = (type: string, id: string) => `/${type === 'FARM' ? 'farms' 
  */
 async function describeTarget(type: string, id: string, pubkey: string | null, snapshot = ''): Promise<{ text: string; link: string | null }> {
     switch (type) {
+        case 'channel_message': {
+            const post = await prisma.communityMessage.findFirst({ where: { id, recipient: null, removedAt: null }, select: { channel: true, envelope: true, attachmentId: true } });
+            if (!post) return { text: 'Channel message (removed)', link: null };
+            let excerpt = post.attachmentId ? 'Attachment' : '';
+            if (!post.attachmentId) {
+                try { excerpt = readRoom(post.channel, post.envelope).content.slice(0, 240); } catch { /* Staff can still remove an unreadable message. */ }
+            }
+            return { text: 'Channel message in #' + post.channel + (excerpt ? ' · ' + excerpt : ''), link: '/community?channel=' + encodeURIComponent(post.channel) };
+        }
         case 'user': {
+            if (pubkey && pubkey === id) return { text: 'Nostr account: ' + nip19.npubEncode(pubkey) + messageReference(snapshot), link: null };
             const profile = await prisma.profile.findUnique({ where: { userId: id }, select: { name: true } });
-            return { text: `Member profile: ${profile?.name || '(no name)'}`, link: profile ? `/builder/${id}` : null };
+            return { text: `Member profile: ${profile?.name || '(no name)'}${messageReference(snapshot)}`, link: profile ? `/builder/${id}` : null };
+        }
+        case 'group': {
+            // Private: staff can't open it, so no link. Its name, and the message reported in it.
+            const group = await prisma.privateChatGroup.findUnique({ where: { id }, select: { name: true } });
+            return { text: `Private group: ${group?.name ?? '(deleted)'} (${id})${messageReference(snapshot)}`, link: null };
+        }
+        case 'course': {
+            const course=await prisma.course.findUnique({where:{id},select:{title:true}});
+            return {text:course?.title || 'Course',link:course ? '/courses/'+id : null};
         }
         case 'listing': {
             const listing = await prisma.directoryListing.findUnique({ where: { id }, select: { name: true, type: true } });
@@ -257,6 +362,8 @@ async function describeTarget(type: string, id: string, pubkey: string | null, s
             return { text: `Opportunity: ${project?.title ?? '(deleted)'}`, link: project ? `/opportunities/${id}` : null };
         }
         case 'event': {
+            const link = satlantisEventUrl(id);
+            if (link) return { text: 'Satlantis event #' + id.slice('satlantis-'.length), link };
             const event = await prisma.event.findUnique({ where: { id }, select: { title: true } });
             return { text: `Event: ${event?.title ?? '(deleted)'}`, link: event ? `/events/${id}` : null };
         }
@@ -364,6 +471,8 @@ export async function listReports({ status, page = 1, limit = 20, viewer }: { st
             target: text,
             link,
             targetUser: targetUser(r.targetUserId),
+            // A message reported from Messages: its id and room (it stays encrypted).
+            message: r.targetType === 'user' || r.targetType === 'group' ? reportedMessageOf(r.snapshot) : null,
             reason: r.reason,
             reasonLabel: REASON_LABELS[r.reason as ReportReason] ?? r.reason,
             details: r.details,

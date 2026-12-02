@@ -10,6 +10,7 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { cache, cacheKey, TTL } from '../services/redis.service';
+import { getFlags } from '../services/featureFlags.service';
 
 // ─── Controllers ─────────────────────────────────────────────────────────────
 
@@ -247,5 +248,58 @@ export async function getPlatformStats(req: Request, res: Response): Promise<voi
     } catch (error) {
         console.error('Platform stats error:', error);
         res.status(500).json({ error: 'Failed to get platform stats' });
+    }
+}
+
+/**
+ * GET /analytics/me
+ * A member's own pages, for the dashboard's Analytics: how often their
+ * published pages were opened (their profile, directory listings, courses
+ * and opportunities, where those features are on), how many members saved
+ * them, how many follow them, and the most viewed. Counts are all-time: the
+ * app keeps a running count per page, not a history.
+ */
+export async function getMemberAnalytics(req: Request, res: Response): Promise<void> {
+    try {
+        const userId = req.user!.id;
+        const flags = await getFlags();
+        const [profile, listings, courses, projects, followers] = await Promise.all([
+            prisma.profile.findUnique({ where: { userId }, select: { viewCount: true, name: true, avatar: true } }),
+            flags.directory
+                ? prisma.directoryListing.findMany({ where: { ownerId: userId, status: 'active' }, select: { id: true, name: true, type: true, photo: true, viewCount: true } })
+                : [],
+            flags.courses
+                ? prisma.course.findMany({ where: { authorId: userId, status: 'active' }, select: { id: true, title: true, coverImage: true, viewCount: true } })
+                : [],
+            flags.projects
+                ? prisma.project.findMany({ where: { ownerId: userId, isPublished: true }, select: { id: true, title: true, thumbnail: true, viewCount: true } })
+                : [],
+            prisma.follow.count({ where: { followingId: userId } }),
+        ]);
+        const targets = [
+            ...listings.map((l) => ({ kind: 'listing', id: l.id })),
+            ...courses.map((c) => ({ kind: 'course', id: c.id })),
+            ...projects.map((p) => ({ kind: 'opportunity', id: p.id })),
+        ];
+        const saves = targets.length
+            ? await prisma.discoveryMark.count({
+                where: { field: 'saved', userId: { not: userId }, OR: targets.map((x) => ({ kind: x.kind, target: x.id })) },
+            })
+            : 0;
+        const pages = [
+            ...(profile ? [{ kind: 'profile', id: userId, title: profile.name, picture: profile.avatar, views: profile.viewCount }] : []),
+            ...listings.map((l) => ({ kind: 'listing', id: l.id, type: l.type, title: l.name, picture: l.photo, views: l.viewCount })),
+            ...courses.map((c) => ({ kind: 'course', id: c.id, title: c.title, picture: c.coverImage, views: c.viewCount })),
+            ...projects.map((p) => ({ kind: 'opportunity', id: p.id, title: p.title, picture: p.thumbnail, views: p.viewCount })),
+        ];
+        res.json({
+            views: pages.reduce((sum, p) => sum + (p.views || 0), 0),
+            saves,
+            followers,
+            pages: pages.filter((p) => p.views > 0).sort((a, b) => b.views - a.views).slice(0, 5),
+        });
+    } catch (error) {
+        console.error('Member analytics error:', error);
+        res.status(500).json({ error: 'Failed to load analytics' });
     }
 }

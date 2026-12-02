@@ -13,7 +13,8 @@ The Android app is the same React bundle as the web app, wrapped by Capacitor 8
   `https://localhost` and fails.
 
   ```
-  VITE_API_URL=https://app.buildinelsalvador.com/api
+  VITE_MEMBER_LIVE=1
+  VITE_API_URL=https://app.buildinelsalvador.com/api/member
   VITE_NOSTR_RELAY=wss://app.buildinelsalvador.com/relay
   ```
 
@@ -197,9 +198,8 @@ the release managers must be rejected by the ruleset.
   the signer, or disable the workflow. Published Nostr events cannot be taken
   back; ship a higher version, and raise `min_allowed_version_code` if users must
   move off a bad one.
-- **Known gaps:** `android/gradle/wrapper/gradle-wrapper.properties` has no
-  `distributionSha256Sum`, so the Gradle download is not integrity-checked; and
-  `android-apk.yml`'s tester key is readable by anyone who can push a workflow.
+- The Gradle wrapper verifies the downloaded distribution with its pinned SHA-256.
+- Anyone who can push a workflow can read the `android-apk.yml` tester key.
 
 ## Push notifications
 

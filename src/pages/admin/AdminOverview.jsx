@@ -1,121 +1,71 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Folder, Calendar, Users, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Award, Bot, Calendar, ClipboardList, Flag, GraduationCap, Lightbulb, MessageSquare, Sliders, Users } from 'lucide-react';
 import { adminApi } from '../../services/api';
+import { COURSES_ENABLED, MEMBER_TEST } from '../../config/featureFlags';
+import { useFeatureFlags } from '../../context/FeatureFlagsContext';
+import { PageTitle, QuickGrid, Row, SectionHead } from '../../design/kit';
 
-const AdminOverview = () => {
-    const [stats, setStats] = useState({ pendingProjects: 0, totalUsers: 0, totalEvents: 0 });
-    const [loading, setLoading] = useState(true);
-
+/**
+ * Staff, as the design study has it: three numbers, the review queue, the
+ * administration tiles and more tools. A page whose feature is off isn't
+ * offered (AdminDashboard says it isn't there either).
+ */
+export default function AdminOverview() {
+    const { t } = useTranslation();
+    const { flags } = useFeatureFlags();
+    const on = (flag) => flags[flag] !== false;
+    const [counts, setCounts] = useState({});
     useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                const [projectsRes, usersRes, eventsRes] = await Promise.all([
-                    adminApi.listProjects({ status: 'pending-review', limit: 1 }),
-                    adminApi.users({ limit: 1 }),
-                    adminApi.listEvents({ limit: 1 }),
-                ]);
-                setStats({
-                    pendingProjects: projectsRes?.pagination?.total || 0,
-                    totalUsers: usersRes?.pagination?.total || 0,
-                    totalEvents: eventsRes?.pagination?.total || 0,
-                });
-            } catch (err) {
-                console.error('Failed to fetch admin stats:', err);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchStats();
+        let active = true;
+        const load = (key, request, count) => request.then((r) => {
+            const value = count(r);
+            if (active && Number.isSafeInteger(value)) setCounts((prev) => ({ ...prev, [key]: value }));
+        }).catch(() => {});
+        load('members', adminApi.users({ limit: 1 }), (r) => r.pagination?.total);
+        load('reports', adminApi.reports({ status: 'OPEN', limit: 1 }), (r) => r.open ?? r.total);
+        if (MEMBER_TEST) load('buildy', adminApi.buildyJobs(), (r) => r.jobs?.length);
+        return () => { active = false; };
     }, []);
 
-    if (loading) {
-        return (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
-                <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
+    const stats = [
+        ['reports', 'lks.home.openReports', '/admin/reports'],
+        ['members', 'lks.home.members', '/admin/users'],
+        ...(MEMBER_TEST ? [['buildy', 'lks.home.buildyJobs', '/admin/buildy/jobs']] : []),
+    ];
+    const tiles = [
+        { key: 'users', label: t('lks.pages.users'), icon: Users, tone: 'rose', to: '/admin/users' },
+        ...(on('events') ? [{ key: 'events', label: t('lks.pages.events'), icon: Calendar, tone: 'rose', to: '/admin/events' }] : []),
+        ...(MEMBER_TEST ? [{ key: 'buildy', label: t('lks.pages.buildy'), icon: Bot, tone: 'rose', to: '/admin/buildy' }] : []),
+        { key: 'audit', label: t('lks.pages.audit'), icon: ClipboardList, tone: 'rose', to: '/admin/audit-log' },
+        { key: 'features', label: t('lks.pages.features'), icon: Sliders, tone: 'rose', to: '/admin/features' },
+    ];
+    const more = [
+        on('projects') && ['projects', Lightbulb],
+        on('points') && ['points', Award],
+        on('feedback') && ['feedback', MessageSquare],
+        COURSES_ENABLED && on('courses') && ['courses', GraduationCap],
+    ].filter(Boolean);
+
+    return <>
+        <PageTitle title={t('lk.sections.staff')} lede={t('lks.home.lede')} />
+        <div className="lks-stats">
+            {stats.map(([key, label, to]) => <Link key={key} className="lks-stat" to={to}>
+                <strong>{counts[key] ?? '–'}</strong>{t(label)}
+            </Link>)}
+        </div>
+        <SectionHead title={t('lks.home.queues')} />
+        <div className="lk-list lks-links">
+            <Row icon={Flag} tone="rose" title={t('lks.pages.reports')} to="/admin/reports" />
+        </div>
+        <SectionHead title={t('lks.home.administration')} />
+        <QuickGrid items={tiles} />
+        {more.length > 0 && <>
+            <SectionHead title={t('lks.home.more')} />
+            <div className="lk-list lks-links">
+                {more.map(([page, icon]) => <Row key={page} icon={icon} tone="rose" title={t('lks.pages.' + page)} to={'/admin/' + page} />)}
             </div>
-        );
-    }
-
-    return (
-        <>
-            <div className="header">
-                <div>
-                    <h1>Admin Overview</h1>
-                    <p className="subtitle">Platform management dashboard</p>
-                </div>
-            </div>
-
-            <div className="stats-grid">
-                <Link to="/admin/projects" className="stat-box featured" style={{ textDecoration: 'none', color: 'inherit' }}>
-                    <span className="label">Pending Projects</span>
-                    <div className="value-row">
-                        <Folder size={20} />
-                        <span className="value">{stats.pendingProjects}</span>
-                    </div>
-                    <span className="action-hint">Review submissions →</span>
-                </Link>
-                <Link to="/admin/users" className="stat-box" style={{ textDecoration: 'none', color: 'inherit' }}>
-                    <span className="label">Total Users</span>
-                    <div className="value-row">
-                        <Users size={20} style={{ color: 'var(--color-primary)' }} />
-                        <span className="value">{stats.totalUsers}</span>
-                    </div>
-                    <span className="action-hint">Manage users →</span>
-                </Link>
-                <Link to="/admin/events" className="stat-box" style={{ textDecoration: 'none', color: 'inherit' }}>
-                    <span className="label">Total Events</span>
-                    <div className="value-row">
-                        <Calendar size={20} style={{ color: 'var(--color-secondary)' }} />
-                        <span className="value">{stats.totalEvents}</span>
-                    </div>
-                    <span className="action-hint">Manage events →</span>
-                </Link>
-            </div>
-
-            <style jsx>{`
-                .header { margin-bottom: 2rem; }
-                .subtitle { color: var(--color-gray-500); }
-                .stats-grid {
-                    display: grid;
-                    grid-template-columns: repeat(3, 1fr);
-                    gap: 1.5rem;
-                    margin-bottom: 3rem;
-                }
-                .stat-box {
-                    background: var(--color-surface-raised);
-                    padding: 1.5rem;
-                    border-radius: var(--radius-lg);
-                    box-shadow: var(--shadow-sm);
-                    transition: transform 0.15s;
-                }
-                .stat-box:hover { transform: translateY(-2px); }
-                .stat-box.featured {
-                    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
-                    color: white;
-                }
-                .stat-box.featured .label { color: rgba(255,255,255,0.8); }
-                .stat-box.featured .action-hint { color: rgba(255,255,255,0.7); }
-                .stat-box .label { display: block; color: var(--color-gray-500); font-size: 0.875rem; margin-bottom: 0.5rem; }
-                .value-row { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
-                .value-row .value { font-size: 1.75rem; font-weight: 700; font-family: var(--font-mono); }
-                .action-hint { font-size: 0.8rem; color: var(--color-gray-500); }
-                @media (max-width: 768px) {
-                    .header { margin-bottom: 1.25rem; }
-                    .header h1 { font-size: 1.25rem; }
-                    .stats-grid {
-                        grid-template-columns: repeat(2, 1fr);
-                        gap: 0.75rem;
-                        margin-bottom: 2rem;
-                    }
-                    .stat-box { padding: 1rem; }
-                    .value-row .value { font-size: 1.35rem; }
-                    .stat-box .label { font-size: 0.8rem; margin-bottom: 0.25rem; }
-                    .action-hint { font-size: 0.7rem; }
-                }
-            `}</style>
-        </>
-    );
-};
-
-export default AdminOverview;
+        </>}
+    </>;
+}

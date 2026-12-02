@@ -20,7 +20,7 @@
 import { nip19, getPublicKey, finalizeEvent } from 'nostr-tools';
 import * as nip44 from 'nostr-tools/nip44';
 import { decodeNsec } from '../utils/secretKey.js';
-import { secureGet, secureRemove, secureSet } from './secureStore.js';
+import { secureGet, secureRead, secureRemove, secureSet } from './secureStore.js';
 
 const LOGIN_METHOD_KEY = 'bies_login_method'; // 'extension' | 'nsec' | 'bunker' | 'amber' | 'hosted'
 const HOSTED_PUBKEY_KEY = 'bies_hosted_pubkey';
@@ -463,6 +463,10 @@ class NostrSigner {
     }
 
     async _doReacquire() {
+        // The app may have opened before iOS unlocked the Keychain.
+        await secureRead('nsec');
+        this.restore();
+        if (this._sk) return true;
         const { PASSKEY_ENABLED } = await import('../config/featureFlags.js');
         if (!PASSKEY_ENABLED) return false;
 

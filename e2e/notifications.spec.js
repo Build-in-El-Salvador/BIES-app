@@ -14,7 +14,7 @@
 import { test, expect } from '@playwright/test';
 import { createTestUser } from './helpers/testUser.js';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 
 // Helper: register a user and return { token, user }
 async function registerUser(request, suffix) {
@@ -194,46 +194,43 @@ test.describe('Notifications UI', () => {
         await page.goto(path);
     }
 
+    // Each notice is a row (a button) in the page's list; unread ones carry an "Unread" badge.
+    const rows = (page) => page.locator('main.lke-notifications').getByRole('button', { name: /started following you/ });
+
     test('Notifications page shows notifications with title and body', async ({ page }) => {
         await loginAndGo(page, tokenA, userA, '/notifications');
 
         // Wait for notifications to load
-        await page.waitForSelector('.notif-item, .empty-state', { timeout: 15_000 });
+        await expect(page.getByRole('heading', { name: 'Notifications', level: 1 })).toBeVisible({ timeout: 15_000 });
+        await expect(rows(page).first()).toBeVisible({ timeout: 15_000 });
 
-        // Should show at least the follow notification
-        const items = page.locator('.notif-item');
-        const count = await items.count();
-        expect(count).toBeGreaterThan(0);
-
-        // Check that notification text contains the follow message
-        const firstItemText = await items.first().textContent();
-        expect(firstItemText).toBeTruthy();
-        expect(firstItemText).toContain('started following you');
+        // Should show at least the follow notification: its title and its body
+        expect(await rows(page).count()).toBeGreaterThan(0);
+        const firstItemText = await rows(page).first().textContent();
+        expect(firstItemText).toContain('Test User UI-B started following you');
+        expect(firstItemText).toContain('You have a new follower on BIES.');
     });
 
-    test('Unread notification has blue dot indicator', async ({ page }) => {
+    test('Unread notification has an unread badge', async ({ page }) => {
         await loginAndGo(page, tokenA, userA, '/notifications');
 
-        await page.waitForSelector('.notif-item', { timeout: 15_000 });
-
-        const unreadItem = page.locator('.notif-item.unread');
-        const dotCount = await unreadItem.locator('.dot-indicator').count();
-        expect(dotCount).toBeGreaterThan(0);
+        const unreadItem = page.locator('main.lke-notifications .lke-unread').first();
+        await expect(unreadItem).toBeVisible({ timeout: 15_000 });
+        await expect(unreadItem.getByLabel('Unread')).toBeVisible();
     });
 
     test('Mark as read removes unread styling', async ({ page }) => {
         await loginAndGo(page, tokenA, userA, '/notifications');
 
-        await page.waitForSelector('.notif-item.unread', { timeout: 15_000 });
+        const unread = page.locator('main.lke-notifications .lke-unread');
+        await expect(unread.first()).toBeVisible({ timeout: 15_000 });
+        const unreadCountBefore = await unread.count();
 
-        const unreadCountBefore = await page.locator('.notif-item.unread').count();
-
-        // Hover and click mark-as-read button on the first unread item
-        const unreadItem = page.locator('.notif-item.unread').first();
-        await unreadItem.hover();
-        await unreadItem.locator('.action-btn').first().click();
+        // Press and hold (or right-click) a notice: its sheet offers Mark as read
+        await unread.first().click({ button: 'right' });
+        await page.getByRole('button', { name: 'Mark as read' }).click();
 
         // Wait for unread count to decrease
-        await expect(page.locator('.notif-item.unread')).toHaveCount(unreadCountBefore - 1, { timeout: 5_000 });
+        await expect(unread).toHaveCount(unreadCountBefore - 1, { timeout: 5_000 });
     });
 });

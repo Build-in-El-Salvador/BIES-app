@@ -1,0 +1,92 @@
+name: bies-member-test
+services:
+  api:
+    image: bies-member-test-api:local
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: server
+    restart: unless-stopped
+    mem_limit: 512m
+    # The host resolver maps the public website to loopback for YunoHost.
+    dns: [1.1.1.1, 1.0.0.1]
+    env_file: .env
+    environment:
+      BIES_MEMBER_TEST: "1"
+      APNS_PRODUCTION: "true"
+      APNS_BUNDLE_ID: com.bies.app
+      BASE_PATH: /member-preview
+      SATLANTIS_ROSTER_KEY_FILE: ${SATLANTIS_ROSTER_KEY_FILE:-}
+      BIES_MEMBER_GRANTS_FILE: /app/member-config/grants.json
+      BIES_CHAT_DELIVERY_DIR: /app/chat-delivery
+      DATABASE_URL: file:/app/data/member-test.db
+      TRUST_PROXY: "1"
+      APP_PUBLIC_URL: https://staging.buildinelsalvador.com/member-preview
+      CORS_ORIGIN: https://staging.buildinelsalvador.com
+      CORS_NATIVE_ORIGIN: capacitor://member-test.localhost,https://member-test.localhost
+      NOSTR_PRIVATE_RELAY: ws://relay:7777
+      NOSTR_PUBLIC_RELAY: wss://staging.buildinelsalvador.com/member-preview/relay
+      NOSTR_RELAYS: ws://relay:7777
+      RELAY_WHITELIST_PATH: /app/relay-whitelist/whitelist.txt
+    volumes:
+      - chat-delivery:/app/chat-delivery
+      - data:/app/data
+      - uploads:/app/uploads
+      - whitelist:/app/relay-whitelist
+      - /etc/bies-member-test/satlantis-roster:/run/bies-satlantis-roster:ro
+      - ./grants.json:/app/member-config/grants.json:ro
+    ports:
+      - "127.0.0.1:18741:3001"
+    depends_on:
+      - relay
+  relay:
+    image: bies-member-test-relay:local
+    build: ../../relay
+    restart: unless-stopped
+    mem_limit: 192m
+    volumes:
+      - relay-data:/app/strfry-db
+      - whitelist:/app/data
+  turn:
+    profiles: [calls]
+    image: bies-member-test-turn:4.19.2-r0
+    build:
+      context: .
+      dockerfile: Turn.Dockerfile
+    user: "64641:64641"
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 96m
+    cpus: 0.5
+    pids_limit: 48
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - /etc/bies-member-test/turn.conf:/etc/bies-turn.conf:ro
+    tmpfs:
+      - /tmp:size=4m,mode=1777
+    logging:
+      options: {max-size: "2m", max-file: "2"}
+  relay-auth:
+    image: bies-member-test-relay-auth:local
+    build: ../../relay-proxy
+    restart: unless-stopped
+    mem_limit: 96m
+    environment:
+      PROXY_PORT: "7778"
+      UPSTREAM_RELAY: ws://relay:7777
+      WHITELIST_PATH: /app/data/whitelist.txt
+      RELAY_URL: wss://staging.buildinelsalvador.com/member-preview/relay
+    volumes:
+      - whitelist:/app/data:ro
+    ports:
+      - "127.0.0.1:18742:7778"
+    depends_on:
+      - relay
+volumes:
+  chat-delivery:
+  data:
+  uploads:
+  whitelist:
+  relay-data:

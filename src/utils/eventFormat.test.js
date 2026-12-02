@@ -2,12 +2,22 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     dayTile, timeOf, whenShort, fullDay, timeRange, dayKey, monthKey, monthHeading,
-    toFormFields, fromFormFields, ticketProvider, hostOf, partnerPath, isFree, bothTicketLinks,
+    toFormFields, fromFormFields, ticketProvider, hostOf, partnerPath, isFree, bothTicketLinks, needsStoreBilling, dayLine,
 } from './eventFormat.js';
 
 // Sat 14 Nov 2026, 7:00 PM in El Salvador = 01:00 UTC on the 15th.
 const NIGHT = '2026-11-15T01:00:00.000Z';
 const LATE = '2026-11-15T05:00:00.000Z'; // 11:00 PM
+
+test('native online checkout distinguishes paid and unknown prices from free RSVPs and physical tickets', () => {
+    for (const ticket of [{ priceSats: 20 }, { ticketUrl: 'https://tickets.example/event' }, { bitcoinUrl: 'https://tickets.example/pay' }]) {
+        assert.equal(needsStoreBilling({ ...ticket, isOnline: true }, true), true);
+        assert.equal(needsStoreBilling({ ...ticket, isOnline: false }, true), false);
+        assert.equal(needsStoreBilling({ ...ticket, isOnline: true }, false), false);
+    }
+    assert.equal(needsStoreBilling({isOnline: true}, true), false);
+    assert.equal(needsStoreBilling({isOnline: true, priceLabel: 'Gratis', ticketUrl: 'https://tickets.example/free'}, true), false);
+});
 
 test('times are El Salvador time, whatever the device says', () => {
     assert.deepEqual(dayTile(NIGHT, 'en'), { month: 'Nov', day: '14', weekday: 'Sat' });
@@ -83,4 +93,9 @@ test('both ticket links: a ticket page and a bitcoin one', () => {
 test('a host without a chosen name has no name to show', () => {
     assert.equal(hostOf({ host: { id: 'u1', profile: { name: 'nostr:1a2b3c4d' } } }).name, '');
     assert.equal(hostOf({ host: { id: 'u1', profile: { name: ' Ana ' } } }).name, 'Ana');
+});
+
+test('day lines read as the design study writes them, in El Salvador time', () => {
+    assert.equal(dayLine(NIGHT, 'en'), 'Sat, Nov 14');
+    assert.match(dayLine(NIGHT, 'es'), /^sáb, 14 nov/);
 });

@@ -13,6 +13,8 @@ import { cache } from '../services/redis.service';
 import { publishAnnouncement, publishCalendarEvent, deleteCalendarEvent, publishRSVPEvent, validateCalendarEventData } from '../services/nostr.service';
 import { notifyEventRsvp, createNotification } from '../services/notification.service';
 import { blockedEitherWay, hiddenFromIds, isStaffUser } from '../services/moderation.service';
+import { privacyOf } from '../services/profilePrivacy';
+import { isEnabled } from '../services/featureFlags.service';
 import {
     EVENT_PEOPLE, MAX_PARTNERS, PartnerError, actedForIds, canDeleteEvent, canEditEvent, checkPartners,
     hostNameOf, isLiveListing, notifyNewPartners, partnerSchema, partnersFor, samePartners,
@@ -44,7 +46,7 @@ export const createEventSchema = z.object({
     title: z.string().min(1).max(200),
     // Required, except on a proposed meetup (createEvent checks).
     description: z.string().max(20_000),
-    category: z.enum(['NETWORKING', 'CONFERENCE', 'WORKSHOP', 'HACKATHON', 'MEETUP', 'DEMO_DAY', 'HEALTH_FITNESS', 'FOOD_DRINK', 'EXCURSION', 'OTHER']).default('NETWORKING'),
+    category: z.enum(['COWORK', 'NETWORKING', 'CONFERENCE', 'WORKSHOP', 'HACKATHON', 'MEETUP', 'DEMO_DAY', 'HEALTH_FITNESS', 'FOOD_DRINK', 'EXCURSION', 'OTHER']).default('NETWORKING'),
     visibility: z.enum(['PUBLIC', 'LIMITED_SPACES', 'INVITE_ONLY', 'PRIVATE', 'DRAFT']).default('PUBLIC'),
     location: z.string().max(800).optional(), // "name, address": both fields fit
     isOnline: z.boolean().default(false),
@@ -71,6 +73,8 @@ export const createEventSchema = z.object({
     locationName: z.string().max(200).optional(),
     locationAddress: z.string().max(500).optional(),
     locationMapUrl: webLink.optional(),
+    galleryPhotos: z.array(z.string().max(2000).regex(/^(?:https:\/\/|\/uploads\/)/)).max(6).optional(),
+    showHostedBy: z.boolean().optional(),
     customSections: z.array(z.object({
         title: z.string().max(200).default(''),
         type: z.enum(['TEXT', 'PHOTO', 'CAROUSEL', 'GRAPH']).default('TEXT'),
@@ -147,7 +151,11 @@ const stillOn = (now: Date) => ({ OR: [{ endDate: { gte: now } }, { endDate: nul
 const over = (now: Date) => ({ OR: [{ endDate: { lt: now } }, { endDate: null, startDate: { lt: new Date(now.getTime() - SIX_HOURS) } }] });
 const GOING_COUNT = { _count: { select: { attendees: { where: { status: 'GOING' } } } } };
 /** Hosted as BIES's own page, while it's up: a BIES event. */
-const OFFICIAL_HOST = { hostListing: { is: { isOfficial: true, status: 'active', isPublished: true } } };
+const officialListing = { isOfficial: true, status: 'active', isPublished: true };
+const officialEvent = { OR: [
+    { hostListing: { is: officialListing } },
+    { partners: { some: { role: 'COHOST', listing: { is: officialListing } } } },
+] };
 /**
  * Who's behind an event, the business or farm where it is, and a repeating
  * one's dates that are different: those from SERIES_REACH ago on, which is
@@ -166,6 +174,7 @@ export const MAX_DATE_CHANGES = 60;
  * it, where people join online, and a BIES event's highlight card (BIES's team).
  */
 const HOST_ONLY = [
+    'showHostedBy',
     'ticketUrl', 'bitcoinUrl', 'priceLabel', 'payoutLightningAddress', 'priceSats', 'ticketCapacity',
     'visibility', 'guestList', 'hostListingId', 'isOnline', 'onlineUrl', 'cardImage', 'cardFrame',
     'minAttendees', 'decideBy',
@@ -188,7 +197,7 @@ const EVENT_FIELDS = [
     'isOnline', 'onlineUrl', 'startDate', 'endDate',
     'thumbnail', 'coverFrame', 'shareFrame', 'cardImage', 'cardFrame', 'ticketUrl', 'bitcoinUrl', 'priceLabel', 'maxAttendees', 'tags',
     'priceSats', 'ticketCapacity', 'payoutLightningAddress',
-    'endorsementRequested', 'guestList', 'customSections', 'nostrPublish',
+    'endorsementRequested', 'guestList', 'galleryPhotos', 'showHostedBy', 'customSections', 'nostrPublish',
     'minAttendees', 'decideBy', 'repeat', 'repeatUntil',
 ] as const;
 
@@ -198,6 +207,7 @@ function eventData(body: Record<string, any>): Record<string, any> {
     for (const field of EVENT_FIELDS) if (body[field] !== undefined) data[field] = body[field];
     if (data.tags !== undefined) data.tags = JSON.stringify(data.tags);
     if (data.guestList !== undefined) data.guestList = JSON.stringify(data.guestList);
+    if (data.galleryPhotos !== undefined) data.galleryPhotos = JSON.stringify(data.galleryPhotos);
     if (data.customSections !== undefined) data.customSections = JSON.stringify(data.customSections);
     if (data.startDate) data.startDate = new Date(data.startDate);
     if (data.endDate !== undefined) data.endDate = data.endDate ? new Date(data.endDate) : null;
@@ -283,7 +293,7 @@ function eventCard(e: any, hidden: Set<string>, now = new Date(), at: Date | nul
         // The highlight card, for BIES events (the list shows them as cards).
         ...(hostListing?.isOfficial ? { cardImage: e.cardImage, cardFrame: e.cardFrame } : {}),
         ticketUrl: e.ticketUrl, bitcoinUrl: e.bitcoinUrl, priceLabel: e.priceLabel, priceSats: e.priceSats,
-        isOfficial: !!hostListing?.isOfficial, isEndorsed: e.isEndorsed, hostId: e.hostId,
+        isOfficial: !!hostListing?.isOfficial || !!e.partners?.some((partner: any) => partner.role === 'COHOST' && partner.listing?.isOfficial && isLiveListing(partner.listing)), isEndorsed: e.isEndorsed, hostId: e.hostId,
         host: e.host, hostListing,
         partners: partnersFor(e.partners || [], hidden),
         goingCount: e._count?.attendees ?? 0,
@@ -518,12 +528,13 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
         if (hidden.length) and.push({ hostId: { notIn: hidden } });
         // A business or farm's page: what it hosts, and what's on there.
         if (q.atListingId) and.push({ OR: [{ hostListingId: q.atListingId }, { venueListingId: q.atListingId }] });
+        if (q.isOfficial === 'true') and.push(officialEvent);
+        if (q.isOfficial === 'false') and.push({ NOT: officialEvent });
         const where: any = {
             ...LISTED,
             calledOffAt: null, // a proposed meetup that didn't happen
             host: ACTIVE,
             ...(q.category ? { category: q.category.toUpperCase() } : {}),
-            ...(q.isOfficial === 'true' ? OFFICIAL_HOST : q.isOfficial === 'false' ? { NOT: OFFICIAL_HOST } : {}),
             ...(q.hostId ? { hostId: q.hostId } : {}),
             ...(q.hostListingId ? { hostListingId: q.hostListingId } : {}),
         };
@@ -560,12 +571,27 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
             : [];
         const rsvp = new Map(mine.map((a) => [a.eventId, a]));
 
+        const going = new Map<string, Array<{id:string;profile:{name:string;avatar:string}|null}>>();
+        // Who's going, for Directory (?discovery=true): only while Directory is on.
+        const discovery = req.query.discovery === 'true' && await isEnabled('directory');
+        if (discovery && rows.length) {
+            const people = await prisma.eventAttendee.findMany({
+                where: { status:'GOING', user:{...ACTIVE,id:{notIn:hidden}},
+                    OR:rows.map(e=>({eventId:e.id,...(repeats(e)?{occurrenceStart:shownKey(e,now)}:{})})) },
+                select:{eventId:true,user:{select:{id:true,profile:{select:{name:true,avatar:true}}}}},
+                orderBy:{joinedAt:'asc'},
+            });
+            for(const {eventId,user} of people){
+                if(!going.has(eventId))going.set(eventId,[]);
+                going.get(eventId)!.push(user);
+            }
+        }
         res.json({
             // My own answer (for the date shown), and who invited me to a proposed meetup I haven't answered.
             data: rows.map((e) => {
                 const mineHere = rsvp.get(e.id);
                 const invite = myInvite(e, mineHere?.status);
-                return { ...eventCard(e, hiddenSet, now), rsvpStatus: answerFor(e, mineHere, now), ...(invite ? { myInvite: invite } : {}) };
+                return { ...eventCard(e, hiddenSet, now), ...(discovery?{going:going.get(e.id)||[]}:{}), rsvpStatus: answerFor(e, mineHere, now), ...(invite ? { myInvite: invite } : {}) };
             }),
             pagination: { page, limit: take, total, totalPages: Math.ceil(total / take) },
         });
@@ -710,6 +736,22 @@ export async function listAttendingEvents(req: Request, res: Response): Promise<
     }
 }
 
+type GoingUser = { id: string; nostrPubkey: string | null; profile: { name: string; avatar: string; title: string; location: string; privacy: unknown } | null };
+/**
+ * Someone going, as the attendee list shows them: their name, photo and what
+ * they do, and where only if their privacy setting lets members see it.
+ */
+const attendeeOf = (u: GoingUser, viewerId: string) => ({
+    id: u.id,
+    nostrPubkey: u.nostrPubkey,
+    profile: u.profile && {
+        name: u.profile.name,
+        avatar: u.profile.avatar,
+        title: u.profile.title,
+        location: u.id === viewerId || privacyOf(u.profile.privacy).location === 'MEMBERS' ? u.profile.location : '',
+    },
+});
+
 /**
  * GET /events/:id
  * An event for a member: who hosts it, its co-hosts and sponsors, who's
@@ -751,9 +793,9 @@ export async function getEvent(req: Request, res: Response): Promise<void> {
             prisma.ticket.count({ where: { eventId: event.id, status: 'PAID' } }),
             prisma.eventAttendee.findMany({
                 where: { eventId: event.id, status: 'GOING', user: ACTIVE, ...forDate },
-                take: 30,
+                take: 100,
                 orderBy: { joinedAt: 'asc' },
-                select: { userId: true, user: { select: { id: true, nostrPubkey: true, profile: { select: { name: true, avatar: true } } } } },
+                select: { userId: true, user: { select: { id: true, nostrPubkey: true, profile: { select: { name: true, avatar: true, title: true, location: true, privacy: true } } } } },
             }),
             repeats(event) ? prisma.eventAttendee.count({ where: { eventId: event.id, status: 'GOING', ...forDate } }) : event._count.attendees,
             // Who a proposed meetup's proposer invited: theirs (and admins') only.
@@ -780,12 +822,14 @@ export async function getEvent(req: Request, res: Response): Promise<void> {
             locationMapUrl: day.locationMapUrl,
             onlineUrl: day.onlineUrl,
             tags: parseJson(event.tags),
+            galleryPhotos: parseJson(event.galleryPhotos),
+            showHostedBy: event.showHostedBy,
             customSections: parseJson(event.customSections),
             maxAttendees: event.maxAttendees,
             ticketCapacity: event.ticketCapacity,
             endorsementRequested: event.endorsementRequested,
             nostrPublish: event.nostrPublish,
-            going: attendees.filter((a) => !hidden.has(a.userId)).map((a) => a.user),
+            going: attendees.filter((a) => !hidden.has(a.userId)).map((a) => attendeeOf(a.user, me.id)),
             rsvpStatus: answerFor(event, myRsvp, now),
             ...(invite ? { myInvite: invite } : {}),
             ...(invited ? { invited } : {}),

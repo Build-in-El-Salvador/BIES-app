@@ -1,0 +1,196 @@
+{
+    "lke": {
+        "event": {
+            "hostedBy": "Organizado por",
+            "hostCredit": "Organizado por {{name}}. Ver calendario del organizador",
+            "unsave": "Quitar de eventos guardados",
+            "saveFailed": "No se pudo guardar este evento. Inténtalo de nuevo.",
+            "ended": "Evento finalizado",
+            "viewCover": "Ver la portada de {{title}}",
+            "idea": "La idea",
+            "about": "Sobre el evento",
+            "photos": "Fotos del evento",
+            "photo": "Foto {{n}}",
+            "going": "Quién va",
+            "cohosts": "Coorganizado por",
+            "openMap": "Abrir en Mapas",
+            "edit": "Editar evento",
+            "editProposal": "Editar propuesta",
+            "proposal": "Propuesta de encuentro"
+        },
+        "tickets": {
+            "title": "Entradas",
+            "provider": "Satlantis",
+            "closed": "La venta de entradas terminó",
+            "closedHint": "Este evento ya se realizó.",
+            "live": "Entradas en vivo de Satlantis",
+            "liveHint": "Elige tus entradas aquí. Satlantis completa la compra y te envía la entrada.",
+            "frame": "Entradas de Satlantis para {{title}}",
+            "note": "Satlantis, el calendario de eventos de BIES, vende y entrega las entradas.",
+            "load": "Cargar entradas en vivo"
+        },
+        "attendees": {
+            "title": "Asistentes al evento",
+            "more": "Y {{count}} más asistirán."
+        },
+        "people": {
+            "find": "Buscar un miembro",
+            "noMatching": "Ningún miembro coincide",
+            "tryAnother": "Prueba con otro nombre o ubicación.",
+            "noneHere": "No hay miembros aquí",
+            "tryName": "Prueba con otro nombre."
+        },
+        "filter": {
+            "title": "Filtrar y ordenar",
+            "location": "Ubicación",
+            "placeSearch": "Buscar ciudad, zona o lugar",
+            "sort": "Ordenar por",
+            "reset": "Restablecer",
+            "apply": "Ver resultados",
+            "joined": "Unidos recientemente",
+            "name": "Nombre (A–Z)",
+            "date": "Fecha del evento",
+            "recent": "Más recientes",
+            "mutualFirst": "Mutuos primero"
+        },
+        "host": {
+            "lede": "Calendario del organizador",
+            "tag": "Organizador de la comunidad",
+            "onCalendar": "En el calendario"
+        },
+        "yours": {
+            "going": "Asistiré",
+            "saved": "Guardados",
+            "hosting": "Organizo",
+            "failed": "No se pudieron cargar tus eventos.",
+            "empty": "Nada por aquí todavía",
+            "emptyHint": "Encuentra un encuentro para guardar o asistir.",
+            "emptyHosting": "Crea un evento para verlo aquí."
+        },
+        "kinds": {
+            "lede": "¿Qué tipo de evento tienes en mente?",
+            "social": "Encuentro social",
+            "socialHint": "Reúne a la gente en persona.",
+            "workshop": "Taller",
+            "workshopHint": "Imparte una clase o sesión práctica.",
+            "outing": "Salida comunitaria",
+            "outingHint": "Organiza una caminata, visita o excursión.",
+            "other": "Otro evento",
+            "otherHint": "Prepara otro tipo de encuentro.",
+            "proposal": "Proponer un encuentro",
+            "proposalHint": "Lanza una idea antes de cerrar los planes."
+        },
+        "form": {
+            "optional": "Opcional",
+            "addCover": "Añadir foto de portada",
+            "changeCover": "Cambiar portada",
+            "gallery": "Galería del evento",
+            "galleryHint": "Añade hasta seis fotos del lugar, del punto de encuentro o de un evento anterior.",
+            "removePhoto": "Quitar foto {{n}}",
+            "addPhotos": "Añadir fotos",
+            "name": "Nombre del evento",
+            "namePlaceholder": "Ponle un nombre a tu evento",
+            "start": "Fecha y hora de inicio",
+            "end": "Fecha y hora de fin",
+            "location": "Ubicación",
+            "locationPlaceholder": "Lugar o ciudad",
+            "about": "Sobre el evento",
+            "aboutPlaceholder": "Cuéntale a la gente qué esperar.",
+            "showHost": "Mostrar organizador",
+            "showHostHint": "Vincula tu perfil de miembro a este evento.",
+            "timing": "Hora de fin y repeticiones",
+            "place": "Dirección y mapa",
+            "importLink": "Enlace de la página del evento",
+            "saveChanges": "Guardar cambios",
+            "saveDraft": "Guardar borrador del evento"
+        },
+        "propose": {
+            "editTitle": "Editar propuesta de encuentro",
+            "type": "Tipo de encuentro",
+            "general": "Encuentro general",
+            "photos": "Fotos de la propuesta",
+            "idea": "Idea del encuentro",
+            "ideaPlaceholder": "Café con fundadores locales",
+            "day": "Día sugerido",
+            "ends": "Termina (opcional)",
+            "location": "Lugar sugerido",
+            "about": "¿Qué tienes en mente?",
+            "aboutPlaceholder": "Comparte la idea con los miembros.",
+            "goesAhead": "Cuándo se confirma",
+            "goesAheadSummary": "{{count}} personas antes del {{date}}",
+            "decideTime": "A las",
+            "details": "Mapa, cupo y costo",
+            "submit": "Enviar propuesta"
+        },
+        "members": {
+            "search": "Buscar nombres, habilidades o ciudades",
+            "everyone": "Todos",
+            "following": "Siguiendo",
+            "followHint": "Sigue a un miembro para ver sus novedades."
+        },
+        "profile": {
+            "membership": "Membresía",
+            "shareUpdate": "Compartir una novedad",
+            "zap": "Enviar un zap",
+            "actions": "Acciones del perfil"
+        },
+        "edit": {
+            "banner": "Portada",
+            "changePicture": "Cambiar foto de perfil",
+            "details": "Datos"
+        },
+        "album": {
+            "title": "Álbum de fotos",
+            "photos": "Fotos",
+            "actions": "Acciones del álbum"
+        },
+        "notifications": {
+            "actions": "Acciones de notificaciones",
+            "markAll": "Marcar todas como leídas",
+            "showAll": "Ver todas",
+            "showUnread": "Ver solo no leídas",
+            "unreadOnly": "Mostrando notificaciones no leídas.",
+            "none": "Aún no hay notificaciones",
+            "noUnread": "No hay notificaciones sin leer",
+            "noneHint": "La nueva actividad aparecerá aquí.",
+            "yesterday": "Ayer",
+            "unread": "Sin leer",
+            "markRead": "Marcar como leída",
+            "delete": "Eliminar notificación",
+            "kinds": {
+                "follow": "Nuevo seguidor",
+                "profileView": "Visita al perfil",
+                "message": "Mensajes",
+                "event": "Eventos",
+                "comment": "Feed",
+                "points": "Clasificación",
+                "zap": "Zaps",
+                "community": "Comunidad",
+                "course": "Cursos",
+                "other": "BIES"
+            }
+        },
+        "leaderboard": {
+            "rank": "Puesto {{rank}}",
+            "points_one": "{{count}} pt",
+            "points_other": "{{count}} pts",
+            "pastMonths": "Meses anteriores",
+            "thisMonth": "Este mes",
+            "allTime": "Histórico",
+            "contributors": "Quienes más aportan",
+            "none": "Aún no hay aportes",
+            "noneHint": "Los aportes de los miembros aparecerán aquí.",
+            "month": "Mes",
+            "failed": "No se pudo cargar la clasificación."
+        }
+    },
+    "profileView": {
+        "tabs": {
+            "talent": "Talento"
+        },
+        "openPhoto": "Abrir foto {{n}}"
+    },
+    "profileForm": {
+        "about": "Biografía"
+    }
+}

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Ban, Flag, ImagePlus, GalleryVerticalEnd, Loader2, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react';
+import { AlertCircle, Ban, Flag, GalleryVerticalEnd, Loader2, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react';
 import { albumsApi, uploadApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { mediaService } from '../services/mediaService';
 import { useLightbox } from '../context/LightboxContext';
 import { getAssetUrl } from '../utils/assets';
-import BackButton from '../components/BackButton';
+import { usePageActions } from '../design/chrome';
+import { Btn, Empty, PageTitle, SectionHead, STROKE } from '../design/kit';
+import '../design/areas/events.css';
 import AlbumForm from '../components/albums/AlbumForm';
 import { AUDIENCE_ICONS } from '../components/albums/AlbumsBlock';
 import ModerationSheet from '../components/moderation/ModerationSheet';
@@ -39,6 +41,9 @@ const AlbumPage = () => {
     const { user } = useAuth();
     // Blocked: the album is no longer theirs to see, and says so.
     const { openReport, openBlock, dialogs } = useModerationDialogs({ onBlocked: () => load() });
+    // The app bar's "…": edit or delete your album; report it or block its member (set below).
+    const pageMore = useRef({ commands: [] });
+    usePageActions({ title: t('lke.album.actions'), tiles: [], get commands() { return pageMore.current.commands; } });
 
     const load = useCallback(() => albumsApi.get(id)
         .then((a) => { setAlbum(a); setMissing(false); })
@@ -46,17 +51,12 @@ const AlbumPage = () => {
     useEffect(() => { load(); }, [load]);
 
     if (missing) {
-        return (
-            <div className="alb-missing">
-                <GalleryVerticalEnd size={36} />
-                <p>{t('albums.unavailable')}</p>
-                <Link to="/home" className="mod-link">{t('albums.goHome')}</Link>
-            </div>
-        );
+        return <main className="lk-page lke-page">
+            <Empty icon={GalleryVerticalEnd} title={t('albums.unavailable')} />
+            <Btn block variant="secondary" to="/directory">{t('albums.goHome')}</Btn>
+        </main>;
     }
-    if (!album) {
-        return <div className="alb-missing"><Loader2 size={28} className="mod-spin" /></div>;
-    }
+    if (!album) return <main className="lk-page lke-page" role="status" aria-busy="true"><p className="lk-meta">{t('common.loading')}</p></main>;
 
     const forListing = album.owner.type === 'listing';
     // Whom Block blocks: the album's member, or the member who runs its listing.
@@ -137,82 +137,50 @@ const AlbumPage = () => {
         run(() => albumsApi.deletePhoto(album.id, photo.id));
     };
 
+    pageMore.current.commands = album.canManage ? [
+        { id: 'edit', label: t('albums.edit'), icon: Pencil, onClick: () => setEditing(true) },
+        { id: 'delete', label: t('albums.delete'), icon: Trash2, report: true, onClick: deleteAlbum },
+    ] : [
+        { id: 'report', label: t('albums.reportAlbum'), icon: Flag, report: true, onClick: () => openReport({ type: 'album', id: album.id }, { name: memberName, blockTarget: block || undefined }) },
+        block && { id: 'block', label: t('moderation.menu.blockMember'), icon: Ban, report: true, onClick: () => openBlock(block, { name: memberName }) },
+    ].filter(Boolean);
+
     return (
-        <div className="alb-page">
-            <div className="back-head">
-                <BackButton fallback={album.owner.path} />
-                <h1 className="alb-title">{album.title}</h1>
-            </div>
-            <p className="alb-meta">
+        <main className="lk-page lke-page lke-album">
+            <PageTitle title={t('lke.album.title')} lede={album.title} />
+            <p className="lk-meta lke-album-meta">
                 <Link to={album.owner.path}>{album.owner.name || t('profileView.newMember')}</Link>
                 <span aria-hidden="true">·</span>
-                <Audience size={14} aria-hidden="true" />
+                <Audience size={13} strokeWidth={STROKE} aria-hidden="true" />
                 <span>{t(`albums.audiences.${album.visibility}`)}</span>
                 <span aria-hidden="true">·</span>
                 <span>{t('albums.photoCount', { count: album.photos.length })}</span>
             </p>
-            {album.description && <p className="alb-desc">{album.description}</p>}
+            {album.description && <p className="lke-album-desc">{album.description}</p>}
 
-            <div className="alb-toolbar">
-                {album.canManage && (
-                    <>
-                        <button type="button" className="alb-btn primary" onClick={() => fileRef.current?.click()} disabled={!!uploading} data-testid="album-add-photos">
-                            {uploading ? <Loader2 size={18} className="mod-spin" /> : <ImagePlus size={18} />}
-                            {t('albums.addPhotos')}
-                        </button>
-                        <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={addPhotos} data-testid="album-file" />
-                    </>
-                )}
-                <button type="button" className="alb-btn icon" aria-label={t('moderation.menu.more', 'More options')} onClick={() => setMenu('album')}>
-                    <MoreHorizontal size={20} />
-                </button>
-            </div>
+            {album.canManage && <>
+                <SectionHead title={t('lke.album.photos')} action={{ label: t('albums.addPhotos'), onClick: () => fileRef.current?.click() }} />
+                <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={addPhotos} data-testid="album-file" />
+            </>}
 
-            {uploading && <p className="alb-status" role="status"><Loader2 size={16} className="mod-spin" />{t('albums.uploading', { done: uploading.done, total: uploading.total })}</p>}
-            {error && <p className="alb-error" role="alert"><AlertCircle size={15} style={{ verticalAlign: '-2px' }} /> {error}</p>}
+            {uploading && <p className="lk-meta" role="status"><Loader2 size={14} aria-hidden="true" />{t('albums.uploading', { done: uploading.done, total: uploading.total })}</p>}
+            {error && <p className="lke-error" role="alert">{error}</p>}
 
-            {album.photos.length === 0 ? (
-                <div className="alb-empty">
-                    <GalleryVerticalEnd size={36} />
-                    <p style={{ margin: 0 }}>{t(album.canManage ? 'albums.noPhotosOwn' : 'albums.noPhotos')}</p>
-                </div>
-            ) : (
-                <ul className="alb-photos">
+            {album.photos.length === 0
+                ? <Empty icon={GalleryVerticalEnd} title={t(album.canManage ? 'albums.noPhotosOwn' : 'albums.noPhotos')} />
+                : <ul className="lke-photogrid">
                     {album.photos.map((p, i) => (
-                        <li key={p.id} className="alb-photo">
-                            <button type="button" className="alb-photo-img" onClick={() => lightbox?.open(urls[i], urls)} aria-label={p.caption || t('albums.photo')}>
+                        <li key={p.id}>
+                            <button type="button" onClick={() => lightbox?.open(urls[i], urls)} aria-label={p.caption || t('albums.photo')}>
                                 <img src={urls[i]} alt={p.caption || ''} loading="lazy" />
                             </button>
-                            {album.canManage && p.id === coverId && album.photos.length > 1 && <span className="alb-cover-badge">{t('albums.cover')}</span>}
-                            <button type="button" className="alb-photo-more" aria-label={t('albums.photoOptions')} onClick={() => setMenu(p)}>
-                                <MoreHorizontal size={16} />
-                            </button>
-                            {p.caption && <p className="alb-caption">{p.caption}</p>}
-                            <p className="alb-date">{date(p.createdAt)}</p>
+                            {/* Your own photos: caption, cover and delete. */}
+                            {album.canManage && <button type="button" className="lke-photo-more" aria-label={t('albums.photoOptions')} onClick={() => setMenu(p)}>
+                                <MoreHorizontal strokeWidth={STROKE} aria-hidden="true" /></button>}
+                            {album.canManage && p.id === coverId && album.photos.length > 1 && <span className="lke-cover-badge">{t('albums.cover')}</span>}
                         </li>
                     ))}
-                </ul>
-            )}
-
-            {menu === 'album' && (
-                <ModerationSheet title={album.title} onClose={() => setMenu(null)}>
-                    <div className="alb-sheet-actions">
-                        {album.canManage ? (
-                            <>
-                                <button type="button" className="alb-sheet-row" onClick={() => { setMenu(null); setEditing(true); }}><Pencil size={18} /> {t('albums.edit')}</button>
-                                <button type="button" className="alb-sheet-row danger" onClick={deleteAlbum}><Trash2 size={18} /> {t('albums.delete')}</button>
-                            </>
-                        ) : (
-                            <>
-                                <button type="button" className="alb-sheet-row danger" onClick={() => { setMenu(null); openReport({ type: 'album', id: album.id }, { name: memberName, blockTarget: block || undefined }); }}>
-                                    <Flag size={18} /> {t('albums.reportAlbum')}
-                                </button>
-                                {blockRow}
-                            </>
-                        )}
-                    </div>
-                </ModerationSheet>
-            )}
+                </ul>}
 
             {menu && menu !== 'album' && (
                 <ModerationSheet title={t('albums.photo')} onClose={() => setMenu(null)}>
@@ -254,7 +222,7 @@ const AlbumPage = () => {
                 />
             )}
             {dialogs}
-        </div>
+        </main>
     );
 };
 

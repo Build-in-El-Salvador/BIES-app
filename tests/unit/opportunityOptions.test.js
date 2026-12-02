@@ -24,7 +24,8 @@ const entryOf = (block, type) => quoted(block.match(new RegExp(`'?${type}'?: \\[
 const numberIn = (name) => Number(server.match(new RegExp(`export const ${name} = (\\d+);`))[1]);
 
 test("the app's lists and limits are the server's", () => {
-    assert.deepEqual(OPPORTUNITY_TYPES, serverList('OPPORTUNITY_TYPES'));
+    // What can be posted (bounties and loan requests were retired on 1 Dec 2026).
+    assert.deepEqual(OPPORTUNITY_TYPES, serverList('POSTABLE_OPPORTUNITY_TYPES'));
     assert.deepEqual(INDUSTRIES, serverList('INDUSTRIES'));
     assert.deepEqual(STAGES, serverList('STAGES'));
     assert.deepEqual(KIND_REQUIRED, quoted(server.match(/const KIND_REQUIRED[^=]*= \[([^\]]*)\]/)[1]));

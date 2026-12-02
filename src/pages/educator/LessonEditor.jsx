@@ -1,585 +1,224 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  Save, Loader2, Plus, Trash2, X, Video, FileText, HelpCircle,
-} from 'lucide-react';
+import { AlertCircle, ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { coursesApi } from '../../services/api';
 import VideoEmbed from '../../components/courses/VideoEmbed';
-import MarkdownEditor from '../../components/courses/MarkdownEditor';
-import BackButton from '../../components/BackButton';
+import { Btn, Empty, Field, Seg, STROKE, Tag } from '../../design/kit';
+import { BottomSheet } from '../../design/sheets';
+import { usePageActions } from '../../design/chrome';
+import { FieldError } from '../directory/editorParts';
+import '../../design/areas/directory.css';
+import '../../design/areas/courses.css';
 
-const VALID_TYPES = ['VIDEO', 'TEXT', 'QUIZ'];
+// A new lesson is a reading or a video. Quizzes aren't offered for now, but
+// one made before still opens here and saves.
+const NEW_TYPES = ['TEXT', 'VIDEO'];
+const TYPES = [...NEW_TYPES, 'QUIZ'];
 const MAX_QUESTIONS = 50;
 const MAX_OPTIONS = 6;
 const MIN_OPTIONS = 2;
-
-const TYPE_CFG = {
-  VIDEO: { tKey: 'courses.types.video', Icon: Video },
-  TEXT: { tKey: 'courses.types.text', Icon: FileText },
-  QUIZ: { tKey: 'courses.types.quiz', Icon: HelpCircle },
-};
-
-const fieldStyle = {
-  width: '100%',
-  padding: '0.65rem 0.875rem',
-  border: '1px solid var(--color-gray-300)',
-  borderRadius: 'var(--radius-md)',
-  fontSize: '0.95rem',
-  background: 'var(--color-surface)',
-  color: 'var(--color-gray-800)',
-  outline: 'none',
-  boxSizing: 'border-box',
-  transition: 'border-color 0.15s',
-};
-
-const labelStyle = {
-  display: 'block',
-  fontSize: '0.875rem',
-  fontWeight: 600,
-  color: 'var(--color-gray-700)',
-  marginBottom: '0.4rem',
-};
-
-const cardStyle = {
-  background: 'var(--color-surface)',
-  border: '1px solid var(--color-gray-200)',
-  borderRadius: 'var(--radius-lg)',
-  padding: '2rem',
-  boxShadow: 'var(--shadow-sm)',
-};
-
-const FormField = ({ label, required, children }) => (
-  <div style={{ marginBottom: '1.5rem' }}>
-    <label style={labelStyle}>
-      {label}
-      {required && <span style={{ color: '#ef4444', marginLeft: '3px' }}>*</span>}
-    </label>
-    {children}
-  </div>
-);
-
 const emptyQuestion = () => ({ prompt: '', options: ['', ''], correctIndex: 0 });
 
-const LessonEditor = () => {
-  const { t } = useTranslation();
-  const { courseId, lessonId } = useParams();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+/**
+ * New lesson or Edit lesson, as the design study's form: for a new lesson,
+ * Reading or Video (?type= picks one), then the lesson's title, its body and
+ * its length in minutes, then Save lesson. A preview lesson can be opened
+ * before enrolling. Moving and deleting a lesson are in the "…" sheet.
+ */
+export default function LessonEditor() {
+    const { t } = useTranslation();
+    const { courseId, lessonId } = useParams();
+    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const isEdit = !!lessonId && lessonId !== 'new';
+    const builder = `/dashboard/builder/course/${courseId}`;
+    const asked = String(searchParams.get('type') || '').toUpperCase();
 
-  const isEdit = !!lessonId && lessonId !== 'new';
-  const paramType = (searchParams.get('type') || '').toUpperCase();
-  const initialType = VALID_TYPES.includes(paramType) ? paramType : 'TEXT';
+    const [type, setType] = useState(NEW_TYPES.includes(asked) ? asked : 'TEXT');
+    const [loading, setLoading] = useState(isEdit);
+    const [loadError, setLoadError] = useState('');
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const [titleError, setTitleError] = useState('');
+    const [title, setTitle] = useState('');
+    const [minutes, setMinutes] = useState('');
+    const [preview, setPreview] = useState(false);
+    const [videoUrl, setVideoUrl] = useState('');
+    const [caption, setCaption] = useState('');
+    const [markdown, setMarkdown] = useState('');
+    const [passPct, setPassPct] = useState('70');
+    const [questions, setQuestions] = useState([emptyQuestion()]);
+    const [order, setOrder] = useState([]);
+    const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const [type, setType] = useState(initialType);
-  const [initialLoading, setInitialLoading] = useState(isEdit);
-  const [loadError, setLoadError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+    useEffect(() => {
+        let cancelled = false;
+        coursesApi.get(courseId)
+            .then((course) => { if (!cancelled) setOrder([...(course.lessons || [])].sort((a, b) => a.position - b.position).map((l) => l.id)); })
+            .catch(() => {});
+        if (!isEdit) return () => { cancelled = true; };
+        coursesApi.getLesson(courseId, lessonId).then((lesson) => {
+            if (cancelled) return;
+            const kind = TYPES.includes(lesson.type) ? lesson.type : 'TEXT';
+            const content = lesson.content || {};
+            setType(kind);
+            setTitle(lesson.title || '');
+            setMinutes(lesson.durationSec ? String(Math.round(lesson.durationSec / 60)) : '');
+            setPreview(!!lesson.isFreePreview);
+            if (kind === 'VIDEO') { setVideoUrl(content.videoUrl || ''); setCaption(content.caption || ''); }
+            if (kind === 'TEXT') setMarkdown(content.markdown || '');
+            if (kind === 'QUIZ') {
+                setPassPct(content.passPct != null ? String(content.passPct) : '70');
+                const key = lesson.answerKey || {};
+                const loaded = (content.questions || []).map((q, i) => ({
+                    prompt: q.prompt || '',
+                    options: Array.isArray(q.options) && q.options.length >= MIN_OPTIONS ? [...q.options] : ['', ''],
+                    correctIndex: Number.isInteger(key[q.id || `q${i}`]) ? key[q.id || `q${i}`] : 0,
+                }));
+                setQuestions(loaded.length ? loaded : [emptyQuestion()]);
+            }
+        }).catch((err) => {
+            if (!cancelled) setLoadError(err.message || t('lkco.lesson.notFound'));
+        }).finally(() => {
+            if (!cancelled) setLoading(false);
+        });
+        return () => { cancelled = true; };
+    }, [courseId, lessonId]);
 
-  // Common fields
-  const [title, setTitle] = useState('');
-  const [durationMin, setDurationMin] = useState('');
-  const [isFreePreview, setIsFreePreview] = useState(false);
-
-  // VIDEO
-  const [videoUrl, setVideoUrl] = useState('');
-  const [caption, setCaption] = useState('');
-
-  // TEXT
-  const [markdown, setMarkdown] = useState('');
-
-  // QUIZ
-  const [passPct, setPassPct] = useState('70');
-  const [questions, setQuestions] = useState([emptyQuestion()]);
-
-  useEffect(() => {
-    if (!isEdit) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const result = await coursesApi.getLesson(courseId, lessonId);
-        const lesson = result?.data || result;
-        if (cancelled) return;
-        const lessonType = VALID_TYPES.includes(lesson.type) ? lesson.type : 'TEXT';
-        setType(lessonType);
-        setTitle(lesson.title || '');
-        setDurationMin(lesson.durationSec ? String(Math.round(lesson.durationSec / 60)) : '');
-        setIsFreePreview(!!lesson.isFreePreview);
-        const content = lesson.content || {};
-        if (lessonType === 'VIDEO') {
-          setVideoUrl(content.videoUrl || '');
-          setCaption(content.caption || '');
-        } else if (lessonType === 'TEXT') {
-          setMarkdown(content.markdown || '');
-        } else if (lessonType === 'QUIZ') {
-          setPassPct(content.passPct != null ? String(content.passPct) : '70');
-          const answerKey = lesson.answerKey || {};
-          const loaded = (content.questions || []).map((q, i) => {
-            const key = q.id || `q${i}`;
-            const correct = answerKey[key];
-            return {
-              prompt: q.prompt || '',
-              options: Array.isArray(q.options) && q.options.length >= MIN_OPTIONS ? [...q.options] : ['', ''],
-              correctIndex: Number.isInteger(correct) ? correct : 0,
-            };
-          });
-          setQuestions(loaded.length > 0 ? loaded : [emptyQuestion()]);
+    // Moving and deleting a lesson (its "…" sheet).
+    const at = order.indexOf(lessonId);
+    const move = async (dir) => {
+        const next = [...order];
+        [next[at], next[at + dir]] = [next[at + dir], next[at]];
+        setError('');
+        try {
+            await coursesApi.reorderLessons(courseId, next);
+            setOrder(next);
+        } catch (err) {
+            setError(err.message || t('lkco.lessonForm.moveFailed'));
         }
-      } catch (err) {
-        if (!cancelled) setLoadError(err.message || t('courses.notFound'));
-      } finally {
-        if (!cancelled) setInitialLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [isEdit, courseId, lessonId, t]);
+    };
+    const remove = async () => {
+        setConfirmDelete(false);
+        setError('');
+        try {
+            await coursesApi.deleteLesson(courseId, lessonId);
+            navigate(builder, { replace: true });
+        } catch (err) {
+            setError(err.message || t('lkco.lessonForm.deleteFailed'));
+        }
+    };
+    usePageActions(isEdit && !loading && !loadError ? {
+        title: t('lkco.lessonForm.actions'),
+        commands: [
+            at > 0 && { id: 'up', label: t('lkco.lessonForm.moveUp'), icon: ArrowUp, onClick: () => move(-1) },
+            at >= 0 && at < order.length - 1 && { id: 'down', label: t('lkco.lessonForm.moveDown'), icon: ArrowDown, onClick: () => move(1) },
+            { id: 'delete', label: t('lkco.lessonForm.delete'), icon: Trash2, report: true, onClick: () => setConfirmDelete(true) },
+        ].filter(Boolean),
+    } : null);
 
-  // ─── Quiz question editing ─────────────────────────────────────────────────
-  const updateQuestion = (qi, patch) =>
-    setQuestions(prev => prev.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
-
-  const addQuestion = () => {
-    if (questions.length >= MAX_QUESTIONS) return;
-    setQuestions(prev => [...prev, emptyQuestion()]);
-  };
-
-  const removeQuestion = (qi) => {
-    if (questions.length <= 1) return;
-    setQuestions(prev => prev.filter((_, i) => i !== qi));
-  };
-
-  const updateOption = (qi, oi, value) =>
-    setQuestions(prev => prev.map((q, i) =>
-      i === qi ? { ...q, options: q.options.map((o, j) => (j === oi ? value : o)) } : q
-    ));
-
-  const addOption = (qi) =>
-    setQuestions(prev => prev.map((q, i) =>
-      i === qi && q.options.length < MAX_OPTIONS ? { ...q, options: [...q.options, ''] } : q
-    ));
-
-  const removeOption = (qi, oi) =>
-    setQuestions(prev => prev.map((q, i) => {
-      if (i !== qi || q.options.length <= MIN_OPTIONS) return q;
-      let correctIndex = q.correctIndex;
-      if (oi === correctIndex) correctIndex = 0;
-      else if (oi < correctIndex) correctIndex -= 1;
-      return { ...q, options: q.options.filter((_, j) => j !== oi), correctIndex };
+    const updateQuestion = (qi, patch) => setQuestions((prev) => prev.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
+    const updateOption = (qi, oi, value) => setQuestions((prev) => prev.map((q, i) => (i === qi ? { ...q, options: q.options.map((o, j) => (j === oi ? value : o)) } : q)));
+    const removeOption = (qi, oi) => setQuestions((prev) => prev.map((q, i) => {
+        if (i !== qi || q.options.length <= MIN_OPTIONS) return q;
+        const correctIndex = oi === q.correctIndex ? 0 : oi < q.correctIndex ? q.correctIndex - 1 : q.correctIndex;
+        return { ...q, options: q.options.filter((_, j) => j !== oi), correctIndex };
     }));
 
-  // ─── Save ──────────────────────────────────────────────────────────────────
-  const buildPayload = () => {
-    const base = { title: title.trim(), isFreePreview };
-    const min = parseInt(durationMin, 10);
-    if (min > 0) base.durationSec = min * 60;
-
-    if (type === 'VIDEO') {
-      return { type: 'VIDEO', ...base, videoUrl: videoUrl.trim(), caption: caption.trim() };
-    }
-    if (type === 'TEXT') {
-      return { type: 'TEXT', ...base, markdown };
-    }
-    return {
-      type: 'QUIZ',
-      ...base,
-      passPct: parseInt(passPct, 10) || 0,
-      questions: questions.map(q => ({
-        prompt: q.prompt.trim(),
-        options: q.options.map(o => o.trim()),
-        correctIndex: q.correctIndex,
-      })),
-    };
-  };
-
-  const handleSave = async () => {
-    setError('');
-    if (!title.trim()) {
-      setError(`${t('courses.builder.lessonTitle')} *`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    setSaving(true);
-    try {
-      const payload = buildPayload();
-      if (isEdit) {
-        await coursesApi.updateLesson(courseId, lessonId, payload);
-      } else {
-        await coursesApi.createLesson(courseId, payload);
-      }
-      navigate(`/dashboard/builder/course/${courseId}`);
-    } catch (err) {
-      if (err.data?.details) {
-        setError(`${err.message}: ${err.data.details.map((d) => `${d.field}: ${d.message}`).join(', ')}`);
-      } else {
-        setError(err.message || 'Failed to save lesson');
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      setSaving(false);
-    }
-  };
-
-  const inputFocusHandlers = {
-    onFocus: (e) => { e.target.style.borderColor = 'var(--color-primary)'; },
-    onBlur: (e) => { e.target.style.borderColor = 'var(--color-gray-300)'; },
-  };
-
-  if (initialLoading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '4rem' }}>
-        <Loader2 size={32} style={{ animation: 'spin 1s linear infinite' }} />
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div style={{ textAlign: 'center', padding: '4rem 1rem' }}>
-        <h2 style={{ color: 'var(--color-gray-700)' }}>{t('courses.notFound')}</h2>
-        <p style={{ color: 'var(--color-gray-500)', margin: '0.5rem 0 1.5rem' }}>{loadError}</p>
-        <button
-          className="btn btn-primary"
-          onClick={() => navigate(`/dashboard/builder/course/${courseId}`)}
-        >
-          {t('dashboard.back')}
-        </button>
-      </div>
-    );
-  }
-
-  const typeCfg = TYPE_CFG[type];
-  const TypeIcon = typeCfg.Icon;
-
-  return (
-    <div>
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-        <BackButton to={`/dashboard/builder/course/${courseId}`} />
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <h1 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 700, color: 'var(--color-gray-800)' }}>
-            {isEdit ? t('courses.builder.editLesson') : t('courses.builder.addLesson')}
-          </h1>
-          <span style={{
-            display: 'inline-flex', alignItems: 'center', gap: 5,
-            padding: '3px 10px', borderRadius: 99,
-            fontSize: '0.75rem', fontWeight: 700,
-            background: 'var(--color-blue-tint)', color: 'var(--color-primary)',
-            whiteSpace: 'nowrap',
-          }}>
-            <TypeIcon size={13} /> {t(typeCfg.tKey)}
-          </span>
-        </div>
-      </div>
-
-      {/* Error banner */}
-      {error && (
-        <div style={{
-          padding: '0.875rem 1.25rem',
-          background: 'var(--badge-error-bg)',
-          color: 'var(--badge-error-text)',
-          borderRadius: 'var(--radius-md)',
-          marginBottom: '1.5rem',
-          fontWeight: 500,
-          fontSize: '0.9rem',
-        }}>
-          {error}
-        </div>
-      )}
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '1fr 340px',
-        gap: '1.5rem',
-        alignItems: 'start',
-      }} className="lesson-editor-grid">
-
-        {/* Left column — content */}
-        <div style={cardStyle}>
-          <FormField label={t('courses.builder.lessonTitle')} required>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              style={fieldStyle}
-              {...inputFocusHandlers}
-            />
-          </FormField>
-
-          {type === 'VIDEO' && (
-            <>
-              <FormField label={t('courses.builder.videoUrl')} required>
-                <input
-                  type="text"
-                  placeholder="https://youtube.com/watch?v=…"
-                  value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
-                  style={fieldStyle}
-                  {...inputFocusHandlers}
-                />
-                <p style={{ margin: '0.35rem 0 0', fontSize: '0.8rem', color: 'var(--color-gray-400)' }}>
-                  {t('courses.builder.videoUrlHint')}
-                </p>
-              </FormField>
-
-              {videoUrl.trim() && (
-                <div style={{ marginBottom: '1.5rem' }}>
-                  <label style={labelStyle}>{t('courses.builder.preview')}</label>
-                  <VideoEmbed url={videoUrl.trim()} />
-                </div>
-              )}
-
-              <FormField label="Caption">
-                <textarea
-                  value={caption}
-                  onChange={(e) => setCaption(e.target.value)}
-                  rows={2}
-                  style={{ ...fieldStyle, resize: 'vertical' }}
-                  {...inputFocusHandlers}
-                />
-              </FormField>
-            </>
-          )}
-
-          {type === 'TEXT' && (
-            <MarkdownEditor value={markdown} onChange={(e) => setMarkdown(e.target.value)} rows={16} />
-          )}
-
-          {type === 'QUIZ' && (
-            <div>
-              <label style={labelStyle}>{t('courses.builder.questions')}</label>
-
-              {questions.map((q, qi) => (
-                <div
-                  key={qi}
-                  style={{
-                    border: '1px solid var(--color-gray-200)',
-                    borderRadius: 'var(--radius-md)',
-                    padding: '1.25rem',
-                    marginBottom: '1rem',
-                    background: 'var(--color-gray-50)',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.875rem' }}>
-                    <span style={{
-                      fontSize: '0.8rem', fontWeight: 700, color: 'var(--color-gray-500)',
-                      flexShrink: 0,
-                    }}>
-                      {qi + 1}.
-                    </span>
-                    <input
-                      type="text"
-                      value={q.prompt}
-                      onChange={(e) => updateQuestion(qi, { prompt: e.target.value })}
-                      style={{ ...fieldStyle, flex: 1 }}
-                      {...inputFocusHandlers}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeQuestion(qi)}
-                      disabled={questions.length <= 1}
-                      title={t('common.delete')}
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        width: 32, height: 32, flexShrink: 0,
-                        border: 'none', borderRadius: 6, background: 'none',
-                        color: questions.length <= 1 ? 'var(--color-gray-300)' : 'var(--color-gray-400)',
-                        cursor: questions.length <= 1 ? 'not-allowed' : 'pointer',
-                      }}
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-
-                  <p style={{ margin: '0 0 0.5rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--color-gray-500)' }}>
-                    {t('courses.builder.correctAnswer')}
-                  </p>
-
-                  {q.options.map((opt, oi) => (
-                    <div key={oi} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.5rem' }}>
-                      <input
-                        type="radio"
-                        name={`correct-${qi}`}
-                        checked={q.correctIndex === oi}
-                        onChange={() => updateQuestion(qi, { correctIndex: oi })}
-                        title={t('courses.builder.correctAnswer')}
-                        style={{ width: 16, height: 16, margin: 0, accentColor: 'var(--color-primary)', cursor: 'pointer', flexShrink: 0 }}
-                      />
-                      <input
-                        type="text"
-                        value={opt}
-                        onChange={(e) => updateOption(qi, oi, e.target.value)}
-                        style={{ ...fieldStyle, flex: 1 }}
-                        {...inputFocusHandlers}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeOption(qi, oi)}
-                        disabled={q.options.length <= MIN_OPTIONS}
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 28, height: 28, flexShrink: 0,
-                          border: 'none', borderRadius: 6, background: 'none',
-                          color: q.options.length <= MIN_OPTIONS ? 'var(--color-gray-300)' : 'var(--color-gray-400)',
-                          cursor: q.options.length <= MIN_OPTIONS ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        <X size={15} />
-                      </button>
-                    </div>
-                  ))}
-
-                  {q.options.length < MAX_OPTIONS && (
-                    <button
-                      type="button"
-                      onClick={() => addOption(qi)}
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 5,
-                        padding: '0.4rem 0.8rem', marginTop: '0.25rem',
-                        border: '1px dashed var(--color-gray-300)',
-                        borderRadius: 'var(--radius-md)',
-                        background: 'none',
-                        color: 'var(--color-primary)',
-                        fontWeight: 600, fontSize: '0.8rem', cursor: 'pointer',
-                      }}
-                    >
-                      <Plus size={13} /> {t('courses.builder.addOption')}
-                    </button>
-                  )}
-                </div>
-              ))}
-
-              {questions.length < MAX_QUESTIONS && (
-                <button
-                  type="button"
-                  onClick={addQuestion}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 6,
-                    padding: '0.55rem 1rem',
-                    border: '1px dashed var(--color-gray-300)',
-                    borderRadius: 'var(--radius-md)',
-                    background: 'none',
-                    color: 'var(--color-primary)',
-                    fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-                  }}
-                >
-                  <Plus size={15} /> {t('courses.builder.addQuestion')}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Right column — settings + actions */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div style={{ ...cardStyle, padding: '1.5rem' }}>
-            <h3 style={{ margin: '0 0 1.25rem', fontSize: '0.95rem', fontWeight: 700, color: 'var(--color-gray-700)' }}>
-              {t('dashboard.courseSettings')}
-            </h3>
-
-            <FormField label={t('courses.builder.durationMin')}>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value={durationMin}
-                onChange={(e) => setDurationMin(e.target.value)}
-                style={fieldStyle}
-                {...inputFocusHandlers}
-              />
-            </FormField>
-
-            {type === 'QUIZ' && (
-              <FormField label={t('courses.builder.passPct')}>
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={passPct}
-                  onChange={(e) => setPassPct(e.target.value)}
-                  style={fieldStyle}
-                  {...inputFocusHandlers}
-                />
-              </FormField>
-            )}
-
-            <label style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem',
-              fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-gray-700)',
-              cursor: 'pointer', marginBottom: 0,
-            }}>
-              <input
-                type="checkbox"
-                checked={isFreePreview}
-                onChange={(e) => setIsFreePreview(e.target.checked)}
-                style={{ width: 17, height: 17, margin: 0, accentColor: 'var(--color-primary)', cursor: 'pointer' }}
-              />
-              {t('courses.builder.freePreviewToggle')}
-            </label>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                padding: '0.75rem 1.5rem',
-                background: saving ? 'var(--color-gray-300)' : 'var(--color-primary)',
-                color: 'white',
-                border: 'none',
-                borderRadius: 'var(--radius-md)',
-                fontWeight: 700,
-                fontSize: '0.95rem',
-                cursor: saving ? 'not-allowed' : 'pointer',
-                transition: 'background 0.15s',
-                width: '100%',
-              }}
-            >
-              {saving ? (
-                <><Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} /> {t('common.saving')}</>
-              ) : (
-                <><Save size={18} /> {t('common.save')}</>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(`/dashboard/builder/course/${courseId}`)}
-              disabled={saving}
-              style={{
-                padding: '0.7rem 1.5rem',
-                border: '1px solid var(--color-gray-300)',
-                borderRadius: 'var(--radius-md)',
-                background: 'none',
-                color: 'var(--color-gray-600)',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-                cursor: 'pointer',
-                width: '100%',
-              }}
-            >
-              {t('common.cancel')}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <style>{`
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-
-        @media (max-width: 900px) {
-          .lesson-editor-grid {
-            grid-template-columns: 1fr !important;
-          }
+    const save = async (e) => {
+        e.preventDefault();
+        setError('');
+        if (!title.trim()) {
+            setTitleError(t('lkco.lessonForm.titleRequired'));
+            document.getElementById('lkco-lesson-title')?.focus();
+            return;
         }
-      `}</style>
-    </div>
-  );
-};
+        const base = { title: title.trim(), isFreePreview: preview };
+        const min = parseInt(minutes, 10);
+        if (min > 0) base.durationSec = min * 60;
+        const payload = type === 'VIDEO' ? { type, ...base, videoUrl: videoUrl.trim(), caption: caption.trim() }
+            : type === 'TEXT' ? { type, ...base, markdown }
+                : { type, ...base, passPct: parseInt(passPct, 10) || 0,
+                    questions: questions.map((q) => ({ prompt: q.prompt.trim(), options: q.options.map((o) => o.trim()), correctIndex: q.correctIndex })) };
+        setSaving(true);
+        try {
+            if (isEdit) await coursesApi.updateLesson(courseId, lessonId, payload);
+            else await coursesApi.createLesson(courseId, payload);
+            if (window.history.state?.idx > 0) navigate(-1);
+            else navigate(builder, { replace: true });
+        } catch (err) {
+            const detail = err?.data?.details?.map((d) => d.message).filter(Boolean).join(' ');
+            setError(detail || err.message || t('lkco.lessonForm.saveFailed'));
+            setSaving(false);
+        }
+    };
 
-export default LessonEditor;
+    if (loading) return <div className="lk-page lkco-page lkd-form"><p className="lk-status" role="status">{t('lkco.loading')}</p></div>;
+    if (loadError) return <div className="lk-page lkco-page lkd-form">
+        <Empty icon={AlertCircle} title={t('lkco.lesson.notFound')}>{loadError}</Empty>
+        <Btn block to={builder}>{t('lkco.builder.title')}</Btn>
+    </div>;
+
+    return <div className="lk-page lkco-page lkd-form lkco-form">
+        <h1 className="lk-title">{t(isEdit ? 'lkco.lessonForm.editTitle' : 'lkco.lessonForm.newTitle')}</h1>
+        {isEdit ? type !== 'TEXT' && <div className="lkco-tagline lkco-form-tag"><Tag>{t('lkco.lessonForm.types.' + type)}</Tag></div>
+            : <Seg label={t('lkco.lessonForm.type')} items={NEW_TYPES.map((k) => [k, t('lkco.lessonForm.types.' + k)])} value={type} onChange={setType} />}
+        <form className="lkd-editor" onSubmit={save} noValidate>
+            <Field id="lkco-lesson-title" label={t('lkco.lessonForm.title')} value={title} maxLength={200} autoComplete="off" required
+                aria-invalid={titleError ? true : undefined} aria-describedby={titleError ? 'lkco-lesson-title-error' : undefined}
+                onChange={(e) => { setTitle(e.target.value); setTitleError(''); }} />
+            <FieldError id="lkco-lesson-title-error">{titleError}</FieldError>
+
+            {type === 'TEXT' && <Field as="textarea" className="lkco-body-field" label={t('lkco.lessonForm.body')} hint={t('lkco.lessonForm.bodyHint')}
+                value={markdown} rows={4} onChange={(e) => setMarkdown(e.target.value)} />}
+            {type === 'VIDEO' && <>
+                <Field label={t('lkco.lessonForm.video')} hint={t('courses.builder.videoUrlHint')} type="url" inputMode="url" value={videoUrl}
+                    placeholder="https://youtube.com/watch?v=…" onChange={(e) => setVideoUrl(e.target.value)} />
+                {videoUrl.trim() && <div className="lkco-video-preview"><VideoEmbed url={videoUrl.trim()} /></div>}
+                <Field as="textarea" label={t('lkco.lessonForm.caption')} value={caption} maxLength={2000} onChange={(e) => setCaption(e.target.value)} />
+            </>}
+            {type === 'QUIZ' && <div className="lkco-quiz-editor">
+                {questions.map((q, qi) => <fieldset key={qi} className="lkco-question-edit">
+                    <legend>{t('courses.quiz.question', { current: qi + 1, total: questions.length })}</legend>
+                    <Field label={t('lkco.lessonForm.prompt')} value={q.prompt} maxLength={1000} onChange={(e) => updateQuestion(qi, { prompt: e.target.value })} />
+                    <p className="lkco-option-note">{t('lkco.lessonForm.pickCorrect')}</p>
+                    {q.options.map((opt, oi) => <div key={oi} className="lkco-option-edit">
+                        <input type="radio" name={`correct-${qi}`} checked={q.correctIndex === oi} aria-label={t('lkco.lessonForm.correct', { n: oi + 1 })}
+                            onChange={() => updateQuestion(qi, { correctIndex: oi })} />
+                        <input type="text" value={opt} maxLength={300} aria-label={t('lkco.lessonForm.option', { n: oi + 1 })}
+                            placeholder={t('lkco.lessonForm.option', { n: oi + 1 })} onChange={(e) => updateOption(qi, oi, e.target.value)} />
+                        <button type="button" className="lkd-row-remove" disabled={q.options.length <= MIN_OPTIONS}
+                            aria-label={t('lkco.lessonForm.removeOption', { n: oi + 1 })} onClick={() => removeOption(qi, oi)}>
+                            <X strokeWidth={STROKE} aria-hidden="true" /></button>
+                    </div>)}
+                    <div className="lk-actions">
+                        {q.options.length < MAX_OPTIONS && <button type="button" className="lk-mini-action"
+                            onClick={() => updateQuestion(qi, { options: [...q.options, ''] })}><Plus strokeWidth={STROKE} aria-hidden="true" />{t('lkco.lessonForm.addOption')}</button>}
+                        {questions.length > 1 && <button type="button" className="lk-mini-action"
+                            onClick={() => setQuestions((prev) => prev.filter((_, i) => i !== qi))}><Trash2 strokeWidth={STROKE} aria-hidden="true" />{t('lkco.lessonForm.removeQuestion')}</button>}
+                    </div>
+                </fieldset>)}
+                {questions.length < MAX_QUESTIONS && <Btn variant="secondary" icon={Plus} onClick={() => setQuestions((prev) => [...prev, emptyQuestion()])}>
+                    {t('lkco.lessonForm.addQuestion')}</Btn>}
+                <Field label={t('lkco.lessonForm.passPct')} type="number" inputMode="numeric" min="0" max="100" step="1" value={passPct}
+                    onChange={(e) => setPassPct(e.target.value)} />
+            </div>}
+
+            <Field label={t('lkco.lessonForm.minutes')} type="number" inputMode="numeric" min="0" step="1" value={minutes} placeholder="8"
+                onChange={(e) => setMinutes(e.target.value)} />
+            <label className="lk-check-field">
+                <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} />
+                <span>{t('lkco.lessonForm.preview')}<small>{t('lkco.lessonForm.previewHint')}</small></span>
+            </label>
+
+            {error && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{error}</p>}
+            <Btn type="submit" block disabled={saving}>{saving ? t('lkd.form.saving') : t('lkco.lessonForm.save')}</Btn>
+        </form>
+        {confirmDelete && <BottomSheet title={t('lkco.lessonForm.deleteTitle')} onClose={() => setConfirmDelete(false)}>
+            <p className="lkco-sheet-text">{t('lkco.lessonForm.deleteBody', { title })}</p>
+            <Btn block variant="danger" icon={Trash2} onClick={remove}>{t('lkco.lessonForm.delete')}</Btn>
+            <Btn block variant="secondary" onClick={() => setConfirmDelete(false)}>{t('common.cancel')}</Btn>
+        </BottomSheet>}
+    </div>;
+}

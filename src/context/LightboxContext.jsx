@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 
+import usePhotoDismiss from '../hooks/usePhotoDismiss';
+
 const LightboxContext = createContext();
 
 export const useLightbox = () => useContext(LightboxContext);
@@ -8,19 +10,34 @@ export const LightboxProvider = ({ children }) => {
     const [src, setSrc] = useState(null);
     const [gallery, setGallery] = useState([]);
     const [index, setIndex] = useState(0);
+    const [details, setDetails] = useState(null);
+    const [showDetails, setShowDetails] = useState(false);
+    const overlayRef = useRef(null);
+    const stageRef = useRef(null);
     const imgRef = useRef(null);
-
-    const open = useCallback((imageSrc, imageGallery = []) => {
-        setSrc(imageSrc);
-        setGallery(imageGallery);
-        setIndex(imageGallery.length > 0 ? imageGallery.indexOf(imageSrc) : 0);
-    }, []);
+    const closeButton = useRef(null);
+    const opened = useRef(null);
 
     const close = useCallback(() => {
+        opened.current = null;
         setSrc(null);
         setGallery([]);
         setIndex(0);
+        setDetails(null);
     }, []);
+
+    const dismiss = usePhotoDismiss({ enabled: Boolean(details), src, overlayRef, stageRef, origin: details?.origin, close });
+
+    const open = useCallback((imageSrc, imageGallery = [], imageDetails = null) => {
+        const entry = {};
+        opened.current = entry;
+        setSrc(imageSrc);
+        setGallery(imageGallery);
+        setIndex(imageGallery.length > 0 ? imageGallery.indexOf(imageSrc) : 0);
+        setDetails(imageDetails);
+        setShowDetails(Boolean(imageDetails));
+        return () => { if (opened.current === entry) close(); };
+    }, [close]);
 
     const prev = useCallback(() => {
         if (gallery.length < 2) return;
@@ -49,13 +66,28 @@ export const LightboxProvider = ({ children }) => {
     useEffect(() => {
         if (!src) return;
         const handleKey = (e) => {
-            if (e.key === 'Escape') close();
+            if (e.key === 'Escape') dismiss.current();
             if (e.key === 'ArrowLeft') prev();
             if (e.key === 'ArrowRight') next();
         };
         window.addEventListener('keydown', handleKey);
         return () => window.removeEventListener('keydown', handleKey);
-    }, [src, close, prev, next]);
+    }, [src, dismiss, prev, next]);
+
+    useEffect(() => {
+        if (!details) return;
+        const previous = document.activeElement;
+        closeButton.current?.focus({ preventScroll: true });
+        return () => {
+            if (previous?.isConnected) previous.focus({ preventScroll: true });
+        };
+    }, [details]);
+
+    function toggleDetails(event) {
+        event.stopPropagation();
+        overlayRef.current?.focus({preventScroll:true});
+        setShowDetails(value => !value);
+    }
 
     /* Pinch-to-zoom (mobile), double-tap zoom (mobile), pan when zoomed (mobile),
        and scroll-wheel zoom (desktop). All handled via native event listeners on the
@@ -67,9 +99,10 @@ export const LightboxProvider = ({ children }) => {
         let scale = 1, posX = 0, posY = 0;
         let startDist = 0, startScale = 1;
         let panX = 0, panY = 0, panPosX = 0, panPosY = 0;
-        let pinching = false, lastTap = 0;
+        let pinching = false, lastTap = 0, tapOrigin = null;
 
         const apply = () => {
+            img.toggleAttribute('data-swipe-ignore', scale > 1);
             img.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
         };
         apply(); // reset on image change
@@ -78,21 +111,14 @@ export const LightboxProvider = ({ children }) => {
 
         const onTouchStart = (e) => {
             if (e.touches.length === 2) {
+                tapOrigin = null;
+                lastTap = 0;
                 pinching = true;
                 startDist = dist(e.touches[0], e.touches[1]);
                 startScale = scale;
                 e.preventDefault();
             } else if (e.touches.length === 1) {
-                const now = Date.now();
-                if (now - lastTap < 300) {
-                    e.preventDefault();
-                    scale = scale > 1 ? 1 : 2.5;
-                    if (scale === 1) { posX = 0; posY = 0; }
-                    apply();
-                    lastTap = 0;
-                    return;
-                }
-                lastTap = now;
+                tapOrigin = { x: e.touches[0].clientX, y: e.touches[0].clientY };
                 if (scale > 1) {
                     panX = e.touches[0].clientX;
                     panY = e.touches[0].clientY;
@@ -103,6 +129,9 @@ export const LightboxProvider = ({ children }) => {
         };
 
         const onTouchMove = (e) => {
+            if (tapOrigin && Math.hypot(e.touches[0].clientX-tapOrigin.x, e.touches[0].clientY-tapOrigin.y) > 8) {
+                tapOrigin = null; lastTap = 0;
+            }
             if (pinching && e.touches.length === 2) {
                 e.preventDefault();
                 const d = dist(e.touches[0], e.touches[1]);
@@ -118,6 +147,16 @@ export const LightboxProvider = ({ children }) => {
         };
 
         const onTouchEnd = (e) => {
+            if (!e.touches.length && tapOrigin) {
+                const now = Date.now();
+                if (now - lastTap < 300) {
+                    if (e.cancelable) e.preventDefault();
+                    scale = scale > 1 ? 1 : 2.5;
+                    if (scale === 1) { posX = 0; posY = 0; }
+                    apply(); lastTap = 0;
+                } else lastTap = now;
+            }
+            tapOrigin = null;
             if (e.touches.length < 2) pinching = false;
         };
 
@@ -130,7 +169,7 @@ export const LightboxProvider = ({ children }) => {
 
         img.addEventListener('touchstart', onTouchStart, { passive: false });
         img.addEventListener('touchmove', onTouchMove, { passive: false });
-        img.addEventListener('touchend', onTouchEnd);
+        img.addEventListener('touchend', onTouchEnd, { passive: false });
         img.addEventListener('wheel', onWheel, { passive: false });
 
         return () => {
@@ -146,18 +185,43 @@ export const LightboxProvider = ({ children }) => {
             {children}
             {src && (
                 <div
-                    data-testid="lightbox-overlay"
-                    onClick={close}
+                    ref={overlayRef}
+                    className={details ? 'chat-photo-viewer' : undefined}
+                    data-photo-dismiss={details ? '' : undefined}
+                    data-chrome={details ? (showDetails ? 'visible' : 'hidden') : undefined}
+                    tabIndex={details ? -1 : undefined}
+                    data-swipe-layer="" data-testid="lightbox-overlay"
+                    role={details ? 'dialog' : undefined}
+                    aria-modal={details ? true : undefined}
+                    aria-label={details ? 'Full-screen photo' : undefined}
+                    onKeyDown={details ? event => {
+                        if ((event.key === ' ' || event.key === 'Enter') && event.target === event.currentTarget) {
+                            event.preventDefault(); toggleDetails(event); return;
+                        }
+                        if (event.key !== 'Tab') return;
+                        const buttons = [...event.currentTarget.querySelectorAll('button:not([tabindex="-1"])')];
+                        const index = buttons.indexOf(document.activeElement);
+                        const offset = event.shiftKey ? -1 : 1;
+                        event.preventDefault();
+                        buttons[(index + offset + buttons.length) % buttons.length]?.focus();
+                    } : undefined}
+                    onClick={details ? toggleDetails : close}
                     style={{
                         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                        background: 'rgba(0,0,0,0.95)', zIndex: 999999,
+                        background: details ? undefined : 'rgba(0,0,0,0.95)', zIndex: 999999,
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         cursor: 'pointer', touchAction: 'manipulation',
                     }}
                 >
                     <button
-                        data-testid="lightbox-close"
-                        onClick={(e) => { e.stopPropagation(); close(); }}
+                        ref={closeButton}
+                        className={details ? 'photo-close' : undefined}
+                        tabIndex={details && !showDetails ? -1 : 0}
+                        aria-hidden={details && !showDetails || undefined}
+                        type="button"
+                        aria-label="Close photo"
+                        data-swipe-back="" data-testid="lightbox-close"
+                        onClick={(e) => { e.stopPropagation(); dismiss.current(); }}
                         style={{
                             position: 'absolute', top: 'max(env(safe-area-inset-top, 0.75rem), 0.75rem)', right: '0.75rem',
                             background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: '50%',
@@ -183,20 +247,27 @@ export const LightboxProvider = ({ children }) => {
                             ‹
                         </button>
                     )}
+                    <div ref={stageRef} className={details ? 'chat-photo-stage' : undefined} style={details ? undefined : {display:'contents'}}>
                     <img
                         ref={imgRef}
+                        onLoad={details ? e => e.currentTarget.style.setProperty('--photo-ratio', e.currentTarget.naturalWidth/e.currentTarget.naturalHeight) : undefined}
                         data-testid="lightbox-image"
                         src={src}
-                        alt=""
-                        onClick={(e) => e.stopPropagation()}
+                        alt={details?.description || (details ? 'Chat photo' : '')}
+                        onClick={details ? toggleDetails : e => e.stopPropagation()}
                         draggable={false}
                         style={{
-                            maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain',
-                            borderRadius: '8px', cursor: 'default',
+                            maxWidth: details ? '100vw' : '90vw', maxHeight: details ? '100dvh' : '90vh', objectFit: 'contain',
+                            borderRadius: details ? 0 : '8px', cursor: details ? 'pointer' : 'default',
                             touchAction: 'none', transformOrigin: 'center center',
                             userSelect: 'none', WebkitUserSelect: 'none',
                         }}
                     />
+                    </div>
+                    {details && <div className="dm-lightbox-info" aria-hidden={!showDetails}>
+                        <strong>{details.title}</strong>
+                        {details.description && <p>{details.description}</p>}
+                    </div>}
                     {gallery.length > 1 && (
                         <button
                             data-testid="lightbox-next"

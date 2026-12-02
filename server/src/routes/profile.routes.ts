@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { featureGate } from '../middleware/featureGate';
 import { authenticate, optionalAuth } from '../middleware/auth';
 import { requireTerms, screenContent } from '../middleware/contentRules';
 import { validate } from '../middleware/validate';
@@ -32,8 +33,9 @@ const PROFILE_TEXT = [
 // NIP-05 availability check (before /:id to avoid being swallowed)
 router.get('/check-nip05', optionalAuth, checkNip05);
 
-// Members' names and photos by Nostr key, for the Feed (members only).
-router.post('/lookup', authenticate, validate(lookupProfilesSchema), lookupProfiles);
+// Members' names and photos by Nostr key, for the Feed (members only, and
+// only while the Feed is on).
+router.post('/lookup', featureGate('feed'), authenticate, validate(lookupProfilesSchema), lookupProfiles);
 
 // /me routes MUST come before /:id to avoid being swallowed as an id param
 router.get('/me', authenticate, getMyProfile);
@@ -50,7 +52,9 @@ router.get('/:id/followers', authenticate, getFollowers);
 router.get('/:id/following', authenticate, getFollowing);
 
 // Public routes
-router.get('/', optionalAuth, listProfiles);
+// Browsing and searching members follows the Members switch; a profile itself stays reachable.
+router.post('/search', featureGate('members'), authenticate, listProfiles);
+router.get('/', featureGate('members'), optionalAuth, listProfiles);
 router.get('/:id', optionalAuth, getProfile);
 
 export default router;

@@ -10,6 +10,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // The app's own plugins; Capacitor finds the npm ones by itself.
         registerPlugin(SavedKeyPlugin.class);
+        registerPlugin(ChatMediaStore.class);
+        registerPlugin(CallAudioRoutes.class);
         registerPlugin(SystemBarColorsPlugin.class);
         super.onCreate(savedInstanceState);
         // Android 12+ stretches the whole web view at the top and bottom of a

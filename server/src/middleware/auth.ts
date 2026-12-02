@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { memberTestServer, verifiedCommunityAccess } from '../services/memberAccess';
 import { attendeeRoute } from './attendeeAccess';
 import { config } from '../config';
 import { SESSION_END_MESSAGES, checkSession, verifyAccessToken } from '../services/session.service';
@@ -18,6 +19,14 @@ declare global {
             sessionId?: string;
         }
     }
+}
+
+function canUseRoute(req: Request, res: Response, user: NonNullable<Request['user']>): boolean {
+    if (user.role !== 'ATTENDEE' || attendeeRoute(req.method, req.originalUrl)) return true;
+    const memberClient = res.locals.liveMemberApp === true || process.env.BIES_MEMBER_TEST === '1';
+    // An unknown roster (null) is not a "no": the membership gate answers 503
+    // for that, so a paying member isn't refused here during a roster gap.
+    return memberClient && memberTestServer() && verifiedCommunityAccess(user) !== false;
 }
 
 /**
@@ -50,7 +59,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
             res.status(401).json({ error: SESSION_END_MESSAGES[session.reason], reason: session.reason });
             return;
         }
-        if (session.user.role === 'ATTENDEE' && !attendeeRoute(req.method, req.originalUrl)) {
+        if (!canUseRoute(req, res, session.user)) {
             res.status(403).json({ error: 'This feature requires an active membership.', reason: 'membership_required' });
             return;
         }
@@ -78,7 +87,7 @@ export async function optionalAuth(req: Request, res: Response, next: NextFuncti
         if (token.ok) {
             try {
                 const session = await checkSession(token.claims.sid, token.claims.userId);
-                if (session.ok && (session.user.role !== 'ATTENDEE' || attendeeRoute(req.method, req.originalUrl))) {
+                if (session.ok && canUseRoute(req, res, session.user)) {
                     req.user = session.user;
                     req.sessionId = token.claims.sid;
                 }

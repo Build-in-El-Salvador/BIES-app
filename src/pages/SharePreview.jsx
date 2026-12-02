@@ -7,7 +7,7 @@ import CoverPhoto from '../components/CoverPhoto';
 import CertifiedBadge from '../components/directory/CertifiedBadge';
 import { formatDay, isKindHidden } from '../components/opportunities/opportunityOptions';
 import logoIcon from '../assets/logo-icon-dark.svg';
-import { fullDay, ticketProvider, timeRange } from '../utils/eventFormat';
+import { fullDay, needsStoreBilling, ticketProvider, timeRange } from '../utils/eventFormat';
 import { repeatLabel } from '../utils/eventRepeat';
 import { openExternal } from '../utils/openExternal';
 import { isNativePlatform } from '../utils/platform';
@@ -168,7 +168,8 @@ export default function SharePreview({ section }) {
                             {hostsLine && <p className="sp-hosts">{hostsLine}</p>}
                             {found.about && <p className="sp-about">{found.about}</p>}
 
-                            {isEvent && !eventOver && (found.ticketUrl || found.bitcoinUrl) && (
+                            {isEvent && !eventOver && needsStoreBilling(found, native) && <p className="sp-note">{t('luma.onlineCheckoutUnavailable')}</p>}
+                            {isEvent && !eventOver && !needsStoreBilling(found, native) && (found.ticketUrl || found.bitcoinUrl) && (
                                 <>
                                     {found.ticketUrl && (
                                         <button type="button" className="sp-tickets" onClick={() => openExternal(found.ticketUrl)}>

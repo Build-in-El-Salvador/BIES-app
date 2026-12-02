@@ -1,0 +1,12 @@
+;
+# Terminate the preceding YunoHost include, which may end immediately after a closing brace.
+# Loaded after the shared host's normal input rules. TURN runs under this dedicated UID.
+table inet bies_staging_turn {
+    chain output {
+        type filter hook output priority -60; policy accept;
+        meta skuid 64641 fib daddr type local udp dport != 62000-62031 drop
+    }
+}
+add rule inet filter input iifname "eth0" meta nfproto ipv4 tcp dport 3478 accept comment "BIES staging TURN"
+add rule inet filter input iifname "eth0" meta nfproto ipv4 udp dport {3478,62000-62031} accept comment "BIES staging TURN"
+

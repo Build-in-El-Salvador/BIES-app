@@ -20,6 +20,10 @@ export const publishListingSchema = z.object({
     }),
     // http(s) only — never allow javascript:/data: etc. to be stored as an image
     images: z.array(z.string().url().max(500).regex(/^https?:\/\//i)).max(10).optional(),
+    contact: z.object({
+        phone:z.string().max(64).optional(),whatsapp:z.string().max(64).optional(),email:z.string().email().max(200).optional(),
+        website:z.string().url().regex(/^https?:\/\//i).max(500).optional(),social:z.string().url().regex(/^https?:\/\//i).max(500).optional(),
+    }).optional(),
     location: z.string().max(200).optional(),
     status: z.enum(['active', 'sold']).optional(),
     categories: z.array(z.string().max(40)).max(10).optional(),

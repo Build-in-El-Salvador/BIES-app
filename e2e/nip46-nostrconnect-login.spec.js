@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { startMockRelay } from './helpers/mockRelay.js';
+import { startMockRelay, mockRelayPort } from './helpers/mockRelay.js';
 import { startMockBunker } from './helpers/mockBunker.js';
 
 /**
@@ -14,7 +14,7 @@ let relay;
 let bunker;
 
 test.beforeAll(async () => {
-    relay = startMockRelay(7798);
+    relay = startMockRelay(mockRelayPort(7798));
     bunker = await startMockBunker(relay.url);
 });
 
@@ -34,7 +34,7 @@ test.describe('NIP-46 nostrconnect QR login', () => {
     test('QR pairing → signer approves → logged in', async ({ page }) => {
         test.setTimeout(120_000);
 
-        await page.goto('/login');
+        await page.goto('/login/nostr'); // /login starts with email
         await page.click('.mode-tab:has-text("Remote")');
         await page.click('.mode-tab:has-text("Scan / Amber")');
 
@@ -52,7 +52,7 @@ test.describe('NIP-46 nostrconnect QR login', () => {
         bunker.approveNostrConnect(uri);
 
         // Pairing → challenge login → app
-        await page.waitForURL(/\/(home|feed|dashboard)/, { timeout: 60_000 });
+        await page.waitForURL(/\/directory$/, { timeout: 60_000 }); // sign-in lands on the Directory
 
         const methods = bunker.requests.map(r => r.method);
         expect(methods).toContain('get_public_key');
@@ -68,7 +68,7 @@ test.describe('NIP-46 nostrconnect QR login', () => {
     });
 
     test('cancel tears the session down; regenerate makes a fresh URI', async ({ page }) => {
-        await page.goto('/login');
+        await page.goto('/login/nostr'); // /login starts with email
         await page.click('.mode-tab:has-text("Remote")');
         await page.click('.mode-tab:has-text("Scan / Amber")');
 

@@ -74,10 +74,11 @@ export default function CoverFramer({ src, frame, aspect, onDone, onCancel, titl
             <div className="cf-card">
                 <div className="cf-head">
                     <h2 id="cf-title" className="cf-title">{title || t('coverPhoto.title')}</h2>
-                    <button type="button" className="cf-x" onClick={onCancel} aria-label={t('common.close')}><X size={20} /></button>
+                    <button type="button" data-swipe-back="" className="cf-x" onClick={onCancel} aria-label={t('common.close')}><X size={20} /></button>
                 </div>
                 <p className="cf-hint">{t('coverPhoto.hint')}</p>
-                <div ref={areaRef} className="cf-area" style={outline ? { height: outline.height + ABOVE * 2 } : undefined}>
+                {/* Dragging the photo sideways is framing it, not swiping back (useSectionSwipeBack). */}
+                <div ref={areaRef} className="cf-area" data-swipe-ignore="" style={outline ? { height: outline.height + ABOVE * 2 } : undefined}>
                     {outline && (
                         <>
                             {/* What the page puts in any space the photo leaves */}

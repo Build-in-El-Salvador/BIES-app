@@ -11,7 +11,7 @@
 import { test, expect } from '@playwright/test';
 import { createTestUser } from './helpers/testUser.js';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 
 async function register(request, name) {
     const { token, user } = await createTestUser(request, API, name);
@@ -40,16 +40,17 @@ test.describe('Built-in Wallet page', () => {
         await expect(page.getByTestId('wallet-connect-card')).toBeVisible();
     });
 
-    test('connect card offers NWC and the Blink API option', async ({ page, request }) => {
+    test('connect card offers NWC and an existing Coinos account', async ({ page, request }) => {
         const { token, user } = await register(request, 'Wallet Options');
         await injectAuth(page, token, user);
         await page.goto('/wallet');
 
         const connectCard = page.getByTestId('wallet-connect-card');
         await expect(connectCard).toBeVisible();
-        // The embedded WalletConnect flow mentions both Blink and NWC paths.
-        await expect(connectCard).toContainText(/blink/i);
+        // The embedded WalletConnect flow offers NWC and Coinos (the Blink option was removed).
         await expect(connectCard).toContainText(/nostr wallet connect|nwc/i);
+        await expect(connectCard).toContainText(/coinos/i);
+        await expect(connectCard).not.toContainText(/blink/i);
     });
 
     test('send/receive/balance are not shown while disconnected', async ({ page, request }) => {

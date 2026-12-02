@@ -88,10 +88,10 @@ export function Switch({ checked, onChange, disabled, label, testId }) {
 }
 
 /** A choice shown as its value; tapping opens the system picker. */
-export function SettingsSelect({ value, onChange, options, label, testId }) {
+export function SettingsSelect({ value, onChange, options, label, testId, disabled }) {
     return (
         <span className="set-select-wrap">
-            <select className="set-select" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} data-testid={testId}>
+            <select className="set-select" disabled={disabled} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} data-testid={testId}>
                 {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
             <ChevronsUpDown size={14} className="set-select-icon" aria-hidden="true" />

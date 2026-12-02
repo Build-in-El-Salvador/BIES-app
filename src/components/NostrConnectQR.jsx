@@ -5,6 +5,7 @@ import { Loader2, Copy, CheckCircle, Smartphone, RefreshCw } from 'lucide-react'
 import { nostrConnectService } from '../services/nostrConnectService';
 import { useAuth } from '../context/AuthContext';
 import { isMobileUA } from '../utils/device';
+import { Btn, STROKE } from '../design/kit';
 
 const NOSTRCONNECT_TIMEOUT_MS = 120_000;
 
@@ -20,7 +21,7 @@ const NOSTRCONNECT_TIMEOUT_MS = 120_000;
  * @param {function} props.onSuccess - receives the AuthContext login result
  * @param {function} props.onError - receives an error message string
  */
-const NostrConnectQR = ({ onSuccess, onError, membershipPair = false }) => {
+const NostrConnectQR = ({ onSuccess, onError, membershipPair = false, design = false, onStatus }) => {
     const { t } = useTranslation();
     const { loginWithNostrConnect } = useAuth();
     // waiting | connecting | timeout | cancelled | error
@@ -121,6 +122,9 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false }) => {
          
     }, []);
 
+    // The member app's sign-in shows its own approval page while the signer is asked.
+    useEffect(() => { onStatus?.(status); }, [status, onStatus]);
+
     const copyUri = async () => {
         try {
             await navigator.clipboard.writeText(uri);
@@ -128,6 +132,31 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false }) => {
             setTimeout(() => setCopied(false), 2000);
         } catch { setManualCopy(true); }
     };
+
+    // The member app: the design study's pair code (nostrMethod, remote).
+    if (design) {
+        if (status === 'connecting') return null;
+        const uriField = <input type="text" readOnly value={uri} data-testid="nostrconnect-uri" aria-label={t('login.copyUri')}
+            className={manualCopy ? 'ncq-visible-uri' : 'ncq-uri-field'} onFocus={(e) => e.target.select()} />;
+        return <div className="wa-pair">
+            {status === 'waiting' && !uri && <p className="lk-meta" role="status">{t('common.connecting')}</p>}
+            {status === 'waiting' && uri && <>
+                <div className="wa-pair-code">
+                    <QRCodeSVG value={uri} size={160} level="M" marginSize={2} bgColor="#ffffff" fgColor="#000000" title={t('wa.login.pairCode')} />
+                    <p>{t('wa.login.scanWith')}</p>
+                </div>
+                {uriField}
+                <p className="lk-meta wa-pair-status" role="status"><Loader2 className="wa-spin" strokeWidth={STROKE} aria-hidden="true" />{t('wa.login.waitingSigner')}</p>
+                {mobile && <Btn block icon={Smartphone} href={uri}>{t('login.openInSigner')}</Btn>}
+                <Btn block variant="secondary" icon={copied ? CheckCircle : Copy} onClick={copyUri}>{copied ? t('login.uriCopied') : t('login.copyUri')}</Btn>
+            </>}
+            {(status === 'timeout' || status === 'cancelled') && <div className="lk-box">
+                <p role="status">{status === 'timeout' ? t('login.connectTimedOut') : t('login.connectCancelled')}</p>
+                <Btn block variant="secondary" icon={RefreshCw} onClick={startSession}>{t('login.regenerateQr')}</Btn>
+            </div>}
+            {status === 'error' && <Btn block variant="secondary" icon={RefreshCw} onClick={retryLogin}>{t('passkeySave.tryAgain')}</Btn>}
+        </div>;
+    }
 
     return (
         <div className="ncq-root">

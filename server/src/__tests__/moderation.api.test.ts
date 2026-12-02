@@ -53,6 +53,7 @@ import { createSession, signAccessToken } from '../services/session.service';
 import { PURGE_DIR } from '../services/relayWhitelist.service';
 import { createNotification } from '../services/notification.service';
 import { deleteOldReports } from '../services/moderation.service';
+import { roomRumor, roomSeal, roomWrap } from '../services/communityChat';
 
 let server: http.Server;
 let base: string;
@@ -224,6 +225,9 @@ describe('reports', () => {
         expect(first.status).toBe(201);
         expect(first.body).toEqual({ ok: true, duplicate: false });
 
+        const fromConversation = await call('POST', '/api/reports', { token: jo.token, body: { targetType: 'user', targetId: kai.pubkey, reason: 'scam_spam' } });
+        expect(fromConversation.body).toEqual({ ok: true, duplicate: true });
+
         const again = await call('POST', '/api/reports', { token: jo.token, body: { targetType: 'user', targetId: kai.id, reason: 'scam_spam' } });
         expect(again.body.duplicate).toBe(true);
 
@@ -275,6 +279,41 @@ describe('reports', () => {
             ['note', null, getPublicKey(strangerKey), 'Explicit spam <3 & more'],
             ['note', max.id, max.pubkey, 'You will regret this'],
         ]);
+    });
+
+    it('queues a Satlantis event for staff without assigning its host to a BIES member', async () => {
+        const reporter = await member('Event reader');
+        const moderator = await member('Event moderator', { role: 'MOD' });
+        const body = { targetType: 'event', targetId: 'satlantis-42', reason: 'scam_spam' };
+        expect((await call('POST', '/api/reports', { token: reporter.token, body })).status).toBe(201);
+        const queue = await call('GET', '/api/admin/reports?status=OPEN', { token: moderator.token });
+        expect(queue.body.reports).toEqual(expect.arrayContaining([expect.objectContaining({
+            target: 'Satlantis event #42', link: 'https://www.satlantis.io/events/42', targetUser: null,
+        })]));
+        expect((await call('POST', '/api/reports', { token: reporter.token, body: { ...body, targetId: 'satlantis-example' } })).status).toBe(404);
+    });
+
+    it('lets members report a visible channel post while keeping private envelopes and staff rooms out of the queue', async () => {
+        const reader = await member('Channel reader');
+        const sender = await member('Channel sender');
+        const mod = await member('Channel moderator', { role: 'MOD' });
+        const category = await prisma.communityCategory.create({ data: { name: 'Report fixtures' } });
+        const room = await prisma.communityChannel.create({ data: { name: 'Report fixtures channel', categoryId: category.id } });
+        const rumor = roomRumor(room.id, sender.pubkey, 'Reported channel text', Date.now(), 'fixture');
+        const envelope = JSON.stringify(roomWrap(room.id, finalizeEvent(roomSeal(room.id, rumor), sender.secretKey)));
+        await prisma.communityMessage.create({ data: { id: rumor.id, author: sender.pubkey, channel: room.id, envelope } });
+        const submit = () => call('POST', '/api/reports', { token: reader.token, body: { targetType: 'channel_message', targetId: rumor.id, reason: 'harassment' } });
+        expect((await submit()).status).toBe(201);
+        const queue = await call('GET', '/api/admin/reports?status=OPEN', { token: mod.token });
+        expect(queue.body.reports).toEqual(expect.arrayContaining([expect.objectContaining({
+            target: expect.stringContaining('Reported channel text'), link: '/community?channel=' + room.id,
+            targetUser: expect.objectContaining({id:sender.id}),
+        })]));
+        await prisma.communityChannel.update({ where: { id: room.id }, data: { staffOnly: true } });
+        expect((await submit()).status).toBe(404);
+        await prisma.communityChannel.update({ where: { id: room.id }, data: { staffOnly: false } });
+        await prisma.communityMessage.update({ where: { id: rumor.id }, data: { recipient: reader.pubkey } });
+        expect((await submit()).status).toBe(404);
     });
 
     it("refuse what doesn't exist, one's own things, and a flood", async () => {

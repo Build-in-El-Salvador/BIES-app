@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.bies.app",
+      "sha256_cert_fingerprints": [
+        "3E:9F:FD:2A:79:E8:67:5A:A2:F7:BE:44:68:C2:97:17:EB:26:8C:01:80:C3:46:22:5A:D3:87:5F:68:AD:7C:5E"
+      ]
+    }
+  }
+]

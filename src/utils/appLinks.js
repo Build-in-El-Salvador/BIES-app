@@ -15,7 +15,7 @@
  * @param {string} url - e.g. https://app.buildinelsalvador.com/farms/abc
  * @param {string} origin - the app's web origin, e.g. https://app.buildinelsalvador.com
  */
-export function appPathFromUrl(url, origin) {
+export function appPathFromUrl(url, origin, communityEnabled = false) {
     if (!url || !origin) return null;
     let link;
     try {
@@ -23,6 +23,10 @@ export function appPathFromUrl(url, origin) {
     } catch {
         return null;
     }
-    if (link.origin !== origin) return null;
+    if (communityEnabled && link.protocol === 'bies-community:') {
+        if (link.host !== 'channel' || link.username || link.password || link.search || link.hash || !/^\/[a-zA-Z0-9_-]{1,80}$/.test(link.pathname)) return null;
+        return '/community?channel=' + link.pathname.slice(1);
+    }
+    if (link.origin !== origin || link.username || link.password || /^\/[/\\]/.test(link.pathname)) return null;
     return `${link.pathname}${link.search}${link.hash}` || '/';
 }

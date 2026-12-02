@@ -220,8 +220,9 @@ wss.on('connection', (clientWs, req) => {
         }
     }, AUTH_TIMEOUT);
 
-    // A client message on to the relay, unless it's a post or reply with
-    // words the community rules don't allow (noteFilter.js): that is
+    // A client message on to the relay, unless it's a post, reply or
+    // marketplace listing with words the community rules don't allow
+    // (noteFilter.js): that is
     // answered OK false, as the relay itself refuses an event, and goes no
     // further.
     function forward(text, msg) {
