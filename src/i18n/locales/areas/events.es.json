@@ -185,7 +185,8 @@
     "profileView": {
         "tabs": {
             "talent": "Talento"
-        }
+        },
+        "openPhoto": "Abrir foto {{n}}"
     },
     "profileForm": {
         "about": "Biografía"

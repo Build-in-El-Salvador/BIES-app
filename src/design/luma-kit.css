@@ -240,7 +240,7 @@
     color: var(--lk-muted);
 }
 .lk-location-filter svg { width: 17px; height: 17px; }
-.lk-location-filter:hover,
+.lk-location-filter:hover { color: var(--lk-ink); }
 .lk-location-filter:focus-visible { color: var(--lk-ink); }
 .lk-location-filter.lk-active { color: var(--lk-blue); }
 .lk-location-filter.lk-active::after {
@@ -1575,3 +1575,9 @@ html.keyboard-open .lk-bottommist { display: none; }
 .md-view.container.lk-page { padding-bottom: 24px; }
 .lk-discovery .lk-status { margin: 12px 0; color: var(--lk-muted); font-size: 13px; }
 .lk-discovery .lk-status button { color: var(--lk-blue); font-weight: 600; text-decoration: underline; min-height: 0; }
+
+/* Small controls on the rebuilt screens keep a 44px touch area (WCAG 2.5.5 / Apple HIG). */
+.lk-chat-notice button, .lk-composer-compact .lk-icon { position: relative; }
+.lke-thumb button::after, .lke-photo-more::after, .lkd-md-thumbs button::after, .lk-chat-notice button::after, .st-shot-remove::after, .lk-composer-compact .lk-icon::after {
+    content: ''; position: absolute; inset: -10px;
+}

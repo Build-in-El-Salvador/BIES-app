@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import Cropper from 'react-easy-crop';
 import { X, Check, ZoomIn, ZoomOut } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 /**
  * Crop an image and return a Blob.
@@ -39,6 +40,7 @@ function getCroppedImg(imageSrc, pixelCrop) {
  * @param {function} onCancel   - Called when modal is dismissed
  */
 export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', onCrop, onCancel }) {
+    const { t } = useTranslation();
     const [crop, setCrop] = useState({ x: 0, y: 0 });
     const [zoom, setZoom] = useState(1);
     const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
@@ -79,7 +81,7 @@ export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', o
                     <h3 style={{ fontWeight: 700, fontSize: '1.125rem', fontFamily: 'var(--font-display)' }}>
                         Crop Image
                     </h3>
-                    <button onClick={onCancel} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}>
+                    <button type="button" aria-label={t('common.close')} onClick={onCancel} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: 4 }}>
                         <X size={20} />
                     </button>
                 </div>

@@ -371,7 +371,7 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                     {photos.length > 0 ? (
                         <div className="pv-photos">
                             {photos.map((src, i) => (
-                                <button key={`${src}-${i}`} type="button" className="pv-photo" onClick={() => lightbox?.open(src, photos)}>
+                                <button key={`${src}-${i}`} type="button" className="pv-photo" aria-label={t('profileView.openPhoto', { n: i + 1 })} onClick={() => lightbox?.open(src, photos)}>
                                     <img src={src} alt="" loading="lazy" />
                                 </button>
                             ))}
