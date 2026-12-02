@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, Check, Clock, Lock, SearchX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Clock, Lock, RotateCcw, SearchX, WifiOff } from 'lucide-react';
 import { coursesApi } from '../../services/api';
 import { getAssetUrl } from '../../utils/assets';
 import { useAuth } from '../../context/AuthContext';
@@ -20,6 +20,9 @@ import { lessonMinutes } from './courseParts';
  * done) and "Back to course". Finishing the course shows its certificate.
  * A lesson opens once the member is enrolled (the course page's Enroll).
  */
+// A lesson or course that's gone or not this member's (404/403), or a load that failed.
+const failure = (err) => ([403, 404].includes(err?.status) ? 'missing' : 'failed');
+
 const LessonPlayer = () => {
     const { id, lessonId } = useParams();
     const { t } = useTranslation();
@@ -31,7 +34,11 @@ const LessonPlayer = () => {
     const [loading, setLoading] = useState(true);
     const [lessonLoading, setLessonLoading] = useState(true);
     const [locked, setLocked] = useState(false);
-    const [error, setError] = useState(false);
+    // Each false, 'missing' (removed or not yours) or 'failed' (offline, a server error: try again).
+    const [courseError, setCourseError] = useState(false);
+    const [lessonError, setLessonError] = useState(false);
+    const error = courseError === 'failed' || lessonError === 'failed' ? 'failed' : (courseError || lessonError);
+    const [attempt, setAttempt] = useState(0);
     const [completedIds, setCompletedIds] = useState([]);
     // null: no progress here (not enrolled, or the author's preview).
     const [progressInfo, setProgressInfo] = useState(null);
@@ -55,31 +62,32 @@ const LessonPlayer = () => {
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
-        setError(false);
+        setCourseError(false);
         coursesApi.get(id)
             .then((result) => { if (!cancelled) setCourse(result); })
-            .catch(() => { if (!cancelled) setError(true); })
+            .catch((err) => { if (!cancelled) setCourseError(failure(err)); })
             .finally(() => { if (!cancelled) setLoading(false); });
         refreshProgress();
         return () => { cancelled = true; };
-    }, [id, refreshProgress]);
+    }, [id, refreshProgress, attempt]);
 
     useEffect(() => {
         let cancelled = false;
         setLessonLoading(true);
         setLocked(false);
         setLesson(null);
+        setLessonError(false);
         coursesApi.getLesson(id, lessonId)
             .then((result) => { if (!cancelled) setLesson(result); })
             .catch((err) => {
                 if (cancelled) return;
                 if (err?.status === 402) setLocked(true);
-                else setError(true);
+                else setLessonError(failure(err));
             })
             .finally(() => { if (!cancelled) setLessonLoading(false); });
         window.scrollTo(0, 0);
         return () => { cancelled = true; };
-    }, [id, lessonId]);
+    }, [id, lessonId, attempt]);
 
     const lessons = [...(course?.lessons || [])].sort((a, b) => a.position - b.position);
     const index = lessons.findIndex((l) => l.id === lessonId);
@@ -113,6 +121,13 @@ const LessonPlayer = () => {
     };
 
     if (loading) return <div className="lk-page lkco-page lkco-lesson"><p className="lk-status" role="status">{t('lkco.loading')}</p></div>;
+    if (error === 'failed') {
+        return <div className="lk-page lkco-page lkco-lesson">
+            <Empty icon={WifiOff} title={t('lkco.lesson.loadFailed')}>
+                <Btn block variant="secondary" icon={RotateCcw} onClick={() => setAttempt((n) => n + 1)}>{t('lkco.lesson.retry')}</Btn>
+            </Empty>
+        </div>;
+    }
     if (error || !course) {
         return <div className="lk-page lkco-page lkco-lesson">
             <Empty icon={SearchX} title={t('lkco.lesson.notFound')}>{t('lkco.lesson.notFoundHint')}</Empty>

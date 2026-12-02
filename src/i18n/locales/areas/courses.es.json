@@ -73,7 +73,9 @@
             "certificate": "Obtuviste un certificado",
             "certificateHint": "Terminaste todas las lecciones de este curso.",
             "enrollFirst": "Inscríbete en el curso para abrir sus lecciones.",
-            "watchOn": "Ver en {{site}}"
+            "watchOn": "Ver en {{site}}",
+            "loadFailed": "No se pudo cargar esta lección",
+            "retry": "Intentar de nuevo"
         },
         "quiz": {
             "submit": "Revisar respuestas",

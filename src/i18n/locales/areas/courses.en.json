@@ -73,7 +73,9 @@
             "certificate": "You earned a certificate",
             "certificateHint": "You finished every lesson in this course.",
             "enrollFirst": "Enroll in the course to open its lessons.",
-            "watchOn": "Watch on {{site}}"
+            "watchOn": "Watch on {{site}}",
+            "loadFailed": "This lesson couldn't load",
+            "retry": "Try again"
         },
         "quiz": {
             "submit": "Check answers",
