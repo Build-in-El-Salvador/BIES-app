@@ -14,6 +14,7 @@ import { publishAnnouncement, publishCalendarEvent, deleteCalendarEvent, publish
 import { notifyEventRsvp, createNotification } from '../services/notification.service';
 import { blockedEitherWay, hiddenFromIds, isStaffUser } from '../services/moderation.service';
 import { privacyOf } from '../services/profilePrivacy';
+import { isEnabled } from '../services/featureFlags.service';
 import {
     EVENT_PEOPLE, MAX_PARTNERS, PartnerError, actedForIds, canDeleteEvent, canEditEvent, checkPartners,
     hostNameOf, isLiveListing, notifyNewPartners, partnerSchema, partnersFor, samePartners,
@@ -571,7 +572,9 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
         const rsvp = new Map(mine.map((a) => [a.eventId, a]));
 
         const going = new Map<string, Array<{id:string;profile:{name:string;avatar:string}|null}>>();
-        if (req.query.discovery === 'true' && rows.length) {
+        // Who's going, for Directory (?discovery=true): only while Directory is on.
+        const discovery = req.query.discovery === 'true' && await isEnabled('directory');
+        if (discovery && rows.length) {
             const people = await prisma.eventAttendee.findMany({
                 where: { status:'GOING', user:{...ACTIVE,id:{notIn:hidden}},
                     OR:rows.map(e=>({eventId:e.id,...(repeats(e)?{occurrenceStart:shownKey(e,now)}:{})})) },
@@ -588,7 +591,7 @@ export async function listEvents(req: Request, res: Response): Promise<void> {
             data: rows.map((e) => {
                 const mineHere = rsvp.get(e.id);
                 const invite = myInvite(e, mineHere?.status);
-                return { ...eventCard(e, hiddenSet, now), ...(req.query.discovery === 'true'?{going:going.get(e.id)||[]}:{}), rsvpStatus: answerFor(e, mineHere, now), ...(invite ? { myInvite: invite } : {}) };
+                return { ...eventCard(e, hiddenSet, now), ...(discovery?{going:going.get(e.id)||[]}:{}), rsvpStatus: answerFor(e, mineHere, now), ...(invite ? { myInvite: invite } : {}) };
             }),
             pagination: { page, limit: take, total, totalPages: Math.ceil(total / take) },
         });

@@ -172,4 +172,43 @@ describe('a switched-off feature closes its endpoints', () => {
             expect((await call('PUT', `/api/directory/${shop.id}`, { token: farmer.token, body: { category: 'legal' } })).status).toBe(200);
         });
     });
+
+    it("Feed off: the Feed's names and its like and reply notices close", async () => {
+        const reader = await person();
+        const author = await person();
+        const lookup = () => call('POST', '/api/profiles/lookup', { token: reader.token, body: { pubkeys: [author.nostrPubkey] } });
+        const liked = () => call('POST', '/api/notifications/feed-interaction', { token: reader.token,
+            body: { type: 'POST_LIKE', targetPubkey: author.nostrPubkey, eventId: 'f'.repeat(64) } });
+        expect((await lookup()).status).toBe(200);
+        expect((await liked()).status).toBe(200);
+        await switchedOff(['feed'], async () => {
+            expect((await lookup()).status).toBe(404);
+            expect((await liked()).status).toBe(404);
+        });
+    });
+
+    it("Directory off: its follows, friends, reviewers and who's going close; bookmarks stay", async () => {
+        const [me, friend, host] = [await person({ granted: true }), await person({ granted: true }), await person()];
+        await prisma.follow.createMany({ data: [{ followerId: me.id, followingId: friend.id }, { followerId: friend.id, followingId: me.id }] });
+        const event = await prisma.event.create({ data: {
+            title: 'Directory Night', description: 'x', hostId: host.id, isPublished: true, visibility: 'PUBLIC',
+            startDate: new Date(Date.now() + 86_400_000), location: 'San Salvador' } });
+        await prisma.eventAttendee.create({ data: { eventId: event.id, userId: friend.id, status: 'GOING' } });
+        await prisma.discoveryMark.create({ data: { userId: me.id, kind: 'event', target: event.id, field: 'followed' } });
+        await prisma.discoveryMark.create({ data: { userId: me.id, kind: 'event', target: event.id, field: 'saved' } });
+        const item = `event:${event.id}`;
+        const state = async () => (await call('POST', '/api/member/community/discovery/state', { token: me.token, body: { items: [{ kind: 'event', id: event.id }] } })).body.items[item];
+        const listed = async () => (await call('GET', '/api/events?discovery=true&upcoming=true&limit=50', { token: me.token })).body.data.find((e: any) => e.id === event.id);
+        const mark = (field: string) => call('PUT', '/api/member/community/discovery/mark', { token: me.token, body: { kind: 'event', id: event.id, field, on: true } });
+
+        expect(await state()).toMatchObject({ followed: true, saved: true });
+        expect((await listed()).going.map((p: any) => p.id)).toEqual([friend.id]);
+        expect((await mark('followed')).status).toBe(200);
+        await switchedOff(['directory'], async () => {
+            expect(await state()).toEqual({ followed: false, saved: true, friends: [], people: [] });
+            expect(await listed()).not.toHaveProperty('going');
+            expect((await mark('followed')).status).toBe(404);
+            expect((await mark('saved')).status).toBe(200);
+        });
+    });
 });
