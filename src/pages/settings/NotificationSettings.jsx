@@ -54,6 +54,7 @@ const NotificationSettings = () => {
         zaps: useFeature('zaps'),
         events: useFeature('events'),
         projects: useFeature('projects'),
+        feed: useFeature('feed'),
     };
     const communityOn = useFeature('community');
     const [settings, setSettings] = useState(null);
@@ -118,8 +119,9 @@ const NotificationSettings = () => {
         flags.messages && { key: 'notifyMessages', label: t('notificationSettings.messages') },
         { key: 'notifyFollows', label: t('notificationSettings.follows') },
         flags.events && { key: 'notifyEvents', label: t('st.alerts.events') },
-        { key: 'notifyComments', label: t('notificationSettings.comments') },
-        { key: 'notifyLikes', label: t('notificationSettings.likes') },
+        // Comments, replies and likes are on Feed posts (PUSH_CATEGORY).
+        flags.feed && { key: 'notifyComments', label: t('notificationSettings.comments') },
+        flags.feed && { key: 'notifyLikes', label: t('notificationSettings.likes') },
         { key: 'notifyProfileViews', label: t('notificationSettings.profileViews') },
         flags.zaps && { key: 'notifyZaps', label: t('notificationSettings.zaps') },
         // Opportunities: pitch deck requests and answers, on projects. Not in
