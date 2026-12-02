@@ -22,6 +22,8 @@ import {
 import { openExternal } from '../../utils/openExternal';
 import { ticketsOnly } from '../../utils/storeBuild';
 import { useFeature } from '../../context/FeatureFlagsContext';
+import { useBlocks, useMuted } from '../../hooks/useBlocks';
+import { mute } from '../../services/muteStore';
 import { useLightbox } from '../../context/LightboxContext';
 import { Btn, Empty, GroupBox, Row, SectionHead, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -41,11 +43,20 @@ const MarketListingDetail = () => {
     const { user, isStaff } = useAuth();
     const store = ticketsOnly();
     const zapsOn = useFeature('zaps') && !store;
+    const messagesOn = useFeature('messages');
 
     const lightbox = useLightbox();
     const [zapOpen, setZapOpen] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const { openReport, dialogs } = useModerationDialogs();
+    // Report and Block, as on every listing. A seller who isn't a BIES member
+    // can't be blocked on the server: they're muted on this device instead.
+    // Either way their listings are hidden here and in the Marketplace.
+    const blocks = useBlocks();
+    const muted = useMuted();
+    const { openReport, openBlock, dialogs } = useModerationDialogs({
+        onBlocked: () => navigate('/market'),
+        onNotMember: (target) => mute(user?.id, target.pubkey),
+    });
     const [contactsOpen,setContactsOpen]=useState(false);
     const [saved,setSaved]=useState(false);
     const [pendingSave,setPendingSave]=useState(false);
@@ -106,7 +117,9 @@ const MarketListingDetail = () => {
 
     if (loading) return <div className="lk-page lkd-detail"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;
 
-    if (error || !listing) {
+    // The block sheet stays open over the page until it's closed.
+    const sellerHidden = !!listing && !dialogs && (blocks.pubkeys.has(listing.pubkey) || muted.has(listing.pubkey));
+    if (error || !listing || sellerHidden) {
         return (
             <div className="lk-page lkd-detail">
                 <Empty icon={SearchX} title={t('marketplace.loadError')} />
@@ -190,7 +203,7 @@ const MarketListingDetail = () => {
         contact.phone && { key: 'phone', icon: Phone, tone: 'fig', title: t('lkd.detail.call'), meta: contact.phone, href: 'tel:' + contact.phone.replace(/[^+0-9]/g, '') },
         contact.whatsapp && { key: 'whatsapp', icon: MessageCircle, tone: 'leaf', title: 'WhatsApp', meta: contact.whatsapp, onClick: () => openExternal('https://wa.me/' + contact.whatsapp.replace(/\D/g, '')) },
         contact.email && { key: 'email', icon: Mail, tone: 'sky', title: t('luma.email'), meta: contact.email, href: 'mailto:' + encodeURIComponent(contact.email) },
-        !isSeller && { key: 'message', icon: MessageCircle, tone: 'sky', title: t('marketplace.messageSeller'), onClick: () => navigate('/messages', { state: { pubkey: listing.pubkey } }) },
+        messagesOn && !isSeller && { key: 'message', icon: MessageCircle, tone: 'sky', title: t('marketplace.messageSeller'), onClick: () => navigate('/messages', { state: { pubkey: listing.pubkey } }) },
     ].filter(Boolean);
     const website = /^https?:\/\//i.test(contact.website || '') ? contact.website : '';
     const social = /^https?:\/\//i.test(contact.social || '') ? contact.social : '';
@@ -210,6 +223,7 @@ const MarketListingDetail = () => {
         user && { key: 'save', label: saved ? t('directory.actions.saved') : t('directory.actions.save'), icon: saved ? BookmarkCheck : Bookmark, pressed: saved, onClick: pendingSave ? undefined : toggleSave },
         { key: 'share', label: t('directory.actions.share'), icon: Share, onClick: share },
     ].filter(Boolean);
+    const sellerName = listing.sellerName || `${(listing.pubkey || '').slice(0, 12)}…`;
     const category = (listing.categories || [])[0];
     const lede = [priceLabel, category && marketCategoryLabel(t, category), listing.quantity].filter(Boolean).join(' · ');
     const gallery = images.slice(1);
@@ -227,10 +241,11 @@ const MarketListingDetail = () => {
             isStaff && !isSeller && { id: 'hide', label: t('marketplace.adminHide'), icon: ShieldOff, onClick: () => handleAdminBlock('address', `30402:${listing.pubkey}:${listing.dTag}`) },
             isStaff && !isSeller && { id: 'blockSeller', label: t('marketplace.adminBlockSeller'), icon: Ban, onClick: () => handleAdminBlock('pubkey', listing.pubkey) },
             !isSeller && listing.event && { id: 'report', label: t('moderation.menu.reportListing'), icon: Flag, report: true,
-                onClick: () => openReport({ type: 'marketplace', id: listing.id, event: listing.event }, { name: listing.title }) },
+                onClick: () => openReport({ type: 'marketplace', id: listing.id, event: listing.event }, { name: sellerName, blockTarget: { pubkey: listing.pubkey } }) },
+            user && !isSeller && { id: 'block', label: t('moderation.menu.blockMember'), icon: Ban, report: true,
+                onClick: () => openBlock({ pubkey: listing.pubkey }, { name: sellerName }) },
         ].filter(Boolean),
     };
-    const sellerName = listing.sellerName || `${(listing.pubkey || '').slice(0, 12)}…`;
 
     return (
         <div className="lk-page lkd-detail">

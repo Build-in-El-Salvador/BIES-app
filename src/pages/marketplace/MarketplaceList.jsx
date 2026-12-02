@@ -5,6 +5,7 @@ import { nostrService } from '../../services/nostrService';
 import { marketplaceApi } from '../../services/api';
 import { MARKETPLACE_CATEGORIES, isBlocked } from '../../utils/nip99';
 import { useAuth } from '../../context/AuthContext';
+import { useBlocks, useMuted } from '../../hooks/useBlocks';
 import { formatListingPrice, isSensitiveListing, marketCategoryLabel } from '../../components/marketplace/MarketListingCard';
 import { ArtCard, Empty, PageTitle, SearchField, Seg } from '../../design/kit';
 import { normalize } from '../discovery/memberCatalog';
@@ -70,9 +71,13 @@ const MarketplaceList = () => {
         return () => { cancelled = true; };
     }, [scope, myOnly, myPubkey]);
 
+    // Sellers this member blocked (or muted, when they aren't BIES members).
+    const blocks = useBlocks();
+    const muted = useMuted();
     const q = searchQuery.trim().toLowerCase();
     const filtered = listings.filter((l) => {
         if (isBlocked(l, blocklist)) return false;
+        if (blocks.pubkeys.has(l.pubkey) || muted.has(l.pubkey)) return false;
         // Sellers always see their own sold items (so they can reactivate them)
         if (!showSold && !myOnly && l.status === 'sold') return false;
         if (selectedCategories.length > 0
