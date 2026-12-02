@@ -87,6 +87,10 @@ const DINING = new Set(['restaurant', 'cafe', 'bar']);
 function legacyListingCategories(value: unknown, depth = 0): unknown {
     if (depth > 8 || !value || typeof value !== 'object') return value;
     if (Array.isArray(value)) return value.map(item => legacyListingCategories(item, depth + 1));
+    // Plain objects only: a Date (or any other class) must reach res.json as
+    // it is, or it serialises as {} instead of its ISO string.
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== Object.prototype && proto !== null) return value;
     const out: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = legacyListingCategories(item, depth + 1);
     if (out.type === 'PROVIDER' && typeof out.category === 'string' && DINING.has(out.category)) out.category = 'food';
@@ -106,6 +110,7 @@ app.use((req, res, next) => {
 // from before then (build 19, the old website) have no names for the new
 // categories, so they keep seeing and filtering one "food" category.
 app.use('/api', (req, res, next) => {
+    res.vary('X-BIES-Client');
     if (res.locals.liveMemberApp === true || req.get('X-BIES-Client') === 'luma' || process.env.BIES_MEMBER_TEST === '1') return next();
     res.locals.legacyCategories = true;
     const json = res.json.bind(res);

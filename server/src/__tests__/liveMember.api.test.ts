@@ -248,6 +248,10 @@ describe('live member mode', () => {
         } });
         const old = await call('GET', `/api/directory/${listing.id}`, { token: owner.token });
         expect(old.body.category).toBe('food');
+        // Everything else reaches an old client unchanged: dates stay ISO strings, not {}.
+        expect(old.body.createdAt).toBe(listing.createdAt.toISOString());
+        const me = await call('GET', '/api/profiles/me', { token: owner.token });
+        expect(typeof me.body.createdAt === 'string' || typeof me.body.profile?.createdAt === 'string' || typeof me.body.user?.createdAt === 'string').toBe(true);
         const filtered = await call('GET', '/api/directory?type=PROVIDER&category=food', { token: owner.token });
         expect(filtered.body.data.map((l: any) => l.id)).toContain(listing.id);
         const fresh = await call('GET', `/api/directory/${listing.id}`, { token: owner.token, headers: { 'X-BIES-Client': 'luma' } });
