@@ -13,7 +13,7 @@
  */
 
 import prisma from '../lib/prisma';
-import { hasMembership } from './memberAccess';
+import { accessExceptionsLoaded, memberTestServer, verifiedCommunityAccess } from './memberAccess';
 
 export const TRUSTED_THRESHOLD = 5;
 
@@ -40,7 +40,16 @@ export async function recomputeListingScore(listingId: string): Promise<void> {
     // On the member server only members' vouches count, so a handful of new
     // accounts can't make a listing Trusted (Mike, 1 Dec 2026: back to
     // vouches minus downvotes, at 5).
-    const vouchCount = listing.endorsements.filter((e) => e.vote > 0 && !itsOwn.has(e.userId) && hasMembership(e.user)).length;
+    const vouches = listing.endorsements.filter((e) => e.vote > 0 && !itsOwn.has(e.userId));
+    const access = vouches.map((e) => verifiedCommunityAccess(e.user));
+    // Membership unknown (the Satlantis roster or the access exceptions not
+    // loaded yet, e.g. right after a restart): keep the stored score rather
+    // than read every voucher as a non-member and take BIES Trusted away.
+    if (access.includes(null) || (memberTestServer() && vouches.length > 0 && !accessExceptionsLoaded())) {
+        console.warn(`[DirectoryReputation] Membership unknown; kept the score of listing ${listingId}`);
+        return;
+    }
+    const vouchCount = access.filter(Boolean).length;
     const downvoteCount = listing.endorsements.filter((e) => e.vote < 0).length;
     const score = vouchCount - downvoteCount;
 

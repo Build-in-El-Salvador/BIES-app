@@ -263,6 +263,20 @@ describe('live member mode', () => {
         expect(app.body.category).toBe('cafe');
     });
 
+    it('a Trusted recompute while membership is unknown keeps the stored score', async () => {
+        const { recomputeListingScore } = await import(['..', 'services', 'directoryReputation.service'].join('/'));
+        const owner = await person({ admin: true });
+        const listing = await prisma.directoryListing.create({ data: {
+            type: 'PROVIDER', name: 'Trusted Café', category: 'cafe', ownerId: owner.id, isPublished: true, status: 'active',
+            isCertified: true, vouchCount: 5, reputationScore: 5,
+        } });
+        // Five vouchers whose membership the (missing) roster can't confirm.
+        for (let i = 0; i < 5; i++) await prisma.directoryEndorsement.create({ data: { listingId: listing.id, userId: (await person()).id, vote: 1 } });
+        await recomputeListingScore(listing.id);
+        expect(await prisma.directoryListing.findUnique({ where: { id: listing.id }, select: { isCertified: true, vouchCount: true } }))
+            .toEqual({ isCertified: true, vouchCount: 5 });
+    });
+
     it('relay access follows app access only once the old paths are gated, and only on a definite no', async () => {
         const { revokeLapsedRelayAccess } = await import(['..', 'services', 'memberPrivileges'].join('/'));
         const [lapsed, admin] = [await person(), await person({ admin: true })];
