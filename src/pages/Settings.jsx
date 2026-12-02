@@ -43,6 +43,7 @@ const Settings = () => {
     const communityOn = useFeature('community');
     const feedbackOn = useFeature('feedback');
     const notificationsOn = useFeature('notifications');
+    const membersOn = useFeature('members');
     const external = (href) => (e) => { e.preventDefault(); openExternal(href); };
     // The store app shows its store version and build ("1.0 (17)"); the site its own.
     const [version, setVersion] = useState(() => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''));
@@ -116,7 +117,7 @@ const Settings = () => {
     const es = i18n.language?.startsWith('es');
     const darkOn = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const layouts = [
-        { key: 'membersView', Icon: Users, label: t('settings.membersLayout'), options: [['list', t('settings.layoutList')], ['standard', t('settings.layoutCards')], ['icons', t('settings.layoutIcons')]] },
+        membersOn && { key: 'membersView', Icon: Users, label: t('settings.membersLayout'), options: [['list', t('settings.layoutList')], ['standard', t('settings.layoutCards')], ['icons', t('settings.layoutIcons')]] },
         eventsOn && { key: 'eventsView', Icon: CalendarDays, label: t('settings.eventsLayout'), options: [['list', t('settings.layoutList')], ['standard', t('settings.layoutGrid')]] },
         mediaOn && { key: 'mediaView', Icon: Play, label: t('settings.mediaLayout'), options: [['card', t('settings.layoutCards')], ['list', t('settings.layoutList')], ['icon', t('settings.layoutIcons')]] },
     ].filter(Boolean);
