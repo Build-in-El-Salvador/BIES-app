@@ -3,7 +3,7 @@ import { accessDeadline, day, membershipStatus, readMembership } from '../servic
 import { renewalPhase } from '../services/satlantisRenewals';
 import { generateSecretKey, getPublicKey, verifyEvent, type Event } from 'nostr-tools/pure';
 import { communityId, createRosterReader, setRenewalTerms, ProviderError, fetchRoster, paidUntil, satlantisAccess, verifyPersonalMembership,
-    forgetMember, ownAccount, rememberMembershipLink, setMembershipLinks } from '../services/satlantisMemberships';
+    forgetMember, ownAccount, rememberMembershipLink, setMembershipLinks, connectOrganizer, disconnectOrganizer, rosterStatus } from '../services/satlantisMemberships';
 
 const now = Date.parse('2026-11-24T15:00:00Z');
 const end = '2026-12-01T00:00:00Z';
@@ -66,6 +66,27 @@ describe('BIES membership on Satlantis', () => {
         record = {...member, tierId:1000083};
         expect(await verifyPersonalMembership(key,7,'fixture')).toBe(false);
         expect(satlantisAccess(key, now)).toBe(false);
+    });
+    it('while the roster is stale, a member who has just paid gets in on their own proof', async () => {
+        vi.useFakeTimers(); vi.setSystemTime(now);
+        const newcomer = 'c'.repeat(64);
+        const paid = {...member, id:12, accountId:9, account:{id:9, pubKey:newcomer}};
+        vi.stubGlobal('fetch', vi.fn(async (url:string) => {
+            if (url.endsWith('/admins')) return Response.json({admins:[]});
+            if (url.includes('/members?')) return Response.json({records:[], pagination:{page:1, limit:100, total:0, totalPages:0}});
+            return Response.json(paid); // their own membership, read with their session
+        }));
+        try {
+            await connectOrganizer('fixture'); // a roster without them
+            // Ten minutes on, Satlantis can't be read: the roster is stale, but still used.
+            vi.setSystemTime(now + 10 * 60_000);
+            expect(rosterStatus().connected).toBe(false);
+            expect(satlantisAccess(newcomer, Date.now())).toBe(false);
+            expect(await verifyPersonalMembership(newcomer, 9, 'fixture')).toBe(true);
+            expect(satlantisAccess(newcomer, Date.now())).toBe(true);
+            // Not once the proof is old: it's checked again every minute while the roster is stale.
+            expect(satlantisAccess(newcomer, Date.now() + 4 * 60_000)).toBe(false);
+        } finally { disconnectOrganizer(); forgetMember(newcomer); }
     });
 });
 

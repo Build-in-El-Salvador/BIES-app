@@ -193,15 +193,28 @@ export async function verifyPersonalMembership(key: string, accountId: number, t
 function rosterUsable(now:number): Roster | undefined {
     return roster && roster.freshUntil - maxAge + staleMs > now ? roster : undefined;
 }
+/** The member's own proof (verifyPersonalMembership), while it's recent: checked in the last few minutes. */
+function freshProof(key:string, now:number): SelfSession | undefined {
+    const s = self.get(key);
+    return s && s.expires > now && s.checked + maxAge > now ? s : undefined;
+}
 export function membershipForKey(key:string, now:number): Membership | undefined {
     const roster = rosterUsable(now);
     if (roster) {
         const direct = roster.accounts.get(ownAccount(roster.keys, key) ?? 0);
         const linked = roster.accounts.get(linkedKeys.get(key) ?? 0);
-        return accessDeadline(direct,now) ? direct : linked ?? direct;
+        const listed = accessDeadline(direct,now) ? direct : linked ?? direct;
+        // A stale roster (Satlantis couldn't be read for a while) doesn't
+        // know who paid since. Their own fresh proof counts then, as long as
+        // no other BIES account holds that Satlantis account.
+        if (roster.freshUntil <= now && !accessDeadline(listed,now)) {
+            const proof = freshProof(key,now);
+            const holder = proof && linkedAccounts.get(proof.accountId);
+            if (proof && (!holder || holder === key) && accessDeadline(proof.info,now)) return proof.info;
+        }
+        return listed;
     }
-    const s = self.get(key);
-    if (s && s.expires > now && s.checked + maxAge > now) return s.info;
+    return freshProof(key,now)?.info;
 }
 export function organizerForKey(key:string, now:number) {
     const roster = rosterUsable(now);
@@ -214,8 +227,7 @@ export function organizerForKey(key:string, now:number) {
 // A failed organizer refresh gives no evidence that a member left the community.
 export function membershipSourceUnavailable(key: string, now: number) {
     if (rosterUsable(now)) return false;
-    const personal = self.get(key);
-    if (personal && personal.expires > now && personal.checked + maxAge > now) return false;
+    if (freshProof(key,now)) return false;
     return Boolean(roster || process.env.SATLANTIS_ROSTER_KEY_FILE || process.env.SATLANTIS_MEMBERS_TOKEN || organizer);
 }
 export function satlantisAccess(key:string, now:number) {
