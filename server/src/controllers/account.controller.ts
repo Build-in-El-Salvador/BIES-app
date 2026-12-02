@@ -280,9 +280,10 @@ export async function releaseKeyHandler(req: Request, res: Response): Promise<vo
     }
 }
 
+/** BIES's own hosts, which a remote sign-in never goes to: the app, its origins and the API's own address. */
 function ownHosts(): string[] {
     const hosts = new Set<string>();
-    for (const origin of [config.appPublicUrl, ...String(config.corsOrigin).split(',')]) {
+    for (const origin of [config.appPublicUrl, process.env.API_PUBLIC_URL || '', ...String(config.corsOrigin).split(',')]) {
         try { hosts.add(new URL(origin.trim()).hostname.toLowerCase()); } catch { /* not a URL */ }
     }
     return [...hosts];
