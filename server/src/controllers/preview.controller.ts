@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { config } from '../config';
 import { cache, TTL } from '../services/redis.service';
 import { isEnabled } from '../services/featureFlags.service';
+import { sectionOn } from '../services/directorySections';
 import { removeTags } from '../middleware/sanitize';
 import { isOpen } from './project.controller';
 import { ADDED_AS_STAFF } from './listingTeam.controller';
@@ -265,12 +266,19 @@ export async function teaser(section: Section, id: string): Promise<Teaser | nul
     if (!SAFE_ID_RE.test(id) || !await isEnabled(FLAG[section])) return null;
     const key = `preview:${section}:${id}`;
     const cached = await cache.getJson<Teaser | { missing: true }>(key);
-    if (cached) return 'missing' in cached ? null : cached;
-    const found = section === 'opportunities' ? await opportunityTeaser(id)
-        : section === 'talents' ? await talentTeaser(id)
-            : section === 'events' ? await eventTeaser(id)
-                : await listingTeaser(id);
-    await cache.setJson(key, found ?? { missing: true }, TTL.PROJECT_DETAIL);
+    let found: Teaser | null;
+    if (cached) found = 'missing' in cached ? null : cached;
+    else {
+        found = section === 'opportunities' ? await opportunityTeaser(id)
+            : section === 'talents' ? await talentTeaser(id)
+                : section === 'events' ? await eventTeaser(id)
+                    : await listingTeaser(id);
+        await cache.setJson(key, found ?? { missing: true }, TTL.PROJECT_DETAIL);
+    }
+    // A farm or business also follows its own section's switch: Farms,
+    // Dining or Services (services/directorySections.ts).
+    if (found && (found.section === 'trusted' || found.section === 'farms')
+        && !(await sectionOn(found as { type: string; category: string | null }))) return null;
     return found;
 }
 

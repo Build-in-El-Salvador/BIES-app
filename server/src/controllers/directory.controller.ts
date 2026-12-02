@@ -1,7 +1,6 @@
-import { Request, Response } from 'express';
+import { NextFunction, Request, Response } from 'express';
 import prisma from '../lib/prisma';
-import { getFlags } from '../services/featureFlags.service';
-import type { Prisma } from '@prisma/client';
+import { sectionOn, sectionsOff } from '../services/directorySections';
 import { cache } from '../services/redis.service';
 import { satlantisAccess } from '../services/satlantisMemberships';
 import { recomputeListingScore, TRUSTED_THRESHOLD } from '../services/directoryReputation.service';
@@ -235,20 +234,27 @@ async function showsWorkOf(req: Request, userId: string): Promise<boolean> {
  * they work at ("Runs" and "Works at" on their profile), to viewers who can
  * see that profile's details (showsWorkOf).
  */
-// Which directory section a listing belongs to, for its feature switch.
-const DINING_CATEGORIES = ['restaurant', 'cafe', 'bar'];
-async function sectionOn(listing: { type: string; category: string | null }): Promise<boolean> {
-    const flags = await getFlags();
-    if (listing.type === 'FARM') return flags.farms;
-    return DINING_CATEGORIES.includes(listing.category || '') ? flags.dining : flags.services;
-}
-async function sectionsOff(): Promise<Prisma.DirectoryListingWhereInput[]> {
-    const flags = await getFlags();
-    const off: Prisma.DirectoryListingWhereInput[] = [];
-    if (!flags.farms) off.push({ NOT: { type: 'FARM' } });
-    if (!flags.dining) off.push({ NOT: { type: 'PROVIDER', category: { in: DINING_CATEGORIES } } });
-    if (!flags.services) off.push({ NOT: { type: 'PROVIDER', category: { notIn: DINING_CATEGORIES } } });
-    return off;
+// Which directory section a listing belongs to, for its feature switch:
+// services/directorySections.ts.
+
+/**
+ * For the routes on one listing (/directory/:id/...): a listing in a
+ * switched-off section isn't there, but for admins. After `authenticate`.
+ */
+export async function listingSectionOpen(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+        if (!req.user?.isAdmin) {
+            const listing = await prisma.directoryListing.findUnique({ where: { id: req.params.id }, select: { type: true, category: true } });
+            if (listing && !(await sectionOn(listing))) {
+                res.status(404).json({ error: 'Listing not found' });
+                return;
+            }
+        }
+        next();
+    } catch (error) {
+        console.error('Directory section check error:', error);
+        res.status(503).json({ error: 'Please try again in a moment' });
+    }
 }
 
 export async function listListings(req: Request, res: Response): Promise<void> {
@@ -369,7 +375,7 @@ async function similarListings(name: unknown, req: Request) {
     // costs more than the square of their number (similarNames.ts).
     const typed = name.trim().slice(0, 60);
     const listings = await prisma.directoryListing.findMany({
-        where: { status: 'active', isPublished: true, AND: [ACTIVE_MEMBER_RUNS_IT] },
+        where: { status: 'active', isPublished: true, AND: [ACTIVE_MEMBER_RUNS_IT, ...(await sectionsOff())] },
         select: { id: true, name: true, type: true, location: true, photo: true, coverFrame: true, ownerId: true, memberUserId: true },
     });
     const hidden = new Set(await hiddenFromIds(req.user?.id, { staff: isStaff(req) }));
@@ -425,7 +431,8 @@ export async function listRecommendedBy(req: Request, res: Response): Promise<vo
         const where = {
             userId,
             vote: 1,
-            listing: { status: 'active', isPublished: true, AND: [ACTIVE_MEMBER_RUNS_IT] },
+            // Not in a section that's switched off (Services, Dining, Farms).
+            listing: { status: 'active', isPublished: true, AND: [ACTIVE_MEMBER_RUNS_IT, ...(await sectionsOff())] },
         };
         const [rows, total] = await Promise.all([
             prisma.directoryEndorsement.findMany({
@@ -551,6 +558,11 @@ export async function getListing(req: Request, res: Response): Promise<void> {
  */
 export async function createListing(req: Request, res: Response): Promise<void> {
     try {
+        // Not into a section that's switched off (a farm while Farms is off).
+        if (!req.user!.isAdmin && !(await sectionOn(req.body))) {
+            res.status(404).json({ error: 'Feature disabled' });
+            return;
+        }
         // A name like one already on BIES: "Did you mean…?" first, unless the
         // member has said it's a different place.
         if (req.body.notADuplicate !== true) {
@@ -622,7 +634,7 @@ export async function updateListing(req: Request, res: Response): Promise<void> 
     try {
         const existing = await prisma.directoryListing.findUnique({
             where: { id: req.params.id },
-            select: { ownerId: true, photo: true, logo: true, photos: true, isOwnBusiness: true, addedAs: true, memberUserId: true, category: true },
+            select: { ownerId: true, photo: true, logo: true, photos: true, isOwnBusiness: true, addedAs: true, memberUserId: true, category: true, type: true },
         });
 
         if (!existing) { res.status(404).json({ error: 'Listing not found' }); return; }
@@ -637,6 +649,12 @@ export async function updateListing(req: Request, res: Response): Promise<void> 
         // An older client (build 19) shows a restaurant, café or bar as "food"
         // and sends that back with any edit: keep the listing's real category.
         if (res.locals.legacyCategories && data.category === 'food' && ['restaurant', 'cafe', 'bar'].includes(existing.category ?? '')) delete data.category;
+        // Nor moved into a section that's switched off (listingSectionOpen
+        // checked the one it's in).
+        if (!req.user!.isAdmin && !(await sectionOn({ type: data.type ?? existing.type, category: data.category ?? existing.category }))) {
+            res.status(404).json({ error: 'Feature disabled' });
+            return;
+        }
         frameNewCover(data, 'photo', existing.photo);
 
         // A recommendation becomes the business's own page through a claim or

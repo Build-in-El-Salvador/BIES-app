@@ -6,6 +6,7 @@ import { requireTerms } from '../middleware/contentRules';
 import { route } from './chatValidation';
 import { directVisibility, hasMembership, mutualFriend } from '../services/memberAccess';
 import { isEnabled } from '../services/featureFlags.service';
+import { sectionsOff } from '../services/directorySections';
 import { memberContactProfile } from '../services/memberPreviewProfile';
 
 const router = Router();
@@ -44,6 +45,8 @@ async function visibleTargets(items: Target[], userId: string) {
                       status: 'active',
                       isPublished: true,
                       OR: [{ memberUserId: null, owner: person }, { memberUser: person }],
+                      // Not in a section that's switched off (Services, Dining, Farms).
+                      AND: await sectionsOff(),
                   },
                   select: { id: true },
               })

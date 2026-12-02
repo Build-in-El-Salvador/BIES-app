@@ -4,6 +4,7 @@ import { createNotification } from '../services/notification.service';
 import { recomputeListingScore } from '../services/directoryReputation.service';
 import { cache } from '../services/redis.service';
 import { blockedEitherWay } from '../services/moderation.service';
+import { sectionOn } from '../services/directorySections';
 import { z } from 'zod';
 
 /**
@@ -107,7 +108,9 @@ const nameOf = async (userId: string): Promise<string> => {
 export async function listRepresented(req: Request, res: Response): Promise<void> {
     try {
         const me = req.user!.id;
-        const listings = await listingsActedFor(me);
+        // Not those in a section that's switched off (Services, Dining, Farms).
+        const listings = [];
+        for (const listing of await listingsActedFor(me)) if (await sectionOn(listing)) listings.push(listing);
         res.json({
             data: listings.map(({ ownerId, memberUserId, isOwnBusiness, addedAs, ...l }) => ({
                 ...l,

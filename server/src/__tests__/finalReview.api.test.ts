@@ -122,4 +122,54 @@ describe('a switched-off feature closes its endpoints', () => {
             expect((await suggest()).body.suggestions).toEqual([]);
         });
     });
+
+    it('Farms, Dining or Services off: no listing of that section anywhere, but admins can still open one', async () => {
+        const farmer = await person();
+        const viewer = await person({ granted: true });
+        const admin = await person({ admin: true });
+        const farm = await prisma.directoryListing.create({ data: {
+            type: 'FARM', name: 'Finca Apagada Sectional', ownerId: farmer.id, isOwnBusiness: true, isPublished: true, status: 'active' } });
+        const shop = await prisma.directoryListing.create({ data: {
+            type: 'PROVIDER', category: 'tech', name: 'Taller Abierto', ownerId: farmer.id, isOwnBusiness: true, isPublished: true, status: 'active' } });
+        await prisma.directoryEndorsement.create({ data: { listingId: farm.id, userId: viewer.id, vote: 1 } });
+        const ids = (r: { body: { data: { id: string }[] } }) => r.body.data.map((l) => l.id);
+        const recommended = () => call('GET', `/api/directory/recommended-by/${viewer.id}`, { token: viewer.token });
+        const similar = () => call('GET', '/api/directory/similar?name=Finca%20Apagada%20Sectional', { token: viewer.token });
+        const represented = () => call('GET', '/api/directory/represented', { token: farmer.token });
+        const discovery = () => call('POST', '/api/member/community/discovery/state', { token: viewer.token, body: { items: [{ kind: 'listing', id: farm.id }] } });
+
+        // Switched on: there.
+        expect(ids(await recommended())).toContain(farm.id);
+        expect(ids(await similar())).toContain(farm.id);
+        expect(ids(await represented())).toEqual(expect.arrayContaining([farm.id, shop.id]));
+        expect(Object.keys((await discovery()).body.items)).toEqual([`listing:${farm.id}`]);
+        expect((await call('GET', `/api/preview/farms/${farm.id}`, { headers: {} })).status).toBe(200);
+
+        await switchedOff(['farms'], async () => {
+            expect(ids(await recommended())).not.toContain(farm.id);
+            expect(ids(await similar())).not.toContain(farm.id);
+            expect(ids(await represented())).toEqual([shop.id]);
+            expect((await discovery()).body.items).toEqual({});
+            expect((await call('GET', `/api/preview/farms/${farm.id}`, { headers: {} })).status).toBe(404);
+            for (const [method, url, body] of [
+                ['POST', '/api/directory', { type: 'FARM', name: 'Otra Finca Nueva', notADuplicate: true }],
+                ['POST', `/api/directory/${farm.id}/endorse`, { vote: 1 }],
+                ['POST', `/api/directory/${farm.id}/save`, undefined],
+                ['PUT', `/api/directory/${farm.id}`, { name: 'Finca Renombrada' }],
+            ] as const) {
+                expect((await call(method, url, { token: viewer.token, body })).status, `${method} ${url}`).toBe(404);
+            }
+            expect(await prisma.savedListing.count({ where: { listingId: farm.id } })).toBe(0);
+            // Admins can still open and act on it (as GET /directory/:id).
+            expect((await call('GET', `/api/directory/${farm.id}`, { token: admin.token })).status).toBe(200);
+            expect((await call('POST', `/api/directory/${farm.id}/save`, { token: admin.token })).status).toBe(200);
+        });
+
+        // Nor is a listing moved into a section that's switched off.
+        await switchedOff(['dining'], async () => {
+            expect((await call('PUT', `/api/directory/${shop.id}`, { token: farmer.token, body: { category: 'cafe' } })).status).toBe(404);
+            expect((await prisma.directoryListing.findUnique({ where: { id: shop.id } }))?.category).toBe('tech');
+            expect((await call('PUT', `/api/directory/${shop.id}`, { token: farmer.token, body: { category: 'legal' } })).status).toBe(200);
+        });
+    });
 });
