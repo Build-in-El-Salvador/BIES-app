@@ -170,6 +170,7 @@
             },
             "none": "Aún no hay visitas",
             "noneHint": "Aquí aparecen las visitas a tu perfil, tus anuncios y tus cursos.",
+            "noneHintNoCourses": "Aquí aparecen las visitas a tu perfil y tus anuncios.",
             "failed": "No se pudieron cargar las estadísticas",
             "failedHint": "Revisa tu conexión e inténtalo de nuevo."
         },

@@ -309,5 +309,10 @@
             "hostedBy": "Hosted by {{name}}",
             "about": "About the event"
         }
+    },
+    "hub": {
+        "descriptions": {
+            "tickets": "Your event tickets and saved ticket links."
+        }
     }
 }

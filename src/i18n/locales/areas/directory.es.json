@@ -267,5 +267,11 @@
     },
     "talent": {
         "proofOfWork": "Prueba de trabajo"
+    },
+    "hub": {
+        "descriptions": {
+            "directory": "Explora lo que los miembros publican en BIES.",
+            "dining": "Encuentra restaurantes, cafés y bares."
+        }
     }
 }

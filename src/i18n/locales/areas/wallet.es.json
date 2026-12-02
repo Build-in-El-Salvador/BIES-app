@@ -309,5 +309,10 @@
             "hostedBy": "Organiza {{name}}",
             "about": "Sobre el evento"
         }
+    },
+    "hub": {
+        "descriptions": {
+            "tickets": "Tus entradas para eventos y los enlaces de entradas que guardaste."
+        }
     }
 }
