@@ -2,12 +2,17 @@
 ALTER TABLE "users" ADD COLUMN "app_access_granted_at" DATETIME;
 ALTER TABLE "users" ADD COLUMN "app_access_granted_by_id" TEXT;
 
--- Whether the member chose their Members visibility. Profiles hidden before
--- the member app (created before 20 Nov 2026) count as chosen, so nobody who
--- hid themselves is shown again. Newer hidden profiles were hidden only
--- because the account had no app access yet; they show once it does.
+-- Whether the member chose their Members visibility. A profile hidden before
+-- this database first ran the member server (when its first migration,
+-- community_messages, was applied) counts as chosen, so nobody who hid
+-- themselves is shown again. Later hidden profiles were hidden only because
+-- the account had no app access yet; they show once it does. Without that
+-- record every hidden profile counts as chosen.
 ALTER TABLE "profiles" ADD COLUMN "visibility_chosen" BOOLEAN NOT NULL DEFAULT false;
-UPDATE "profiles" SET "visibility_chosen" = true WHERE "is_public" = false AND "created_at" < 1795132800000;
+UPDATE "profiles" SET "visibility_chosen" = true WHERE "is_public" = false AND "created_at" < COALESCE(
+    (SELECT MIN("started_at") FROM "_prisma_migrations"
+     WHERE "migration_name" = '20261119130000_community_messages' AND "finished_at" IS NOT NULL),
+    9007199254740991);
 
 -- "Find me by email" becomes opt-in. It had been on for everyone for a few
 -- days, so a stored "on" is not a choice anyone made: clear it.
