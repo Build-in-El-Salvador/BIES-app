@@ -355,3 +355,25 @@ describe("a call that stops ringing on one of the callee's phones stops on the o
         expect((await voipRegistrations(callee.id)).map((r) => r.token).sort()).toEqual(['a1'.repeat(16), 'b2'.repeat(16)]);
     });
 });
+
+describe('community administration', () => {
+    it('channel and category changes are audit-logged, as pins and removals are', async () => {
+        const admin = await person({ admin: true });
+        const manage = (path: string, body: unknown) => call('POST', `/api/member/community/manage${path}`, { token: admin.token, body });
+        const category = await manage('/categories', { name: 'Audit Category' });
+        expect(category.status).toBe(201);
+        const room = { name: 'audit-room', topic: '', categoryId: category.body.id, position: 0, staffOnly: false, readOnly: false };
+        const channel = await manage('/channels', room);
+        expect(channel.status).toBe(201);
+        expect((await manage(`/channels/${channel.body.id}`, { ...room, staffOnly: true, archived: false, revision: 0 })).status).toBe(200);
+        expect((await manage(`/categories/${category.body.id}`, { name: 'Audit Category 2', revision: 0 })).status).toBe(200);
+        const logged = await prisma.auditLog.findMany({ where: { userId: admin.id }, orderBy: { createdAt: 'asc' } });
+        expect(logged.map((l) => [l.action, l.resource])).toEqual([
+            ['CHANNEL_CATEGORY_CREATE', `category:${category.body.id}`],
+            ['CHANNEL_CREATE', `channel:${channel.body.id}`],
+            ['CHANNEL_UPDATE', `channel:${channel.body.id}`],
+            ['CHANNEL_CATEGORY_UPDATE', `category:${category.body.id}`],
+        ]);
+        expect(JSON.parse(logged[2].metadata)).toMatchObject({ staffOnly: true, archived: false });
+    });
+});

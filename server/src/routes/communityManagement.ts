@@ -40,6 +40,11 @@ function action(handler: (req: Request, res: Response) => Promise<void>) {
 const router = Router();
 router.use(requireTerms, (req,res,next) => { if (permissions(req.user!).manage) next(); else res.sendStatus(403); });
 const conflict = (res:Response) => res.status(409).json({error:'This item changed. Close and reopen it to edit the latest version.'});
+/** Who changed which channel or category, and how: in the audit log, as pins and removals are. */
+async function audit(req:Request, action:string, resource:string, change:Record<string, unknown>) {
+    await prisma.auditLog.create({data:{userId:req.user!.id,action,resource,metadata:JSON.stringify(change)}})
+        .catch(()=>console.warn('[Community] Channel audit entry failed'));
+}
 
 type CategoryPosition = {id:string; position:number};
 async function saveCategoryOrder(tx:Prisma.TransactionClient, categories:CategoryPosition[], movedId?:string) {
@@ -57,6 +62,7 @@ router.post('/categories', action(async(req,res) => {
         const last=await tx.communityCategory.aggregate({_max:{position:true}});
         return tx.communityCategory.create({data:{name,position:(last._max.position ?? -1)+1}});
     });
+    await audit(req,'CHANNEL_CATEGORY_CREATE','category:'+created.id,{name,position:created.position});
     res.status(201).json(created);
 }));
 router.post('/categories/:id/move', action(async(req,res) => {
@@ -74,6 +80,7 @@ router.post('/categories/:id/move', action(async(req,res) => {
         return true;
     });
     if (!saved) { conflict(res); return; }
+    await audit(req,'CHANNEL_CATEGORY_MOVE','category:'+req.params.id,{beforeId});
     res.json({saved:true});
 }));
 router.post('/categories/:id', action(async(req,res) => {
@@ -88,9 +95,16 @@ router.post('/categories/:id', action(async(req,res) => {
         await tx.communityCategory.update({where:{id:item.id},data:{name,position,revision:{increment:1}}});
         return true;
     });
-    if (!saved) { conflict(res); return; } res.json({saved:true});
+    if (!saved) { conflict(res); return; }
+    await audit(req,'CHANNEL_CATEGORY_UPDATE','category:'+req.params.id,{name,position});
+    res.json({saved:true});
 }));
-router.post('/channels', action(async(req,res) => { res.status(201).json(await prisma.communityChannel.create({data:channel.parse(req.body)})); }));
+router.post('/channels', action(async(req,res) => {
+    const created=await prisma.communityChannel.create({data:channel.parse(req.body)});
+    const {name,icon,topic,categoryId,position,staffOnly,readOnly}=created;
+    await audit(req,'CHANNEL_CREATE','channel:'+created.id,{name,icon,topic,categoryId,position,staffOnly,readOnly});
+    res.status(201).json(created);
+}));
 router.post('/channels/:id/move', action(async(req,res) => {
     const { categoryId, beforeId, revision } = z.object({
         categoryId: row.id, beforeId: row.id.nullable(), revision: row.revision,
@@ -114,12 +128,15 @@ router.post('/channels/:id/move', action(async(req,res) => {
         return true;
     });
     if (!saved) { res.status(409).json({error:'The channel list changed. Try the move again.'}); return; }
+    await audit(req,'CHANNEL_MOVE','channel:'+req.params.id,{categoryId,beforeId});
     res.json({saved:true});
 }));
 router.post('/channels/:id', action(async(req,res) => {
     const {revision,...data}=channel.extend({revision:row.revision,archived:z.boolean()}).parse(req.body);
     if (req.params.id === 'staff' && !data.staffOnly) {res.status(400).json({error:'The staff channel is private.'});return;}
     const result=await prisma.communityChannel.updateMany({where:{id:req.params.id,revision},data:{...data,revision:{increment:1}}});
-    if (!result.count) { conflict(res); return; } res.json({saved:true});
+    if (!result.count) { conflict(res); return; }
+    await audit(req,'CHANNEL_UPDATE','channel:'+req.params.id,data);
+    res.json({saved:true});
 }));
 export default router;
