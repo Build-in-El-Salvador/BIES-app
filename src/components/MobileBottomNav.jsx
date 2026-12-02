@@ -28,7 +28,9 @@ const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
   // Runtime feature toggles exclude disabled pages even from user-customized
   // tab sets (the stored preference is untouched, so re-enabling restores them);
   // the default bar fills the gaps they leave.
-  const enabledTabs = guestOnly ? [NAV_PAGES_BY_ID.events, NAV_PAGES_BY_ID.wallet] : visibleTabs(tabIds, (tab) => pageEnabled(tab, flags, user));
+  // A guest's dock: Events and Tickets (or the wallet) while they're on, then Account.
+  const enabledTabs = guestOnly ? [NAV_PAGES_BY_ID.events, NAV_PAGES_BY_ID.wallet].filter((tab) => pageEnabled(tab, flags, user))
+    : visibleTabs(tabIds, (tab) => pageEnabled(tab, flags, user));
   // When logged out, auth-gated tabs collapse into a single Login entry —
   // rendering one Login link per gated tab would duplicate it.
   const firstAuthIdx = enabledTabs.findIndex((tab) => tab.auth);

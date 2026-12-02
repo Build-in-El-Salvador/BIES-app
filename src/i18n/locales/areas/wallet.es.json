@@ -107,6 +107,7 @@
             "loadFailed": "No se pudieron cargar las entradas de BIES.",
             "none": "Aún no tienes entradas",
             "noneBody": "Encuentra un evento en el calendario de BIES.",
+            "noneBodySaved": "Aquí aparecen tus entradas y los enlaces de entradas que guardes.",
             "openSaved": "Abrir la entrada en Satlantis",
             "remove": "Quitar de este dispositivo"
         },

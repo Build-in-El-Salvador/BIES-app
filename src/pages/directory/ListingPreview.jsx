@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { BadgeCheck, Briefcase, Building2, Leaf, Lightbulb, Lock, LogIn, SearchX, Users } from 'lucide-react';
 import { previewApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { useFeature } from '../../context/FeatureFlagsContext';
 import { Btn, Empty, SectionHead, Tag } from '../../design/kit';
 import { openExternal } from '../../utils/openExternal';
 import { membershipLinks } from '../../utils/storeBuild';
@@ -26,6 +27,7 @@ export default function ListingPreview({ section }) {
     const { id } = useParams();
     const { t } = useTranslation();
     const { user } = useAuth();
+    const eventsOn = useFeature('events');
     const location = useLocation();
     const navigate = useNavigate();
     const [state, setState] = useState({ loading: true, found: null });
@@ -58,7 +60,7 @@ export default function ListingPreview({ section }) {
     </div>;
     if (!found) return <div className="lk-page lkd-detail">
         <Empty icon={SearchX} title={t('lkd.preview.missing')}>{t('lkd.preview.missingHint')}</Empty>
-        <Btn block to="/events">{t('lkd.preview.events')}</Btn>
+        {eventsOn && <Btn block to="/events">{t('lkd.preview.events')}</Btn>}
     </div>;
 
     // What it is, in the study's one line: the category, produce, type.

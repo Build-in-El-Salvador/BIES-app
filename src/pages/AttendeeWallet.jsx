@@ -92,6 +92,9 @@ function TicketPass({ ticket }) {
 function SavedPasses({ id, member, view, pick, title, nav }) {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
+    // The calendar while Events is switched on.
+    const { flags } = useFeatureFlags();
+    const eventsOn = flags.events !== false;
     const [issued, setIssued] = useState(null);
     const [ticketsError, setTicketsError] = useState(false);
     const [open, setOpen] = useState(null);
@@ -114,7 +117,7 @@ function SavedPasses({ id, member, view, pick, title, nav }) {
         if (ticket) return <TicketPass ticket={ticket} />;
         if (issued) return <>
             <PageTitle title={t('wa.tickets.noTicket')} />
-            <Btn block icon={Calendar} to="/events">{t('wa.tickets.browse')}</Btn>
+            {eventsOn && <Btn block icon={Calendar} to="/events">{t('wa.tickets.browse')}</Btn>}
         </>;
     }
     const push = (params) => navigate('/wallet?' + new URLSearchParams({ tab: 'tickets', ...params }));
@@ -131,9 +134,9 @@ function SavedPasses({ id, member, view, pick, title, nav }) {
         {ticketsError && <p className="lk-meta" role="status">{t('wa.tickets.loadFailed')}</p>}
         {issued === null ? <p className="lk-meta" role="status">{t('common.loading')}</p>
             : rows.length ? <div className="lk-list">{rows}</div>
-            : <Empty icon={Ticket} title={t('wa.tickets.none')}>{t('wa.tickets.noneBody')}</Empty>}
+            : <Empty icon={Ticket} title={t('wa.tickets.none')}>{t(eventsOn ? 'wa.tickets.noneBody' : 'wa.tickets.noneBodySaved')}</Empty>}
         <Btn block variant="secondary" icon={Plus} onClick={() => push({ view: 'save' })}>{t('wa.tickets.saveTitle')}</Btn>
-        <Btn block variant="secondary" icon={Calendar} to="/events">{t('wa.tickets.browse')}</Btn>
+        {eventsOn && <Btn block variant="secondary" icon={Calendar} to="/events">{t('wa.tickets.browse')}</Btn>}
         {open && <BottomSheet title={open.title || t('wa.tickets.untitled')} onClose={() => setOpen(null)}>
             <Btn block icon={ArrowUpRight} onClick={() => openExternal(open.url)}>{t('wa.tickets.openSaved')}</Btn>
             <Btn block variant="secondary" icon={Trash2} onClick={() => { save(links.filter(l => l.url !== open.url)); setOpen(null); }}>
