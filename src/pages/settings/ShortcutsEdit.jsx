@@ -34,7 +34,8 @@ export default function ShortcutsEdit() {
         <PageTitle title={t('st.shortcuts.title')} lede={t('st.shortcuts.lede')} />
         <SectionHead title={t('st.shortcuts.pinned')} />
         <div className="st-pins">
-            {pages.map((page) => <Toggle key={page.id} label={t('lk.drawer.pin', { page: t(page.labelKey) })}
+            {/* Just the page's name: the "Pinned" heading and the switch say the rest. */}
+            {pages.map((page) => <Toggle key={page.id} label={t(page.labelKey)}
                 checked={pins.includes(page.id)} onChange={() => togglePin(page.id)} testId={'pin-' + page.id} />)}
         </div>
     </div>;

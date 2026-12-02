@@ -45,8 +45,7 @@
       "viewProfile": "View my profile",
       "shortcuts": "Your shortcuts",
       "edit": "Edit",
-      "done": "Done",
-      "pin": "Pin {{page}}"
+      "done": "Done"
     },
     "notFound": {
       "title": "Page unavailable",
