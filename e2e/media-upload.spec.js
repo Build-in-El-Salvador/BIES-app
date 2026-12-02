@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
 import path from 'path';
 import fs from 'fs';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -129,12 +129,12 @@ test.describe('Media Upload - Compose Box UI', () => {
         page.on('pageerror', err => jsErrors.push(err.message));
 
         await injectAuth(page, token, user);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         const composeInput = page.locator('[data-testid="compose-input"]');
         await expect(composeInput).toBeVisible({ timeout: 10000 });
 
-        const attachBtn = page.locator('button[title="Attach image or video"]');
+        const attachBtn = page.locator('form.lkco-compose').getByRole('button', { name: 'Photo' });
         await expect(attachBtn).toBeVisible();
         await expect(attachBtn).toBeEnabled();
 
@@ -146,7 +146,7 @@ test.describe('Media Upload - Compose Box UI', () => {
 
     test('attaching an image shows preview thumbnail', async ({ page }) => {
         await injectAuth(page, token, user);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         await expect(page.locator('[data-testid="compose-input"]')).toBeVisible({ timeout: 10000 });
 
@@ -167,7 +167,7 @@ test.describe('Media Upload - Compose Box UI', () => {
 
     test('removing an attachment clears the preview', async ({ page }) => {
         await injectAuth(page, token, user);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         await expect(page.locator('[data-testid="compose-input"]')).toBeVisible({ timeout: 10000 });
 
@@ -186,7 +186,7 @@ test.describe('Media Upload - Compose Box UI', () => {
 
     test('can attach multiple images and see multiple previews', async ({ page }) => {
         await injectAuth(page, token, user);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         await expect(page.locator('[data-testid="compose-input"]')).toBeVisible({ timeout: 10000 });
 
@@ -207,7 +207,7 @@ test.describe('Media Upload - Compose Box UI', () => {
 
     test('post button enabled with media only (no text)', async ({ page }) => {
         await injectAuth(page, token, user);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         await expect(page.locator('[data-testid="compose-input"]')).toBeVisible({ timeout: 10000 });
 
@@ -235,7 +235,7 @@ test.describe('Media Upload - Compose Box UI', () => {
 
         // Use addInitScript to inject signer key before page JS loads
         await injectAuthAndSigner(page, token, user, skHex);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         const composeInput = page.locator('[data-testid="compose-input"]');
         await expect(composeInput).toBeVisible({ timeout: 10000 });
@@ -252,9 +252,9 @@ test.describe('Media Upload - Compose Box UI', () => {
         await expect(postBtn).toBeEnabled();
         await postBtn.click();
 
-        // Wait for compose box to clear (post completed)
-        await expect(composeInput).toHaveValue('', { timeout: 20000 });
-        await expect(page.locator('.primal-compose-media-preview')).not.toBeVisible();
+        // Posting completes and returns to the Feed
+        await expect(page).toHaveURL(/\/feed$/, { timeout: 20000 });
+        await expect(page.locator('.primal-compose-media-preview')).toHaveCount(0);
 
         // Post should appear in feed
         const feedList = page.locator('[data-testid="feed-list"]');
@@ -276,7 +276,7 @@ test.describe('Media Upload - Compose Box UI', () => {
         });
 
         await injectAuthAndSigner(page, token, user, skHex);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         const composeInput = page.locator('[data-testid="compose-input"]');
         await expect(composeInput).toBeVisible({ timeout: 10000 });
@@ -293,8 +293,8 @@ test.describe('Media Upload - Compose Box UI', () => {
         // Button should show "Uploading..." text
         await expect(postBtn).toContainText('Uploading', { timeout: 5000 });
 
-        // Wait for completion
-        await expect(composeInput).toHaveValue('', { timeout: 25000 });
+        // Wait for completion: back on the Feed
+        await expect(page).toHaveURL(/\/feed$/, { timeout: 25000 });
 
         fs.unlinkSync(testPng);
     });
@@ -306,7 +306,7 @@ test.describe('Media Upload - Compose Box UI', () => {
         });
 
         await injectAuthAndSigner(page, token, user, skHex);
-        await page.goto('/feed');
+        await page.goto('/feed?compose=1'); // writing a post is its own screen
 
         const composeInput = page.locator('[data-testid="compose-input"]');
         await expect(composeInput).toBeVisible({ timeout: 10000 });
@@ -320,9 +320,9 @@ test.describe('Media Upload - Compose Box UI', () => {
         await page.locator('[data-testid="post-btn"]').click();
 
         // Error message should appear
-        const errorEl = page.locator('.primal-compose-error');
+        const errorEl = page.locator('form.lkco-compose').getByRole('alert');
         await expect(errorEl).toBeVisible({ timeout: 15000 });
-        await expect(errorEl).toContainText('failed', { ignoreCase: true });
+        await expect(errorEl).toContainText('Couldn’t post');
 
         // Attachments should be preserved for retry
         await expect(page.locator('.primal-compose-media-item')).toBeVisible();
