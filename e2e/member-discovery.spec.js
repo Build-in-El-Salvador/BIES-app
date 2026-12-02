@@ -64,7 +64,8 @@ test.beforeEach(async ({ page, baseURL }) => {
         if (path === '/projects') json = { data: [{ id: 'job-qa', title: 'Local opportunity', type: 'job' }] };
         if (path === '/directory/' + cafe.id) json = { ...cafe, endorsements: [], team: [], skills: [] };
         if (path === '/events') json = { data: u.searchParams.has('past') ? past : upcoming };
-        if (path === '/events/' + upcoming[0].id) json = { ...upcoming[0], hostId: 'qa-contact', going: [person] };
+        // The full event, as the API sends it (canEdit and all), not the list's card
+        if (path === '/events/' + upcoming[0].id) json = { ...upcoming[0], hostId: 'qa-contact', going: [person], canEdit: false };
         if (path === '/directory/' + cafe.id + '/save') {
             if (req.method() === 'POST') saved.add(cafe.id);
             else saved.delete(cafe.id);
@@ -124,7 +125,8 @@ test('an administrator changes a feature and the server value survives a reload'
     await page.goto('/admin/features');
     const toggle = page.getByTestId('feature-toggle-hub');
     await expect(toggle).toBeChecked();
-    await page.getByTestId('feature-row-hub').locator('label').click();
+    // The row is the switch's label
+    await page.getByTestId('feature-row-hub').click();
     await expect.poll(() => hub).toBe(false);
     await page.reload();
     await expect(toggle).not.toBeChecked();
@@ -133,7 +135,7 @@ test('an administrator changes a feature and the server value survives a reload'
 test('Members searches the directory as the query changes', async ({page}) => {
     await page.setViewportSize({width:1280,height:800});
     await page.goto('/members');
-    const query = page.getByRole('searchbox', {name:'Name, npub or email'});
+    const query = page.getByRole('searchbox', {name:'Search names, skills or cities'});
     await Promise.all([
         page.waitForRequest(r => new URL(r.url()).pathname === '/api/profiles' &&
             new URL(r.url()).searchParams.get('search') === 'fixture member'),
@@ -147,77 +149,90 @@ test('one directory from the Hub, toggle filters, save, search, and return from 
 }) => {
     await page.goto('/hub');
     await page.getByRole('button', { name: 'Directory', exact: true }).click();
+    await expect(page).toHaveURL(/\/directory$/);
     const view = page.locator('.md-view');
-    const browse = view.locator('.luma-category-grid');
-    await expect(browse.getByRole('link')).toHaveText([
+    // Browse by category: one tile per directory
+    await expect(view.locator('.lk-directory-categories').getByRole('link')).toHaveText([
         'Services', 'Farms', 'Opportunities', 'Talent Pool', 'Marketplace', 'Dining',
     ]);
+
+    // Filter and sort: a place and an order show the matching listings
     const filters = view.getByRole('button', { name: 'Filter and sort' });
     await filters.click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('searchbox').fill('Santa Ana');
     await dialog.getByRole('combobox').selectOption('alphabetical');
     await dialog.getByRole('button', { name: 'Show results' }).click();
+    const results = view.locator('.lk-list').getByRole('link');
+    await expect(results).toHaveCount(2);
+    await expect(results.first()).toContainText('Calma Café');
     await expect(view.getByRole('link', { name: /Carpenter/ })).toHaveCount(0);
     await filters.click();
     await dialog.getByRole('button', { name: 'Reset', exact: true }).click();
     await dialog.getByRole('button', { name: 'Show results' }).click();
-    await filters.click();
-    await dialog.getByRole('button', { name: 'Network', exact: true }).click();
-    await view.getByRole('button', { name: /Recommended by Lucía/ }).click();
-    await expect(dialog.getByText('Lucía')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await filters.click();
-    await dialog.getByRole('button', { name: 'Overview', exact: true }).click();
-    await view.getByRole('button', { name: 'Save · Calma Café', exact: true }).first().click();
-    await filters.click();
-    await dialog.getByRole('button', { name: 'Saved', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Show results' }).click();
+    await expect(view.locator('.lk-directory-categories')).toBeVisible();
+
+    // Network picks: who recommends what
+    await view.getByRole('link', { name: 'See all' }).click();
+    await expect(page).toHaveURL(/\/directory\/network$/);
+    await expect(view.getByRole('heading', { name: /Recommended by Lucía/ })).toBeVisible();
     await expect(view.getByRole('link', { name: /Calma Café/ }).first()).toBeVisible();
+    await page.goBack();
+
+    // Save a listing from its page; it shows in Saved listings
     await view.getByRole('searchbox').fill('calma cafe');
     await view.getByRole('link', { name: /Calma Café/ }).first().click();
     await expect(page).toHaveURL(/\/trusted\/cafe-qa$/);
-    await expect(page.locator('h1.dir-detail-name')).toHaveText('Calma Café');
+    await expect(page.getByRole('heading', { level: 1, name: 'Calma Café' })).toBeVisible();
+    const save = page.getByRole('button', { name: 'Save', exact: true }).first();
+    await save.click();
+    await expect(page.getByRole('button', { name: 'Saved', exact: true }).first()).toBeVisible();
+
+    // Back to the directory: the search is as it was
     await page.goBack();
     await expect(view.getByRole('searchbox')).toHaveValue('calma cafe');
+    await page.goto('/directory/saved');
+    await expect(view.getByRole('link', { name: /Calma Café/ }).first()).toBeVisible();
 });
-test('event calendar and network preserve app chrome, attending members and full event navigation', async ({
+test('event places and network preserve app chrome, attending members and full event navigation', async ({
     page,
 }) => {
+    // The phone app's chrome: an app bar with a back key for the page's own views
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/events');
     const view = page.locator('.md-view');
-    await expect(view.getByRole('button', { name: 'Upcoming', exact:true })).toBeVisible();
+    const chrome = page.locator('header.lk-appbar-wrap');
+    await expect(view.getByRole('button', { name: 'Upcoming', exact:true })).toHaveAttribute('aria-pressed', 'true');
     await expect(view.getByRole('searchbox', { name: 'Search' })).toBeVisible();
-    await view.locator('summary').filter({hasText:'Explore'}).click();
-    await view.getByRole('button', { name: 'Calendar', exact: true }).click();
-    const dates = view.locator('[data-rail="dates"]');
-    await expect(dates.locator('button')).toHaveCount(13);
-    expect(
-        await dates.evaluate(
-            (el) =>
-                el.scrollWidth > el.clientWidth && new Set([...el.children].map((b) => b.offsetTop)).size === 1,
-        ),
-    ).toBe(true);
-    const last = dates.locator('button').last();
-    await last.click();
-    await expect(last).toHaveAttribute('aria-pressed', 'true');
-    await last.click();
-    await expect(dates.locator('button').first()).toHaveAttribute('aria-pressed', 'true');
-    await view.getByRole('button', { name: 'Places', exact: true }).click();
+
+    // Explore → Browse by location: the places, with the app's chrome kept
+    await view.getByRole('button', { name: 'Browse by location', exact: true }).click();
     await expect(view.locator('.md-places-grid').getByRole('button', { name: /Santa Ana/ })).toBeVisible();
-    await view.getByRole('button', { name: 'Network', exact: true }).click();
-    await view.locator('.md-attending').first().click();
-    await expect(page.getByRole('dialog').getByText('Lucía')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await view.getByRole('link', { name: 'Community night 0', exact: true }).first().click();
+    await expect(chrome).toBeVisible();
+    // The app bar's back key returns to the overview
+    await page.locator('[data-lk-key="back"]').click();
+
+    // Explore → Network picks: events members are going to, with who
+    await view.getByRole('button', { name: 'Network picks', exact: true }).click();
+    const pick = view.getByRole('link', { name: /Community night 0/ }).first();
+    await expect(pick).toContainText('Recommended by Lucía');
+    await expect(chrome).toBeVisible();
+
+    // The full event page, then back to the same view
+    await pick.click();
     await expect(page).toHaveURL(new RegExp('/events/' + upcoming[0].id + '$'));
     await expect(page.getByRole('heading', { name: 'Community night 0' }).first()).toBeVisible();
+    // Who's going: Lucía's face, and the attendee list behind it
+    const going = page.locator('main').getByRole('link', { name: '1 member is going' });
+    await expect(going).toBeVisible();
+    await expect(going).toHaveAttribute('href', '/events/' + upcoming[0].id + '/attendees');
     await page.goBack();
-    await expect(view.getByRole('heading', { name: 'Network', exact: true })).toBeVisible();
-    await view.getByRole('button', { name: 'Filter and sort' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Past', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Show results' }).click();
-    await expect(view.getByRole('link', { name: 'Past gathering', exact: true }).first()).toBeVisible();
+    await expect(view.getByRole('link', { name: /Community night 0/ }).first()).toContainText('Recommended by Lucía');
+
+    // Past events are their own tab
+    await page.goto('/events');
+    await view.getByRole('button', { name: 'Past', exact: true }).click();
+    await expect(view.getByRole('link', { name: /Past gathering/ }).first()).toBeVisible();
 });
 
 test('long-press reporting identifies a channel post and keeps private message text out of sender reports', async ({page}) => {
@@ -238,9 +253,12 @@ test('long-press reporting identifies a channel post and keeps private message t
     });
     for (const direct of [false, true]) {
         await page.goto(direct ? '/messages?contact=friend' : '/community?channel=general-chat');
-        await page.getByRole('log').getByText(direct ? 'Private test message' : 'Public test message', {exact:true}).click({button:'right'});
+        const text = direct ? 'Private test message' : 'Public test message';
+        // The open conversation is a region named after it
+        const conversation = page.getByRole('region', {name: direct ? 'Ana' : 'General chat'});
+        await conversation.getByText(text, {exact:true}).click({button:'right'});
         const menu = page.getByRole('dialog',{name:'Message actions'});
-        await expect(menu.getByRole('button',{name:'Block sender'})).toBeVisible();
+        await expect(menu.getByRole('button',{name:'Block Ana'})).toBeVisible();
         await menu.getByRole('button',{name:direct ? 'Report sender' : 'Report message'}).click();
         const form = page.getByRole('dialog');
         await form.getByRole('radio').first().check();
@@ -260,17 +278,22 @@ test('provider events open the matching Satlantis ticket chooser', async ({ page
     }}));
     await page.route('https://www.satlantis.io/embed/events/42/tickets', route =>
         route.fulfill({contentType:'text/html',body:'<h1>Choose a fixture ticket</h1>'}));
+    // The phone app: the event's report option is in the app bar's "…" sheet
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/events/satlantis-42');
-    await page.locator('.ev-tool[aria-expanded]').click();
-    await page.getByRole('menuitem', {name: /report/i}).click();
+    await page.locator('[data-lk-key="more"]').click();
+    await page.getByRole('dialog').getByRole('button', {name: /report/i}).click();
     await page.getByRole('dialog').getByRole('button', {name:'Cancel'}).click();
-    const actions = page.locator('.luma-ticket-actions');
-    await expect(actions.getByRole('button', {name: 'Share'})).toBeVisible();
-    await actions.getByRole('button', {name: 'Get tickets'}).click();
-    await expect(page.locator('iframe.luma-ticket-frame')).toHaveAttribute('src', 'https://www.satlantis.io/embed/events/42/tickets');
-    await expect(page.frameLocator('iframe.luma-ticket-frame').getByRole('heading', { name: 'Choose a fixture ticket' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    const actions = page.getByRole('group', {name: 'Event actions'});
+    await expect(actions.getByRole('button', {name: 'Share event'})).toBeVisible();
     await expect(page.getByRole('link', {name:'Powered by Satlantis'})).toHaveAttribute('href','https://www.satlantis.io/events/42/workshop');
+    // Get tickets opens the event's Tickets page; the Satlantis chooser loads when asked for
+    await actions.getByRole('button', {name: 'Get tickets'}).click();
+    await expect(page).toHaveURL(/\/events\/satlantis-42\/tickets$/);
+    await page.getByRole('button', {name: 'Load live ticket options'}).click();
+    await expect(page.locator('iframe.lke-frame')).toHaveAttribute('src', 'https://www.satlantis.io/embed/events/42/tickets');
+    await expect(page.frameLocator('iframe.lke-frame').getByRole('heading', { name: 'Choose a fixture ticket' })).toBeVisible();
+    await expect(page.getByRole('link', {name:'Open on Satlantis'})).toHaveAttribute('href','https://www.satlantis.io/events/42/workshop');
 });
 
 test('a BIES-issued ticket can use the signed-in wallet balance once', async ({ page }) => {
@@ -292,7 +315,7 @@ test('a BIES-issued ticket can use the signed-in wallet balance once', async ({ 
         return route.fulfill({json:{paid:true}});
     });
     await page.goto('/events/'+event.id);
-    const buy = page.locator('.luma-ticket-actions .ev-buy');
+    const buy = page.getByRole('group', {name: 'Event actions'}).getByRole('button', {name: 'Buy ticket · 120 sats'});
     await expect(buy).toBeVisible();
     expect(sessions).toBe(0);
     await buy.click();
@@ -310,13 +333,28 @@ test('course listing actions follow the information supplied by the instructor',
         status:'active',isPublished:true,category:'OTHER',level:'BEGINNER',format:'WORKSHOP',tags:[],lessons:[],
         listingDetails:{email:'course@example.test',website:'https://example.test/workshop',photos:['/directory-categories/farms.webp']}};
     await page.route('**/api/courses/course-actions', route=>route.fulfill({json:course}));
+    // Opening the website: recorded here instead of leaving for another site
+    await page.addInitScript(() => { window.openedUrls = []; window.open = (url) => { window.openedUrls.push(String(url)); return null; }; });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/courses/course-actions');
-    const actions=page.locator('.luma-listing-actions');
-    await expect(actions.getByRole('link',{name:'Website'})).toHaveAttribute('href',course.listingDetails.website);
-    await expect(actions.getByRole('link',{name:'Directions'})).toHaveCount(0);
-    await actions.getByRole('button',{name:'Contact'}).click();
-    await expect(page.getByRole('dialog').getByRole('link',{name:'Email'})).toHaveAttribute('href','mailto:course%40example.test');
+
+    // The course's actions are in the app bar's "…" sheet: Website and Contact, and no Location (none given)
+    const openActions = () => page.getByRole('button', {name:'Course actions'}).click();
+    await openActions();
+    const sheet = page.getByRole('dialog', {name:'Course actions'});
+    await expect(sheet.getByRole('button', {name:'Contact'})).toBeVisible();
+    await expect(sheet.getByRole('button', {name:/^Location/})).toHaveCount(0);
+    await sheet.getByRole('button', {name:'Website'}).click();
+    await expect.poll(() => page.evaluate(() => window.openedUrls)).toEqual([course.listingDetails.website]);
+
+    // Contact → Email: the address, and a mailto link to it
+    await openActions();
+    await sheet.getByRole('button', {name:'Contact'}).click();
+    await page.getByRole('dialog', {name:'Contact'}).getByRole('button', {name:/Email/}).click();
+    await expect(page.getByRole('dialog', {name:'Email'}).getByRole('link', {name:'Open in email app'})).toHaveAttribute('href','mailto:course@example.test');
     await page.keyboard.press('Escape');
-    await expect(page.locator('.luma-gallery img')).toBeVisible();
-    await expect(page.getByRole('link',{name:'Ana'})).toHaveAttribute('href','/builder/fixture-owner');
+
+    // The instructor's photos, and the instructor's profile
+    await expect(page.getByRole('button', {name:'Open Permaculture, photo 1 of 1'})).toBeVisible();
+    await expect(page.getByRole('link', {name:/Ana/}).first()).toHaveAttribute('href','/builder/fixture-owner');
 });
