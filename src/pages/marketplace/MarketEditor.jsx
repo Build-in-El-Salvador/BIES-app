@@ -7,14 +7,14 @@ import { nostrService } from '../../services/nostrService';
 import { nostrSigner } from '../../services/nostrSigner';
 import { MARKETPLACE_CATEGORIES } from '../../utils/nip99';
 import { getAssetUrl } from '../../utils/assets';
-import { marketCategoryLabel } from '../../components/marketplace/MarketListingCard';
+import { marketCategoryLabel, priceHidden } from '../../components/marketplace/MarketListingCard';
+import { ticketsOnly } from '../../utils/storeBuild';
 import { Btn, Empty, Field, STROKE } from '../../design/kit';
 import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
 import { CheckList, DetailsGroup, MoreDetailsPage, MoreDetailsRow, useMoreDetails } from '../directory/moreDetails';
 import '../../design/areas/directory.css';
 
 const MAX_IMAGES = 5;
-const CURRENCIES = ['SATS', 'USD'];
 const ACTION_FIELDS = ['phone', 'whatsapp', 'email', 'location', 'website', 'social'];
 const CONTACT_KEYS = ['phone', 'whatsapp', 'email', 'website', 'social'];
 
@@ -33,14 +33,21 @@ const toAbsoluteUrl = (url) => {
  * (directory/moreDetails.jsx) lists it under other categories as well, as
  * the old form could. It's published to Nostr, so Shopstr and other Nostr
  * marketplaces show it too, as the note says.
+ *
+ * In the store apps the price is in US dollars. A listing priced in bitcoin
+ * there keeps its price unless the seller sets one in dollars.
  */
 export default function MarketEditor({ editMode = false }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { naddr } = useParams();
-    const [form, setForm] = useState({ title: '', category: 'other', amount: '', currency: 'SATS', description: '', phone: '', whatsapp: '', email: '', location: '', website: '', social: '' });
+    // The store apps price in US dollars only (utils/storeBuild.js).
+    const store = ticketsOnly();
+    const CURRENCIES = store ? ['USD'] : ['SATS', 'USD'];
+    const [form, setForm] = useState({ title: '', category: 'other', amount: '', currency: CURRENCIES[0], description: '', phone: '', whatsapp: '', email: '', location: '', website: '', social: '' });
     const [images, setImages] = useState([]);
-    const [kept, setKept] = useState({ dTag: '', publishedAt: null, status: 'active', categories: [] });
+    // keptPrice: a price the form can't show (one in bitcoin, in the store apps).
+    const [kept, setKept] = useState({ dTag: '', publishedAt: null, status: 'active', categories: [], keptPrice: null });
     const [loading, setLoading] = useState(editMode);
     const [loadError, setLoadError] = useState('');
     const [open, setOpen] = useState(() => new Set());
@@ -60,17 +67,19 @@ export default function MarketEditor({ editMode = false }) {
                 if (!listing) throw new Error(t('marketplace.loadError'));
                 const contact = listing.contact || {};
                 const categories = Array.isArray(listing.categories) ? listing.categories : [];
+                const keptPrice = priceHidden(listing.price) ? listing.price : null;
+                const currency = String(listing.price?.currency || '').toUpperCase();
                 setForm({
                     title: listing.title || '',
                     category: categories.find((c) => MARKETPLACE_CATEGORIES.includes(c)) || 'other',
-                    amount: listing.price?.amount != null ? String(listing.price.amount) : '',
-                    currency: CURRENCIES.includes(String(listing.price?.currency || '').toUpperCase()) ? String(listing.price.currency).toUpperCase() : 'SATS',
+                    amount: !keptPrice && listing.price?.amount != null ? String(listing.price.amount) : '',
+                    currency: CURRENCIES.includes(currency) ? currency : CURRENCIES[0],
                     description: listing.content || '',
                     location: listing.location || '',
                     ...Object.fromEntries(CONTACT_KEYS.map((k) => [k, contact[k] || ''])),
                 });
                 setImages(Array.isArray(listing.images) ? listing.images.filter(Boolean).slice(0, MAX_IMAGES) : []);
-                setKept({ dTag: listing.dTag || '', publishedAt: listing.publishedAt || null, status: listing.status === 'sold' ? 'sold' : 'active', categories });
+                setKept({ dTag: listing.dTag || '', publishedAt: listing.publishedAt || null, status: listing.status === 'sold' ? 'sold' : 'active', categories, keptPrice });
                 const first = categories.find((c) => MARKETPLACE_CATEGORIES.includes(c)) || 'other';
                 setAlsoIn([...new Set(categories.filter((c) => c !== first && MARKETPLACE_CATEGORIES.includes(c)))]);
             } catch (err) {
@@ -116,9 +125,11 @@ export default function MarketEditor({ editMode = false }) {
         e.preventDefault();
         setSubmitError('');
         const amount = Number(form.amount);
+        // Left empty, a price the form can't show stays as it was.
+        const keepPrice = !!kept.keptPrice && !form.amount.trim();
         const problems = {};
         if (!form.title.trim()) problems.title = t('marketplace.titleRequired');
-        else if (!form.amount || !Number.isFinite(amount) || amount <= 0) problems.amount = t('marketplace.priceRequired');
+        else if (!keepPrice && (!form.amount || !Number.isFinite(amount) || amount <= 0)) problems.amount = t('marketplace.priceRequired');
         setErrors(problems);
         const first = Object.keys(problems)[0];
         if (first) { focus('lkd-' + first); return; }
@@ -131,7 +142,7 @@ export default function MarketEditor({ editMode = false }) {
             title: form.title.trim(),
             summary: description.slice(0, 160),
             description,
-            price: { amount, currency: form.currency },
+            price: keepPrice ? kept.keptPrice : { amount, currency: form.currency },
             images,
             location: form.location.trim(),
             contact: Object.fromEntries(CONTACT_KEYS.map((k) => [k, form[k].trim()]).filter(([, v]) => v)),
@@ -180,12 +191,15 @@ export default function MarketEditor({ editMode = false }) {
                     {MARKETPLACE_CATEGORIES.map((c) => <option key={c} value={c}>{marketCategoryLabel(t, c)}</option>)}
                 </select>
             </Field>
-            <div className="lkd-price-row">
-                <Field label={t('lkd.market.price')} type="number" inputMode="decimal" min="0" step="any" required {...fieldProps('amount')} />
-                <Field label={t('lkd.market.currency')}>
-                    <select {...fieldProps('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c === 'SATS' ? 'sats' : c}</option>)}</select>
-                </Field>
-            </div>
+            {!store
+                ? <div className="lkd-price-row">
+                    <Field label={t('lkd.market.price')} type="number" inputMode="decimal" min="0" step="any" required {...fieldProps('amount')} />
+                    <Field label={t('lkd.market.currency')}>
+                        <select {...fieldProps('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c === 'SATS' ? 'sats' : c}</option>)}</select>
+                    </Field>
+                </div>
+                : <Field label={t('lkd.market.priceUsd')} hint={kept.keptPrice ? t('lkd.market.keepPrice') : undefined}
+                    type="number" inputMode="decimal" min="0" step="any" required={!kept.keptPrice} {...fieldProps('amount')} />}
             <FieldError id="lkd-amount-error">{errors.amount}</FieldError>
             <Field as="textarea" label={t('lkd.form.description')} maxLength={5000} {...fieldProps('description')} />
 
@@ -194,7 +208,7 @@ export default function MarketEditor({ editMode = false }) {
             <PhotosField photos={images} max={MAX_IMAGES} busy={busy === 'photos'} onAdd={addPhotos} onChange={setImages} />
 
             {submitError && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{submitError}</p>}
-            <p className="lkd-quiet lkd-note"><Globe strokeWidth={STROKE} aria-hidden="true" />{t('lkd.market.note')}</p>
+            <p className="lkd-quiet lkd-note"><Globe strokeWidth={STROKE} aria-hidden="true" />{t(store ? 'lkd.market.noteApp' : 'lkd.market.note')}</p>
             <Btn type="submit" block disabled={!!busy}>{busy === 'saving' ? t('lkd.form.saving') : t(editMode ? 'lkd.form.saveChanges' : 'lkd.form.save')}</Btn>
         </form>
     </div>;

@@ -17,8 +17,11 @@ import {
     marketCategoryLabel,
     formatListingPrice,
     isSensitiveListing,
+    priceHidden,
 } from '../../components/marketplace/MarketListingCard';
 import { openExternal } from '../../utils/openExternal';
+import { ticketsOnly } from '../../utils/storeBuild';
+import { useFeature } from '../../context/FeatureFlagsContext';
 import { useLightbox } from '../../context/LightboxContext';
 import { Btn, Empty, GroupBox, Row, SectionHead, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -29,12 +32,15 @@ import { CreditPill, ListingHero, ListingIcons, PhotoMosaic, PlaceHeader } from 
  * Marketplace listing detail page, modeled on directory/ListingDetail.jsx:
  * hero photo (with content-warning blur), title + price, seller row, plain-text
  * description, buyer actions (Shopstr / DM / zap) and seller/admin controls.
+ * The store apps have no Shopstr, zaps or bitcoin prices (utils/storeBuild.js).
  */
 const MarketListingDetail = () => {
     const { naddr } = useParams();
     const navigate = useNavigate();
     const { t } = useTranslation();
     const { user, isStaff } = useAuth();
+    const store = ticketsOnly();
+    const zapsOn = useFeature('zaps') && !store;
 
     const lightbox = useLightbox();
     const [zapOpen, setZapOpen] = useState(false);
@@ -115,7 +121,8 @@ const MarketListingDetail = () => {
     const sensitive = isSensitiveListing(listing);
     const blurImages = sensitive && !revealed;
     const images = Array.isArray(listing.images) ? listing.images.filter(Boolean) : [];
-    const priceLabel = formatListingPrice(listing.price);
+    // A price in bitcoin, in the store apps: ask the seller.
+    const priceLabel = formatListingPrice(listing.price) || (priceHidden(listing.price) ? t('lkd.market.priceOnRequest') : '');
     const publishedTs = Number(listing.publishedAt || listing.createdAt) || 0;
     const publishedDate = publishedTs ? new Date(publishedTs * 1000).toLocaleDateString() : '';
 
@@ -215,8 +222,8 @@ const MarketListingDetail = () => {
             isSeller && { id: 'edit', label: t('lkd.market.edit'), icon: Pencil, to: `/market/${listing.naddr}/edit` },
             isSeller && { id: 'sold', label: isSold ? t('marketplace.reactivate') : t('marketplace.markSold'), icon: isSold ? RefreshCw : CheckCircle, onClick: handleToggleSold },
             isSeller && { id: 'delete', label: t('marketplace.delete'), icon: Trash2, onClick: () => setConfirmDelete(true) },
-            { id: 'shopstr', label: t('marketplace.viewOnShopstr'), icon: ExternalLink, onClick: () => openExternal(shopstrUrl(listing.naddr)) },
-            !isSeller && { id: 'zap', label: t('marketplace.zapSeller'), icon: Zap, onClick: () => setZapOpen(true) },
+            !store && { id: 'shopstr', label: t('marketplace.viewOnShopstr'), icon: ExternalLink, onClick: () => openExternal(shopstrUrl(listing.naddr)) },
+            zapsOn && !isSeller && { id: 'zap', label: t('marketplace.zapSeller'), icon: Zap, onClick: () => setZapOpen(true) },
             isStaff && !isSeller && { id: 'hide', label: t('marketplace.adminHide'), icon: ShieldOff, onClick: () => handleAdminBlock('address', `30402:${listing.pubkey}:${listing.dTag}`) },
             isStaff && !isSeller && { id: 'blockSeller', label: t('marketplace.adminBlockSeller'), icon: Ban, onClick: () => handleAdminBlock('pubkey', listing.pubkey) },
             !isSeller && listing.event && { id: 'report', label: t('moderation.menu.reportListing'), icon: Flag, report: true,
@@ -254,7 +261,7 @@ const MarketListingDetail = () => {
             {contactsOpen && <BottomSheet title={t('luma.contact')} onClose={() => setContactsOpen(false)}>
                 <GroupBox>{contactRows.map(({ key, ...row }) => <Row key={key} {...row} />)}</GroupBox>
             </BottomSheet>}
-            {zapOpen && <BottomSheet title={t('marketplace.zapSeller')} onClose={() => setZapOpen(false)}>
+            {zapOpen && zapsOn && <BottomSheet title={t('marketplace.zapSeller')} onClose={() => setZapOpen(false)}>
                 <ZapButton recipients={[{ pubkey: listing.pubkey, name: listing.sellerName || 'Seller', avatar: listing.sellerAvatar || '' }]}
                     eventId={listing.id} label={t('marketplace.zapSeller')} />
             </BottomSheet>}
