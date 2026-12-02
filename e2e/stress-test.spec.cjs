@@ -8,7 +8,7 @@
 
 const { test, expect, chromium } = require('@playwright/test');
 
-const BASE = 'http://localhost:5173';
+const BASE = process.env.BIES_BASE_URL || 'http://localhost:5173';
 
 // All public routes to audit
 const PUBLIC_ROUTES = [
