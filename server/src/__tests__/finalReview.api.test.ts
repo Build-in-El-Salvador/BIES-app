@@ -24,6 +24,9 @@ const env = vi.hoisted(() => {
     process.env.TERMS_VERSION = '2026-10';
     process.env.NOSTR_RELAYS = 'ws://127.0.0.1:9';
     process.env.NOSTR_PUBLIC_RELAY = 'ws://127.0.0.1:9';
+    // App Review's demo account: its address signs in with a fixed code.
+    process.env.REVIEW_LOGIN_EMAIL = 'appreview@example.test';
+    process.env.REVIEW_LOGIN_CODE = '424242';
     return { dir };
 });
 
@@ -51,7 +54,7 @@ import path from 'path';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import prisma from '../lib/prisma';
 import { createSession, signAccessToken } from '../services/session.service';
-import { refreshAccessExceptions } from '../services/memberAccess';
+import { hasMembershipException, refreshAccessExceptions } from '../services/memberAccess';
 import { encryptPrivateKey } from '../services/crypto.service';
 import { getFlags, setFlags, type FeatureFlags } from '../services/featureFlags.service';
 import { attachWebSocketServer } from '../services/websocket.service';
@@ -443,5 +446,32 @@ describe('a marketplace listing', () => {
         const newcomer = await person();
         await prisma.user.update({ where: { id: newcomer.id }, data: { termsVersion: null, termsAcceptedAt: null } });
         expect((await publish(listing, newcomer.token)).body.reason).toBe('terms_required');
+    });
+});
+
+describe("App Review's demo account", () => {
+    it('always has app access, even made again after the reviewer deletes it', async () => {
+        const email = 'appreview@example.test';
+        const signIn = async () => {
+            await prisma.emailCode.updateMany({ data: { createdAt: new Date(Date.now() - 2 * 60 * 1000) } }); // past the wait between codes
+            expect((await call('POST', '/api/member/auth/email/start', { body: { email } })).status).toBe(200);
+            const verified = await call('POST', '/api/member/auth/email/verify', { body: { email, code: '424242' } });
+            expect([200, 201]).toContain(verified.status);
+            return verified.body.token as string;
+        };
+        const first = await signIn();
+        const me = await call('GET', '/api/member/auth/me', { token: first });
+        expect(me.status).toBe(200);
+        expect(me.body.communityAccess).toBe(true);
+
+        // Deleted (as Apple tests account deletion), then signed in again: a new account, still in.
+        await prisma.user.delete({ where: { id: me.body.id } });
+        const again = await call('GET', '/api/member/auth/me', { token: await signIn() });
+        expect(again.status).toBe(200);
+        expect(again.body.id).not.toBe(me.body.id);
+        expect(again.body.communityAccess).toBe(true);
+        // And as an access exception, like an admin's grant (relay access and the rest follow it).
+        await refreshAccessExceptions();
+        expect(hasMembershipException({ nostrPubkey: again.body.nostrPubkey })).toBe('granted');
     });
 });

@@ -2,20 +2,25 @@ import type { Prisma } from '@prisma/client';
 import fs from 'node:fs';
 import prisma from '../lib/prisma';
 import { membershipSourceUnavailable, satlantisAccess } from './satlantisMemberships';
+import { config } from '../config';
+import { isReviewAddress } from './reviewLogin';
 export function liveMemberServer(): boolean { return process.env.BIES_MEMBER_LIVE === '1'; }
 export function memberTestServer(): boolean { return liveMemberServer() || process.env.BIES_MEMBER_TEST === '1'; }
 
 type Identity = { nostrPubkey: string; email?: string | null; isAdmin?: boolean };
 
 // App access without a Satlantis membership: BIES admins and moderators (staff
-// must be able to moderate chat), and anyone an admin grants by hand (Admin → Users). Kept in memory so the many synchronous
+// must be able to moderate chat), anyone an admin grants by hand (Admin → Users),
+// and App Review's demo account (REVIEW_LOGIN_EMAIL), as granted: a reviewer who
+// deletes it and signs in again gets in again. Kept in memory so the many synchronous
 // checks stay cheap; refreshed every minute and right after an admin change.
 type Exception = 'admin' | 'moderator' | 'granted';
 let accessExceptions = new Map<string, Exception>();
 let exceptionsLoaded = false;
 export async function refreshAccessExceptions(): Promise<void> {
+    const review = isReviewAddress(config.reviewLogin.email) ? [{ email: config.reviewLogin.email }] : [];
     const rows = await prisma.user.findMany({
-        where: { deletedAt: null, isBanned: false, OR: [{ isAdmin: true }, { role: 'MOD' }, { appAccessGrantedAt: { not: null } }] },
+        where: { deletedAt: null, isBanned: false, OR: [{ isAdmin: true }, { role: 'MOD' }, { appAccessGrantedAt: { not: null } }, ...review] },
         select: { nostrPubkey: true, isAdmin: true, role: true },
     });
     accessExceptions = new Map(rows.map(row => [row.nostrPubkey, row.isAdmin ? 'admin' : row.role === 'MOD' ? 'moderator' : 'granted']));
@@ -31,7 +36,10 @@ export function startAccessExceptionRefresh(): void {
 /** Why this person has app access without a membership, if they do. */
 export function accessException(user: Identity): Exception | undefined {
     if (user.isAdmin === true) return 'admin';
-    return accessExceptions.get(user.nostrPubkey);
+    const known = accessExceptions.get(user.nostrPubkey);
+    if (known) return known;
+    // The review account from the moment it's made again, not a minute later.
+    if (user.email && isReviewAddress(user.email.trim().toLowerCase())) return 'granted';
 }
 type Grant = { email?: string; pubkey?: string; kind: string; until?: string; communityAdmin?: boolean; displayName?: string };
 

@@ -30,6 +30,7 @@ import prisma from '../lib/prisma';
 import { config } from '../config';
 import { sendEmail, type OutgoingEmail } from './email.service';
 import { createNotification } from './notification.service';
+import { REVIEW_CODE_RE, isReviewAddress } from './reviewLogin';
 
 export type EmailCodePurpose = 'login' | 'delete_account' | 'export_key' | 'remote_login';
 export type EmailLang = 'en' | 'es';
@@ -71,7 +72,6 @@ const MAX_WRONG_PER_WEEK = 15;
 const MEMBER_CODES_PAST_CEILING = 2;
 const MAX_PAST_CEILING = 20;
 
-const REVIEW_CODE_RE = /^\d{6}$/;
 if (config.reviewLogin.email && !REVIEW_CODE_RE.test(config.reviewLogin.code)) {
     console.warn('[EmailCode] REVIEW_LOGIN_EMAIL is set but REVIEW_LOGIN_CODE is not 6 digits; review sign-in is off');
 }
@@ -94,13 +94,7 @@ function hashCode(purpose: EmailCodePurpose, emailHash: string, code: string, bi
     return hmac('code', `${purpose}:${emailHash}:${code}` + (binding ? ':' + binding : ''));
 }
 
-export function isReviewAddress(email: string): boolean {
-    return (
-        process.env.BIES_MEMBER_TEST !== '1' && !!config.reviewLogin.email &&
-        REVIEW_CODE_RE.test(config.reviewLogin.code) &&
-        email === config.reviewLogin.email
-    );
-}
+export { isReviewAddress };
 
 /**
  * Milliseconds until another code for `purpose` may go to this address (0 =
