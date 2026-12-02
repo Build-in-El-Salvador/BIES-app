@@ -83,6 +83,15 @@ export function verifiedCommunityAccess(user: Identity, now = Date.now()): boole
     return !grants || membershipSourceUnavailable(user.nostrPubkey, now) ? null : false;
 }
 
+/**
+ * Not refused: access, or a roster that can't say yet (verifiedCommunityAccess
+ * null, as after every restart until Satlantis is read). Pushes and live
+ * connections wait for a definite no rather than drop a paying member.
+ */
+export function accessNotRefused(user: Identity, now = Date.now()): boolean {
+    return verifiedCommunityAccess(user, now) !== false;
+}
+
 /** Why access does not come from a paid membership, or false. */
 export function hasMembershipException(user: Identity): Exception | false {
     const exception = accessException(user);

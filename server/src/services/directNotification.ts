@@ -1,5 +1,5 @@
 import prisma from '../lib/prisma';
-import { directVisibility, hasMembership } from './memberAccess';
+import { accessNotRefused, directVisibility } from './memberAccess';
 import { hostedKey, openHostedDM } from './communityChat';
 
 const senderFields = { id:true, nostrPubkey:true, email:true, profile:{select:{name:true,avatar:true}} } as const;
@@ -11,7 +11,7 @@ export async function directNotificationPreviews(user: {id:string;nostrPubkey:st
     },select:{id:true,author:true,recipient:true,envelope:true}});
     if (!messages.length) return [];
     const senders = await prisma.user.findMany({where:{nostrPubkey:{in:messages.map(m=>m.author)},isBanned:false,deletedAt:null,...directVisibility(user.id)},select:senderFields});
-    const visible = new Set(senders.filter(person=>hasMembership(person)).map(person=>person.nostrPubkey));
+    const visible = new Set(senders.filter(person=>accessNotRefused(person)).map(person=>person.nostrPubkey));
     const key = await hostedKey(user.id);
     try {
         return messages.filter(m=>visible.has(m.author)).flatMap<Record<string,unknown>>(row=>{

@@ -50,6 +50,7 @@ import { encryptPrivateKey } from '../services/crypto.service';
 import { getFlags, setFlags, type FeatureFlags } from '../services/featureFlags.service';
 import { attachWebSocketServer } from '../services/websocket.service';
 import { createNotification } from '../services/notification.service';
+import { channelNotices } from '../services/communityAlerts';
 import WebSocket from 'ws';
 
 let server: http.Server;
@@ -252,5 +253,24 @@ describe('a switched-off feature closes its endpoints', () => {
             // The notice itself is kept, for when Notifications is back on.
             expect(await prisma.notification.count({ where: { userId: me.id, title: 'Followed while off' } })).toBe(1);
         } finally { socket.ws.close(); }
+    });
+});
+
+describe("membership the roster can't confirm yet is not a no", () => {
+    it('keeps the live connection, and pushes and channel alerts still reach the member', async () => {
+        const unknown = await person();
+        const socket = await openSocket(unknown.token);
+        try {
+            expect(socket.closed()).toBeNull();
+            expect(socket.received[0]).toMatchObject({ type: 'connected', userId: unknown.id });
+            await createNotification({ userId: unknown.id, type: 'FOLLOW', title: 'Told while unknown', body: '' });
+            await waitFor(() => socket.notices().length === 1);
+            expect(socket.notices()[0].title).toBe('Told while unknown');
+        } finally { socket.ws.close(); }
+
+        const poster = await person({ admin: true });
+        const channel = (await prisma.communityChannel.findFirst({ where: { staffOnly: false, archived: false } }))!;
+        const notices = await channelNotices(prisma, channel, { id: 'd'.repeat(64), author: poster.nostrPubkey, text: 'Hello', senderId: poster.id, mentionedId: unknown.id });
+        expect(notices.map((n) => n.userId)).toContain(unknown.id);
     });
 });

@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { alertLevel, categoryKey, mentionsMember, roomKey } from '../shared/communityAlerts';
-import { directVisibility, hasMembership } from './memberAccess';
+import { accessNotRefused, directVisibility, hasMembership } from './memberAccess';
 import { config } from '../config';
 import { npubEncode } from 'nostr-tools/nip19';
 
@@ -22,7 +22,8 @@ export async function channelNotices(tx: Prisma.TransactionClient, channel: Chan
     const unlimited = !post.senderId || sender?.isAdmin === true || sender?.role === 'MOD';
     let mentionAlerts = 0;
     for (const user of candidates) {
-        if (!hasMembership(user) || (channel.staffOnly && !user.isAdmin && user.role !== 'MOD' && !hasMembership(user,Date.now(),true))) continue;
+        // Unknown membership (the roster not read yet) isn't a no: they're alerted as before.
+        if (!accessNotRefused(user) || (channel.staffOnly && !user.isAdmin && user.role !== 'MOD' && !hasMembership(user,Date.now(),true))) continue;
         const mode = alertLevel(channel, Object.fromEntries(user.communityAlertPreferences.map(entry => [entry.scope,entry])));
         if (mode === 'none') continue;
         const identifiers = [user.profile?.name,user.nostrPubkey];

@@ -10,7 +10,7 @@ import { sendToUser } from './websocket.service';
 import { cache, cacheKey } from './redis.service';
 import { sendPushToUser, isWebPushEnabled } from './webpush.service';
 import { sendApnsToUser, isApnsEnabled } from './apns.service';
-import { memberTestServer, hasMembership } from './memberAccess';
+import { memberTestServer, hasMembership, accessNotRefused } from './memberAccess';
 import { hasBlocked, hiddenFromIds } from './moderation.service';
 import { isEnabled } from './featureFlags.service';
 
@@ -190,7 +190,8 @@ export async function deliverNotification(notification: Notification) {
     if (await fromBlockedMember(userId, data)) return;
     if (memberTestServer()) {
         const user = await prisma.user.findUnique({where:{id:userId},select:{email:true,nostrPubkey:true,isBanned:true,deletedAt:true,isAdmin:true,role:true}});
-        if (!user || user.isBanned || user.deletedAt || !hasMembership(user)) return;
+        // Unknown membership (the roster not read yet) still gets it: only a definite no doesn't.
+        if (!user || user.isBanned || user.deletedAt || !accessNotRefused(user)) return;
         if (type === 'COMMUNITY_MESSAGE') {
             if (typeof data.channelId !== 'string' || typeof data.messageId !== 'string') return;
             const room = await prisma.communityChannel.findUnique({where:{id:data.channelId}});
