@@ -6,7 +6,8 @@ import {
     Briefcase, Store, Leaf, Rocket, MapPin, Globe, Twitter, Linkedin, Instagram, Link2, User, ImageOff, Plus, CalendarDays, Edit,
 } from 'lucide-react';
 import { profilesApi, directoryApi, talentApi } from '../../services/api';
-import { useFeature } from '../../context/FeatureFlagsContext';
+import { useFeature, useFeatureFlags } from '../../context/FeatureFlagsContext';
+import { listingSection } from '../../design/sections';
 import { useLightbox } from '../../context/LightboxContext';
 import { parseNoteContent } from '../../utils/noteUtils';
 import { getAssetUrl } from '../../utils/assets';
@@ -78,6 +79,10 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
     const projectsEnabled = useFeature('projects');
     const talentEnabled = useFeature('talent');
     const directoriesEnabled = useFeature('directories');
+    // A business, farm or dining place shows (and links) only while its own
+    // section is on: Services, Farms, Dining (design/sections.js).
+    const { flags } = useFeatureFlags();
+    const listingOn = (l) => !!listingSection(l, (flag) => flags[flag] !== false);
     const userId = profile.user?.id || profile.userId;
     // The tab open, as Back brings it back (hooks/useVisitState.js).
     const [tab, setTab] = useVisitState('profile.tab', 'all');
@@ -118,14 +123,16 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
         const page = (res) => ({ list: res?.data || [], total: res?.pagination?.total ?? (res?.data || []).length, hidden: !!res?.hidden });
         profilesApi.getFollowers(userId, { limit: 50 }).then((res) => { if (!cancelled) setFollowers(page(res)); }).catch(() => {});
         profilesApi.getFollowing(userId, { limit: 50 }).then((res) => { if (!cancelled) setFollowing(page(res)); }).catch(() => {});
-        directoryApi.list({ runBy: userId, limit: 20 })
-            .then((res) => { if (!cancelled) setListings(res?.data || []); })
-            .catch(() => {});
-        directoryApi.list({ worksAt: userId, limit: 20 })
-            .then((res) => { if (!cancelled) setTeamListings(res?.data || []); })
-            .catch(() => {});
+        if (directoriesEnabled) {
+            directoryApi.list({ runBy: userId, limit: 20 })
+                .then((res) => { if (!cancelled) setListings(res?.data || []); })
+                .catch(() => {});
+            directoryApi.list({ worksAt: userId, limit: 20 })
+                .then((res) => { if (!cancelled) setTeamListings(res?.data || []); })
+                .catch(() => {});
+        }
         return () => { cancelled = true; };
-    }, [userId]);
+    }, [userId, directoriesEnabled]);
 
     // What they offer to do (BIES Talents).
     useEffect(() => {
@@ -188,12 +195,15 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
     // their company links from there instead.
     // "What you do": each role's company links to its listing, when it's one of these.
     const roles = rolesOf(profile);
-    const businesses = listings.filter((l) => runsListing(l, userId));
-    const workplaces = worksAt(teamListings, userId, businesses);
+    const businesses = listings.filter((l) => runsListing(l, userId) && listingOn(l));
+    const workplaces = worksAt(teamListings.filter(listingOn), userId, businesses);
     const listingFor = (company) => businesses.find((l) => sameName(l.name, company)) || workplaces.find((l) => sameName(l.name, company));
     const roleListings = new Set(roles.map((r) => listingFor(r.company)).filter(Boolean));
     const otherBusinesses = businesses.filter((l) => !roleListings.has(l));
     const otherWorkplaces = workplaces.filter((l) => !roleListings.has(l));
+    // The ones they recommend, in the sections that are on.
+    const recommended = recommendations.list.filter(listingOn);
+    const recommendedCount = recommendations.total - (recommendations.list.length - recommended.length);
 
     // Pictures from their own posts (not ones they reposted).
     const photos = useMemo(
@@ -330,12 +340,12 @@ const ProfileView = ({ profile, nostrProfile, isOwn, bio, actions, showBack, chi
                 <section className="pv-section">
                     <h2 className="pv-h2">
                         {t('profileView.tabs.recommendations')}
-                        {recommendations.total > 0 && <span className="pv-h2-count">{recommendations.total}</span>}
+                        {recommendedCount > 0 && <span className="pv-h2-count">{recommendedCount}</span>}
                     </h2>
-                    {recommendations.list.length > 0 ? (
+                    {recommended.length > 0 ? (
                         <>
                             <ul className="pv-recs">
-                                {recommendations.list.map((listing) => (
+                                {recommended.map((listing) => (
                                     <li key={listing.id}><DirectoryListingCard listing={listing} type={listing.type} /></li>
                                 ))}
                             </ul>
