@@ -40,10 +40,14 @@ let roster: Roster | undefined;
 let linkedKeys = new Map<string, number>();
 // The other way round: which BIES key holds each linked Satlantis account (one each: the table's unique accountId).
 let linkedAccounts = new Map<number, string>();
+let linksLoaded = false;
 export function setMembershipLinks(links: {pubkey: string; accountId: number}[]) {
     linkedKeys = new Map(links.map(l => [l.pubkey, l.accountId]));
     linkedAccounts = new Map(links.map(l => [l.accountId, l.pubkey]));
+    linksLoaded = true;
 }
+/** Whether the stored membership links have been read since start (before that, linked members look like non-members). */
+export function membershipLinksLoaded(): boolean { return linksLoaded; }
 export function rememberMembershipLink(pubkey: string, accountId: number) {
     const before = linkedKeys.get(pubkey);
     if (before !== undefined && linkedAccounts.get(before) === pubkey) linkedAccounts.delete(before);

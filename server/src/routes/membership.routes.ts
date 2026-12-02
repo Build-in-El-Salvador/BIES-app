@@ -28,8 +28,14 @@ export function startMembershipVerification() {
             `SELECT u.nostr_pubkey as pubkey, l.account_id as accountId FROM satlantis_membership_links l JOIN users u ON u.id = l.user_id WHERE u.deleted_at IS NULL`;
         setMembershipLinks(rows.map(row => ({pubkey: row.pubkey, accountId: Number(row.accountId)})));
     };
+    // A failed read is retried every minute: until the links load, linked
+    // members aren't recognised (and relay access is never revoked meanwhile).
+    const loadLinks = (): Promise<void> => load().catch(() => {
+        console.error('[Membership] Could not load membership links; retrying in a minute');
+        setTimeout(() => { void loadLinks(); }, 60_000).unref();
+    });
     startAccessExceptionRefresh();
-    void Promise.all([load(), loadRenewalTerms()]).catch(() => console.error('[Membership] Could not load membership links or prior terms'))
+    void Promise.all([loadLinks(), loadRenewalTerms()]).catch(() => console.error('[Membership] Could not load prior terms'))
         .finally(() => { startMembershipChecks(checkRenewals); startMemberPrivilegeSync(); });
 }
 

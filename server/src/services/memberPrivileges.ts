@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import prisma from '../lib/prisma';
 import { accessExceptionsLoaded, hasMembership, liveMemberServer, memberTestServer, verifiedCommunityAccess } from './memberAccess';
 import { addToRelayWhitelist, HEX_PUBKEY_RE, removeFromRelayWhitelist, WHITELIST_PATH } from './relayWhitelist.service';
-import { rosterStatus } from './satlantisMemberships';
+import { membershipLinksLoaded, rosterStatus } from './satlantisMemberships';
 import { publishRelayList } from './nostr.service';
 
 function listedKeys(): Set<string> {
@@ -49,13 +49,14 @@ type Access = (user: { nostrPubkey: string; email: string | null; isAdmin: boole
  * membership too (BIES_GATE_LEGACY_API=1, set when the member app ships: Mike's
  * decision of 2026-12-01). Until then the old app's Feed still needs it.
  *
- * Only a definite "no" removes anyone, and only while a fresh Satlantis roster
- * and the admin/moderator/grant exceptions are loaded: an outage or a
+ * Only a definite "no" removes anyone, and only while a fresh Satlantis roster,
+ * the stored membership links and the admin/moderator/grant exceptions are
+ * all loaded: an outage or a
  * misconfiguration never empties the list. Keys that aren't BIES accounts
  * (Buildy, the ticket issuer) are never touched.
  */
 export async function revokeLapsedRelayAccess(
-    ready: () => boolean = () => rosterStatus().connected && accessExceptionsLoaded(),
+    ready: () => boolean = () => rosterStatus().connected && accessExceptionsLoaded() && membershipLinksLoaded(),
     access: Access = verifiedCommunityAccess,
 ): Promise<string[]> {
     if (!liveMemberServer() || process.env.BIES_GATE_LEGACY_API !== '1' || !ready()) return [];
