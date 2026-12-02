@@ -5,7 +5,7 @@
  * email are stand-ins that record what was sent.
  */
 
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, onTestFinished } from 'vitest';
 
 const env = vi.hoisted(() => {
     const dir = `${process.env.TMPDIR || '/tmp'}/bies-account-test-${process.pid}-${Date.now()}`;
@@ -770,6 +770,18 @@ describe('remote Nostr sign-in', () => {
         // The member is told, and staff have a record.
         expect(await prisma.notification.count({ where: { userId: user.id, title: 'Sign-in approved' } })).toBe(1);
         expect(await prisma.auditLog.count({ where: { userId: user.id, action: 'REMOTE_LOGIN_APPROVED' } })).toBe(1);
+    });
+
+    it("never approves a sign-in to the API's own address, when it has one of its own", async () => {
+        process.env.API_PUBLIC_URL = 'https://api.bies-elsewhere.test';
+        onTestFinished(() => { delete process.env.API_PUBLIC_URL; });
+        const email = 'remote-api@example.test';
+        const { token, user } = await signInByEmail(email);
+        const event = { kind: 27235, created_at: now(), content: '', tags: [['u', 'https://api.bies-elsewhere.test/api/auth/nostr-login'], ['method', 'POST']] };
+        expect((await call('POST', '/api/account/remote-login/start', { token, body: { lang: 'en', eventId: getEventHash({ ...event, pubkey: user.nostrPubkey }) } })).status).toBe(200);
+        const signed = await call('POST', '/api/account/remote-login/sign', { token, body: { event, code: lastCode(email) } });
+        expect(signed.status).toBe(400);
+        expect(signed.body.error).toBe('The sign-in request is invalid or expired.');
     });
 });
 

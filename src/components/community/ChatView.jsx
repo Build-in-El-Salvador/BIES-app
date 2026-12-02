@@ -265,7 +265,8 @@ export default function ChatView({ communityRooms, privateRooms, ownPubkey, ownN
         if (!reloadDirectory || !message || message.author === ownPubkey) return [];
         const author = authorOf(message);
         const blockTarget = author.sender?.bot ? undefined : { pubkey: message.author };
-        const target = direct ? { type: 'user', id: message.author } : { type: 'channel_message', id: message.id };
+        // From Messages, the sender is reported with the message, so staff can find it.
+        const target = direct ? { type: 'user', id: message.author, messageId: message.id } : { type: 'channel_message', id: message.id };
         return [
             { id: 'report', label: direct ? t('moderation.reportSender') : t('lkChat.reportMessage'), icon: Flag, report: true,
                 onClick: () => openReport(target, { name: author.name, blockTarget }) },

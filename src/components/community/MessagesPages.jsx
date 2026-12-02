@@ -11,7 +11,7 @@ import { AttachmentMessage } from './PrivateMedia';
 import SwipeConversation from './SwipeConversation';
 import { Face, HoldButton } from './ChatParts';
 import { PageBack, PersonRows } from './CommunityPages';
-import { firstName, matchesAll } from './chatFormat';
+import { firstName, hiddenContact, matchesAll } from './chatFormat';
 
 export const MAX_GROUP_FRIENDS = 11;
 
@@ -77,6 +77,7 @@ export function Inbox({ messages, privateRooms, ownPubkey, prefs, onPatch, onRea
     const timeOf = (c) => last.get(c.id)?.time ?? summary[c.id]?.time ?? 0;
     const rows = privateRooms.filter((contact) => {
         const id = contact.id, p = prefs[id] || {};
+        if (hiddenContact(contact)) return false;
         // Archived and Hidden are folders (saved as 'Archived' / 'Hidden'); every other filter shows neither.
         const wanted = filter === 'archived' ? 'Archived' : filter === 'hidden' ? 'Hidden' : null;
         if ((p.folder || null) !== wanted) return false;

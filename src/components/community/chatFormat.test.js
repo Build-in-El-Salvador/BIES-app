@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { categoryTone, channelName, dayLabel, matchesAll, moveTarget } from './chatFormat.js';
+import { categoryTone, channelName, dayLabel, hiddenContact, matchesAll, moveTarget } from './chatFormat.js';
 
 test('day chips are relative for today and yesterday, US order otherwise', () => {
     const now = new Date(2026, 11, 1, 15, 0).getTime();
@@ -37,4 +37,11 @@ test('moving one place up or down gives the item to land before', () => {
     assert.deepEqual(moveTarget(list, 'c', 1), { beforeId: null });
     assert.equal(moveTarget(list, 'a', -1), null);
     assert.equal(moveTarget(list, 'd', 1), null);
+});
+
+test("someone hidden from Members isn't offered in Messages unless they're connected to me", () => {
+    assert.equal(hiddenContact({ id: 'a', name: 'Ana', unlisted: true }), true);
+    assert.equal(hiddenContact({ id: 'a', name: 'Ana', unlisted: true, userId: 'u1', following: true }), false);
+    assert.equal(hiddenContact({ id: 'b', name: 'Ben', userId: 'u2' }), false);
+    assert.equal(hiddenContact({ id: 'g-1', name: 'Group', group: true }), false);
 });

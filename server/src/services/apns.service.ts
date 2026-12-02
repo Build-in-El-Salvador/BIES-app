@@ -232,11 +232,22 @@ export async function sendApnsToUser(userId: string, payload: { badge: number } 
     return sent;
 }
 
-/** Stop a ringing phone whose caller hung up first: the app ends the system call (MemberCallsPlugin.swift). */
-export async function notifyCallEnded(userId:string, callId:string) {
-    if (!isApnsEnabled()) return;
+/** A member's iPhones that take calls (VoIP), on live sessions; not `exceptSessionId`'s. */
+export function voipRegistrations(userId:string, exceptSessionId?:string) {
     const now=new Date();
-    const registrations=await prisma.voipRegistration.findMany({where:{session:{userId,revokedAt:null,expiresAt:{gt:now},maxExpiresAt:{gt:now}}}});
+    return prisma.voipRegistration.findMany({where:{session:{userId,revokedAt:null,expiresAt:{gt:now},maxExpiresAt:{gt:now}},
+        ...(exceptSessionId ? {sessionId:{not:exceptSessionId}} : {})}});
+}
+
+/**
+ * Stop a phone still ringing: the caller hung up first, the call was
+ * answered or declined on another of the member's devices
+ * (`exceptSessionId`, which mustn't be ended), or nobody answered in time.
+ * The app ends the system call (MemberCallsPlugin.swift).
+ */
+export async function notifyCallEnded(userId:string, callId:string, exceptSessionId?:string) {
+    if (!isApnsEnabled()) return;
+    const registrations=await voipRegistrations(userId,exceptSessionId);
     await Promise.allSettled(registrations.map(async registration=>{
         const result=await sendOne(registration.token,JSON.stringify({aps:{},callId,ended:true}),buildProviderToken(),true);
         if (result.stale) await prisma.voipRegistration.deleteMany({where:registration});
@@ -245,10 +256,9 @@ export async function notifyCallEnded(userId:string, callId:string) {
 
 export async function notifyIncomingCall(userId:string, callId:string, callerId:string) {
     if (!isApnsEnabled()) return;
-    const now=new Date();
     const prefs=await prisma.userSettings.findUnique({where:{userId},select:{pushNotifications:true,notifyMessages:true}});
     if (prefs && (!prefs.pushNotifications || !prefs.notifyMessages)) return;
-    const registrations=await prisma.voipRegistration.findMany({where:{session:{userId,revokedAt:null,expiresAt:{gt:now},maxExpiresAt:{gt:now}}}});
+    const registrations=await voipRegistrations(userId);
     if (!registrations.length) return;
     const callerName = await memberSenderName(callerId, true);
     await Promise.allSettled(registrations.map(async registration=>{

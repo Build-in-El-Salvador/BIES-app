@@ -8,7 +8,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { cache, cacheKey } from '../services/redis.service';
-import { notFromHiddenMembers, notificationsRead, notifyFeedInteraction } from '../services/notification.service';
+import { notFromHiddenMembers, notificationsRead, notifyFeedInteraction, unreadNotificationCounts } from '../services/notification.service';
 import { findObjectionable } from '../services/contentFilter';
 import { config } from '../config';
 import { isPushServiceEndpoint } from '../services/webpush.service';
@@ -85,25 +85,24 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
 
 /**
  * GET /notifications/count
- * Get unread notification count (fast, cached).
+ * Get unread notification count (fast, cached): of the notices the app shows
+ * (services/noticeKinds.ts), in the store app as it shows them there.
  */
 export async function getUnreadCount(req: Request, res: Response): Promise<void> {
     try {
         const userId = req.user!.id;
         const cKey = cacheKey.notificationCount(userId);
 
-        const cached = await cache.get(cKey);
-        if (cached !== null) {
-            res.json({ count: parseInt(cached, 10) });
-            return;
+        type Counts = { web: number; native: number };
+        const cached = await cache.getJson<Counts>(cKey);
+        let counts: Counts;
+        if (cached && typeof cached === 'object' && Number.isInteger(cached.web) && Number.isInteger(cached.native)) counts = cached;
+        else {
+            counts = await unreadNotificationCounts(userId);
+            await cache.setJson(cKey, counts, 30);
         }
-
-        const count = await prisma.notification.count({
-            where: { userId, isRead: false, ...(await notFromHiddenMembers(userId)) },
-        });
-
-        await cache.set(cKey, String(count), 30);
-        res.json({ count });
+        const session = req.sessionId ? await prisma.session.findUnique({ where: { id: req.sessionId }, select: { client: true } }) : null;
+        res.json({ count: session?.client === 'native' ? counts.native : counts.web });
     } catch (error) {
         console.error('Notification count error:', error);
         res.status(500).json({ error: 'Failed to get notification count' });

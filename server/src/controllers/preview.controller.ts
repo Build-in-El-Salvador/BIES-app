@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { config } from '../config';
 import { cache, TTL } from '../services/redis.service';
 import { isEnabled } from '../services/featureFlags.service';
+import { sectionOn } from '../services/directorySections';
 import { removeTags } from '../middleware/sanitize';
 import { isOpen } from './project.controller';
 import { ADDED_AS_STAFF } from './listingTeam.controller';
@@ -265,24 +266,38 @@ export async function teaser(section: Section, id: string): Promise<Teaser | nul
     if (!SAFE_ID_RE.test(id) || !await isEnabled(FLAG[section])) return null;
     const key = `preview:${section}:${id}`;
     const cached = await cache.getJson<Teaser | { missing: true }>(key);
-    if (cached) return 'missing' in cached ? null : cached;
-    const found = section === 'opportunities' ? await opportunityTeaser(id)
-        : section === 'talents' ? await talentTeaser(id)
-            : section === 'events' ? await eventTeaser(id)
-                : await listingTeaser(id);
-    await cache.setJson(key, found ?? { missing: true }, TTL.PROJECT_DETAIL);
+    let found: Teaser | null;
+    if (cached) found = 'missing' in cached ? null : cached;
+    else {
+        found = section === 'opportunities' ? await opportunityTeaser(id)
+            : section === 'talents' ? await talentTeaser(id)
+                : section === 'events' ? await eventTeaser(id)
+                    : await listingTeaser(id);
+        await cache.setJson(key, found ?? { missing: true }, TTL.PROJECT_DETAIL);
+    }
+    // A farm or business also follows its own section's switch: Farms,
+    // Dining or Services (services/directorySections.ts).
+    if (found && (found.section === 'trusted' || found.section === 'farms')
+        && !(await sectionOn(found as { type: string; category: string | null }))) return null;
     return found;
 }
 
 const sectionOf = (value: string): Section | null => (SECTIONS as readonly string[]).includes(value) ? value as Section : null;
 
-/** GET /preview/:section/:id — no sign-in needed. */
+/** GET /preview/:section/:id — no sign-in needed (optionalAuth). */
 export async function getPreview(req: Request, res: Response): Promise<void> {
     try {
         const section = sectionOf(req.params.section);
         const found = section && await teaser(section, req.params.id);
         if (!found) {
             res.status(404).json({ error: 'Not found' });
+            return;
+        }
+        // Whether the member who runs a business pays for a membership is
+        // for members to see: not in the teaser anyone can open.
+        if (!req.user && 'memberVerified' in found) {
+            const { memberVerified: _members, ...open } = found;
+            res.json(open);
             return;
         }
         res.json(found);

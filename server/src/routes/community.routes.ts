@@ -52,6 +52,8 @@ async function directRecipient(db: Prisma.TransactionClient, senderId: string, p
     return recipient && hasMembership(recipient) ? recipient : null;
 }
 
+type Person = { id: string; name: string; avatar: string; staff: boolean; userId?: string; bot?: boolean; unlisted?: boolean;
+    role?: string; place?: string; following?: boolean; followsYou?: boolean };
 const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false, direct = false) => {
     // A block hides both ways in channels too (moderation.service.ts), so a
     // member never sees posts they couldn't report. Staff still see everyone.
@@ -68,7 +70,7 @@ const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false
     });
     // Who is staff is for staff to know (profilePrivacy.ts): to other members they're members.
     const staffViewer = permissions(me).moderate;
-    const list: { id: string; name: string; avatar: string; staff: boolean; userId?: string; bot?: boolean; unlisted?: boolean }[] = await Promise.all(people.filter(person => hasMembership(person)).map(async person => {
+    const list: Person[] = await Promise.all(people.filter(person => hasMembership(person)).map(async person => {
         // What they do and where, as on their profile, for member and contact rows.
         // The place follows their Settings → Privacy choice for location.
         const role = person.profile?.title.trim();
@@ -92,10 +94,27 @@ const readPeople = async (me: NonNullable<Request['user']>, loadProfiles = false
     if (bot) list.push(bot);
     return list;
 };
+/**
+ * The people list as a member receives it. Someone hidden from Members
+ * (unlisted) comes with only what puts their name on their posts (and the
+ * staff badge, which only staff see): not what they do, where they are, or
+ * their account. In Messages, someone the viewer follows or is followed by
+ * keeps their account and follows too, so the chat with them opens and they
+ * can be followed back.
+ */
+function shownPeople(people: Person[]) {
+    return people.map((p) => {
+        if (!p.unlisted) return p;
+        const connected = p.following || p.followsYou;
+        return { id: p.id, name: p.name, avatar: p.avatar, staff: p.staff, unlisted: true,
+            ...(connected && { userId: p.userId, following: p.following, followsYou: p.followsYou }) };
+    });
+}
 router.use((_req,res,next) => {res.set('Cache-Control','private, no-store'); next();});
 const communityEnabled = featureGate('community');
 const messagesEnabled = featureGate('messages');
-router.use(['/manage', '/moderation'], communityEnabled);
+// Channel alert settings (/alerts) are Community's too.
+router.use(['/manage', '/moderation', '/alerts'], communityEnabled);
 router.use(['/direct', '/inbox', '/groups'], messagesEnabled);
 router.use('/calls', (req, res, next) => {
     if (req.method === 'POST' && /^\/[^/]+\/end\/?$/i.test(req.path)) return next();
@@ -123,7 +142,7 @@ router.get('/rooms', route(async (req,res) => {
     const groups = req.query.groups === '1' && req.query.view === 'direct' ? await groupDirectory(req.user!, people) : [];
     const channels = req.query.view !== 'direct' || await isEnabled('community')
         ? await channelDirectory(req.user!) : { rooms: [], categories: [], permissions: { manage: false, moderate: false } };
-    res.json({ ...channels, people, groups });
+    res.json({ ...channels, people: shownPeople(people), groups });
 }));
 router.post('/rooms/:room/:action', postingLimit, requireTerms, validate(roomPost), screenContent(['content']), route(async(req,res)=>{
     const me=req.user!, room=req.params.room;
@@ -338,7 +357,7 @@ router.get('/history',route(async(req,res)=>{
             catch {return [];}
         });
         // `more`: the open conversation has earlier messages than these.
-        res.json({messages,directory:{...directory,people,groups,inbox},more:thread.length===250});
+        res.json({messages,directory:{...directory,people:shownPeople(people),groups,inbox},more:thread.length===250});
     } finally {key?.fill(0);}
 }));
 export default router;

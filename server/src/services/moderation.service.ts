@@ -142,7 +142,54 @@ export type ReportInput = {
     event?: NostrEvent;
     reason: ReportReason;
     details?: string;
+    /**
+     * For a member or private group reported from a message in Messages:
+     * that message (the reporter's copy), so staff can find it. It stays
+     * encrypted: only its id and room are kept, never its words.
+     */
+    messageId?: string;
 };
+
+/**
+ * The message a report from Messages points at: one the reporter received
+ * (their own copy), from the member reported, or in the group reported.
+ * Null when there's no such message.
+ */
+async function reportedMessage(reporterId: string, input: ReportInput) {
+    if (input.targetType !== 'user' && input.targetType !== 'group') return null;
+    const reporter = await prisma.user.findUnique({ where: { id: reporterId }, select: { nostrPubkey: true } });
+    if (!reporter) return null;
+    const row = await prisma.communityMessage.findFirst({
+        where: { id: input.messageId, recipient: reporter.nostrPubkey },
+        select: { id: true, channel: true, author: true },
+    });
+    if (!row) return null;
+    if (input.targetType === 'group') {
+        if (row.channel !== input.targetId) return null;
+    } else {
+        const sender = /^[0-9a-f]{64}$/.test(input.targetId) ? input.targetId
+            : (await prisma.user.findUnique({ where: { id: input.targetId }, select: { nostrPubkey: true } }))?.nostrPubkey;
+        if (row.author !== sender) return null;
+    }
+    const authorId = (await prisma.user.findUnique({ where: { nostrPubkey: row.author }, select: { id: true } }))?.id ?? null;
+    return { id: row.id, room: row.channel, author: row.author, authorId };
+}
+
+/** The message a report from Messages points at, as stored in its snapshot (reportedMessage), or null. */
+export function reportedMessageOf(snapshot: string): { id: string; room: string } | null {
+    if (!snapshot.startsWith('{')) return null;
+    try {
+        const { messageId, room } = JSON.parse(snapshot);
+        return typeof messageId === 'string' && typeof room === 'string' ? { id: messageId, room } : null;
+    } catch { return null; }
+}
+
+/** Where staff find a reported message: " · message <id> in a direct conversation". */
+function messageReference(snapshot: string): string {
+    const message = reportedMessageOf(snapshot);
+    if (!message) return '';
+    return ` · message ${message.id} in ${message.room === 'direct' ? 'a direct conversation' : `the private group ${message.room}`}`;
+}
 
 export type ReportResult =
     | { ok: true; reportId: string; duplicate: boolean }
@@ -168,8 +215,15 @@ export async function createReport(reporterId: string, input: ReportInput): Prom
         if (media.length) snapshot = `${snapshot}\n${[...new Set(media)].join('\n')}`;
     }
 
-    const targetUserId = await responsibleMember(input.targetType, input.targetId, author, reporterId);
+    let targetUserId = await responsibleMember(input.targetType, input.targetId, author, reporterId);
     if (targetUserId === undefined) return { ok: false, reason: 'not_found' };
+    if (input.messageId) {
+        const message = await reportedMessage(reporterId, input);
+        if (!message) return { ok: false, reason: 'not_found' };
+        snapshot = JSON.stringify({ messageId: message.id, room: message.room });
+        // In a group, the member who sent it answers for it.
+        if (input.targetType === 'group') { targetUserId = message.authorId; author = message.author; }
+    }
     if (targetUserId === reporterId) return { ok: false, reason: 'own_content' };
     // A private conversation identifies its sender by public key. Keep one
     // canonical staff record for the same member across profiles and DMs.
@@ -272,9 +326,14 @@ async function describeTarget(type: string, id: string, pubkey: string | null, s
             return { text: 'Channel message in #' + post.channel + (excerpt ? ' · ' + excerpt : ''), link: '/community?channel=' + encodeURIComponent(post.channel) };
         }
         case 'user': {
-            if (pubkey && pubkey === id) return { text: 'Nostr account: ' + nip19.npubEncode(pubkey), link: null };
+            if (pubkey && pubkey === id) return { text: 'Nostr account: ' + nip19.npubEncode(pubkey) + messageReference(snapshot), link: null };
             const profile = await prisma.profile.findUnique({ where: { userId: id }, select: { name: true } });
-            return { text: `Member profile: ${profile?.name || '(no name)'}`, link: profile ? `/builder/${id}` : null };
+            return { text: `Member profile: ${profile?.name || '(no name)'}${messageReference(snapshot)}`, link: profile ? `/builder/${id}` : null };
+        }
+        case 'group': {
+            // Private: staff can't open it, so no link. Its name, and the message reported in it.
+            const group = await prisma.privateChatGroup.findUnique({ where: { id }, select: { name: true } });
+            return { text: `Private group: ${group?.name ?? '(deleted)'} (${id})${messageReference(snapshot)}`, link: null };
         }
         case 'course': {
             const course=await prisma.course.findUnique({where:{id},select:{title:true}});
@@ -412,6 +471,8 @@ export async function listReports({ status, page = 1, limit = 20, viewer }: { st
             target: text,
             link,
             targetUser: targetUser(r.targetUserId),
+            // A message reported from Messages: its id and room (it stays encrypted).
+            message: r.targetType === 'user' || r.targetType === 'group' ? reportedMessageOf(r.snapshot) : null,
             reason: r.reason,
             reasonLabel: REASON_LABELS[r.reason as ReportReason] ?? r.reason,
             details: r.details,

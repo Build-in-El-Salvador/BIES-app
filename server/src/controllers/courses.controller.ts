@@ -84,13 +84,15 @@ type ListingDetails = z.infer<typeof listingDetailsSchema>;
 
 /**
  * A course's details as stored: its team only of members who exist and
- * aren't its author, each once.
+ * aren't its author, each once, and none in a block with the author either
+ * way (nobody is named on the course of someone they blocked).
  */
 async function cleanListingDetails(details: ListingDetails, authorId: string): Promise<ListingDetails> {
     if (!details.team) return details;
     const wanted = details.team.filter((m, i, all) => m.userId !== authorId && all.findIndex((x) => x.userId === m.userId) === i);
     const known = new Set((await prisma.user.findMany({
-        where: { id: { in: wanted.map((m) => m.userId) }, deletedAt: null },
+        where: { id: { in: wanted.map((m) => m.userId) }, deletedAt: null,
+            blocksMade: { none: { blockedId: authorId } }, blocksReceived: { none: { blockerId: authorId } } },
         select: { id: true },
     })).map((u) => u.id));
     return { ...details, team: wanted.filter((m) => known.has(m.userId)).map((m) => (m.role ? { userId: m.userId, role: m.role } : { userId: m.userId })) };

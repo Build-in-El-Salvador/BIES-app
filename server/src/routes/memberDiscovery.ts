@@ -6,6 +6,7 @@ import { requireTerms } from '../middleware/contentRules';
 import { route } from './chatValidation';
 import { directVisibility, hasMembership, mutualFriend } from '../services/memberAccess';
 import { isEnabled } from '../services/featureFlags.service';
+import { sectionsOff } from '../services/directorySections';
 import { memberContactProfile } from '../services/memberPreviewProfile';
 
 const router = Router();
@@ -44,6 +45,8 @@ async function visibleTargets(items: Target[], userId: string) {
                       status: 'active',
                       isPublished: true,
                       OR: [{ memberUserId: null, owner: person }, { memberUser: person }],
+                      // Not in a section that's switched off (Services, Dining, Farms).
+                      AND: await sectionsOff(),
                   },
                   select: { id: true },
               })
@@ -132,7 +135,11 @@ router.post(
         }
         const places = items.filter((t) => t.kind === 'listing').map((t) => t.id);
         const projects = items.filter((t) => t.kind === 'opportunity').map((t) => t.id);
-        const friends = await closeFriends(me.id, me.nostrPubkey);
+        // Following, and the friends and reviewers shown with each entry, are
+        // Directory's: while it's switched off, only what the member saved
+        // (Event, Talent and Course pages bookmark through here too).
+        const directory = await isEnabled('directory');
+        const friends = directory ? await closeFriends(me.id, me.nostrPubkey) : [];
         const [marks, saves, watchlist, reviews] = await Promise.all([
             prisma.discoveryMark.findMany({
                 where: {
@@ -140,7 +147,7 @@ router.post(
                         { OR: items.map((t) => ({ kind: t.kind, target: t.id })) },
                         {
                             OR: [
-                                { userId: me.id },
+                                directory ? { userId: me.id } : { userId: me.id, field: 'saved' },
                                 { userId: { in: friends.map((x) => x.id) }, field: 'followed' },
                             ],
                         },
@@ -155,7 +162,7 @@ router.post(
                 where: { userId: me.id, projectId: { in: projects } },
                 select: { projectId: true },
             }),
-            prisma.directoryEndorsement.findMany({
+            !directory ? [] : prisma.directoryEndorsement.findMany({
                 where: {
                     listingId: { in: places },
                     vote: 1,
@@ -189,6 +196,10 @@ router.put(
     validate(target.extend({ field: z.enum(['followed', 'saved']), on: z.boolean() })),
     route(async (req, res) => {
         const { id, kind, field, on } = req.body;
+        if (field === 'followed' && !(await isEnabled('directory'))) {
+            res.status(404).json({ error: 'Feature disabled' });
+            return;
+        }
         if (field === 'saved' && kind !== 'talent' && kind !== 'event' && kind !== 'course') {
             res.status(400).json({ error: 'Use the listing bookmark.' });
             return;
