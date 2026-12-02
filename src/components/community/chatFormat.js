@@ -64,6 +64,13 @@ export function matchesAll(query, ...fields) {
 }
 
 /** A member's first name, for the frequent-contact strip. */
+/**
+ * Someone hidden from Members whom the viewer isn't connected to: the server
+ * sends only their name and picture (community.routes.ts shownPeople), for
+ * their group messages. Not someone to find and follow in Messages.
+ */
+export const hiddenContact = (contact) => Boolean(contact?.unlisted && !contact.userId);
+
 export const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || String(name || '');
 
 /**

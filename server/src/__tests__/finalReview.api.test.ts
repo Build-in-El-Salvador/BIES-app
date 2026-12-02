@@ -274,3 +274,29 @@ describe("membership the roster can't confirm yet is not a no", () => {
         expect(notices.map((n) => n.userId)).toContain(unknown.id);
     });
 });
+
+describe('members hidden from Members', () => {
+    it('reach other members with only their name and picture, unless they follow each other in Messages', async () => {
+        const viewer = await person({ granted: true });
+        const details = { title: 'Secret Title', location: 'Secret Place', privacy: JSON.stringify({ location: 'MEMBERS' }) };
+        const hidden = await person({ granted: true, isPublic: false, profile: details });
+        const friend = await person({ granted: true, isPublic: false, profile: details });
+        const listed = await person({ granted: true, profile: details });
+        await prisma.follow.createMany({ data: [{ followerId: viewer.id, followingId: friend.id }, { followerId: friend.id, followingId: viewer.id }] });
+        const entry = (people: any[], who: Person) => people.find((p) => p.id === who.nostrPubkey);
+        const name = async (who: Person) => (await prisma.profile.findUnique({ where: { userId: who.id } }))!.name;
+
+        for (const url of ['/api/member/community/rooms', '/api/member/community/history?view=channels']) {
+            const answer = await call('GET', url, { token: viewer.token });
+            const people = answer.body.people ?? answer.body.directory.people;
+            expect(entry(people, hidden)).toEqual({ id: hidden.nostrPubkey, name: await name(hidden), avatar: '', staff: false, unlisted: true });
+            expect(entry(people, friend)).toEqual({ id: friend.nostrPubkey, name: await name(friend), avatar: '', staff: false, unlisted: true });
+            expect(entry(people, listed)).toMatchObject({ userId: listed.id, role: 'Secret Title', place: 'Secret Place' });
+        }
+        // In Messages, a friend's chat opens by their account; the rest stay a name.
+        const direct = (await call('GET', '/api/member/community/rooms?view=direct', { token: viewer.token })).body.people;
+        expect(entry(direct, friend)).toEqual({ id: friend.nostrPubkey, name: await name(friend), avatar: '', staff: false, unlisted: true,
+            userId: friend.id, following: true, followsYou: true });
+        expect(entry(direct, hidden)).toEqual({ id: hidden.nostrPubkey, name: await name(hidden), avatar: '', staff: false, unlisted: true });
+    });
+});
