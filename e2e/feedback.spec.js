@@ -10,8 +10,9 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { createTestUser } from './helpers/testUser.js';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 
 // ─── Auth helper: real Nostr challenge-response login ───────────────────────
 
@@ -360,6 +361,9 @@ test.describe('Feedback — Stress & Race Conditions', () => {
     });
 
     test('Rapid duplicate submissions are all stored (no dedup)', async ({ request }) => {
+        // Its own account: reports are limited to 10 an hour per account, and
+        // the concurrent test above has used this hour's.
+        const { token } = await nostrLogin(request);
         const sameMsg = 'Exact same feedback submitted rapidly for dedup test';
         const promises = Array.from({ length: 5 }, () =>
             request.post(`${API}/feedback`, {
@@ -385,8 +389,9 @@ test.describe('Feedback — Browser Form', () => {
      * from the API, then inject it + a user cache before navigating.
      */
     async function injectAuth(page, request) {
-        const { token, userId, pubkey } = await nostrLogin(request);
-        const userObj = { id: userId, nostrPubkey: pubkey, role: 'MEMBER', profile: { name: 'Test User' } };
+        // A new account that has accepted the terms and has a name: until
+        // then the app's terms and profile gates cover the page.
+        const { token, user: userObj } = await createTestUser(request, API, 'Test User');
 
         // Navigate to a page first so we can set localStorage on the correct origin
         await page.goto('/login');
@@ -402,7 +407,7 @@ test.describe('Feedback — Browser Form', () => {
         await page.goto('/feedback');
         await page.waitForLoadState('domcontentloaded');
 
-        await expect(page.locator('h1')).toContainText('Feedback', { timeout: 10000 });
+        await expect(page.locator('h1')).toHaveText('Send feedback', { timeout: 10000 });
         await expect(page.locator('textarea')).toBeVisible();
     });
 
@@ -418,20 +423,20 @@ test.describe('Feedback — Browser Form', () => {
         await expect(page).toHaveURL(/\/login/);
     });
 
-    test('Type selector buttons work', async ({ page, request }) => {
+    test('Type selector works', async ({ page, request }) => {
         await injectAuth(page, request);
         await page.goto('/feedback');
         await page.waitForLoadState('domcontentloaded');
 
-        const bugBtn = page.locator('button.type-btn', { hasText: 'Report a Bug' });
-        await bugBtn.waitFor({ timeout: 10000 });
-        await bugBtn.click();
-        await expect(bugBtn).toHaveClass(/selected/);
-
-        const featureBtn = page.locator('button.type-btn', { hasText: 'Request a Feature' });
-        await featureBtn.click();
-        await expect(featureBtn).toHaveClass(/selected/);
-        await expect(bugBtn).not.toHaveClass(/selected/);
+        // The type is a select now: Suggestion, Problem (the default) or Question
+        const type = page.getByRole('combobox', { name: 'Type' });
+        await expect(type).toHaveValue('BUG', { timeout: 10000 });
+        await type.selectOption({ label: 'Suggestion' });
+        await expect(type).toHaveValue('FEATURE');
+        await type.selectOption({ label: 'Question' });
+        await expect(type).toHaveValue('GENERAL');
+        // The question for the text follows the type
+        await expect(page.getByRole('textbox')).toBeVisible();
     });
 
     test('Submit button is disabled when textarea is empty', async ({ page, request }) => {
@@ -456,7 +461,7 @@ test.describe('Feedback — Browser Form', () => {
         await expect(submitBtn).toBeEnabled();
     });
 
-    test('Character count updates as user types', async ({ page, request }) => {
+    test('Character count appears near the 5000 limit', async ({ page, request }) => {
         await injectAuth(page, request);
         await page.goto('/feedback');
         await page.waitForLoadState('domcontentloaded');
@@ -464,9 +469,13 @@ test.describe('Feedback — Browser Form', () => {
         const textarea = page.locator('textarea');
         await textarea.waitFor({ timeout: 10000 });
         await textarea.fill('Hello World');
+        // A short report shows no count...
+        await expect(page.locator('.st-count')).toHaveCount(0);
 
-        const charCount = page.locator('.char-count');
-        await expect(charCount).toContainText('11 / 5000');
+        // ...one near the limit does, and the box stops at 5000
+        await textarea.fill('x'.repeat(4501));
+        await expect(page.locator('.st-count')).toHaveText('4501 / 5000');
+        await expect(textarea).toHaveAttribute('maxlength', '5000');
     });
 
     test('Full submit flow shows success state', async ({ page, request }) => {
@@ -474,10 +483,9 @@ test.describe('Feedback — Browser Form', () => {
         await page.goto('/feedback');
         await page.waitForLoadState('domcontentloaded');
 
-        // Select type
-        const bugBtn = page.locator('button.type-btn', { hasText: 'Report a Bug' });
-        await bugBtn.waitFor({ timeout: 10000 });
-        await bugBtn.click();
+        // Select type and the page it's about
+        await page.getByRole('combobox', { name: 'Type' }).selectOption({ label: 'Problem' });
+        await page.getByRole('combobox', { name: 'Page' }).selectOption({ label: 'Signing in or signing up' });
 
         // Type message
         const textarea = page.locator('textarea');
@@ -488,8 +496,8 @@ test.describe('Feedback — Browser Form', () => {
         await submitBtn.click();
 
         // Should show success state
-        await expect(page.locator('text=Thank you')).toBeVisible({ timeout: 10000 });
-        await expect(page.locator('button', { hasText: 'Send More Feedback' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible({ timeout: 10000 });
+        await expect(page.getByRole('button', { name: 'Send another' })).toBeVisible();
     });
 
     test('No JS errors on the feedback page', async ({ page, request }) => {

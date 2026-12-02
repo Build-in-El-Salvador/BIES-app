@@ -6,17 +6,17 @@
  *   npx playwright test e2e/directory.spec.js
  *
  * Covers:
- *  - /farms renders the section header, search input, and add button
+ *  - /farms renders the page title, search box, and add link
  *  - links from before the move (/discover/farms, /discover/certified) redirect
  *  - /discover (now the members directory) carries no directory cards
  *  - a member's listing goes live at once and lands on its own page
- *  - desktop /trusted renders the Businesses section header
+ *  - desktop /trusted renders the Services page title
  */
 
 import { test, expect } from '@playwright/test';
 import { createTestUser } from './helpers/testUser.js';
 
-const API = 'http://localhost:3001/api';
+const API = process.env.BIES_E2E_API || 'http://localhost:3001/api';
 
 async function registerUser(request) {
     const { token, user } = await createTestUser(request, API, `DirTest ${Date.now()}`);
@@ -40,7 +40,7 @@ test.describe('Directories', () => {
         user = registered.user;
     });
 
-    test('mobile: farm directory renders header, search, and add button', async ({ page }) => {
+    test('mobile: farm directory renders header, search, and add link', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await loginAs(page, token);
         await page.goto('/farms');
@@ -50,12 +50,12 @@ test.describe('Directories', () => {
         await expect(page.locator('.mobile-page-title')).toHaveText('Farms');
         await expect(page.locator('.dir-section-header')).toHaveCount(0);
 
-        // Search input with farm placeholder
-        const search = page.locator('input[placeholder="Search farms, products, or locations"]');
+        // Search box for farms
+        const search = page.getByRole('searchbox', { name: 'Search farms' });
         await expect(search).toBeVisible();
 
-        // Add-listing button available to members
-        await expect(page.locator('.directory-add-btn')).toBeVisible();
+        // Add-listing link available to members
+        await expect(page.getByRole('link', { name: 'Add a farm' })).toHaveAttribute('href', '/farms/new');
 
         await page.screenshot({ path: 'e2e/screenshots/directory-farms-mobile.png', fullPage: false });
     });
@@ -89,7 +89,8 @@ test.describe('Directories', () => {
         await page.waitForLoadState('networkidle');
 
         // Their own farm, so no review is needed; name it and submit
-        await page.getByText("It's my farm, or I work there").click();
+        await page.getByText("It's my farm", { exact: true }).click();
+        await expect(page.getByRole('radio', { name: "It's my farm" })).toBeChecked();
         const nameInput = page.locator('input[name="name"]');
         await expect(nameInput).toBeVisible();
         await nameInput.fill(listingName);
@@ -99,8 +100,10 @@ test.describe('Directories', () => {
         await expect(page).toHaveURL(/\/farms\/[a-z0-9]+$/, { timeout: 10_000 });
         await expect(page.getByRole('heading', { name: listingName })).toBeVisible();
 
-        // And it's in the public list
-        const publicRes = await request.get(`${API}/directory?type=FARM&search=${encodeURIComponent(listingName)}`);
+        // And it's in the list (members only: the directory needs a sign-in)
+        const publicRes = await request.get(`${API}/directory?type=FARM&search=${encodeURIComponent(listingName)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
         expect(publicRes.ok()).toBeTruthy();
         const publicBody = await publicRes.json();
         const live = (publicBody.data || []).find((l) => l.name === listingName);
@@ -109,13 +112,14 @@ test.describe('Directories', () => {
         expect(live.ownerId).toBe(user.id);
     });
 
-    test('desktop: Businesses has its page title', async ({ page }) => {
+    test('desktop: Services has its page title', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 800 });
         await loginAs(page, token);
         await page.goto('/trusted');
         await page.waitForLoadState('networkidle');
 
-        await expect(page.locator('h1.page-header')).toHaveText('Businesses');
+        // BIES Trusted's businesses are "Services" now
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('Services');
 
         await page.screenshot({ path: 'e2e/screenshots/directory-trusted-desktop.png', fullPage: false });
     });
