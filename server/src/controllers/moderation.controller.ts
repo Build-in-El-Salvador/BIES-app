@@ -45,9 +45,14 @@ export const reportSchema = z.object({
     reason: z.enum(REPORT_REASONS),
     // Never filtered: a report may need to quote what it reports.
     details: z.string().max(4000).optional(),
+    // A member or private group reported from a message in Messages: that message.
+    messageId: z.string().regex(HEX64).optional(),
 }).refine((r) => !['note','marketplace'].includes(r.targetType) || !!r.event, {
     message: 'A reported note must come with the note itself',
     path: ['event'],
+}).refine((r) => !r.messageId || r.targetType === 'user' || r.targetType === 'group', {
+    message: 'Only a member or a private group is reported with a message',
+    path: ['messageId'],
 });
 
 export const blockSchema = z.object({

@@ -389,3 +389,41 @@ describe('community administration', () => {
         expect((await change()).status).toBe(200);
     });
 });
+
+describe('a report from Messages', () => {
+    it("names the message reported and its room, so staff can find it, but never its words", async () => {
+        const [sender, reader, other, admin] = [await person({ granted: true }), await person({ granted: true }), await person({ granted: true }), await person({ admin: true })];
+        await prisma.follow.createMany({ data: [{ followerId: sender.id, followingId: reader.id }, { followerId: reader.id, followingId: sender.id }] });
+        const sent = await call('POST', '/api/member/community/direct', { token: sender.token,
+            body: { recipient: reader.nostrPubkey, content: 'Something unkind', nonce: randomUUID(), ms: Date.now() } });
+        expect(sent.status).toBe(200);
+        const report = (body: Record<string, unknown>) => call('POST', '/api/member/reports', { token: reader.token, body: { reason: 'harassment', ...body } });
+
+        // Not a message they received from that member: nothing to report.
+        expect((await report({ targetType: 'user', targetId: other.nostrPubkey, messageId: sent.body.id })).status).toBe(404);
+        expect((await report({ targetType: 'user', targetId: sender.nostrPubkey, messageId: 'e'.repeat(64) })).status).toBe(404);
+        expect((await report({ targetType: 'user', targetId: sender.nostrPubkey, messageId: sent.body.id })).status).toBe(201);
+        const direct = await prisma.report.findFirstOrThrow({ where: { reporterId: reader.id, targetType: 'user' } });
+        expect(direct).toMatchObject({ targetId: sender.id, targetUserId: sender.id });
+        expect(JSON.parse(direct.snapshot)).toEqual({ messageId: sent.body.id, room: 'direct' });
+
+        // In a private group: the group, the member who sent it, and the message.
+        const group = 'g-' + 'c'.repeat(64);
+        await prisma.privateChatGroup.create({ data: { id: group, name: 'Report Group', founder: sender.nostrPubkey, members: { create: [
+            { userId: sender.id, state: 'joined', role: 'owner' }, { userId: reader.id, state: 'joined' }] } } });
+        const copy = await prisma.communityMessage.create({ data: { id: '9'.repeat(64), channel: group, author: sender.nostrPubkey, recipient: reader.nostrPubkey, envelope: '{}' } });
+        expect((await report({ targetType: 'group', targetId: group, messageId: sent.body.id })).status).toBe(404); // not in this group
+        expect((await report({ targetType: 'group', targetId: group, messageId: copy.id })).status).toBe(201);
+        const inGroup = await prisma.report.findFirstOrThrow({ where: { reporterId: reader.id, targetType: 'group' } });
+        expect(inGroup).toMatchObject({ targetId: group, targetUserId: sender.id, targetPubkey: sender.nostrPubkey });
+        expect(JSON.parse(inGroup.snapshot)).toEqual({ messageId: copy.id, room: group });
+
+        // Staff see where to find each; the message itself stays encrypted.
+        const listed = (await call('GET', '/api/member/admin/reports?status=OPEN&limit=50', { token: admin.token })).body.reports;
+        const shown = (id: string) => listed.find((r: any) => r.id === id);
+        expect(shown(direct.id).message).toEqual({ id: sent.body.id, room: 'direct' });
+        expect(shown(direct.id).target).toContain(`message ${sent.body.id} in a direct conversation`);
+        expect(shown(inGroup.id).target).toBe(`Private group: Report Group (${group}) · message ${copy.id} in the private group ${group}`);
+        expect(JSON.stringify(listed)).not.toContain('Something unkind');
+    });
+});

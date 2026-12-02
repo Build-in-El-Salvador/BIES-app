@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { moderationApi } from '../../services/api';
+import { reportBody } from './reportBody';
 import ModerationSheet from './ModerationSheet';
 
 // The reasons that fit each kind of thing, most likely first. They mirror the
@@ -24,7 +25,8 @@ const REASONS = {
  * moderators (server/src/services/moderation.service.ts). Private: the
  * member reported isn't told who sent it.
  *
- * @param {{ type: keyof REASONS, id: string, event?: object }} target  a note comes with its signed event
+ * @param {{ type: keyof REASONS, id: string, event?: object, messageId?: string }} target  a note comes with its
+ *   signed event; a member reported from a message in Messages, with that message's id (reportBody.js)
  * @param {string} [name]       who is responsible, for "Block {name} too"
  * @param {() => void} [onBlock]  offered once the report is sent
  */
@@ -41,13 +43,7 @@ const ReportDialog = ({ target, name, onClose, onBlock }) => {
         setPhase('sending');
         setError('');
         try {
-            await moderationApi.report({
-                targetType: target.type,
-                targetId: target.id,
-                ...(target.event ? { event: target.event } : {}),
-                reason,
-                ...(details.trim() ? { details: details.trim() } : {}),
-            });
+            await moderationApi.report(reportBody(target, reason, details));
             setPhase('done');
         } catch (err) {
             const known = ['not_found', 'own_content', 'too_many', 'bad_event'];
