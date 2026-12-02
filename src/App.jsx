@@ -13,6 +13,7 @@ import { createPoll } from './utils/recoveringPoll';
 import AudioCall from './components/community/AudioCall';
 import { BOUNTIES_ENABLED, COWORK_ENABLED, CUSTOM_BOTTOM_NAV_ENABLED, COURSES_ENABLED, MARKETPLACE_ENABLED, LIVE_MEMBERS, MEMBER_TEST, hasCommunityAccess } from './config/featureFlags';
 import { preferencesApi, authApi } from './services/api';
+import { setPushScope } from './services/pushService';
 import useScrollMemory from './hooks/useScrollMemory';
 import i18n from './i18n';
 import Navbar from './components/Navbar';
@@ -377,6 +378,14 @@ const AppContent = () => {
     const pointsEnabled = useFeature('points');
     const messagesOn = useFeature('messages');
     const eventsOn = useFeature('events');
+    // Push and the app icon's badge follow the switches (pushService.setPushScope):
+    // no badge while Notifications is off, and no push at all unless chat is on.
+    const { flags: switches, ready: switchesKnown } = useFeatureFlags();
+    useEffect(() => {
+        if (!switchesKnown) return;
+        const notices = switches.notifications !== false;
+        setPushScope({ badge: notices, push: notices || switches.messages !== false || switches.community !== false });
+    }, [switchesKnown, switches.notifications, switches.messages, switches.community]);
     const [access, setAccess] = useState(null);
     const membershipCheck = useRef(null);
     useEffect(() => {

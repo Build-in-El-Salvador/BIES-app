@@ -77,7 +77,8 @@ export function pathAvailable(path, flags = {}, memberTest = MEMBER_TEST) {
         && PAGES.every(([page, slug]) => pathname !== page || flags[slug] !== false);
 }
 
-/** The path when its page is here; else the notifications. */
+/** The path when its page is here; else the notifications, or the app's start while those are off too. */
 export function pathOrNotifications(path, flags = {}) {
-    return pathAvailable(path, flags) ? path : NOTIFICATIONS_PATH;
+    if (pathAvailable(path, flags)) return path;
+    return flags.notifications === false ? '/' : NOTIFICATIONS_PATH;
 }

@@ -25,6 +25,37 @@ import { publicUrl } from '../utils/publicUrl';
 // fire multiple navigations.
 let binding;
 
+// What this copy of the app pushes, by its feature switches (App.jsx sets it
+// once they're known): while an admin has Notifications switched off the app
+// icon has no badge, and, unless chat (Messages, Community) still sends its
+// alerts, the phone isn't registered for push and iOS isn't asked. Until the
+// switches are known (a first launch), a registration waits for them.
+let scope = null;
+let waiting = null; // 'init' | 'register', asked for before the switches were known
+
+/** Set what's pushed: `{ push, badge }` (see `scope`). */
+export function setPushScope({ push = true, badge = true } = {}) {
+    const badgeBack = badge && scope?.badge === false;
+    scope = { push: !!push, badge: !!badge };
+    if (!scope.badge) setNativeBadge(0);
+    // Back on: the icon shows the unread count again.
+    else if (badgeBack) window.dispatchEvent(new Event('bies:notifications-changed'));
+    const next = scope.push ? waiting : null;
+    waiting = null;
+    if (next === 'init') initNativePush();
+    else if (next === 'register') registerNativePushIfAllowed();
+}
+
+/** Whether this phone or browser should be registered for push (yes while the switches aren't known). */
+export const pushWanted = () => scope?.push !== false;
+
+// Whether a registration may go ahead now; if the switches aren't known yet, it waits for them.
+function pushAllowed(kind) {
+    if (scope) return scope.push;
+    if (waiting !== 'init') waiting = kind;
+    return false;
+}
+
 // Last device token we captured, so logout can best-effort unregister it.
 // Kept across launches too: logout must be able to send it even before this
 // launch's registration has answered.
@@ -116,7 +147,7 @@ function bindListeners(push) {
  * PushNotifications plugin. Never throws.
  */
 export async function initNativePush() {
-    if (!isNativePlatform()) return;
+    if (!isNativePlatform() || !pushAllowed('init')) return;
     // Android push needs Firebase (google-services.json) and server-side FCM,
     // neither of which exists yet. Skip rather than call register() without it.
     if (getPlatform() === 'android' && !ANDROID_PUSH_ENABLED) return;
@@ -168,7 +199,7 @@ export function forgetNativePushToken() {
  * fires PERMISSION_EVENT, which Settings listens to.)
  */
 export async function registerNativePushIfAllowed() {
-    if (!isNativePlatform()) return;
+    if (!isNativePlatform() || !pushAllowed('register')) return;
     if (getPlatform() === 'android' && !ANDROID_PUSH_ENABLED) return;
     const push = getPlugin();
     if (!push) return;
@@ -215,8 +246,8 @@ export function openNativeAppSettings() {
     window.location.href = 'app-settings:';
 }
 
-/** Reconcile the iPhone icon with the server's unread count, including zero. */
+/** Reconcile the iPhone icon with the server's unread count, including zero (none while Notifications is off). */
 export function setNativeBadge(count) {
     if (getPlatform() !== 'ios' || !Number.isSafeInteger(count) || count < 0) return;
-    window.Capacitor?.Plugins?.AppBadge?.setCount({ count }).catch(() => {});
+    window.Capacitor?.Plugins?.AppBadge?.setCount({ count: scope?.badge === false ? 0 : count }).catch(() => {});
 }

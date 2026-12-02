@@ -41,6 +41,13 @@ test('on the website, every page whose feature is on', () => {
     assert.equal(pathAvailable('/dashboard/following', web), true);
 });
 
+test('with Notifications switched off too, a tapped notice opens the app', () => {
+    const off = { ...web, notifications: false };
+    assert.equal(pathOrNotifications('/notifications', off), '/');
+    assert.equal(pathOrNotifications('/courses/c1', { ...off, courses: false }), '/');
+    assert.equal(pathOrNotifications('/events/e1', off), '/events/e1');
+});
+
 test('a farm, a dining place or a business needs the switch its page checks', () => {
     assert.equal(pathOrNotifications('/farms/f1', { ...web, farms: false }), NOTIFICATIONS_PATH);
     assert.equal(pathAvailable('/farms', { ...web, farms: false }), false);
