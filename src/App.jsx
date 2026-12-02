@@ -277,9 +277,11 @@ const ProposeFormById = () => {
  * A link from before the directories and the marketplace had their own pages
  * (/discover/farms/…, /discover/certified/…): the same place at its new path.
  */
-const Moved = ({ to }) => {
-    const { '*': rest } = useParams();
-    const { search } = useLocation();
+const Moved = ({ from, to }) => {
+    // The rest of the path after the old prefix, from the URL itself: a route's
+    // `*` param can be a parent route's when this one has none (/discover).
+    const { pathname, search } = useLocation();
+    const rest = pathname.startsWith(from) ? pathname.slice(from.length).replace(/^\/+/, '') : '';
     return <Navigate to={`${to}${rest ? `/${rest}` : ''}${search}`} replace />;
 };
 
@@ -616,14 +618,14 @@ const AppContent = () => {
                         </>
                     )}
                     {/* Their old paths under /discover (and "Certified", BIES Trusted's old name) still work */}
-                    <Route path="/discover/farms/*" element={<Moved to="/farms" />} />
-                    <Route path="/discover/trusted/*" element={<Moved to="/trusted" />} />
-                    <Route path="/discover/certified/*" element={<Moved to="/trusted" />} />
-                    <Route path="/discover/market/*" element={<Moved to="/market" />} />
+                    <Route path="/discover/farms/*" element={<Moved from="/discover/farms" to="/farms" />} />
+                    <Route path="/discover/trusted/*" element={<Moved from="/discover/trusted" to="/trusted" />} />
+                    <Route path="/discover/certified/*" element={<Moved from="/discover/certified" to="/trusted" />} />
+                    <Route path="/discover/market/*" element={<Moved from="/discover/market" to="/market" />} />
                     <Route path="/discover/directory/new" element={<LegacyNewListing />} />
                     <Route path="/discover/directory/:id/edit" element={<FeatureRoute flag="directories"><ProtectedRoute><CreateListing editMode /></ProtectedRoute></FeatureRoute>} />
                     {/* Discover was projects and members: now Opportunities and Members (a search goes along) */}
-                    <Route path="/discover" element={<Moved to="/members" />} />
+                    <Route path="/discover" element={<Moved from="/discover" to="/members" />} />
                     <Route path="/events" element={<FeatureRoute flag="events"><ProtectedRoute><MemberDiscovery events /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/events/create" element={
                         <FeatureRoute flag="events"><ProtectedRoute><EventForm key="new" /></ProtectedRoute></FeatureRoute>
