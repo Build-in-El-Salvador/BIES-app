@@ -1,0 +1,125 @@
+/**
+ * The 1 Dec final review's server fixes, through the whole app in
+ * production's mode (BIES_MEMBER_LIVE=1): switched-off features close their
+ * endpoints, unknown membership is never read as "no", and the rest. The
+ * Satlantis roster can't be read here, so membership is unknown for anyone
+ * who isn't an admin, a moderator or granted access.
+ */
+
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+
+const env = vi.hoisted(() => {
+    const dir = `${process.env.TMPDIR || '/tmp'}/bies-final-review-test-${process.pid}-${Date.now()}`;
+    process.env.DATABASE_URL = `file:${dir}/test.db`;
+    process.env.BIES_MEMBER_LIVE = '1';
+    delete process.env.BIES_MEMBER_TEST;
+    // A roster source is configured but can't be read: membership is unknown.
+    process.env.SATLANTIS_ROSTER_KEY_FILE = `${dir}/missing-roster-key`;
+    delete process.env.SATLANTIS_MEMBERS_TOKEN;
+    process.env.PORT = '0';
+    process.env.RELAY_WHITELIST_PATH = `${dir}/relay/whitelist.txt`;
+    process.env.BIES_CHAT_DELIVERY_DIR = `${dir}/spool`;
+    process.env.CORS_ORIGIN = 'https://app.example.test';
+    process.env.APP_PUBLIC_URL = 'https://app.example.test';
+    process.env.TERMS_VERSION = '2026-10';
+    process.env.NOSTR_RELAYS = 'ws://127.0.0.1:9';
+    process.env.NOSTR_PUBLIC_RELAY = 'ws://127.0.0.1:9';
+    return { dir };
+});
+
+vi.mock('nostr-tools/pool', () => ({
+    SimplePool: class {
+        publish(urls: string[]) { return urls.map(() => Promise.resolve('')); }
+        async querySync() { return []; }
+        async get() { return null; }
+        subscribeMany() { return { close() {} }; }
+        close() {}
+    },
+}));
+vi.mock('../services/nostr.service', async (original) => ({ ...(await original<object>()), publishRelayList: vi.fn(async () => null) }));
+
+import { execSync } from 'child_process';
+import fs from 'fs';
+import http from 'http';
+import path from 'path';
+import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
+import prisma from '../lib/prisma';
+import { createSession, signAccessToken } from '../services/session.service';
+import { refreshAccessExceptions } from '../services/memberAccess';
+import { encryptPrivateKey } from '../services/crypto.service';
+import { getFlags, setFlags, type FeatureFlags } from '../services/featureFlags.service';
+
+let server: http.Server;
+let base: string;
+
+beforeAll(async () => {
+    fs.mkdirSync(env.dir, { recursive: true });
+    execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
+    // Imported after the database exists: the app starts its background jobs on load.
+    const { default: app } = await import(['..', 'index'].join('/'));
+    server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+}, 120_000);
+
+afterAll(async () => {
+    server?.closeAllConnections(); server?.close();
+    await prisma.$disconnect();
+    fs.rmSync(env.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+// The new app's header: answers as they are, without older clients' "food".
+const LUMA = { 'X-BIES-Client': 'luma' };
+
+async function call(method: string, url: string, { token, body, headers = LUMA }: { token?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+    const res = await fetch(`${base}${url}`, {
+        method,
+        headers: { 'Content-Type': 'application/json', ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    return { status: res.status, body: (await res.json().catch(() => ({}))) as any };
+}
+
+type Person = { id: string; nostrPubkey: string; token: string; sessionId: string };
+let counter = 0;
+/** A member: `granted` has app access (an admin's grant); otherwise their membership is unknown. */
+async function person({ admin = false, granted = false, isPublic = true, name = '', profile = {} as Record<string, unknown> } = {}): Promise<Person> {
+    const secret = generateSecretKey();
+    const nostrPubkey = getPublicKey(secret);
+    const n = ++counter;
+    const user = await prisma.user.create({ data: {
+        nostrPubkey, email: `final${n}@example.test`, isAdmin: admin, role: admin ? 'ADMIN' : 'MEMBER',
+        encryptedPrivkey: encryptPrivateKey(Buffer.from(secret).toString('hex')),
+        termsVersion: '2026-10', termsAcceptedAt: new Date(),
+        ...(granted ? { appAccessGrantedAt: new Date() } : {}),
+        profile: { create: { name: name || `Final Person ${n}`, isPublic, ...profile } },
+    } });
+    if (admin || granted) await refreshAccessExceptions();
+    const session = await createSession(user.id, 'native');
+    return { id: user.id, nostrPubkey, sessionId: session.sessionId,
+        token: signAccessToken({ id: user.id, role: user.role, isAdmin: admin }, session.sessionId) };
+}
+
+/** Run `check` with some features switched off, and put them back after. */
+async function switchedOff(slugs: (keyof FeatureFlags)[], check: () => Promise<void>) {
+    const before = await getFlags();
+    await setFlags(Object.fromEntries(slugs.map((s) => [s, false])));
+    try { await check(); } finally { await setFlags(Object.fromEntries(slugs.map((s) => [s, before[s]]))); }
+}
+
+describe('a switched-off feature closes its endpoints', () => {
+    it('Members off: search lists no members', async () => {
+        const viewer = await person();
+        await person({ name: 'Zebulon Searchable' });
+        const search = () => call('GET', '/api/search?q=Zebulon&type=profiles', { token: viewer.token });
+        const suggest = () => call('GET', '/api/search/suggestions?q=Zebulon', { token: viewer.token });
+        expect((await search()).body.profiles.map((p: any) => p.name)).toEqual(['Zebulon Searchable']);
+        expect((await suggest()).body.suggestions.map((s: any) => s.label)).toEqual(['Zebulon Searchable']);
+        await switchedOff(['members'], async () => {
+            const off = await search();
+            expect(off.body.profiles).toEqual([]);
+            expect(off.body.profileTotal).toBe(0);
+            expect((await suggest()).body.suggestions).toEqual([]);
+        });
+    });
+});

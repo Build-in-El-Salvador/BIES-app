@@ -16,7 +16,8 @@ const viewerOf = (req: Request, userId: string): Viewer =>
     !req.user ? 'public' : req.user.id === userId ? 'self' : 'member';
 
 /**
- * Results are cached for all viewers; then, for this one: leave out what
+ * Results are cached for all viewers; then, for this one: leave out what a
+ * switched-off feature would show (Opportunities, Members), what
  * members the viewer blocked published (their profiles, their projects and
  * the events they host), and show each profile as this viewer may see it
  * (Settings → Privacy), found only by what the viewer can see of it.
@@ -29,6 +30,12 @@ async function withoutBlocked(req: Request, results: any): Promise<any> {
     if (!req.user || !(await isEnabled('projects'))) {
         if (Array.isArray(out.projects)) { out.projects = []; out.projectTotal = 0; }
         if (Array.isArray(out.suggestions)) out.suggestions = out.suggestions.filter((s: any) => s.type !== 'project');
+    }
+    // Members, likewise: while it's switched off, search lists nobody
+    // (GET /api/profiles is closed then too).
+    if (!(await isEnabled('members'))) {
+        if (Array.isArray(out.profiles)) { out.profiles = []; out.profileTotal = 0; }
+        if (Array.isArray(out.suggestions)) out.suggestions = out.suggestions.filter((s: any) => s.type !== 'profile');
     }
     if (Array.isArray(out.profiles)) {
         const q = String(out.query ?? req.query.q ?? '');
