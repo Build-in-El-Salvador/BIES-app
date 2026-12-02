@@ -49,9 +49,26 @@ router.get('/ice',iceLimit,route(async(req,res)=>{
     if (stun.length) servers.push({urls:stun});
     res.json({iceServers:servers});
 }));
+/**
+ * Rings nobody answered in time: gone, and the phones still ringing for
+ * them stop. Runs when each ring is due, and with the other sweeps (a
+ * restart loses the timers).
+ */
+export async function endExpiredRings() {
+    const rings=await prisma.audioCall.findMany({where:{answer:null,expiresAt:{lte:now()}},select:{id:true,callerId:true,calleeId:true}});
+    for (const ring of rings) {
+        // Answered meanwhile (its time is extended then), or taken by another sweep.
+        const {count}=await prisma.audioCall.deleteMany({where:{id:ring.id,answer:null,expiresAt:{lte:now()}}});
+        if (!count) continue;
+        sendToUser(ring.callerId,{type:'audio_call'});
+        sendToUser(ring.calleeId,{type:'audio_call'});
+        void notifyCallEnded(ring.calleeId,ring.id).catch(()=>console.error('[Calls] Call ended push failed'));
+    }
+}
 router.post('/',starts,requireTerms,validate(z.object({id:z.string().uuid(),peer:hex,offer:sdp})),route(async(req,res)=>{
     const me=req.user!, {id,peer,offer}=req.body;
     if (peer===me.nostrPubkey) {res.sendStatus(400);return;}
+    await endExpiredRings();
     const result=await prisma.$transaction(async tx=>{
         await tx.audioCall.deleteMany({where:{expiresAt:{lte:now()}}});
         const other=await tx.user.findFirst({where:{nostrPubkey:peer,...friend(me.id)},select:peerFields});
@@ -65,12 +82,14 @@ router.post('/',starts,requireTerms,validate(z.object({id:z.string().uuid(),peer
     if (result.status!==200) {res.status(result.status).json({error:result.status===409?'A call is already in progress.':'You can call mutual friends only.'});return;}
     if (result.callee) sendToUser(result.callee,{type:'audio_call'});
     if (result.callee) void notifyIncomingCall(result.callee,id,me.id).catch(()=>console.error('[Calls] Incoming call push failed'));
+    if (result.callee) setTimeout(()=>void endExpiredRings().catch(()=>console.error('[Calls] Ring expiry failed')),ringMs+1000).unref();
     res.json({id});
 }));
 let nextExpirySweep=0;
 router.get('/current',route(async(req,res)=>{
     if (Date.now()>=nextExpirySweep) {
         nextExpirySweep=Date.now()+60000;
+        await endExpiredRings();
         await prisma.audioCall.deleteMany({where:{expiresAt:{lte:now()}}});
     }
     const me=req.user!, call=await prisma.audioCall.findFirst({where:{...parties(me.id),expiresAt:{gt:now()}},include:{
@@ -94,7 +113,11 @@ router.post('/:id/answer',requireTerms,validate(z.object({answer:sdp})),route(as
         await tx.audioCall.update({where:{id:call.id},data:{answer:req.body.answer,callerSeenAt:time,calleeSeenAt:time,expiresAt:new Date(time.getTime()+leaseMs)}});
         return {status:200,notify:call.callerId};
     });
-    if (result.notify) sendToUser(result.notify,{type:'audio_call'});
+    if (result.notify) {
+        sendToUser(result.notify,{type:'audio_call'});
+        // Answered here: the member's other phones stop ringing (not this one, now in the call).
+        void notifyCallEnded(me.id,req.params.id,req.sessionId).catch(()=>console.error('[Calls] Call ended push failed'));
+    }
     res.status(result.status).json({ok:result.status===200});
 }));
 router.post('/:id/keep',route(async(req,res)=>{
@@ -122,9 +145,13 @@ router.post('/:id/end',route(async(req,res)=>{
     if (call) {
         await prisma.audioCall.deleteMany({where:{id:call.id}});
         sendToUser(call.callerId===req.user!.id?call.calleeId:call.callerId,{type:'audio_call'});
-        // A locked phone still ringing would otherwise ring on until its own timeout.
-        if (call.callerId===req.user!.id && call.answer===null)
-            void notifyCallEnded(call.calleeId,call.id).catch(()=>console.error('[Calls] Call ended push failed'));
+        // A locked phone still ringing would otherwise ring on until its own
+        // timeout: every one of the callee's when the caller hangs up first,
+        // their others when they decline on one.
+        if (call.answer===null) {
+            const declined=call.calleeId===req.user!.id;
+            void notifyCallEnded(call.calleeId,call.id,declined ? req.sessionId : undefined).catch(()=>console.error('[Calls] Call ended push failed'));
+        }
     }
     res.json({ok:true});
 }));

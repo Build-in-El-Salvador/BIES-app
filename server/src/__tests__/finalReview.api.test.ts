@@ -37,8 +37,14 @@ vi.mock('nostr-tools/pool', () => ({
     },
 }));
 vi.mock('../services/nostr.service', async (original) => ({ ...(await original<object>()), publishRelayList: vi.fn(async () => null) }));
+// The pushes that stop a ringing iPhone, recorded instead of sent.
+const pushes = vi.hoisted(() => ({ callEnded: vi.fn(async (..._args: unknown[]) => {}) }));
+vi.mock('../services/apns.service', async (original) => ({
+    ...(await original<object>()), notifyCallEnded: pushes.callEnded, notifyIncomingCall: vi.fn(async () => {}),
+}));
 
 import { execSync } from 'child_process';
+import { randomUUID } from 'crypto';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -51,6 +57,8 @@ import { getFlags, setFlags, type FeatureFlags } from '../services/featureFlags.
 import { attachWebSocketServer } from '../services/websocket.service';
 import { createNotification } from '../services/notification.service';
 import { channelNotices } from '../services/communityAlerts';
+import { voipRegistrations } from '../services/apns.service';
+import { endExpiredRings } from '../routes/audioCalls';
 import WebSocket from 'ws';
 
 let server: http.Server;
@@ -298,5 +306,52 @@ describe('members hidden from Members', () => {
         expect(entry(direct, friend)).toEqual({ id: friend.nostrPubkey, name: await name(friend), avatar: '', staff: false, unlisted: true,
             userId: friend.id, following: true, followsYou: true });
         expect(entry(direct, hidden)).toEqual({ id: hidden.nostrPubkey, name: await name(hidden), avatar: '', staff: false, unlisted: true });
+    });
+});
+
+describe("a call that stops ringing on one of the callee's phones stops on the others", () => {
+    it('answered or declined on another phone, or not answered in time', async () => {
+        const caller = await person({ granted: true }), callee = await person({ granted: true });
+        await prisma.follow.createMany({ data: [{ followerId: caller.id, followingId: callee.id }, { followerId: callee.id, followingId: caller.id }] });
+        const otherPhone = await createSession(callee.id, 'native');
+        const fromOtherPhone = signAccessToken({ id: callee.id, role: 'MEMBER', isAdmin: false }, otherPhone.sessionId);
+        const offer = 'v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=fingerprint:sha-256 ' + 'AB:'.repeat(31) + 'CD\r\n';
+        const calls = '/api/member/community/calls';
+        const dial = async () => {
+            const id = randomUUID();
+            expect((await call('POST', calls, { token: caller.token, body: { id, peer: callee.nostrPubkey, offer } })).status).toBe(200);
+            pushes.callEnded.mockClear();
+            return id;
+        };
+
+        // Answered on one phone: the others stop ringing; not that one, now in the call.
+        let id = await dial();
+        expect((await call('POST', `${calls}/${id}/answer`, { token: callee.token, body: { answer: offer } })).status).toBe(200);
+        expect(pushes.callEnded.mock.calls).toEqual([[callee.id, id, callee.sessionId]]);
+        await call('POST', `${calls}/${id}/end`, { token: caller.token, body: {} });
+
+        // Declined on one phone: the others stop.
+        id = await dial();
+        await call('POST', `${calls}/${id}/end`, { token: fromOtherPhone, body: {} });
+        expect(pushes.callEnded.mock.calls).toEqual([[callee.id, id, otherPhone.sessionId]]);
+
+        // The caller hangs up first: every phone stops (as before).
+        id = await dial();
+        await call('POST', `${calls}/${id}/end`, { token: caller.token, body: {} });
+        expect(pushes.callEnded.mock.calls).toEqual([[callee.id, id, undefined]]);
+
+        // Nobody answered in time: every phone stops, once.
+        id = await dial();
+        await prisma.audioCall.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+        await endExpiredRings();
+        await endExpiredRings();
+        expect(pushes.callEnded.mock.calls).toEqual([[callee.id, id]]);
+        expect(await prisma.audioCall.count({ where: { id } })).toBe(0);
+
+        // "Not that one": the phone that answered or declined isn't sent it.
+        await prisma.voipRegistration.createMany({ data: [
+            { token: 'a1'.repeat(16), sessionId: callee.sessionId }, { token: 'b2'.repeat(16), sessionId: otherPhone.sessionId }] });
+        expect((await voipRegistrations(callee.id, callee.sessionId)).map((r) => r.token)).toEqual(['b2'.repeat(16)]);
+        expect((await voipRegistrations(callee.id)).map((r) => r.token).sort()).toEqual(['a1'.repeat(16), 'b2'.repeat(16)]);
     });
 });
