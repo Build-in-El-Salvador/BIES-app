@@ -35,6 +35,7 @@ import previewRoutes from '../routes/preview.routes';
 import { setFlags } from '../services/featureFlags.service';
 import { summary } from '../controllers/preview.controller';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
+import { createSession, signAccessToken } from '../services/session.service';
 
 let server: http.Server;
 let base: string;
@@ -55,8 +56,8 @@ afterAll(async () => {
     fs.rmSync(env.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-async function get(url: string) {
-    const res = await fetch(`${base}${url}`);
+async function get(url: string, token?: string) {
+    const res = await fetch(`${base}${url}`, token ? { headers: { Authorization: `Bearer ${token}` } } : {});
     const text = await res.text();
     let body: any = null;
     try { body = JSON.parse(text); } catch { /* the link card is HTML */ }
@@ -92,10 +93,15 @@ describe('a shared business or farm', () => {
         expect(res.body).toMatchObject({
             section: 'trusted', name: 'Casa Fuego', category: 'food', location: 'Coatepeque', photo: '/uploads/public/cover.jpg',
             vouchCount: 3, btcAccepted: true, pricing: '$$',
-            // The BIES Trust Score card: its votes, the bar for BIES Trusted, and no member-verified owner.
-            downvoteCount: 0, trustedThreshold: 5, memberVerified: false,
+            // The BIES Trust Score card: its votes and the bar for BIES Trusted.
+            downvoteCount: 0, trustedThreshold: 5,
             members: { contact: true, links: true, hours: true, map: true, morePhotos: 2, reviews: 1, fullText: true },
         });
+        // Whether its owner is a paying member: only to a member signed in.
+        expect(res.body).not.toHaveProperty('memberVerified');
+        const session = await createSession(fan.id, 'native');
+        const signedIn = await get(`/api/preview/trusted/${listing.id}`, signAccessToken({ id: fan.id, role: 'MEMBER', isAdmin: false }, session.sessionId));
+        expect(signedIn.body).toMatchObject({ name: 'Casa Fuego', memberVerified: false });
         expect(res.body.about.length).toBeLessThanOrEqual(241);
         expect(res.body.about.endsWith('…')).toBe(true);
         const shown = JSON.stringify(res.body);

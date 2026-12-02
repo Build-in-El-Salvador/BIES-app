@@ -284,13 +284,20 @@ export async function teaser(section: Section, id: string): Promise<Teaser | nul
 
 const sectionOf = (value: string): Section | null => (SECTIONS as readonly string[]).includes(value) ? value as Section : null;
 
-/** GET /preview/:section/:id — no sign-in needed. */
+/** GET /preview/:section/:id — no sign-in needed (optionalAuth). */
 export async function getPreview(req: Request, res: Response): Promise<void> {
     try {
         const section = sectionOf(req.params.section);
         const found = section && await teaser(section, req.params.id);
         if (!found) {
             res.status(404).json({ error: 'Not found' });
+            return;
+        }
+        // Whether the member who runs a business pays for a membership is
+        // for members to see: not in the teaser anyone can open.
+        if (!req.user && 'memberVerified' in found) {
+            const { memberVerified: _members, ...open } = found;
+            res.json(open);
             return;
         }
         res.json(found);

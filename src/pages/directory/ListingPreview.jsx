@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Btn, Empty, SectionHead, Tag } from '../../design/kit';
 import { openExternal } from '../../utils/openExternal';
 import { ListingHero, OwnerBadge, TrustCard } from './listingParts';
+import { previewOwnerStatus } from './previewOwner';
 
 const ICONS = { trusted: Building2, farms: Leaf, talents: Briefcase, opportunities: Lightbulb };
 const MEMBERSHIP_URL = 'https://buildinelsalvador.com/membership';
@@ -68,7 +69,7 @@ export default function ListingPreview({ section }) {
             {(kind || found.location) && <p className="lk-lede">{[kind, found.location].filter(Boolean).join(' · ')}</p>}
             <Tag>{t('lkd.preview.shared')}</Tag>
         </div>
-        {business && <OwnerBadge verified={!!found.memberVerified} />}
+        {previewOwnerStatus(found) && <OwnerBadge verified={previewOwnerStatus(found) === 'verified'} />}
         {business && <TrustCard listing={{ ...found, reputationScore: (found.vouchCount || 0) - (found.downvoteCount || 0) }} />}
         {found.about && <>
             <SectionHead title={t('lkd.preview.about')} />
