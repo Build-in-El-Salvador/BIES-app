@@ -33,7 +33,7 @@ const summaryLine = (summary) => String(summary || '').split(' · ').map(sentenc
 // and declineText), for the preview. Buildy writes to applicants in English.
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || name;
 const approvalMessage = (name, link) => 'We’ve reviewed your application. Welcome to Explorer, ' + firstName(name)
-    + '! You’re approved for free membership. Here’s your invitation to the BIES Explorer group:\n' + link
+    + '! You’re approved for free membership. Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + link
     + '\n\nA group admin approves new members, so your request to join may take a little while.';
 const declineMessage = (name, reason) => 'Hi ' + firstName(name) + ', thanks for telling us about yourself. We’ve reviewed your application'
     + ' and decided to decline Explorer membership for now.\n\n' + reason + '\n\nYou’re welcome to apply again if your circumstances change.';
@@ -358,7 +358,7 @@ function BuildyScore() {
 }
 
 /**
- * The introduction an admin posts in the Explorer group when the applicant
+ * The introduction an admin posts in the community group when the applicant
  * joins. Buildy drafts it from the interview (a draft while it waits for review).
  * Buildy can't post in the group itself, so it comes with a Copy button.
  */

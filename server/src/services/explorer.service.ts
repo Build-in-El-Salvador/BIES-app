@@ -1,6 +1,6 @@
 // Explorer (free membership) applications: the website creates one, the
 // applicant messages its code to the BIES WhatsApp number, Buildy interviews
-// them, and either approves (sending the Explorer group's invite link) or
+// them, and either approves (sending the invite link to Builders in El Salvador, the community group) or
 // hands the application to the team in Staff → Buildy.
 //
 // WhatsApp only allows free-form messages within 24 hours of the applicant's
@@ -278,7 +278,7 @@ async function handleInbound(inbound: Inbound) {
             reviewReason = 'Buildy would approve, but ' + numberNote[0]!.toLowerCase() + numberNote.slice(1);
         } else if (outcome === 'approve' && !settings.inviteLink) {
             outcome = 'review';
-            reviewReason = 'Buildy would approve, but no Explorer group invite link is set. Add it in Interview settings.';
+            reviewReason = 'Buildy would approve, but no community group invite link is set. Add it in Interview settings.';
         }
         // While the team decides every application, Buildy's call is kept for
         // its score and hidden until the team has decided, so it can't sway them.
@@ -439,7 +439,7 @@ export async function getApplication(id: string) {
             : { call: buildyCall, reason: buildyReason, agreed: byTeam ? agrees({ buildyCall, status: app.status }) : null, note: teamNote },
         learned: summarize(state),
         preferredName: state.applicant.preferredName || '',
-        // What an admin posts in the Explorer group: a draft while it waits for
+        // What an admin posts in the community group: a draft while it waits for
         // review, the welcome to use once approved.
         introduction: app.status === 'review' || app.status === 'approved' ? introduction(state, app.publicBio) : '',
         windowOpen: Boolean(app.lastInboundAt && Date.now() - app.lastInboundAt.getTime() < WINDOW_MS),

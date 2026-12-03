@@ -29,7 +29,7 @@ router.put('/settings', route(async (req, res) => {
     const parsed = settingsInput.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings' }); return; }
     const settings = await updateExplorerSettings(parsed.data);
-    if (!settings) { res.status(400).json({ error: 'Add the Explorer group invite link before Buildy approves on its own.' }); return; }
+    if (!settings) { res.status(400).json({ error: 'Add the community group invite link before Buildy approves on its own.' }); return; }
     await prisma.auditLog.create({ data: { userId: req.user!.id, action: 'EXPLORER_SETTINGS', resource: 'explorer:settings', metadata: JSON.stringify(parsed.data) } });
     res.json(settings);
 }));
