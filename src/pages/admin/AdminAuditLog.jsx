@@ -9,10 +9,11 @@ import { MoreButton, Point, SheetPart, StaffQueue, dayLabel, filterLabel, fullDa
 
 const PAGE = 50;
 // What staff do (the rest is members' own: signing in, editing a profile, following).
-const STAFF = /^(ADMIN_ACTION|USER_|REPORT_|APP_ACCESS_|ACCOUNTS_SYNCED|PROJECT_HARD_DELETED|PROJECT_OWNERSHIP_|OPPORTUNITY_REMOVED|NOTE_REMOVED|TALENT_REMOVED|DIRECTORY_|COURSE_DELETED|POINTS_|BADGE_|INVITE_|VOUCHER_CREATE|VOUCHER_REVOKE|INVESTOR_REQUEST_)/;
+const STAFF = /^(ADMIN_ACTION|USER_|REPORT_|APP_ACCESS_|ACCOUNTS_SYNCED|PROJECT_HARD_DELETED|PROJECT_OWNERSHIP_|OPPORTUNITY_REMOVED|NOTE_REMOVED|TALENT_REMOVED|DIRECTORY_|COURSE_DELETED|POINTS_|BADGE_|INVITE_|VOUCHER_CREATE|VOUCHER_REVOKE|INVESTOR_REQUEST_|EXPLORER_)/;
 // The filter's actions: what staff look for most.
 const ACTIONS = ['USER_BANNED', 'USER_UNBANNED', 'USER_ROLE_CHANGED', 'APP_ACCESS_GRANTED', 'USER_TRASHED', 'USER_RESTORED', 'USER_PURGED',
-    'ACCOUNTS_SYNCED', 'REPORT_ACTIONED', 'REPORT_DISMISSED', 'OPPORTUNITY_REMOVED', 'DIRECTORY_LISTING_DELETED', 'POINTS_ADJUSTED', 'ADMIN_ACTION'];
+    'ACCOUNTS_SYNCED', 'REPORT_ACTIONED', 'REPORT_DISMISSED', 'OPPORTUNITY_REMOVED', 'DIRECTORY_LISTING_DELETED', 'POINTS_ADJUSTED', 'ADMIN_ACTION',
+    'EXPLORER_APPROVE', 'EXPLORER_DECLINE', 'EXPLORER_AUTO_APPROVE', 'EXPLORER_SETTINGS'];
 
 /** "USER_ROLE_CHANGED" in words: its own string, or the code as a sentence. */
 export function actionName(t, action = '') {
@@ -48,7 +49,9 @@ export default function AdminAuditLog() {
     }, [filters.facet]);
     useEffect(() => { load(1); }, [load]);
 
-    const actor = (log) => log.user?.profile?.name || log.user?.email || t('lks.audit.someone');
+    // Buildy approves Explorer applications on its own: no member did it.
+    const actor = (log) => log.user?.profile?.name || log.user?.email
+        || (log.action === 'EXPLORER_AUTO_APPROVE' ? t('lks.explorer.who.buildy') : t('lks.audit.someone'));
     const shown = useMemo(() => sortRows(data.logs.filter((log) => (seg === 'all' || STAFF.test(log.action))
         && matches(search, actionName(t, log.action), log.action, actor(log), log.resource)), filters.sort, (log) => actionName(t, log.action)),
     [data.logs, seg, search, filters.sort, t]);

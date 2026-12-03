@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { adminApi } from '../../services/api';
+import { Target } from 'lucide-react';
+import { Btn, Field, GroupBox, PageTitle, Row, SectionHead, Switch, Tag } from '../../design/kit';
+import { StaffError, StaffNote, scoreLine } from './staffParts';
+
+/** The business number as people dial it: "+503 7000 0000". */
+function formatNumber(digits) {
+    const d = String(digits || '').replace(/\D/g, '');
+    if (!d) return '';
+    const local = /^503(\d{4})(\d{4})$/.exec(d);
+    return local ? '+503 ' + local[1] + ' ' + local[2] : '+' + d;
+}
+
+/** A switch with its label and a line about what it does. */
+function SwitchRow({ label, hint, checked, disabled, onChange }) {
+    const id = useId();
+    return <div className="lk-setting lks-explorer-setting">
+        <label className="lk-rowtext" htmlFor={id}><strong>{label}</strong><small>{hint}</small></label>
+        <Switch id={id} checked={checked} disabled={disabled} onChange={onChange} />
+    </div>;
+}
+
+/**
+ * Staff → Buildy → Interview settings (/admin/buildy/interview): whether the
+ * BIES WhatsApp number is connected, whether Buildy may approve clear
+ * applications on its own, admin notifications, and the Explorer group's
+ * invite link. Switches save at once; the link saves with its button.
+ */
+export default function AdminExplorerSettings() {
+    const { t } = useTranslation();
+    const s = (key, options) => t('lks.explorer.settings.' + key, options);
+    const [settings, setSettings] = useState(null);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const [saving, setSaving] = useState('');
+    const [error, setError] = useState('');
+    const [link, setLink] = useState(null);
+    const [linkError, setLinkError] = useState('');
+    const [saved, setSaved] = useState(false);
+    const [score, setScore] = useState(null);
+
+    const load = useCallback(async () => {
+        setLoadFailed(false);
+        adminApi.explorerScore().then(setScore).catch(() => {});
+        try { setSettings(await adminApi.explorerSettings()); } catch { setLoadFailed(true); }
+    }, []);
+    useEffect(() => { load(); }, [load]);
+
+    async function toggle(key, next) {
+        // One change at a time.
+        if (!settings || saving) return;
+        setSettings((prev) => ({ ...prev, [key]: next }));
+        setSaving(key);
+        setError('');
+        try {
+            setSettings(await adminApi.saveExplorerSettings({ [key]: next }));
+        } catch (err) {
+            setSettings((prev) => ({ ...prev, [key]: !next }));
+            setError(err?.status === 400 && err.data?.error ? err.data.error : s('failed'));
+        } finally {
+            setSaving('');
+        }
+    }
+
+    const dirty = link !== null && link.trim() !== (settings?.inviteLink || '');
+    async function saveLink(event) {
+        event.preventDefault();
+        if (!dirty || saving) return;
+        setSaving('inviteLink');
+        setLinkError('');
+        setSaved(false);
+        try {
+            setSettings(await adminApi.saveExplorerSettings({ inviteLink: link.trim() }));
+            setLink(null);
+            setSaved(true);
+        } catch (err) {
+            setLinkError(err?.status === 400 && err.data?.error ? err.data.error : s('failed'));
+        } finally {
+            setSaving('');
+        }
+    }
+
+    const title = <PageTitle title={t('lks.explorer.settingsTitle')} lede={s('lede')} />;
+    if (!settings) return <>{title}{loadFailed ? <StaffError onRetry={load}>{s('loadFailed')}</StaffError>
+        : <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>}</>;
+
+    const wa = settings.whatsapp || {};
+    const [state, tone, line] = wa.sending ? ['connected', 'good', formatNumber(wa.number)]
+        : wa.dryRun ? ['dryRun', 'warm', s('dryRunHint')] : ['notConnected', undefined, s('connectHint')];
+
+    return <>
+        {title}
+        <SectionHead title={s('whatsapp')} />
+        <GroupBox>
+            <div className="lk-setting lks-explorer-setting">
+                <span className="lk-rowtext"><strong>{s('number')}</strong>{line && <small>{line}</small>}</span>
+                <Tag tone={tone}>{s(state)}</Tag>
+            </div>
+        </GroupBox>
+        {(wa.sending || wa.dryRun) && !wa.webhook && <StaffNote>{s('noWebhook')}</StaffNote>}
+        <StaffNote>{settings.updateTemplate ? s('template', { name: settings.updateTemplate }) : s('noTemplate')}</StaffNote>
+
+        <SectionHead title={s('decisions')} />
+        <GroupBox>
+            <SwitchRow label={s('autoApprove')} hint={s('autoApproveHint')} checked={settings.autoApprove} disabled={!!saving}
+                onChange={(next) => toggle('autoApprove', next)} />
+            <SwitchRow label={s('notify')} hint={s('notifyHint')} checked={settings.notifyAdmins} disabled={!!saving}
+                onChange={(next) => toggle('notifyAdmins', next)} />
+        </GroupBox>
+        <GroupBox>
+            <Row icon={Target} tone="rose" title={t('lks.explorer.score.title')} meta={scoreLine(t, score)} to="/admin/buildy/explorer/score" />
+        </GroupBox>
+        {error && <StaffError>{error}</StaffError>}
+
+        <SectionHead title={s('group')} />
+        <form className="lks-form" onSubmit={saveLink} noValidate>
+            <Field label={s('invite')} hint={s('inviteHint')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                maxLength={200} placeholder="https://chat.whatsapp.com/…" value={link ?? settings.inviteLink ?? ''} disabled={saving === 'inviteLink'}
+                aria-invalid={linkError ? true : undefined}
+                onChange={(e) => { setLink(e.target.value); setLinkError(''); setSaved(false); }} />
+            {linkError && <StaffError>{linkError}</StaffError>}
+            {saved && !dirty && <StaffNote role="status">{s('saved')}</StaffNote>}
+            <Btn type="submit" block disabled={!dirty || !!saving}>{s('save')}</Btn>
+        </form>
+    </>;
+}

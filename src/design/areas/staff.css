@@ -207,7 +207,202 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-toggle label { flex: 1; font-weight: 550; font-size: 13px; cursor: pointer; }
 .lks-where { margin-top: 14px; }
 
+/* ---------- Buildy → Explorer applications (the Explorer walkthrough's Buildy admin) ---------- */
+
+/* The queue: counts in the seg ("Needs review 3"), each summary on one line. */
+.lks-seg-count { margin-left: 4px; font-weight: 500; opacity: 0.75; }
+/* min-width 0: a grid item would otherwise widen to fit the unwrapped line. */
+.lks-oneline { min-width: 0; }
+.lks-oneline .lk-rowtext small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* An application's status, beyond the kit's good (approved) and warm (needs review). */
+.lk-tag.lk-ongoing { background: #e9f1ff; color: #234f97; }
+.lk-tag.lk-declined { background: #f9e5e1; color: #a84132; }
+:root[data-theme='dark'] .lk-tag.lk-ongoing { background: #1e3a5f; color: #93c5fd; }
+:root[data-theme='dark'] .lk-tag.lk-declined { background: #4c1d1d; color: #fca5a5; }
+
+/* The applicant at the top of their page. */
+.lks-applicant { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; }
+.lks-applicant .lk-avatar { width: 56px; height: 56px; }
+.lks-applicant > div { flex: 1; min-width: 0; }
+.lks-applicant .lk-title {
+    margin: 0 0 6px !important;
+    font-size: clamp(24px, min(7.4vw, 31px), 31px);
+    overflow-wrap: anywhere;
+}
+.lks-applicant .lk-meta { flex-wrap: wrap; gap: 4px 8px; }
+.lks-applicant .lk-tag { flex: none; }
+
+/* Why Buildy handed it over: a pale warm note, not a dark panel. */
+.lks-callout {
+    margin: 4px 0 10px;
+    padding: 12px 14px;
+    border: 1px solid #f4cdb7;
+    border-radius: 14px;
+    background: #fff7f2;
+}
+.lks-callout strong { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 650; }
+.lks-callout p { font-size: 13px; line-height: 1.45; color: #5f4a40; overflow-wrap: anywhere; }
+:root[data-theme='dark'] .lks-callout { background: #3a261c; border-color: #7a4a30; }
+:root[data-theme='dark'] .lks-callout p { color: #f3d9c9; }
+
+/* Approve and Decline, side by side. */
+.lks-decide { margin: 6px 0 4px; }
+.lks-decide .lk-btn { flex: 1 1 8em; min-height: 44px; }
+
+/* Who decided, when, and how the message went out. */
+.lks-decided {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin: 4px 0 6px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.lks-decided > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.lks-decided > div { min-width: 0; }
+.lks-decided strong { display: block; font-size: 14px; font-weight: 650; }
+.lks-decided small { display: block; opacity: 0.8; }
+.lks-decided p { margin: 6px 0 0 !important; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lks-decided .lks-delivery { font-weight: 600; }
+.lks-decided .lks-delivery + p { margin-top: 2px !important; }
+.lks-approved { background: #e3f1e8; color: #244f38; }
+.lks-declined { background: #f9e5e1; color: #7c3025; }
+:root[data-theme='dark'] .lks-approved { background: #064e3b; color: #a7f3d0; }
+:root[data-theme='dark'] .lks-declined { background: #4c1d1d; color: #fecaca; }
+
+/* What Buildy learned and Contact: a label over its value (beside it when there's room). */
+.lks-kv { margin: 0 0 4px; }
+.lks-kv > div { padding: 10px 0; border-bottom: 1px solid var(--lk-divider); }
+.lks-kv > div:last-child { border-bottom: 0; }
+.lks-kv dt { font-size: 12px; color: var(--lk-muted); }
+.lks-kv dd { margin: 1px 0 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+@media (min-width: 560px) {
+    .lks-kv > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; }
+    .lks-kv dt { font-size: 13px; }
+    .lks-kv dd { margin: 0; }
+}
+
+/* The WhatsApp conversation: the applicant on the right, Buildy and the team on the left. */
+.lks-intro { padding: 12px; display: grid; gap: 10px; }
+.lks-intro-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #e7f6dd; color: var(--lk-ink, #272526); border-radius: 14px 14px 14px 5px; padding: 10px 12px; font-size: 14px; line-height: 1.45; }
+.lks-intro-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lks-intro-foot small { color: var(--lk-muted, #686566); font-size: 12.5px; }
+.lks-intro-foot .lk-btn { flex: none; }
+.lks-thread {
+    list-style: none;
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid var(--lk-border);
+    border-radius: 15px;
+    background: var(--lk-panel);
+}
+.lks-msg { display: flex; align-items: flex-end; gap: 8px; max-width: 88%; }
+.lks-msg > img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; }
+.lks-msg > div { min-width: 0; padding: 8px 12px; border-radius: 16px 16px 16px 5px; background: #f3f1ef; color: var(--lk-ink); }
+.lks-msg-applicant { margin-left: auto; flex-direction: row-reverse; }
+.lks-msg-applicant > div { border-radius: 16px 16px 5px 16px; background: #e9f1ff; }
+.lks-msg-team { padding-left: 34px; }
+.lks-msg-team > div { background: #e3f1e8; }
+.lks-msg-who { display: flex; flex-wrap: wrap; gap: 0 6px; margin-bottom: 1px; font-size: 11px; font-weight: 650; color: var(--lk-muted); }
+.lks-msg-who time { font-weight: 450; }
+.lks-msg p { font-size: 14px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lks-msg-delivery { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #80500a; }
+.lks-msg-delivery.lks-failed { color: #a84132; }
+:root[data-theme='dark'] .lks-msg > div { background: var(--lk-wash); }
+:root[data-theme='dark'] .lks-msg-applicant > div { background: #1e3a5f; }
+:root[data-theme='dark'] .lks-msg-team > div { background: #064e3b; }
+:root[data-theme='dark'] .lks-msg-delivery { color: #fde68a; }
+:root[data-theme='dark'] .lks-msg-delivery.lks-failed { color: #fca5a5; }
+
+/* The decision sheet's preview of the WhatsApp message. */
+.lks-preview { margin: 12px 0 0; }
+.lks-preview > span { font-size: 12px; font-weight: 600; color: var(--lk-muted); }
+.lks-preview p {
+    margin: 4px 0 0 !important;
+    padding: 9px 12px;
+    border-radius: 14px 14px 14px 5px;
+    background: #e7f6dd;
+    color: #1f2a1c;
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+:root[data-theme='dark'] .lks-preview p { background: #064e3b; color: #ecfdf5; }
+
+/* Interview settings: a label with a line about it, then its switch or status. */
+.lks-explorer-setting { gap: 12px; }
+.lks-explorer-setting .lk-rowtext strong { font-size: 14px; letter-spacing: -0.02em; }
+.lks-explorer-setting label.lk-rowtext { cursor: pointer; }
+.lks-explorer-setting .lk-tag { flex: none; }
+
 /* Desktop: the page keeps the study's column, under the site's navbar. */
 @media (min-width: 769px) {
     .lks-page { padding-bottom: 48px; }
 }
+
+/* Buildy's call on an application, and its score against the team (Buildy's calls). */
+.lks-call { padding: 12px; display: grid; gap: 10px; }
+.lks-call-head { display: flex; align-items: flex-start; gap: 10px; }
+.lks-call-head img { width: 32px; height: 32px; border-radius: 50%; flex: none; }
+.lks-call-head > div { flex: 1; min-width: 0; }
+.lks-call-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.lks-call-title strong { font-size: 14px; font-weight: 650; }
+.lks-call-head p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--lk-muted); overflow-wrap: anywhere; }
+.lks-call form { display: grid; gap: 8px; }
+.lks-call form .lk-btn { justify-self: start; }
+.lks-score { padding: 14px; display: grid; gap: 12px; margin-bottom: 8px; }
+.lks-score-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lks-score-top .lk-tag { flex: none; white-space: nowrap; }
+.lks-score-big { min-width: 0; }
+.lks-score-big strong { display: block; font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.lks-score-big span { display: block; margin-top: 2px; font-size: 13px; color: var(--lk-muted); }
+.lks-meter { position: relative; height: 8px; border-radius: 99px; background: var(--lk-wash-sky); --lks-series: #2f6fd6; }
+:root[data-theme='dark'] .lks-meter { --lks-series: #5b9cf6; }
+.lks-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--lks-series); }
+.lks-meter > i { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--lk-ink); }
+.lks-score .lk-meta { margin: 0; }
+
+/* The report's chart: one blue line (validated for contrast and chroma on the
+   light and dark panels), the target dashed, hairline grid, a crosshair tooltip. */
+.lks-chart-card { padding: 12px 12px 10px; display: grid; gap: 6px; margin-bottom: 8px; }
+.lks-chart-card .lk-meta { margin: 0; }
+.lks-chart { position: relative; --lks-series: #2f6fd6; }
+:root[data-theme='dark'] .lks-chart { --lks-series: #5b9cf6; }
+.lks-chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; border-radius: 8px; }
+.lks-chart svg:focus-visible { outline: 2px solid var(--lks-series); outline-offset: 4px; }
+.lks-chart-grid line { stroke: var(--lk-rule); stroke-width: 1; }
+.lks-chart-grid text, .lks-chart-axis { fill: var(--lk-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.lks-chart-target { stroke: var(--lk-ink); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.7; }
+.lks-chart-label { fill: var(--lk-ink); font-size: 10.5px; font-weight: 600; }
+.lks-chart-line { fill: none; stroke: var(--lks-series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lks-chart-dot { fill: var(--lks-series); stroke: var(--lk-panel); stroke-width: 2; }
+.lks-chart-end { fill: var(--lk-ink); font-size: 11px; font-weight: 650; }
+.lks-chart-cross { stroke: var(--lk-muted); stroke-width: 1; }
+.lks-chart-tip {
+    position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 1;
+    display: grid; gap: 1px; padding: 7px 9px; border-radius: 10px; min-width: 9.5em; max-width: 14em;
+    background: var(--lk-panel); color: var(--lk-ink); border: 1px solid var(--lk-rule); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+    font-size: 12px; line-height: 1.35;
+}
+.lks-chart-tip.is-left { transform: translateX(calc(-100% - 8px)); }
+.lks-chart-tip strong { font-size: 15px; }
+.lks-chart-tip span { color: var(--lk-muted); }
+/* The decision log: the chart's table view. */
+.lks-table-wrap { overflow-x: auto; margin: 0 0 6px; border: 1px solid var(--lk-rule); border-radius: 14px; background: var(--lk-panel); }
+.lks-log { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lks-log th, .lks-log td { padding: 9px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--lk-rule); overflow-wrap: normal; word-break: normal; }
+.lks-log td:nth-child(4) { white-space: nowrap; }
+.lks-log tbody tr:last-child > * { border-bottom: 0; }
+.lks-log thead th { font-size: 12px; font-weight: 600; color: var(--lk-muted); white-space: nowrap; }
+.lks-log tbody th { font-weight: 600; }
+.lks-log tbody th a { color: inherit; }
+.lks-log small { display: block; font-size: 11.5px; font-weight: 400; color: var(--lk-muted); }
+.lks-log .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lks-log tr.is-different td:nth-child(4) { font-weight: 600; }
+.lks-more-link { border: 0; background: none; padding: 6px 2px; font: inherit; font-size: 13px; font-weight: 600; color: var(--lk-ink); text-decoration: underline; cursor: pointer; }

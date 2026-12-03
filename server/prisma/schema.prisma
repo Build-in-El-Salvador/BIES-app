@@ -1913,3 +1913,70 @@ model DiscoveryMark {
   @@index([kind, target, field])
   @@map("discovery_marks")
 }
+
+// Explorer: free membership. Applicants apply on the website, then Buildy
+// interviews them on the BIES WhatsApp number (services/explorer.service.ts)
+// and admins decide in Staff → Buildy. Applicants are not app accounts.
+model ExplorerApplication {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  name          String
+  email         String
+  phone         String
+  publicBio     String    @default("") @map("public_bio")
+  eventEmails   Boolean   @default(false) @map("event_emails")
+  consentAt     DateTime  @map("consent_at")
+  status        String    @default("awaiting") // awaiting | interview | review | approved | declined
+  waUserId      String?   @map("wa_user_id")   // WhatsApp's business-scoped user id
+  waId          String?   @map("wa_id")        // phone-based id, when WhatsApp sends one
+  lastInboundAt DateTime? @map("last_inbound_at")
+  interview     String    @default("")         // interview state, JSON
+  reviewReason  String    @default("") @map("review_reason")
+  decidedBy     String?   @map("decided_by")   // "buildy" or an admin's user id
+  decidedAt     DateTime? @map("decided_at")
+  declineReason String    @default("") @map("decline_reason")
+  paidInterest  String    @default("") @map("paid_interest")
+  followUp      String    @default("") @map("follow_up") // "" | asked | yes | no
+  // What Buildy would have decided on its own ("" | approve | decline), scored
+  // against the team's decision; the team's note when they decided otherwise.
+  buildyCall    String    @default("") @map("buildy_call")
+  buildyReason  String    @default("") @map("buildy_reason")
+  buildyVersion String    @default("") @map("buildy_version")
+  teamNote      String    @default("") @map("team_note")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  messages      ExplorerMessage[]
+
+  @@index([status, createdAt])
+  @@index([waUserId])
+  @@index([waId])
+  @@map("explorer_applications")
+}
+
+model ExplorerMessage {
+  id            String   @id @default(cuid())
+  applicationId String   @map("application_id")
+  application   ExplorerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  direction     String   // in | out
+  author        String   // applicant | buildy | team
+  body          String
+  waMessageId   String?  @unique @map("wa_message_id")
+  delivery      String   @default("") // sent | delivered | read | failed | not_sent
+  error         String   @default("")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([applicationId, createdAt])
+  @@map("explorer_messages")
+}
+
+model ExplorerSettings {
+  id           String   @id @default("explorer")
+  autoApprove  Boolean  @default(false) @map("auto_approve")
+  notifyAdmins Boolean  @default(true) @map("notify_admins")
+  inviteLink   String   @default("") @map("invite_link")
+  // When admins were told Buildy agrees often enough to approve on its own.
+  scoreReadyAt DateTime? @map("score_ready_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("explorer_settings")
+}
