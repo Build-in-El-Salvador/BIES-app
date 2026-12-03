@@ -11,7 +11,7 @@ import { Empty, PageTitle, Row, SearchField, SectionHead, Seg, STROKE, Tag } fro
 
 /**
  * A staff list. `rows`: { id, title, meta, tag, tone (good | warm), onClick,
- * to }. `state`: loading, error or ready. `filter`: the ListFilter key's
+ * to, lead (a picture in place of the icon) }. `state`: loading, error or ready. `filter`: the ListFilter key's
  * { label, onClick, active, expanded }. `seg`: { items, value, onChange }.
  */
 export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearch, searchLabel, seg, section, rows, state, onRetry, empty, more, before, children }) {
@@ -24,7 +24,7 @@ export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearc
         {section && <SectionHead title={section} />}
         {state === 'loading' && !rows.length ? <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>
             : state === 'error' ? <StaffError onRetry={onRetry}>{t('lks.queue.failed')}</StaffError>
-                : rows.length ? <div className="lk-list lks-list">{rows.map((r) => <Row key={r.id} icon={r.icon || icon} tone={tone}
+                : rows.length ? <div className="lk-list lks-list">{rows.map((r) => <Row key={r.id} icon={r.icon || icon} tone={tone} lead={r.lead}
                     title={r.title} meta={r.meta} to={r.to} onClick={r.onClick} className={r.className}
                     end={r.tag ? <Tag tone={r.tone}>{r.tag}</Tag> : undefined} aria-haspopup={r.onClick ? 'dialog' : undefined} />)}</div>
                     : <Empty icon={empty?.icon || Search} title={empty?.title || t('lks.queue.noMatch')}>{empty?.hint ?? t('lks.queue.noMatchHint')}</Empty>}
@@ -145,3 +145,11 @@ export function usePaged(fetchPage, deps) {
 
 /** A server answer of { data, pagination } as usePaged wants it. */
 export const pageOf = (res) => ({ items: Array.isArray(res?.data) ? res.data : [], total: res?.pagination?.total });
+
+/** "95% agreed · 20 decisions · Ready", or that there's nothing to score yet. */
+export function scoreLine(t, score) {
+    if (!score) return undefined;
+    if (!score.decisions) return t('lks.explorer.score.none');
+    return [t('lks.explorer.score.short', { percent: score.percent, count: score.decisions }),
+        t(score.ready ? 'lks.explorer.score.ready' : 'lks.explorer.score.learning')].join(' · ');
+}

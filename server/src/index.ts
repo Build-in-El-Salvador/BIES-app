@@ -1,4 +1,5 @@
 import { pruneMembershipReservations } from './services/membershipProspect.service';
+import { deleteOldExplorerApplications } from './services/explorer.service';
 import express from 'express';
 import cors from 'cors';
 import { publicSatlantisCalendar } from './services/publicSatlantisCalendar';
@@ -55,6 +56,7 @@ import coworkRoutes from './routes/cowork.routes';
 import analyticsRoutes from './routes/analytics.routes';
 import searchRoutes from './routes/search.routes';
 import adminRoutes from './routes/admin.routes';
+import explorerRoutes from './routes/explorer.routes';
 import investorRoutes from './routes/investor.routes';
 import statsRoutes from './routes/stats.routes';
 import settingsRoutes from './routes/settings.routes';
@@ -248,6 +250,11 @@ const callDeviceLimiter = rateLimit({
     standardHeaders: true, legacyHeaders: false,
     message: { error: 'Call device registration is temporarily limited.' },
 });
+// Explorer: the WhatsApp webhook and the website's signed applications are
+// verified over their raw bytes, so they come before the JSON parser, the
+// sanitizer and the general limiter (they carry their own limits).
+app.use('/api/explorer', explorerRoutes);
+
 app.use('/api/', (req, res, next) => {
     if (memberTestServer()) {
         const path = req.path.replace(/\/$/, '').toLowerCase();
@@ -424,11 +431,16 @@ server.listen(config.port, () => {
         .then((count) => { if (count) console.log(`[Audit] Removed IP addresses from ${count} entries over 90 days old`); })
         .catch((err) => console.error('[Audit] Cleanup failed:', err));
     const pruneProspects = () => pruneMembershipReservations().catch(() => console.error('[Membership] Reservation cleanup failed'));
+    // Explorer applications and their WhatsApp interviews: 12 months.
+    const pruneExplorer = () => deleteOldExplorerApplications()
+        .then((count) => { if (count) console.log(`[Explorer] Deleted ${count} applications over 12 months old`); })
+        .catch((err) => console.error('[Explorer] Cleanup failed:', err));
     pruneProspects();
     pruneSessions();
     pruneReports();
     pruneAuditIps();
-    setInterval(() => { pruneProspects(); pruneSessions(); pruneReports(); pruneAuditIps(); }, 12 * 60 * 60 * 1000).unref();
+    pruneExplorer();
+    setInterval(() => { pruneProspects(); pruneSessions(); pruneReports(); pruneAuditIps(); pruneExplorer(); }, 12 * 60 * 60 * 1000).unref();
 
     // Proposed meetups past their decide-by time without enough people: called off.
     startProposalSweep();

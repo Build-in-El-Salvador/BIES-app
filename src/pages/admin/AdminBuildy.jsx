@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Clock, MapPin, MessageCircle } from 'lucide-react';
+import { ChevronRight, Clock, Inbox, MapPin, MessageCircle, SlidersHorizontal, Target } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Field, GroupBox, PageTitle, Row, STROKE } from '../../design/kit';
 import buildyArt from '../../assets/buildy.webp';
 import { BuildyJobPage, BuildyJobsPage } from './BuildyJobs';
-import { StaffError, StaffNote } from './staffParts';
+import { StaffError, StaffNote, scoreLine } from './staffParts';
 
 /** Buildy's channels and welcome policies (community → category → channel). */
 function useBuildyDirectory() {
@@ -22,9 +22,11 @@ function useBuildyDirectory() {
 
 /**
  * Staff → Buildy, as the design study has it: Buildy's page links to its
- * welcome policy and its jobs, each a page of its own
- * (/admin/buildy/policy, /admin/buildy/jobs, /admin/buildy/jobs/new and
- * /admin/buildy/jobs/:id). Older links (?job=…, ?scope=…) still land.
+ * Explorer applications and interview settings (AdminExplorer.jsx and
+ * AdminExplorerSettings.jsx, routed in App.jsx), its welcome policy and its
+ * jobs, each a page of its own (/admin/buildy/policy, /admin/buildy/jobs,
+ * /admin/buildy/jobs/new and /admin/buildy/jobs/:id). Older links (?job=…,
+ * ?scope=…) still land.
  */
 export default function AdminBuildy() {
     const { t } = useTranslation();
@@ -43,9 +45,24 @@ export default function AdminBuildy() {
     </Routes>;
 }
 
+/** For the Explorer rows: how many applications wait for the team, whether Buildy approves on its own, and its score. */
+function useExplorerSummary() {
+    const [summary, setSummary] = useState({});
+    useEffect(() => {
+        let live = true;
+        const keep = (key, value) => { if (live && value != null) setSummary((prev) => ({ ...prev, [key]: value })); };
+        adminApi.explorerApplications({ filter: 'review' }).then((r) => keep('waiting', r?.counts?.review)).catch(() => {});
+        adminApi.explorerSettings().then((r) => keep('autoApprove', r?.autoApprove)).catch(() => {});
+        adminApi.explorerScore().then((r) => keep('score', r)).catch(() => {});
+        return () => { live = false; };
+    }, []);
+    return summary;
+}
+
 function BuildyHome() {
     const { t } = useTranslation();
     const [params] = useSearchParams();
+    const { waiting, autoApprove, score } = useExplorerSummary();
     // Links from before Buildy's pages had their own addresses.
     const job = params.get('job');
     const scope = params.get('scope');
@@ -55,6 +72,12 @@ function BuildyHome() {
         <div className="lks-cover"><img src={buildyArt} alt={t('lks.buildy.art')} /></div>
         <PageTitle title={t('lks.pages.buildy')} lede={t('lks.buildy.lede')} />
         <GroupBox>
+            <Row icon={Inbox} tone="rose" title={t('lks.explorer.title')} to="/admin/buildy/explorer"
+                meta={waiting == null ? undefined : waiting > 0 ? t('lks.explorer.hub.waiting', { count: waiting }) : t('lks.explorer.hub.nothing')} />
+            <Row icon={Target} tone="rose" title={t('lks.explorer.score.title')} to="/admin/buildy/explorer/score"
+                meta={scoreLine(t, score)} />
+            <Row icon={SlidersHorizontal} tone="rose" title={t('lks.explorer.settingsTitle')} to="/admin/buildy/interview"
+                meta={autoApprove == null ? undefined : t(autoApprove ? 'lks.explorer.hub.auto' : 'lks.explorer.hub.team')} />
             <Row icon={MessageCircle} tone="rose" title={t('lks.buildy.policy')} to="/admin/buildy/policy" />
             <Row icon={Clock} tone="rose" title={t('lks.buildy.jobs')} to="/admin/buildy/jobs" />
         </GroupBox>
