@@ -25,7 +25,7 @@ function SwitchRow({ label, hint, checked, disabled, onChange }) {
 /**
  * Staff → Buildy → Interview settings (/admin/buildy/interview): whether the
  * BIES WhatsApp number is connected, whether Buildy may approve clear
- * applications on its own, admin notifications, and the Explorer group's
+ * applications on its own, admin notifications, and the community group's
  * invite link. Switches save at once; the link saves with its button.
  */
 export default function AdminExplorerSettings() {

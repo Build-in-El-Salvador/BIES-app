@@ -441,13 +441,13 @@ const clarifiers: Record<string, string>={
 };
 const askedBack=(t: string)=>/\?\s*$/.test(t)||/^(?:how|what|why|who|when|where|is|are|do|does|can|could|will|would)\b/.test(t);
 const faqs: [RegExp, () => string][]=[
-  [/\b(?:cost|costs|price|how much|fees?|pay|paid|charge|free)\b/,()=>'Explorer is free. It gets you into the Explorer WhatsApp group and invitations to selected BIES gatherings. BIES has paid memberships too, but you don’t need one for Explorer.'],
+  [/\b(?:cost|costs|price|how much|fees?|pay|paid|charge|free)\b/,()=>'Explorer is free. It gets you into Builders in El Salvador, the BIES community WhatsApp group, and invitations to selected BIES gatherings. BIES has paid memberships too, but you don’t need one for Explorer.'],
   [/\bwhy\b.*\b(?:ask\w*|need|want|know|questions?)\b|\bwhat(?:'s| is) (?:this|that|it) for\b/,()=>'Fair question! Explorer is for people living in, moving to or building in El Salvador, so I check that first. Your answers also help me draft a short intro for the group, and you’ll see and edit it before anyone else does.'],
   [/\bwho (?:can |will |gets to )?(?:see|read)\b|\b(?:private|confidential|public)\b|\bshared?\b/,()=>'The BIES team can read this chat. Nothing goes to the group until you’ve seen your intro and chosen what it says.'],
   [/\bhow (?:long (?:is|will|does) (?:this|it)|many (?:more )?questions)\b|\bmany more\b|\balmost done\b/,()=>'Not long — just a couple more questions.'],
   [/\b(?:bot|robot|ai|human|real person|automated)\b/,()=>'I’m Buildy, an AI assistant for BIES. A person on the team reviews anything I’m not sure about, and you can always email '+opts.supportEmail+'.'],
   [/\b(?:events?|meetups?|gatherings?)\b/,()=>'Explorer members get invitations to selected BIES gatherings, and the group is the easiest place to hear about them.'],
-  [/\b(?:group|explorer|benefits?|what do (?:i|members) get)\b/,()=>'Explorer gets you into the BIES Explorer WhatsApp group, where members swap advice and introductions, plus invitations to selected BIES gatherings.']
+  [/\b(?:group|explorer|benefits?|what do (?:i|members) get)\b/,()=>'Explorer gets you into Builders in El Salvador, the BIES community WhatsApp group, where members swap advice and introductions, plus invitations to selected BIES gatherings.']
 ];
 function lowerLead(text: string): string {return /^(?:Are|Is|What|Who|How|When|Where|Do|Does|Would|Tell|Have|In|Even|For|It|No|Roughly)\b/.test(text)?text[0].toLowerCase()+text.slice(1):text;}
 function reAsk(lead: string, lower = true): void {push('Buildy',lead+(lower?lowerLead(state.lastPrompt):state.lastPrompt));}
@@ -552,7 +552,7 @@ export function paidInterest(answers: string[]): string {
 function welcome(member: { name: string; preferredName?: string; bio: string }): string {
   const first=firstName(member);
   let bio=member.bio.trim();
-  if(!bio)return 'Hey everyone! 👋🇸🇻\n\n@'+first+' just joined our Explorer group. If you’re around, say hello!\n\nWelcome to BIES, '+first+'! 🤝🇸🇻';
+  if(!bio)return 'Hey everyone! 👋🇸🇻\n\n@'+first+' just joined us as an Explorer member. If you’re around, say hello!\n\nWelcome to BIES, '+first+'! 🤝🇸🇻';
   if(/\b(?:I|my|we|our)\b/i.test(bio))bio='In '+first+'’s words, “'+bio+'”';
   return 'Hey everyone! 👋🇸🇻\n\nI’d like to introduce @'+first+' to the BIES community!\n\n'+bio+'\n\nWelcome to BIES, '+first+'! 🤝🇸🇻';
 }
@@ -656,7 +656,7 @@ export function runTurn(s: InterviewState, text: string, options: TurnOptions): 
 export function approvalText(name: string, inviteLink: string, byTeam: boolean): string {
     const first = firstName({ name });
     return (byTeam ? 'We’ve reviewed your application. Welcome to Explorer, ' : 'Welcome to Explorer, ') + first +
-        '! You’re approved for free membership. Here’s your invitation to the BIES Explorer group:\n' + inviteLink +
+        '! You’re approved for free membership. Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + inviteLink +
         '\n\nA group admin approves new members, so your request to join may take a little while.';
 }
 
@@ -684,7 +684,7 @@ export function summarize(s: InterviewState) {
 }
 
 /**
- * The introduction an admin posts in the Explorer group, drafted from the
+ * The introduction an admin posts in the community group, drafted from the
  * applicant's own words. A public bio from the form is used as written; an
  * applicant who asked to keep things off the record is welcomed by name only.
  */

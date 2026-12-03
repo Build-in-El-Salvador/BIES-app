@@ -97,7 +97,7 @@ describe('Explorer interview', () => {
         expect(introduction(withBio, 'Designer from Santa Tecla')).toContain('Designer from Santa Tecla');
         const offRecord = newInterview('Ana Rivera');
         runTurn(offRecord, "I'm in El Zonte, I run a surf school. Please keep this off the record", options);
-        expect(introduction(offRecord)).toMatch(/^Hey everyone! 👋🇸🇻\n\n@Ana just joined our Explorer group/);
+        expect(introduction(offRecord)).toMatch(/^Hey everyone! 👋🇸🇻\n\n@Ana just joined us as an Explorer member/);
     });
 
     it('starts over cleanly from missing or broken stored state', () => {

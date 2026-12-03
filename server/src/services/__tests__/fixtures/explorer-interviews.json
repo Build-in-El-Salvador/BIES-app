@@ -172,7 +172,7 @@
    {
     "answer": "How much does it cost?",
     "replies": [
-     "Explorer is free. It gets you into the Explorer WhatsApp group and invitations to selected BIES gatherings. BIES has paid memberships too, but you don’t need one for Explorer.",
+     "Explorer is free. It gets you into Builders in El Salvador, the BIES community WhatsApp group, and invitations to selected BIES gatherings. BIES has paid memberships too, but you don’t need one for Explorer.",
      "So, back to you: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
     ]
    },
@@ -597,7 +597,7 @@
    }
   ],
   "outcome": "approve",
-  "introduction": "Hey everyone! 👋🇸🇻\n\n@Ana just joined our Explorer group. If you’re around, say hello!\n\nWelcome to BIES, Ana! 🤝🇸🇻"
+  "introduction": "Hey everyone! 👋🇸🇻\n\n@Ana just joined us as an Explorer member. If you’re around, say hello!\n\nWelcome to BIES, Ana! 🤝🇸🇻"
  },
  {
   "id": "maybe-move",
