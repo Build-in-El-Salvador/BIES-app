@@ -2038,6 +2038,10 @@ model ExplorerSettings {
   enquiryMenu     Boolean @default(false) @map("enquiry_menu")
   partnerCallLink String  @default("") @map("partner_call_link")
   partnerCallWith String  @default("") @map("partner_call_with")
+  // Claude writes Buildy's replies: to typed enquiries, and in Explorer interviews; the team's notes it may use.
+  deskAI          Boolean @default(false) @map("desk_ai")
+  interviewAI     Boolean @default(false) @map("interview_ai")
+  buildyNotes     String  @default("") @map("buildy_notes")
   // When admins were told Buildy agrees often enough to approve on its own.
   scoreReadyAt DateTime? @map("score_ready_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
