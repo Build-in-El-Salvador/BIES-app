@@ -426,3 +426,9 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-log tr.is-different td:nth-child(4) { font-weight: 600; }
 .lks-more-link { border: 0; background: none; padding: 6px 2px; font: inherit; font-size: 13px; font-weight: 600; color: var(--lk-ink); text-decoration: underline; cursor: pointer; }
 :root[data-theme='dark'] .lks-profile-signals .lks-down b { color: #f19b8c; }
+
+/* Replying on WhatsApp from the app, and who is handling a chat (Buildy or staff). */
+.lks-composer { margin-top: 12px; }
+.lks-composer .lk-btn { justify-self: start; }
+.lks-handling { display: grid; gap: 8px; margin-bottom: 10px; }
+.lks-handling .lk-actions { margin: 0; }

@@ -1,5 +1,6 @@
 import { pruneMembershipReservations } from './services/membershipProspect.service';
 import { deleteOldExplorerApplications } from './services/explorer.service';
+import { deleteOldBuildyChats } from './services/buildyInbox.service';
 import express from 'express';
 import cors from 'cors';
 import { publicSatlantisCalendar } from './services/publicSatlantisCalendar';
@@ -431,9 +432,12 @@ server.listen(config.port, () => {
         .then((count) => { if (count) console.log(`[Audit] Removed IP addresses from ${count} entries over 90 days old`); })
         .catch((err) => console.error('[Audit] Cleanup failed:', err));
     const pruneProspects = () => pruneMembershipReservations().catch(() => console.error('[Membership] Reservation cleanup failed'));
-    // Explorer applications and their WhatsApp interviews: 12 months.
-    const pruneExplorer = () => deleteOldExplorerApplications()
-        .then((count) => { if (count) console.log(`[Explorer] Deleted ${count} applications over 12 months old`); })
+    // Explorer applications and their WhatsApp interviews, and other WhatsApp chats (the inbox): 12 months.
+    const pruneExplorer = () => Promise.all([deleteOldExplorerApplications(), deleteOldBuildyChats()])
+        .then(([apps, chats]) => {
+            if (apps) console.log(`[Explorer] Deleted ${apps} applications over 12 months old`);
+            if (chats) console.log(`[Explorer] Deleted ${chats} WhatsApp chats over 12 months old`);
+        })
         .catch((err) => console.error('[Explorer] Cleanup failed:', err));
     pruneProspects();
     pruneSessions();

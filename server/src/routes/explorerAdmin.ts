@@ -4,7 +4,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { route } from './chatValidation';
-import { listApplications, getApplication, decide, inviteToGroup, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote } from '../services/explorer.service';
+import { listApplications, getApplication, decide, inviteToGroup, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack } from '../services/explorer.service';
+import { listInbox, getChat, replyToChat } from '../services/buildyInbox.service';
 
 const router = Router();
 router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
@@ -42,6 +43,30 @@ router.put('/settings', route(async (req, res) => {
 // How often Buildy's call matched the team's decision (before /:id).
 router.get('/score', route(async (_req, res) => { res.json(await buildyScore()); }));
 
+// The inbox: every WhatsApp chat on the BIES number (before /:id).
+router.get('/inbox', route(async (req, res) => {
+    const filter = req.query.filter === 'enquiries' || req.query.filter === 'all' ? req.query.filter : 'reply';
+    res.json(await listInbox(filter, String(req.query.q || '').slice(0, 100)));
+}));
+
+router.get('/chats/:id', route(async (req, res) => {
+    const chat = await getChat(String(req.params.id));
+    if (!chat) { res.sendStatus(404); return; }
+    res.json(chat);
+}));
+
+// A WhatsApp text: up to 4,096 characters.
+const replyInput = z.object({ text: z.string().trim().min(1).max(4096) }).strict();
+
+router.post('/chats/:id/reply', route(async (req, res) => {
+    const parsed = replyInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Write a message (up to 4,096 characters).' }); return; }
+    const result = await replyToChat(String(req.params.id), req.user!.id, parsed.data.text);
+    if (result.status === 409) { res.status(409).json({ error: 'window_closed' }); return; }
+    if (result.status !== 200) { res.sendStatus(result.status); return; }
+    res.json(result.delivery);
+}));
+
 router.get('/:id', route(async (req, res) => {
     const app = await getApplication(String(req.params.id));
     if (!app) { res.sendStatus(404); return; }
@@ -71,6 +96,28 @@ router.post('/:id/decline', route(async (req, res) => {
     const result = await decide(String(req.params.id), req.user!.id, { approve: false, reason: parsed.data.reason });
     if (result.status !== 200) { res.sendStatus(result.status); return; }
     res.json(result.delivery);
+}));
+
+// Staff write to an applicant from the app. Writing during an interview takes it over from Buildy.
+router.post('/:id/reply', route(async (req, res) => {
+    const parsed = replyInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Write a message (up to 4,096 characters).' }); return; }
+    const result = await replyToApplicant(String(req.params.id), req.user!.id, parsed.data.text);
+    if (result.status !== 200) { res.sendStatus(result.status); return; }
+    res.json(result.delivery);
+}));
+
+// Hand off to staff: Buildy stops replying until the chat is handed back.
+router.post('/:id/take-over', route(async (req, res) => {
+    const status = await takeOver(String(req.params.id), req.user!.id);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ withStaff: true });
+}));
+
+router.post('/:id/hand-back', route(async (req, res) => {
+    const result = await handBack(String(req.params.id), req.user!.id);
+    if (result.status !== 200) { res.sendStatus(result.status); return; }
+    res.json({ withStaff: false, delivery: result.delivery });
 }));
 
 const noteInput = z.object({ note: z.string().trim().max(500) }).strict();

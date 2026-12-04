@@ -1157,6 +1157,11 @@ export function newInterview(name: string): InterviewState {
     };
 }
 
+/** Buildy picking the interview up again after staff hand the chat back. */
+export function resumeMessage(s: InterviewState): string {
+    return 'Buildy here again! Picking up where we left off: ' + lowerLead(s.lastPrompt.replace(/^(?:And|Great!|Nice!) /, ''));
+}
+
 /** Buildy's first message, sent when the applicant messages their code. */
 export function greeting(s: InterviewState, callWith = ''): string { return introMessage(firstName(s.applicant), callWith); }
 
