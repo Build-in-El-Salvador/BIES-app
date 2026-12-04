@@ -760,6 +760,8 @@ export const adminApi = {
     explorerApplications: (params = {}) => get('/admin/explorer', params),
     explorerApplication: (id) => get('/admin/explorer/' + encodeURIComponent(id)),
     approveExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/approve', {}),
+    // After the call: the invitation to the community group.
+    inviteExplorerToGroup: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/invite', {}),
     declineExplorer: (id, reason) => post('/admin/explorer/' + encodeURIComponent(id) + '/decline', { reason }),
     explorerSettings: () => get('/admin/explorer/settings'),
     saveExplorerSettings: (settings) => put('/admin/explorer/settings', settings),

@@ -1943,6 +1943,10 @@ model ExplorerApplication {
   buildyReason  String    @default("") @map("buildy_reason")
   buildyVersion String    @default("") @map("buildy_version")
   teamNote      String    @default("") @map("team_note")
+  // Buildy's score and notes for the call (JSON), frozen when the interview ends.
+  buildyProfile String    @default("") @map("buildy_profile")
+  // Approval sends the call link; the group invitation follows the call.
+  groupInvitedAt DateTime? @map("group_invited_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      ExplorerMessage[]
@@ -1974,6 +1978,9 @@ model ExplorerSettings {
   autoApprove  Boolean  @default(false) @map("auto_approve")
   notifyAdmins Boolean  @default(true) @map("notify_admins")
   inviteLink   String   @default("") @map("invite_link")
+  // Approved applicants book a call here before they're invited to the group.
+  callLink     String   @default("") @map("call_link")
+  callWith     String   @default("") @map("call_with")
   // When admins were told Buildy agrees often enough to approve on its own.
   scoreReadyAt DateTime? @map("score_ready_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

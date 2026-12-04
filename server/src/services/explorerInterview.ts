@@ -51,6 +51,10 @@ export interface Context {
     told: string[];
     /** Questions about the interview itself answered in a row, with no answer back. */
     flow: number;
+    /** Times Buildy steered them back to its question, over the whole interview. */
+    steered: number;
+    /** Questions Buildy left for later or couldn't answer, for the call. */
+    forCall: string[];
 }
 export interface InterviewState {
     applicant: { name: string; preferredName?: string };
@@ -69,9 +73,13 @@ export interface InterviewState {
  */
 export type Call = '' | 'approve' | 'decline';
 /** Stored with each call, so a score can be read per version of Buildy's rules. */
-export const BUILDY_VERSION = '2026-12-05';
+export const BUILDY_VERSION = '2026-12-06';
 interface Snapshot { facts: Facts; profile: Profile; when: string; considering: boolean; building: string }
-export interface TurnOptions { autoApprove: boolean; supportEmail: string }
+export interface TurnOptions {
+    autoApprove: boolean; supportEmail: string;
+    /** Who approved applicants book a call with (“Michael Ruiz”); the BIES team when not set. */
+    callWith?: string;
+}
 export interface TurnResult {
     /** Buildy's replies, in order. */
     messages: string[];
@@ -100,8 +108,9 @@ function queueReview(reason: string, lead = '', call: Call = 'decline') {
 const approveReason = 'The interview covered what approval needs: a tie to El Salvador, what they’re working on or offering, and what they’re looking for.';
 function approve() { state.phase = 'approved'; state.call = 'approve'; state.callReason = approveReason; }
 
-function introMessage(first: string): string {
-  return 'Hi '+first+'! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\n'+opening;
+const callWithName=(callWith='')=>callWith.trim()||'the BIES team';
+function introMessage(first: string, callWith=''): string {
+  return 'Hi '+first+'! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, you’ll get a link right here to book a short call with '+callWithName(callWith)+'.\n\n'+opening;
 }
 const chatSpelling: Record<string, string>={im:"i'm",ive:"i've",dont:"don't",cant:"can't",wont:"won't",didnt:"didn't",isnt:"isn't",havent:"haven't",youre:"you're",thats:"that's",whats:"what's"};
 // How people type on WhatsApp: “im movin nxt yr”.
@@ -665,7 +674,7 @@ const answers: [string, RegExp, (ask: string) => string | { text: string; lead: 
   ['hello',/^(?:is )?(?:anyone|anybody|someone|somebody) (?:there|here|around)$|^(?:are )?you (?:still )?there$/,()=>'I’m here!'],
   ['long',/\bhow (?:long (?:is|will|does|would) (?:this|it)|many (?:more )?questions)\b|\bmany more\b|\balmost done\b|\btake long\b|\bhow much (?:longer|more time|time)\b/,()=>'Not long — just a couple more questions.'],
   ['next',/\bwhat happens (?:next|now|after|then|when)\b|\bwhat(?:'s| is) (?:the )?next\b|\bnext steps?\b|\bhow does (?:this|it|the process|joining|explorer) work\b|\bwhen (?:do|will|can|would) (?:i|we) (?:get|receive|join|hear|be added|know|see)\b|\bhow (?:do|can) (?:i|we) (?:join|get in|get (?:the|my|an) (?:link|invite|invitation))\b|\bwhere(?:'s| is) (?:the|my) (?:invite|invitation|link)\b|\bam i (?:in|approved|accepted)\b|\bthen what\b|\bis that (?:it|all)\b|\bare we done\b|\bwhat do (?:i|we) (?:have|need) to do\b|\bwhat(?:'s| is) (?:required|needed)\b|\bhow (?:do|can) (?:i|we) (?:sign up|apply|get started)\b|\b(?:group|invite|invitation|whatsapp|the|my|a) link\b/,
-    ()=>'Just a few quick questions'+(opts.autoApprove?'. If Explorer is a fit, I’ll send':', then the BIES team takes a look. If Explorer is a fit, you’ll get')+' your invitation to Builders in El Salvador, the BIES community WhatsApp group, right here.'],
+    ()=>'Just a few quick questions'+(opts.autoApprove?'. If Explorer is a fit, I’ll send you':', then the BIES team takes a look. If Explorer is a fit, you’ll get')+' a link right here to book a short call with '+callWithName(opts.callWith)+'. Your invitation to Builders in El Salvador, the BIES community WhatsApp group, follows the call.'],
   ['whofor',/\bwho (?:is|'s) (?:it|this|bies|explorer|the group) for\b|\bwho (?:should|can) join\b|\bwhat (?:kind|type|sort) of (?:people|person|members) (?:are you|do you|is bies) (?:looking for|want)\b/,
     ()=>'BIES is for mission-driven entrepreneurs and builders, and for people who want to contribute and give back, even without a project yet. Explorer is open to anyone living in El Salvador, getting ready to move here, or building something here.'],
   ['others',/\bcan (?:my \w+|he|she|they|both of us|a friend|friends)(?: and i)? (?:also |still )?(?:join|apply|come|be (?:a )?members?)\b/,()=>'They’re welcome to apply too. Each person does their own short chat, starting at buildinelsalvador.com/memberships.'],
@@ -725,6 +734,12 @@ function answer(ask: string): Answer {
   }
   // Nothing to go on: say so in a line and carry on. No email here.
   return {id:'other',lead:'Good question!',text:'That one’s beyond what I know, so I won’t guess.'};
+}
+// A question Buildy left for later, or couldn't answer, is one for the call.
+function keepForCall(ask: string): void {
+  const c=state.ctx, text=ask.trim().slice(0,140);
+  if(!c.forCall)c.forCall=[];
+  if(text&&c.forCall.length<6&&!c.forCall.includes(text))c.forCall.push(text);
 }
 // Keeping the interview on track: how many questions Buildy answers in one
 // interview, and how many in a row from someone who hasn't answered its own.
@@ -915,7 +930,7 @@ function interviewTurn(txt: string): void {
   if(gained)c.steers=0;
   if(!asks.length&&curiosity.test(t)&&!state.explained){
     streak++;
-    if(!c.held&&c.answered<answerLimit&&streak<=streakLimit){take({id:'about',text:aboutBies});state.explained=true;}else put++;
+    if(!c.held&&c.answered<answerLimit&&streak<=streakLimit){take({id:'about',text:aboutBies});state.explained=true;}else{put++;keepForCall('what is BIES');}
   }
   for(const ask of asks){
     const gaming=/\b(?:approved|accepted|get in)\b/.test(ask);
@@ -927,16 +942,16 @@ function interviewTurn(txt: string): void {
     // A second question Buildy can't answer gets a different line (a third waits), and
     // an answer it has given before comes back in short, not word for word.
     const a=found.id==='other'&&c.unknowns?{id:'other',text:'That’s another one I can’t answer, I’m afraid.'}
-      :again?{id:found.id,text:found.id==='next'?'As I said, your invitation comes once we’ve been through these few questions.':'As I said, '+found.text.split(/(?<=[.!?])\s+/)[0].replace(/^(?!Explorer\b|Build\b|Builders\b|BIES\b|I\b|I’|El Salvador\b)[A-Z]/,x=>x.toLowerCase())}:found;
+      :again?{id:found.id,text:found.id==='next'?'As I said, the next step comes once we’ve been through these few questions.':'As I said, '+found.text.split(/(?<=[.!?])\s+/)[0].replace(/^(?!Explorer\b|Build\b|Builders\b|BIES\b|I\b|I’|El Salvador\b)[A-Z]/,x=>x.toLowerCase())}:found;
     if(replies.some(r=>r.id===a.id))continue;
     if(freeAnswers.has(a.id)){replies.push(a);continue;}
     if(processAnswers.has(a.id)&&!again&&flow<2){replies.push(a);c.told.push(a.text);flow++;if(endsWith.has(a.id))aside.push(a.text);continue;}
     streak++;
     const ok=!c.held&&c.answered<answerLimit&&streak<=streakLimit&&given<2&&!c.told.includes(a.text)
       &&(a.id==='other'?streak===1&&c.unknowns<2:!guardedAnswers.has(a.id)||!c.probed);
-    if(!ok){put++;state.explained=explained;continue;}
+    if(!ok){put++;state.explained=explained;if(!guardedAnswers.has(a.id))keepForCall(ask);continue;}
     take(a);
-    if(a.id==='other')c.unknowns++;
+    if(a.id==='other'){c.unknowns++;keepForCall(ask);}
     if(guardedAnswers.has(a.id)){c.probed=true;streak=Math.max(streak,streakLimit);}
   }
   // “I think so!” opens an answer on its own, not one that follows a reaction.
@@ -954,7 +969,7 @@ function interviewTurn(txt: string): void {
     // politely, then firmly, then stops.
     c.held=true;
     if(clarify&&clarifiers[q]&&!c.clarified.has(q)){c.clarified.add(q);if(replies.length)push('Buildy',told(true));say(q,clarifiers[q]);return;}
-    c.steers++;
+    c.steers++;c.steered++;
     if(c.steers>=3){queueReview(keptAsking,'I can’t take your application further without your answers, so I’ll stop here.');return;}
     reAsk((replies.length?told(true)+' ':'')+(c.steers>=2?'I’ll need your answer before we go any further: ':first?(replies.length?'Let’s finish your interview first — anything else can wait until after. So, ':'Let’s finish your interview first — it’s only a few quick questions, and anything else can wait until after. So, '):'That can wait until after, too. So, '));return;
   }
@@ -1135,7 +1150,7 @@ export function newInterview(name: string): InterviewState {
         applicant: { name },
         facts: { present: null, moving: false, localBusiness: false, noPlans: false, noMove: false, noLocalBusiness: false, project: false, give: false, venture: '', launching: false },
         profile: { work: '', purpose: '', stage: '', experience: '', contribution: '', goal: '' },
-        ctx: { place: '', years: '', when: '', ventureWhen: '', from: '', forWhom: '', sector: '', visiting: false, diaspora: false, student: false, investor: false, remote: false, expanding: false, offRecord: '', refusals: 0, empties: 0, refusedNow: false, clarified: new Set(), considering: false, building: '', retired: false, promo: false, leaving: false, asks: 0, answered: 0, sidetracks: 0, steers: 0, held: false, unknowns: 0, probed: false, told: [], flow: 0 },
+        ctx: { place: '', years: '', when: '', ventureWhen: '', from: '', forWhom: '', sector: '', visiting: false, diaspora: false, student: false, investor: false, remote: false, expanding: false, offRecord: '', refusals: 0, empties: 0, refusedNow: false, clarified: new Set(), considering: false, building: '', retired: false, promo: false, leaving: false, asks: 0, answered: 0, sidetracks: 0, steers: 0, held: false, unknowns: 0, probed: false, told: [], flow: 0, steered: 0, forCall: [] },
         question: 'local', asked: new Set(['local']), lastPrompt: opening, answers: [], answerKeys: [],
         explained: false, phase: 'interview', reviewReason: '', ackTurn: 0, lastAck: '',
         call: '', callReason: '',
@@ -1143,7 +1158,7 @@ export function newInterview(name: string): InterviewState {
 }
 
 /** Buildy's first message, sent when the applicant messages their code. */
-export function greeting(s: InterviewState): string { return introMessage(firstName(s.applicant)); }
+export function greeting(s: InterviewState, callWith = ''): string { return introMessage(firstName(s.applicant), callWith); }
 
 // Asking for a person, or for the team's contact details, ends Buildy's part.
 const helpRequest = new RegExp([
@@ -1196,24 +1211,25 @@ export function runTurn(s: InterviewState, text: string, options: TurnOptions): 
         }
     }
     const outcome = s.phase === 'approved' ? 'approve' : s.phase === 'review' ? 'review' : 'continue';
-    return { messages: out, answered, outcome, reviewReason: s.reviewReason, call: s.call, callReason: s.callReason, paidInterest: outcome === 'approve' ? paidInterest(s.answers) : '' };
+    return { messages: out, answered, outcome, reviewReason: s.reviewReason, call: s.call, callReason: s.callReason, paidInterest: outcome !== 'continue' ? paidInterest(s.answers) : '' };
 }
 
 /** Message sent with an approval: free-form inside the 24-hour window. */
-export function approvalText(name: string, inviteLink: string, byTeam: boolean): string {
-    const first = firstName({ name });
-    return (byTeam ? 'We’ve reviewed your application. Welcome to Explorer, ' : 'Welcome to Explorer, ') + first +
-        '! You’re approved for free membership. Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + inviteLink +
+/** Sent when an applicant is approved: the link to book their call. */
+export function callInviteText(name: string, callLink: string, callWith = ''): string {
+    return 'Hi ' + firstName({ name }) + '! We think you’re a great fit for the BIES community. Here’s your link to book a short call with ' + callWithName(callWith) + ':\n' + callLink +
+        '\n\nPick any time that suits you. After the call, you’ll get your invitation to Builders in El Salvador, our community WhatsApp group.';
+}
+
+/** Sent after the call: the invitation to the community group. */
+export function groupInviteText(name: string, inviteLink: string): string {
+    return 'Welcome to Explorer, ' + firstName({ name }) + '! Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + inviteLink +
         '\n\nA group admin approves new members, so your request to join may take a little while.';
 }
 
 export function declineText(name: string, reason: string): string {
     return 'Hi ' + firstName({ name }) + ', thanks for telling us about yourself. We’ve reviewed your application and decided to decline Explorer membership for now.\n\n' +
         reason.trim() + '\n\nYou’re welcome to apply again if your circumstances change.';
-}
-
-export function paidFollowUpQuestion(offer: string): string {
-    return 'You mentioned ' + offer + '. Would you like someone from the BIES team to follow up about that? Your Explorer invitation is already above.';
 }
 
 /** Facts for the admin screen, in the applicant's own words. */
@@ -1229,6 +1245,111 @@ export function summarize(s: InterviewState) {
         where, venture: f.venture, work: p.work, purpose: p.purpose, stage: p.stage, experience: p.experience,
         contribution: p.contribution, goal: p.goal, sector: c.sector, offRecord: Boolean(c.offRecord),
     };
+}
+
+// ─── Buildy's profile of the applicant ───────────────────────────────────────
+//
+// When the interview ends, Buildy scores how well the applicant fits BIES
+// (0–100) and drafts notes for the call: what to ask, who to introduce, and
+// openings for a paid plan. Staff decide; the score only informs them. Every
+// line comes from what the applicant said, as a key the admin screen words
+// (in English or Spanish) with the applicant's own words as values.
+
+/** One reason for the score: points it added (0 for something missing), and the words behind it. */
+export interface FitSignal { key: string; points: number; value?: string }
+export interface FitNote { key: string; value?: string }
+export interface FitProfile {
+    /** 0–100. */
+    score: number;
+    fit: 'strong' | 'good' | 'unclear' | 'weak';
+    signals: FitSignal[];
+    /** For the call: what to ask about and follow up on. */
+    talkingPoints: FitNote[];
+    /** Openings for a paid plan. */
+    upsell: FitNote[];
+    /** Questions they asked that Buildy left for later or couldn't answer. */
+    questions: string[];
+    version: string;
+}
+
+export function fitProfile(s: InterviewState, interest = paidInterest(s.answers)): FitProfile {
+    const f = s.facts, c = s.ctx, learned = summarize(s);
+    // Their words, tidied: the whole answer to a question rather than the clause
+    // Buildy noted (“suppliers and other bakers”, not “suppliers”).
+    const clean = (text: string) => text.replace(/\s+([,.;])/g, '$1').replace(/([,;])(?=\S)/g, '$1 ').replace(/\s{2,}/g, ' ').trim().slice(0, 200);
+    const answerTo = (key: string, noted: string) => {
+        if (!noted) return '';
+        const i = s.answerKeys.lastIndexOf(key), said = i >= 0 ? parts(s.answers[i] || '').said : '';
+        return clean(said && normal(said).includes(normal(noted)) ? said.replace(/[.!\s]+$/, '') : noted);
+    };
+    // Asking about sponsorship or a paid plan isn't who they want to meet: that's an opening for the call.
+    const goal = answerTo('goal', s.profile.goal);
+    const p = { ...s.profile, work: clean(s.profile.work), experience: clean(s.profile.experience),
+        goal: /\bsponsor\w*|\bmembership\b|\bbusiness directory\b/i.test(goal) ? '' : goal, contribution: answerTo('contribute', s.profile.contribution) };
+    const signals: FitSignal[] = [];
+    const add = (key: string, points: number, value = '') => { signals.push(value ? { key, points, value } : { key, points }); };
+    // Tie to El Salvador (up to 35).
+    if (f.present === true) add('lives', 35, [c.place && c.place !== 'El Salvador' ? c.place : '', c.years].filter(Boolean).join(', '));
+    else if (f.localBusiness) add('building', 32, c.place);
+    else if (f.moving && c.when) add('moving', 28, c.when);
+    else if (f.moving) add('movingNoDate', 20);
+    else if (c.considering) add('considering', 10, c.when);
+    else if (c.visiting) add('visiting', 8, c.when);
+    else if (c.diaspora) add('diaspora', 10);
+    else add('noTie', 0);
+    // What they do (up to 25).
+    const venture = f.venture ? shownVenture(f.venture) : '';
+    if (venture) add(f.launching ? 'starting' : 'venture', f.launching ? 20 : 25, venture);
+    else if (c.investor) add('investor', 22);
+    else if (p.work) add('work', 18, p.work);
+    else if (c.student) add('student', 12);
+    else add('noWork', 0);
+    // What they can offer other members (up to 15). Running a business is experience to share.
+    if (p.contribution) add('offers', 15, p.contribution);
+    else if (p.experience) add('experience', 10, p.experience);
+    else if (f.give || venture && !f.launching) add('offersSomething', 8);
+    else add('noOffer', 0);
+    // Who they want to meet (up to 15).
+    if (p.goal) add('goal', 15, p.goal);
+    else add('noGoal', 0);
+    // How the interview went (up to 10).
+    let manner = 10;
+    if (c.steered) { manner -= Math.min(8, 4 * c.steered); add('steered', -Math.min(8, 4 * c.steered), String(c.steered)); }
+    if (c.refusals) { manner -= 3; add('refused', -3); }
+    if (manner === 10) add('clear', 10); else if (manner > 0) add('rest', manner);
+    // Things the team should weigh.
+    if (c.promo) add('promo', -15);
+    if (c.leaving) add('leaving', -15);
+    if (f.noPlans) add('noPlans', -10);
+    const score = Math.max(0, Math.min(100, signals.reduce((n, x) => n + x.points, 0)));
+    // Too little said to call it a fit either way.
+    const thin = [learned.where, venture || p.work || (c.investor ? 'investor' : ''), p.contribution || p.experience, p.goal].filter(Boolean).length < 2;
+    if (thin) add('incomplete', 0);
+    const fit = score >= 80 && !thin ? 'strong' : score >= 60 && !thin ? 'good' : score >= 40 || thin && score >= 25 ? 'unclear' : 'weak';
+
+    const talkingPoints: FitNote[] = [];
+    const note = (list: FitNote[], key: string, value = '') => { list.push(value ? { key, value } : { key }); };
+    if (f.moving && !c.when || c.considering) note(talkingPoints, 'askTiming');
+    else if (f.moving && f.present !== true) note(talkingPoints, 'newcomer', c.when);
+    if (!venture && !p.work && !c.investor) note(talkingPoints, 'askWork');
+    else if (venture && !f.launching) note(talkingPoints, 'business', venture);
+    else if (venture) note(talkingPoints, 'launch', venture);
+    if (p.goal) note(talkingPoints, 'introduce', p.goal); else note(talkingPoints, 'askGoal');
+    if (p.contribution) note(talkingPoints, 'share', p.contribution);
+    if (c.promo) note(talkingPoints, 'promo');
+    if (c.leaving) note(talkingPoints, 'leaving');
+    if (c.offRecord) note(talkingPoints, 'offRecord');
+
+    const upsell: FitNote[] = [];
+    if (interest) note(upsell, 'asked', interest);
+    if (venture && !f.launching || f.localBusiness && !f.launching) note(upsell, 'owner', venture);
+    else if (venture) note(upsell, 'founder', venture);
+    if (c.investor) note(upsell, 'investor');
+    if (c.remote) note(upsell, 'remote');
+    if (f.moving && f.present !== true || f.newArrival) note(upsell, 'newcomer');
+    if (!upsell.length) note(upsell, 'explore');
+
+    return { score, fit, signals, talkingPoints, upsell, questions: (c.forCall || []).slice(), version: BUILDY_VERSION };
 }
 
 /**

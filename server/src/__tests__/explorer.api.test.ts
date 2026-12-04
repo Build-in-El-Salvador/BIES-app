@@ -167,7 +167,7 @@ describe('Explorer applications', () => {
         expect(sent).toEqual([]);
     });
 
-    it('interviews on WhatsApp and approves a clear application with the group link', async () => {
+    it('interviews on WhatsApp, approves a clear application with the call link, and invites to the group after the call', async () => {
         await autoApprove(true);
         const { code } = await (await apply({ name: 'Carlos Mena', email: 'carlos@example.test', phone: '+503 7000 2222' })).json();
         await whatsapp('Hi BIES! My application code is ' + code + '.', '50370002222');
@@ -175,13 +175,25 @@ describe('Explorer applications', () => {
         expect(sent[0]!.body).toMatch(/^Hi Carlos! 👋 I’m Buildy/);
         await whatsapp("I've lived in Suchitoto for 2 years, I run a pottery workshop and teach classes to tourists. I'd love to meet hotel owners who want local crafts", '50370002222');
         expect(sent.map(m => m.body)).toEqual([
-            expect.stringMatching(/^Hi Carlos!/),
+            expect.stringMatching(/^Hi Carlos! 👋 I’m Buildy.*book a short call with Michael Ruiz\./s),
             'A pottery workshop — nice. Thanks, Carlos — that’s everything I need!',
-            expect.stringContaining('https://chat.whatsapp.com/TestInvite123'),
+            expect.stringMatching(/^Hi Carlos! We think you’re a great fit for the BIES community\. Here’s your link to book a short call with Michael Ruiz:\nhttps:\/\/calendly\.com\/buildinelsalvador\/bies-membership-interview\n/),
         ]);
+        expect(sent.map(m => m.body).join(' ')).not.toMatch(/chat\.whatsapp\.com/);
         const row = await prisma.explorerApplication.findUnique({ where: { code } });
-        expect(row).toMatchObject({ status: 'approved', decidedBy: 'buildy', waId: '50370002222', waUserId: 'SV.50370002222' });
+        expect(row).toMatchObject({ status: 'approved', decidedBy: 'buildy', waId: '50370002222', waUserId: 'SV.50370002222', groupInvitedAt: null });
         const detail = await (await admin('/' + row!.id)).json();
+        // Buildy's score and notes for the call, kept from the end of the interview.
+        expect(detail.profile).toMatchObject({ score: 95, fit: 'strong', talkingPoints: expect.arrayContaining([{ key: 'introduce', value: expect.stringMatching(/hotel owners/) }]) });
+        expect(detail).not.toHaveProperty('buildyProfile');
+        // After the call, the group invitation, once.
+        sent.length = 0;
+        const invited = await admin('/' + row!.id + '/invite', { method: 'POST' });
+        expect(await invited.json()).toEqual({ delivery: 'sent', error: '' });
+        expect(sent[0]!.body).toMatch(/^Welcome to Explorer, Carlos! .*\nhttps:\/\/chat\.whatsapp\.com\/TestInvite123\n/s);
+        expect((await admin('/' + row!.id + '/invite', { method: 'POST' })).status).toBe(409);
+        expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_GROUP_INVITE', resource: 'explorer:' + code } })).toBe(1);
+        expect((await (await admin('?filter=decided')).json()).applications.find((a: { code: string }) => a.code === code)).toMatchObject({ score: 95, groupInvited: true });
         expect(detail.introduction).toBe('Hey everyone! 👋🇸🇻\n\nMeet @Carlos, our newest Explorer member.\n\nThey’ve lived in Suchitoto for 2 years, they run a pottery workshop and teach classes to tourists.\n\nThey’d love to meet hotel owners who want local crafts.\n\nWelcome to BIES, Carlos! 🤝🇸🇻');
         // A retried webhook (same message id) isn't processed twice.
         expect(await prisma.explorerMessage.count({ where: { applicationId: row!.id, direction: 'in' } })).toBe(2);
@@ -197,10 +209,14 @@ describe('Explorer applications', () => {
         expect(item).toMatchObject({ name: 'Lena Ortiz', status: 'review', summary: 'Lives abroad' });
         expect(list.counts.review).toBeGreaterThanOrEqual(1);
 
-        // Buildy's call is kept for its score, out of sight until the team decides.
+        // Buildy's reasons, score and call are in front of the team from the start.
         const detail = await (await admin('/' + item.id)).json();
-        expect(detail.reviewReason).toBe('Buildy finished the interview. Auto-approval is off, so the team decides.');
-        expect(detail.buildy).toEqual({ hidden: true });
+        expect(detail.reviewReason).toMatch(/abroad/);
+        expect(detail.buildy).toEqual({ call: 'decline', reason: expect.stringMatching(/abroad/), agreed: null, note: '' });
+        expect(detail.profile).toMatchObject({ fit: 'weak', signals: expect.arrayContaining([{ key: 'noPlans', points: -10 }]) });
+        expect(item.score).toBe(detail.profile.score);
+        const told = await prisma.notification.findFirst({ where: { userId: adminId, title: 'Explorer application to review' }, orderBy: { createdAt: 'desc' } });
+        expect(told!.body).toBe('Lena Ortiz finished the WhatsApp interview. Buildy’s compatibility score: ' + detail.profile.score + '/100.');
         expect(detail.messages.map((m: { author: string }) => m.author)).toEqual(['applicant', 'buildy', 'applicant', 'buildy', 'applicant', 'buildy']);
         expect(detail).not.toHaveProperty('interview');
 
@@ -241,7 +257,7 @@ describe('Explorer applications', () => {
         expect(sent).toEqual([{ to: '50370004444', type: 'template', template: 'explorer_update', body: undefined }]);
         sent.length = 0;
         await whatsapp('Hi, I got your message', '50370004444');
-        expect(sent[0]!.body).toMatch(/^We’ve reviewed your application\. Welcome to Explorer, Rosa!/);
+        expect(sent[0]!.body).toMatch(/^Hi Rosa! We think you’re a great fit for the BIES community\./);
         expect(await prisma.explorerMessage.count({ where: { applicationId: row!.id, delivery: 'held' } })).toBe(0);
     });
 
@@ -325,7 +341,7 @@ describe('Explorer applications', () => {
             await whatsapp('<voice>', '50370009191', undefined, 300, 'wamid.voice1');
             expect(sent.map(m => m.body)).toEqual([
                 'A pottery workshop — nice. Thanks, Omar — that’s everything I need!',
-                expect.stringContaining('https://chat.whatsapp.com/'),
+                expect.stringContaining('https://calendly.com/'),
             ]);
             const row = await prisma.explorerApplication.findUnique({ where: { code }, include: { messages: { where: { direction: 'in' }, orderBy: { createdAt: 'asc' } } } });
             expect(row!.status).toBe('approved');
@@ -398,7 +414,15 @@ describe('Explorer applications', () => {
         expect(await prisma.explorerApplication.count({ where: { waId: '50379990000' } })).toBe(0);
     });
 
-    it('saves settings and only accepts WhatsApp invite links', async () => {
+    it('saves settings and only accepts WhatsApp invite links and https booking links', async () => {
+        expect((await (await admin('/settings')).json())).toMatchObject({ callLink: 'https://calendly.com/buildinelsalvador/bies-membership-interview', callWith: 'Michael Ruiz' });
+        expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ callLink: 'http://calendly.com/x' }) })).status).toBe(400);
+        expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ callWith: '<b>x</b>' }) })).status).toBe(400);
+        const call = await admin('/settings', { method: 'PUT', body: JSON.stringify({ callLink: 'https://calendly.com/bies/other', callWith: 'Luis' }) });
+        expect(await call.json()).toMatchObject({ callLink: 'https://calendly.com/bies/other', callWith: 'Luis' });
+        // Empty goes back to the defaults.
+        expect(await (await admin('/settings', { method: 'PUT', body: JSON.stringify({ callLink: '', callWith: '' }) })).json())
+            .toMatchObject({ callLink: 'https://calendly.com/buildinelsalvador/bies-membership-interview', callWith: 'Michael Ruiz' });
         expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ inviteLink: 'https://evil.example/x' }) })).status).toBe(400);
         const res = await admin('/settings', { method: 'PUT', body: JSON.stringify({ autoApprove: false, inviteLink: 'https://chat.whatsapp.com/NewLink9' }) });
         expect(await res.json()).toMatchObject({ autoApprove: false, inviteLink: 'https://chat.whatsapp.com/NewLink9', whatsapp: { sending: true, webhook: true, number: '50370000000' } });
@@ -407,19 +431,23 @@ describe('Explorer applications', () => {
         expect((await copied.json()).inviteLink).toBe('https://chat.whatsapp.com/NewLink9');
     });
 
-    it('never approves without the group’s invite link', async () => {
+    it('approves without the group link, and sends the group invite only once approved and with the link', async () => {
         const link = process.env.EXPLORER_INVITE_LINK;
         delete process.env.EXPLORER_INVITE_LINK;
         try {
             await admin('/settings', { method: 'PUT', body: JSON.stringify({ inviteLink: '' }) });
-            expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ autoApprove: true }) })).status).toBe(400);
-            const row = await prisma.explorerApplication.create({ data: { code: 'EXP-NOLINK', name: 'No Link', email: 'nolink@example.test', phone: '+50370123456', consentAt: new Date(), status: 'review' } });
+            const row = await prisma.explorerApplication.create({ data: { code: 'EXP-NOLINK', name: 'No Link', email: 'nolink@example.test', phone: '+50370123456', consentAt: new Date(), status: 'review', waId: '50370123456', lastInboundAt: new Date() } });
+            // Not approved yet: no group invite.
+            expect((await admin('/' + row.id + '/invite', { method: 'POST' })).status).toBe(409);
             sent.length = 0;
-            const res = await admin('/' + row.id + '/approve', { method: 'POST' });
+            expect((await admin('/' + row.id + '/approve', { method: 'POST' })).status).toBe(200);
+            expect(sent[0]!.body).toMatch(/calendly\.com/);
+            sent.length = 0;
+            const res = await admin('/' + row.id + '/invite', { method: 'POST' });
             expect(res.status).toBe(422);
             expect(await res.json()).toEqual({ error: 'no_invite' });
             expect(sent).toEqual([]);
-            expect((await prisma.explorerApplication.findUnique({ where: { id: row.id } }))!.status).toBe('review');
+            expect((await prisma.explorerApplication.findUnique({ where: { id: row.id } }))!.groupInvitedAt).toBeNull();
         } finally {
             process.env.EXPLORER_INVITE_LINK = link;
         }
