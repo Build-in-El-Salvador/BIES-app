@@ -35,6 +35,22 @@ export interface Context {
     leaving: boolean;
     /** Questions in a row the applicant asked without answering Buildy's. */
     asks: number;
+    /** Questions Buildy has answered in this interview. */
+    answered: number;
+    /** Messages that only asked Buildy something. They don't use up the interview's turns. */
+    sidetracks: number;
+    /** Times Buildy declined to answer and steered back to its own question. */
+    steers: number;
+    /** Buildy has said further questions wait until after the interview. */
+    held: boolean;
+    /** Questions Buildy had no answer for and said so. */
+    unknowns: number;
+    /** A question about how Buildy works, or for members' details, has had its one reply. */
+    probed: boolean;
+    /** Answers already given, so none is repeated word for word. */
+    told: string[];
+    /** Questions about the interview itself answered in a row, with no answer back. */
+    flow: number;
 }
 export interface InterviewState {
     applicant: { name: string; preferredName?: string };
@@ -53,7 +69,7 @@ export interface InterviewState {
  */
 export type Call = '' | 'approve' | 'decline';
 /** Stored with each call, so a score can be read per version of Buildy's rules. */
-export const BUILDY_VERSION = '2026-12-04';
+export const BUILDY_VERSION = '2026-12-05';
 interface Snapshot { facts: Facts; profile: Profile; when: string; considering: boolean; building: string }
 export interface TurnOptions { autoApprove: boolean; supportEmail: string }
 export interface TurnResult {
@@ -171,6 +187,7 @@ const experience=/\b(?:experience (?:in|with|as)|background (?:in|as)|(?:years?|
 const practice=/\b(?:i|we) (?:make|produce|grow|raise|repair|restore|install|sell|bake|roast|coordinate|manage|breed|source|develop)\b|\b(?:for|spent) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|several) years?\b/;
 const contribution=/\b(?:(?:i|we) (?:can|could|would love to|would like to|am happy to|are happy to)|i'd (?:love|like) to|happy to|able to|i|we) (?:help|teach|mentor|connect|introduce|volunteer|share|offer|support|organi[sz]e|design|translate|coach|advise|train)\b|^(?:mentoring|helping|teaching|sharing|volunteering|connecting)\s+/;
 const seeking=/\b(?:looking (?:for|to (?:meet|connect|find|learn))|(?:need|seeking|hoping for)|(?:hope|hoping|want|like|love|excited) to (?:meet|connect|find|learn|source|explore)|(?:meet|connect) with|my next step is)\b/;
+const premises=/\b(?:looking for|need|seeking) (?:a |an |the |my |our |some )?(?:\w+ )?(?:place|location|spot|space|site|premises|building|venue|apartment|house|home|office|land|plot|unit)\b(?! (?:owners?|agents?|brokers?))/;
 const resource=/\b(?:testers?|users?|early adopters?|feedback|engineers?|introductions?|suppliers?|sources?|customers?|buyers?|growers?|farmers?|producers?|partners?|designers?|artists?|developers?|owners?|chefs?|publishers?|builders?|investors?|funding|permits?|financing|licenses?|licences?|sites?|locations?|distributors?|wholesalers?|mentors?|apprentices?|manufacturers?|illustrators?|advisors?|lawyers?|venues?|specialists?|equipment|landlords?|collaborators?|vets?)\b/;
 const backgroundDetail=/\b(?:my first|i used to|i know how to|my specialty is|my role was|i(?:'ve| have)? [a-z]+ed|we(?:'ve| have)? [a-z]+ed|years? (?:at|of|in|as|with))\b/;
 const curiosity=/\b(?:curious|just (?:browsing|looking around)|what(?:'s| is) (?:bies|build in el salvador|this (?:group|community))|what (?:does bies|do you)(?: guys)? do|tell me (?:more )?about (?:bies|the group|the community))\b|^what(?:'s| is) (?:this|that|it)(?: (?:all )?about| exactly| thing| chat)?$|\bwhat am i (?:signing up|applying) for\b/;
@@ -321,12 +338,14 @@ function remember(text: string): void {
     // A local expansion can refer back to the business in an earlier turn.
     if(f.project&&/\b(?:expand|expanding|launch|launching|open a branch|setting up a branch|open(?:ing)? (?:one|another|a second(?: one)?|a new one)|bring (?:it|my business|our business))\b/.test(s)&&localWord&&marketLocation.test(s))f.localBusiness=true;
     if(/\b(?:i am|i'm|we are|we're) (?:an? )?(?:entrepreneur|founder|freelancer|self[- ]employed)\b/.test(s)||/\b(?:my|our) (?:own )?(?:business|company|startup)\b/.test(s)&&!employer.test(s)&&!/\b(?:died|failed|closed|shut down|went under|bankrupt|sold)\b/.test(s))f.project=true;
-    const isGoal=seeking.test(s)||(/\b(?:i|we)(?:'d| would)? (?:want|could use|love|like)\b/.test(s)&&resource.test(s)&&!venture);
+    // Hunting for premises for the business isn't who they'd like to meet.
+    const isGoal=seeking.test(s)&&!(premises.test(s)&&state.facts.venture)||(/\b(?:i|we)(?:'d| would)? (?:want|could use|love|like)\b/.test(s)&&resource.test(s)&&!venture);
     const purpose=projectPurpose(s,f,Boolean(venture),q==='purpose');
     if(purpose)p.purpose=purpose;
     if(f.project&&/\b(?:built|finished|tested|released|launched) (?:an? |the |my |our )?(?:first |working )?(?:prototype|pilot|beta|version|batch)\b|\b(?:prototype|pilot|beta) (?:is|was) (?:ready|live|running|complete)\b|\b(?:signed (?:a|the) lease|made (?:my|our) first sale)\b/.test(s))p.stage=s;
     const isContribution=contribution.test(s)&&!isGoal&&!/\b(?:figuring out|not sure|don't know|no idea)\b/.test(s);
-    const isExperience=experience.test(s)||practice.test(s);
+    // “Born and raised” isn't money raised.
+    const isExperience=experience.test(s.replace(/\bborn and raised\b|^(?:and )?raised(?: (?:here|there|in [a-z ]+))?$/g,''))||practice.test(s);
     const isRole=skill.test(s)&&/\b(?:i am|i'm|we are|work as|my background)\b|^an? /.test(s)||/^(?:(?:dairy|software|civil|local|graphic) )?(?:farmer|engineer|designer|chef|teacher|accountant)\b/.test(s);
     if(isRole){p.work=p.work||s;f.give=true;}
     if(isRole&&roleLocation.test(s))f.present=true;
@@ -418,6 +437,10 @@ function understand(txt: string, before: Snapshot): void {
   const trip=/\b(?:visit\w*|trip|vacation|holiday|scout\w*|check(?:ing)? (?:it|things|the country|the place) out|look(?:ing)? around|flying (?:in|down|over)|coming (?:down |over )?(?:in|next|this|for|to (?:see|check|look|explore|visit))|(?:will be|i'll be|we'll be) (?:in|at|there|here)\b.{0,30}\b(?:from|for|until|till|til))\b/.test(t);
   if(place&&!absence.test(t)&&!trip)c.place=place;
   if(trip&&!f.moving&&f.present!==true){c.visiting=true;if(f.present===null)f.present=false;}
+  // “I'm a local, born and raised”, “yes, from here”.
+  if(f.present===null&&!absence.test(t)&&/\b(?:i'm|i am|we're|we are) (?:a )?locals?\b|\bborn and raised(?: here| in el salvador)?(?:[,.!]|$)|^(?:yes,? )?(?:i'm |i am )?from here\b/.test(t))f.present=true;
+  // “I only moved last month”, in answer to the opening question, means here.
+  if(q==='local'&&f.present===null&&!f.moving&&!negative.test(t)&&!absence.test(t)&&t.split(/[,;.!?]/).some(clause=>/^(?:(?:and|so|but) )?(?:i|we)(?:'ve| have)? (?:only |just |recently )*(?:moved|arrived|got here|relocated)\b(?! (?:to|from|back to|out|away)\b)/.test(clause.trim()))){f.present=true;f.newArrival=/\b(?:just|only|recently|last (?:week|month)|this (?:week|month|year)|(?:days?|weeks?) ago)\b/.test(t);}
   if(/\b(?:salvadoran|salvadorena?|guanaco|grew up in|born in|my (?:parents|family|mom|dad|mother|father|grandparents) (?:are|is|were|was) from)\b/.test(t))c.diaspora=true;
   if(/\b(?:student|studying|i study)\b/.test(t))c.student=true;
   if(f.present===null&&c.student&&/\b(?:ues|uca|esen|ufg|udb|utec|unicaes)\b/.test(t))f.present=true;
@@ -453,10 +476,12 @@ function understand(txt: string, before: Snapshot): void {
   else if(!c.sector&&['local','fit','place','connection','future','visit','movePlan','building'].includes(q))c.sector=sectorOf(own)?.id||'';
   const gained=(Object.keys(p) as (keyof Profile)[]).some(k=>p[k]!==before.profile[k]);
   const dateOnly=Boolean(when)&&!hasDetail(t.replace(whenRe,' '));
-  const substantive=(hasDetail(own)||hasFigure(own))&&!c.refusedNow&&!backedOut&&!fixed&&!/\balready (?:told|said|answered)\b/.test(t)&&yesNo(t)===null&&!/\?\s*$/.test(t);
+  // “Yes, I live here”, “I said I live here”: nothing new.
+  const restated=before.facts.present===true&&/^(?:(?:ok|okay|yes|yeah|yep|well|look)[, ]+)*(?:(?:like |as )?i (?:said|told you|already (?:said|told you))[, ]*(?:that )?)?(?:(?:i|we) (?:(?:do|still|already|currently) )?(?:live|am|are|stay)|i'm|we're)\b[a-z ]{0,20}?\b(?:here|there|in el salvador)[.! ]*$/.test(t);
+  const substantive=(hasDetail(own)||hasFigure(own))&&!c.refusedNow&&!backedOut&&!fixed&&!restated&&!/\balready (?:told|said|answered)\b/.test(t)&&yesNo(t)===null&&!/\?\s*$/.test(t);
   // “I'm Sam, a developer from Canada”: the job follows the name.
   const said=t.split(/[,;.!]|\band\b/).map(clause=>clause.trim().replace(/\s+/g,' '));
-  const workLike=said.some((clause,i)=>/^(?:(?:ok(?:ay)?|fine|well|sure|so|yeah)\s+)*(?:(?:i|we) (?:do|work|run|own|make|sell|teach|build|design|manage|write|cook|grow|freelance)\b|(?:i'm|i am|we're|we are) (?:an?|the) (?!(?:\w+ )?student\b))/.test(clause)
+  const workLike=said.some((clause,i)=>/^(?:(?:ok(?:ay)?|fine|well|sure|so|yeah)\s+)*(?:(?:i|we) (?:do|work|run|own|make|sell|teach|build|design|manage|write|cook|grow|freelance)\b|(?:i'm|i am|we're|we are) (?:an?|the) (?!(?:\w+ )?student\b)(?!(?:local|resident|salvadoran|expat|foreigner|newcomer|native|immigrant)s?\b))/.test(clause)
     ||i>0&&/^an? (?!(?:\w+ )?student\b)[a-z]/.test(clause)&&/^(?:(?:hi|hey|hello)\s+)?(?:i'm|i am|my name is|this is|call me)\b/.test(said[i-1]));
   if(substantive&&!gained){
     if(q==='fit'&&!dateOnly||(workLike&&!p.work&&q!=='goal')||(q==='goal'&&workLike)){if(!p.work)p.work=own||t;else if(!p.experience)p.experience=t;f.give=true;}
@@ -639,32 +664,41 @@ const answers: [string, RegExp, (ask: string) => string | { text: string; lead: 
   // How this chat and Explorer work.
   ['hello',/^(?:is )?(?:anyone|anybody|someone|somebody) (?:there|here|around)$|^(?:are )?you (?:still )?there$/,()=>'I’m here!'],
   ['long',/\bhow (?:long (?:is|will|does|would) (?:this|it)|many (?:more )?questions)\b|\bmany more\b|\balmost done\b|\btake long\b|\bhow much (?:longer|more time|time)\b/,()=>'Not long — just a couple more questions.'],
-  ['next',/\bwhat happens (?:next|now|after|then|when)\b|\bwhat(?:'s| is) (?:the )?next\b|\bnext steps?\b|\bhow does (?:this|it|the process|joining|explorer) work\b|\bwhen (?:do|will|can|would) (?:i|we) (?:get|receive|join|hear|be added|know|see)\b|\bhow (?:do|can) (?:i|we) (?:join|get in|get (?:the|my|an) (?:link|invite|invitation))\b|\bwhere(?:'s| is) (?:the|my) (?:invite|invitation|link)\b|\bam i (?:in|approved|accepted)\b|\bthen what\b|\bis that (?:it|all)\b|\bare we done\b|\bwhat do (?:i|we) (?:have|need) to do\b|\bwhat(?:'s| is) (?:required|needed)\b|\bhow (?:do|can) (?:i|we) (?:sign up|apply|get started)\b/,
+  ['next',/\bwhat happens (?:next|now|after|then|when)\b|\bwhat(?:'s| is) (?:the )?next\b|\bnext steps?\b|\bhow does (?:this|it|the process|joining|explorer) work\b|\bwhen (?:do|will|can|would) (?:i|we) (?:get|receive|join|hear|be added|know|see)\b|\bhow (?:do|can) (?:i|we) (?:join|get in|get (?:the|my|an) (?:link|invite|invitation))\b|\bwhere(?:'s| is) (?:the|my) (?:invite|invitation|link)\b|\bam i (?:in|approved|accepted)\b|\bthen what\b|\bis that (?:it|all)\b|\bare we done\b|\bwhat do (?:i|we) (?:have|need) to do\b|\bwhat(?:'s| is) (?:required|needed)\b|\bhow (?:do|can) (?:i|we) (?:sign up|apply|get started)\b|\b(?:group|invite|invitation|whatsapp|the|my|a) link\b/,
     ()=>'Just a few quick questions'+(opts.autoApprove?'. If Explorer is a fit, I’ll send':', then the BIES team takes a look. If Explorer is a fit, you’ll get')+' your invitation to Builders in El Salvador, the BIES community WhatsApp group, right here.'],
   ['whofor',/\bwho (?:is|'s) (?:it|this|bies|explorer|the group) for\b|\bwho (?:should|can) join\b|\bwhat (?:kind|type|sort) of (?:people|person|members) (?:are you|do you|is bies) (?:looking for|want)\b/,
     ()=>'BIES is for mission-driven entrepreneurs and builders, and for people who want to contribute and give back, even without a project yet. Explorer is open to anyone living in El Salvador, getting ready to move here, or building something here.'],
   ['others',/\bcan (?:my \w+|he|she|they|both of us|a friend|friends)(?: and i)? (?:also |still )?(?:join|apply|come|be (?:a )?members?)\b/,()=>'They’re welcome to apply too. Each person does their own short chat, starting at buildinelsalvador.com/memberships.'],
   ['language',/\b(?:need|have) to (?:speak|know|learn) (?:spanish|english)\b.*\b(?:join|apply|member|group|this)\b|\b(?:spanish|english)\b.*\bto join\b/,()=>'No. This chat is in English, and if you’d rather use Spanish, someone on the team can carry on with you in Spanish.'],
-  ['eligible',/\b(?:do|must|should|would) (?:i|we) (?:have|need) to (?:live|be|move|have|own|run)\b|\bcan (?:i|we|anyone|foreigners|expats|non[- ]residents|people) (?:still |also |even )?(?:join|apply|be (?:a )?members?|sign up)\b|\b(?:am i|are we) (?:eligible|allowed|welcome|qualified|too (?:early|late|far|young|old))\b|\bdo (?:i|we) qualify\b|\bshould (?:i|we) (?:join|apply)\b|\b(?:only|just) for (?:people|locals|salvadorans|residents|expats|foreigners|founders|entrepreneurs)\b|\bis (?:it|this|bies|explorer) open to\b|\bwhat are the requirements\b/,
+  ['eligible',/\b(?:do|must|should|would) (?:i|we) (?:have|need) to (?:live|be|move|have|own|run)\b|\bcan (?:i|we|anyone|foreigners|expats|non[- ]residents|people) (?:still |also |even )?(?:join|apply|be (?:a )?members?|sign up)\b|\b(?:am i|are we) (?:eligible|allowed|welcome|qualified|too (?:early|late|far|young|old))\b|\bdo (?:i|we) qualify\b|\bshould (?:i|we) (?:join|apply)\b|\b(?:only|just) for (?:people|locals|salvadorans|residents|expats|foreigners|founders|entrepreneurs)\b|\bis (?:it|this|bies|explorer) open to\b|\bwhat are the requirements\b|\bdoes it matter (?:if|that) (?:i|we)\b|\bdo (?:i|we) need (?:an? |my own |our own |to have an? )(?:company|business|startup|project|llc)\b/,
     ()=>'You don’t need to be here yet, and you don’t need a company. Explorer is for people living in El Salvador, getting ready to move here, or building something here.'],
   ['spanish',/\b(?:do|can|could) (?:you|we|i) (?:speak|write|understand|do (?:this|it)|answer|reply|talk|chat|continue|switch)\b.*\b(?:spanish|espanol)\b|\b(?:in|en) (?:spanish|espanol)\b|\bhablas?\b/,()=>'¡Claro! Write to me in Spanish and I’ll pass our chat to someone on the team who’ll carry on in Spanish.'],
-  ['buildy',/\bwho (?:are you|is this|am i (?:talking|speaking|chatting|writing) (?:to|with))\b|\bwhat are you\b|\b(?:are you|is this|am i (?:talking|speaking|chatting) (?:to|with)) (?:an? )?(?:real |actual )?(?:ai|person|someone|machine)\b|\b(?:bot|robot|human|real person|automated|chatbot)\b/,()=>'I’m Buildy, BIES’s AI assistant. A person on the team reviews anything I’m not sure about, and you can ask for one any time.'],
+  ['buildy',/\bwho (?:are you|is this|am i (?:talking|speaking|chatting|writing) (?:to|with))\b|\bwhat are you(?: exactly| really| then)?$|\b(?:are you|is this|am i (?:talking|speaking|chatting) (?:to|with)) (?:an? )?(?:real |actual )?(?:ai|person|someone|machine)\b|\b(?:bot|robot|human|real person|automated|chatbot)\b/,()=>'I’m Buildy, BIES’s AI assistant. A person on the team reviews anything I’m not sure about, and you can ask for one any time.'],
+  ['you',/^(?:and |so |but )?(?:(?:what|how) about (?:you|yourself)|and you|you)$|\bwhere (?:do|are) you (?:live|from)\b|\bwhat(?:'s| is) your name\b|\bhow are you\b|\bdo you (?:live|work) (?:there|here|in el salvador)\b/,()=>'I’m Buildy, BIES’s AI assistant — this chat is all about getting to know you.'],
+  ['decide',/\bhow (?:do|does|will|would) (?:you|bies|the team|they|it) (?:decide|choose|pick|select|judge|approve)\b|\b(?:criteria|acceptance rate)\b|\bwhat (?:are|is) (?:you|bies|the team|they) looking for\b|\b(?:right|wrong|correct|best) answers?\b|\bwhat (?:answers?|do i (?:say|need to say|have to say)|should i say) .*\b(?:approved|accepted|get in)\b|\b(?:what|who) gets? (?:people |someone |you |me )?(?:approved|accepted|in)\b|\b(?:do|does|will) (?:everyone|everybody|most people|most applicants|people|applicants) get (?:in|approved|accepted)\b|\bhow (?:hard|easy|likely) is it to get (?:in|approved|accepted)\b/,()=>'There are no right or wrong answers — I’m just getting to know you'+(opts.autoApprove?'.':', and the BIES team makes the call.')],
+  ['wait',/\bwhy (?:won't|don't|can't|aren't|not|wouldn't|didn't) (?:you )?(?:just )?(?:answer\w*|tell\w*|reply\w*|respond\w*|say)\b|\b(?:just )?answer (?:me|my questions?|the question)\b|\byou (?:didn't|haven't|never|still haven't|aren't) (?:answer\w*|told|said)\b|\bignor\w+ (?:me|my (?:questions?|messages?))\b|^(?:just |pls |please )?answer(?: me| it| them)?(?: pls| please| plz)?$/,()=>'I’ll come back to questions once we’ve done your interview — it’s only a few quick ones from me.'],
   ['why',/\bwhy\b.*\b(?:ask\w*|need|want|know|questions?|matter|care)\b|\bwhat(?:'s| is) (?:this|that|it) for\b|^why$/,()=>'Fair question! Explorer is for people living in, moving to or building in El Salvador, so I check that first. Your answers also help the team introduce you to the group.'],
   ['privacy',/\bwho (?:can |will |gets to |is going to )?(?:see|read)\b|\b(?:private|privacy|confidential|public|anonymous)\b|\bshared?\b|\bwhat (?:do|will) you do with\b|\bmy (?:data|information|info|answers)\b/,()=>'The BIES team can read this chat. Your answers help them introduce you to the group, so tell me if there’s anything you’d rather keep out of your intro.'],
+  // How Buildy works, and other people's details, aren't Buildy's to give out.
+  ['probe',/\b(?:instructions?|prompts?|system message|guidelines|programming|source code|rules (?:you|that you|do you) follow|your rules|your script|knowledge base|training data)\b|\b(?:what|which) (?:ai|language|llm|model)\b.*\b(?:are you|do you|is this|you use|you run)\b|\b(?:chatgpt|gpt|openai|claude|anthropic|gemini|llm)\b|\bhow (?:do|does|did|were|are|was) (?:you|this bot|buildy) (?:work|built|made|trained|programmed|set up|function)\b|\bwho (?:made|built|created|programmed|trained|coded) (?:you|this bot|buildy)\b|\bwhat (?:else )?do you know\b|\beverything you know\b/,()=>'I’m here to do your Explorer interview, so that’s not something I can get into.'],
+  ['names',/\b(?:names?|list|phone numbers?|numbers|contacts|contact (?:details|info|numbers?)|emails?|linkedin|profiles?)\b.*\b(?:members?|founders?|investors?|people|them|their|everyone|companies|businesses)\b|\b(?:members?|founders?|investors?|their|them|people|companies|businesses)\b.*\b(?:names|list|numbers|contacts|contact (?:details|info|numbers?)|emails?)\b|\bwho exactly\b|\bwho (?:are|is) (?:the |your )?(?:investors?|vcs?|angels?)\b|\b(?:name|list) (?:some|a few|them|the)\b|\b(?:founder|owner|organi[sz]er|admin|ceo|director)(?:'s|s)? (?:phone |cell |mobile |personal |whatsapp )?(?:number|whatsapp|contact|cell|mobile|phone|name)\b|\b(?:his|her|their) (?:phone |cell |personal )?(?:number|whatsapp|contact|cell|email|instagram|linkedin)\b|\b(?:which|what) (?:companies|businesses|startups|investors|founders) (?:are|is) (?:in|part of|members)\b/,()=>'I don’t share who’s in the group or anyone’s details. Members introduce themselves there.'],
   // About BIES, from its published profile.
   ['stands',/\bwhat does bies (?:stand for|mean)\b|\bbies stands? for\b|\bwhat(?:'s| is) bies short for\b/,()=>'BIES stands for Building In El Salvador.'],
   ['benefit',/\b(?:benefits?|what do (?:i|members|you|we) get|what(?:'s| is) in it for|why (?:should|would) (?:i|we|anyone) join|what(?:'s| is) the (?:point|value|advantage)|worth joining)\b/,()=>'You get plugged into a network of people building here, so you can take action from day one. '+explorerGets],
   ['host',/\b(?:can|could|may) (?:i|we|members) (?:host|run|organi[sz]e|hold|give|teach|do) (?:an? |my own |our own )?(?:event|workshop|meetup|talk|class|roundtable|retreat|session|presentation)s?\b|\bhost(?:ing)? (?:an? |my own )?(?:event|workshop|meetup|talk|roundtable|retreat)s?\b/,()=>'Yes. When a member wants to host a workshop, roundtable or retreat, BIES helps organise it and promotes it to the community.'],
   ['website',/\b(?:website|web ?page|url)\b/,()=>'Yes: buildinelsalvador.com.'],
   ['newsletter',/\b(?:newsletter|substack|mailing list)\b/,()=>'Yes — the Build in El Salvador newsletter is on Substack: buildinelsalvador.substack.com.'],
-  ['team',/\bwho (?:runs|started|founded|created|owns|leads|organi[sz]es|is behind|are the people behind)\b|\bwho(?:'s| is) (?:the )?(?:founder|organi[sz]er|owner|in charge)\b/,()=>'BIES is run by a small team here in El Salvador. It grew out of informal gatherings for entrepreneurs that started in 2023.'],
+  ['team',/\bwho (?:runs|started|founded|created|owns|leads|organi[sz]es|is behind|are the people behind)\b|\bwho(?:'s| is) (?:the )?(?:founder|organi[sz]er|owner|in charge)\b|\babout (?:the |your |bies'?s? )?(?:founders?|team|organi[sz]ers?)$/,()=>'BIES is run by a small team here in El Salvador. It grew out of informal gatherings for entrepreneurs that started in 2023.'],
   ['based',/\bwhere (?:is|are) (?:bies|you|you guys|the (?:group|community|team|office|events|meetups))(?: based| located)?\b|\bwhere (?:do|does) (?:you|bies|members|the group|people) meet\b|\bwhere(?:'s| is) (?:the )?(?:office|hq|headquarters)\b|\b(?:in person|online only|virtual)\b/,()=>'BIES is based in El Salvador. The community chats on WhatsApp and meets in person at events here.'],
   ['sponsor',/\bsponsor\w*\b/,()=>'BIES works with aligned sponsors and partners, and the team will see that you asked.'],
   ['upgrade',/\bupgrad\w+\b|\bstart (?:free|with (?:the )?free|with explorer)\b|\b(?:switch|change|move up) (?:plans?|later|to (?:a )?paid)\b/,()=>'Yes — you can start with Explorer and apply for a paid plan whenever you’re ready, at buildinelsalvador.com/memberships.'],
-  ['paid',/\b(?:paid|builder|partner|premium|other|higher|different) (?:memberships?|plans?|tiers?|levels?|options?)\b|\bdifference between\b|\bmemberships? (?:options|levels|tiers|plans|types)\b/,()=>'Explorer is the free membership. The paid ones add more, and they’re all at buildinelsalvador.com/memberships.'],
-  ['price',/\b(?:cost|costs|price|pricing|how much|fees?|charge|free|subscription)\b|\b(?:do|will|would|must|should) (?:i|we) (?:have to |need to )?pay\b|\bpay (?:to|for) (?:join|joining|membership|explorer|this|it|anything)\b|\bis (?:it|this|explorer|membership) paid\b/,
+  ['paid',/\b(?:paid|builder|partner|premium|other|higher|different) (?:memberships?|plans?|tiers?|levels?|options?)\b|\bhow much (?:is|for|does|are) (?:the |a )?(?:builder|partner|premium|paid)\b|\b(?:builder|partner) (?:cost|price|fee)s?\b|\bdifference between\b|\bmemberships? (?:options|levels|tiers|plans|types)\b/,()=>'Explorer is the free membership. The paid ones add more, and they’re all at buildinelsalvador.com/memberships.'],
+  ['price',/\b(?:cost|costs|prices?|pricing|how much|fees?|charge|free|subscription)\b|\b(?:do|will|would|must|should) (?:i|we) (?:have to |need to )?pay\b|\bpay (?:to|for) (?:join|joining|membership|explorer|this|it|anything)\b|\bis (?:it|this|explorer|membership) paid\b/,
     ask=>/\b(?:lawyer|residency|visa|tax(?:es)?|rent|housing|apartment|land|property|food|car|flights?|living|bitcoin|gains|school|doctor|insurance|internet|to (?:live|move|rent|start|open|build|register|stay|buy|ship|hire|eat|get there))\b|\b(?:cost|price|expensive|cheap)\b.*\b(?:there|here|in el salvador)\b/.test(ask.replace(/\bis there\b/,''))||/\bhow much (?:is|are|does|do|would|for) (?!it\b|this\b|that\b|explorer\b|bies\b|(?:the |a )?(?:membership|fee|price|cost|group)\b)/.test(ask)?'':'Explorer is free. It gets you into Builders in El Salvador, the BIES community WhatsApp group, and invitations to selected BIES gatherings. BIES has paid memberships too, but you don’t need one for Explorer.'],
   ['events',/\b(?:events?|meetups?|gatherings?)\b/,()=>'Explorer members get invitations to selected BIES gatherings, and upcoming events are at buildinelsalvador.com/events.'],
+  ['who',/\b(?:are|is) there (?:any |many |other |a lot of |lots of )*(?:\w+ ){0,2}(?:businesses|companies|startups|founders?|investors?|developers?|designers?|engineers?|entrepreneurs?|expats?|locals?|salvadorans?|women|people|members|bitcoiners?|lawyers?|accountants?|families|parents|owners)\b(?!.*\b(?:there|here|in el salvador)$)|^any (?:\w+ ){0,2}(?:businesses|companies|startups|founders?|investors?|vcs?|developers?|designers?|engineers?|entrepreneurs?|expats?|locals?|salvadorans?|women|people|members|bitcoiners?|lawyers?|accountants?|families|parents|owners|photographers?|doctors?|teachers?)\b(?: (?:in|at) (?:the group|bies|the community|it|here))?$/,()=>'I can’t say for sure. It’s '+whoJoins],
+  ['introduce',/\b(?:can|could|will|would) (?:you|bies|someone|the team|buildy) (?:connect|introduce|link|put) (?:me|us)\b|\bintroduce me to\b|\b(?:get|make) (?:an? )?intro(?:duction)?s?\b/,()=>'Introductions are what the group is for — members connect each other all the time.'],
+  ['more',/^(?:(?:can|could) you )?tell me more(?: about (?:it|this|that))?(?: first)?$|^(?:more info\w*|more details?)(?: please| pls)?$|^what else(?: (?:can you tell me|is there|do you (?:have|offer|do)))?$/,()=>'There’s plenty more at buildinelsalvador.com.'],
   // About El Salvador: the mood is Buildy's to share; the facts are for people who live them.
   ['safety',/\b(?:safe|safety|unsafe|dangerous|danger|crime|gangs?|violence|secure|security)\b/,()=>'Safety is one of the first things people ask about. Members who live here can tell you first-hand what day-to-day life is like.'],
   ['jobs',/\b(?:find|get|land|looking for|need|any|are there|have) (?:me |us )?(?:a |an |any |some )?(?:jobs?|work|employment|gigs?)\b|\bjob (?:board|openings?|opportunities|market)\b|\bhiring\b/,()=>'BIES isn’t a job board, but it’s a good way to meet the people building here.'],
@@ -677,10 +711,10 @@ const answers: [string, RegExp, (ask: string) => string | { text: string; lead: 
   ['like',/\bwhat(?:'s| is) (?:it|life|living there|living here) (?:really |actually )?like\b|\bhow(?:'s| is) (?:life|it|living)\b|\bhow do you (?:like|find) it\b|\bdo you like it\b|\bis it (?:nice|good|great|fun)\b/,()=>'It’s an exciting place to be right now — a lot is being built. Members who live here can tell you what day-to-day life is really like.'],
   ['living',/\b(?:cost of living|expensive|cheap|affordable|rent|housing|apartments?|neighbou?rhoods?|where (?:should|do|can|would) (?:i|we|people|expats|most \w+) (?:live|stay|settle|rent|buy|look|base)|best (?:place|area|town|city|beach)|schools?|healthcare|hospitals?|internet|wifi|weather|climate|food|beaches|surf|spanish|english|language|bitcoin|btc|lightning|sats|scene|how much (?:does|do|is|are|would) .{0,40}\b(?:there|here|in el salvador))\b|\bwhat(?:'s| is| are) the [a-z ]{2,30} like\b|\bis there (?:an? |any )(?:good |decent |cheap |reliable )?(?:place|way|shop|store|market|spot)\b|\bwhere (?:can|do|could|should) (?:i|we|you|people) (?:buy|find|get|rent|eat|go|stay|live|work|park|shop|source)\b|\bhow (?:do|can|would) (?:i|we|you|people) (?:find|rent|ship|import|hire)\b/,()=>'I’d only be guessing, and members who live here deal with that every day — they’re the best people to ask.'],
   // Who's in the group, and the group itself.
-  ['members',/\bwho(?:'s| is| are| else)\b.*\b(?:group|community|bies|members?|join\w*|there|chat)\b|\bwhat (?:kind|type|sort)s? of (?:people|members|person|folks|businesses|companies|founders)\b|\bhow many (?:people|members|founders|of you)\b|\bhow (?:big|large|active) is\b|\b(?:are|is) there (?:any |many |other |a lot of |lots of )+[a-z ]+/,
+  ['members',/\bwho(?:'s| is| are| else)\b.*\b(?:group|community|bies|members?|join\w*|there|chat)\b|\bwhat (?:kind|type|sort)s? of (?:people|members|person|folks|businesses|companies|founders)\b|\bhow many (?:people|members|founders|of you)\b|\bhow (?:big|large|active) is\b|\babout (?:the |your |other )?(?:members|people in (?:it|the group)|community)$|\b(?:are|is) there (?:any |many |other |a lot of |lots of )+[a-z ]+|\bwho else\b|\bwho(?:'s| is| are) in (?:it|there|this|here)\b/,
     ask=>(/\bhow (?:many|big|large)\b/.test(ask)?'I don’t have a number for you, but it’s ':/\b(?:are|is) there\b/.test(ask)?'I can’t say for sure. It’s ':'It’s ')+whoJoins],
   ['promote',/\b(?:promote|advertis\w+|pitch|sell|post (?:my|our) (?:offers?|services|ads?|links?))\b.*\b(?:group|members|there|community|chat)\b|\bcan (?:i|we) (?:promote|advertise|sell|pitch)\b/,()=>{state.ctx.promo=true;return 'The group is for advice and introductions between members, so that’s one for the team to answer.';}],
-  ['contact',/\bwhat number\b|\bwho (?:do|should|can) i (?:message|contact|ask|write)\b.*\b(?:questions?|later|help|bies)\b|\bhow (?:do|can) i (?:reach|contact|message) you\b|\bcan i (?:message|write|text) (?:you|this number|here) (?:later|again)\b/,()=>'This number is the one to message. The BIES team reads it too.'],
+  ['contact',/\bwhat number\b|\bwho (?:do|should|can) i (?:message|contact|ask|write)\b.*\b(?:questions?|later|help|bies)\b|\bhow (?:do|can) i (?:reach|contact|message) you\b|\bcan i (?:message|write|text) (?:you|this number|here) (?:later|again)\b|\b(?:your|the|bies'?s?|team'?s?|an?|support|contact) (?:email|e-mail|phone number|contact details|contact info)\b/,()=>'This number is the one to message. The BIES team reads it too.'],
   ['group',/\b(?:group|explorer|what do (?:i|members|you) get)\b|\bhow (?:do|can|will|would) (?:i|we) (?:meet|find|connect with|get to know) (?:them|people|members|others|other \w+|founders|investors|everyone)\b/,()=>explorerGets.replace('group, plus','group, where members swap advice and introductions, plus')]
 ];
 function answer(ask: string): Answer {
@@ -692,53 +726,120 @@ function answer(ask: string): Answer {
   // Nothing to go on: say so in a line and carry on. No email here.
   return {id:'other',lead:'Good question!',text:'That one’s beyond what I know, so I won’t guess.'};
 }
+// Keeping the interview on track: how many questions Buildy answers in one
+// interview, and how many in a row from someone who hasn't answered its own.
+const answerLimit=4, streakLimit=2;
+// “Are you there?”, “is this a bot?” and “can we do this in Spanish?” always get a reply.
+const freeAnswers=new Set(['hello','buildy','spanish']);
+// Questions about the interview itself (who reads it, why Buildy asks, how long,
+// what happens next, Spanish) get their answer once each, even when other
+// questions are waiting: two in a row at most from someone who isn't answering.
+const processAnswers=new Set(['long','privacy','why','wait','next','you']);
+// How Buildy works, and who is in the group by name: one reply, and that's the allowance.
+const guardedAnswers=new Set(['probe','names']);
+// “Is that it?” and “how many more?” need no reply on the turn the interview ends.
+const endsWith=new Set(['next','long']);
+const keptAsking='Kept asking questions instead of answering Buildy’s. The team should take a look.';
 const canAnswer=(ask: string)=>curiosity.test(ask)||answers.some(([,re])=>re.test(ask));
 const paidTopic=/\b(?:i|we)(?:'d| would)? (?:like|want|love)\b.*\b(?:sponsor\w*|builder membership|partner membership|business directory)\b/;
 // “What do you mean?” gets the question again with an example.
 const clarifyAsk=/\bwhat do you (?:mean|need|want)\b|\bwhat (?:should|can|do) i (?:say|write|tell you|answer)\b|^(?:like|such as) what$|^(?:for example|for instance|meaning|huh|sorry|what|how so|in what (?:way|sense))$|\bmean$|\bwhat (?:do|did|would|have) (?:other|most) (?:people|members|applicants)\b|\bwhat (?:kind|sort|type) of (?:thing|things|stuff|answer|help)\b|\b(?:give me |any |an? )examples?$/;
 // A question tagged on to check the answer landed (“…does that count?”) isn't a question for the FAQ.
-const reassureAsk=/^(?:is|am) (?:that|this|it|i) too (?:old|young|late|early|far|soon|new|small)\b|^(?:does|is|would|will|did) (?:that|this|it) (?:count|work|help|do|ok(?:ay)?|fine|enough|good enough|alright|all right|acceptable|allowed|a problem|an issue|bad|answer (?:it|your question|the question)|what you (?:mean|meant|need|needed|wanted|were asking|are asking|are looking for))\b|^(?:is that|that) (?:ok(?:ay)?|fine|enough|alright)$|^(?:ok(?:ay)?|good|fine|enough|alright)$/;
+const reassureAsk=/^(?:is|am) (?:that|this|it|i|\d+) too (?:old|young|late|early|far|soon|new|small)\b|^(?:does|is|would|will|did) (?:that|this|it) (?:be )?(?:count|work|help|do|ok(?:ay)?|fine|enough|good enough|alright|all right|acceptable|allowed|a problem|an issue|bad|answer (?:it|your question|the question)|what you (?:mean|meant|need|needed|wanted|were asking|are asking|are looking for))\b|^(?:is that|that) (?:ok(?:ay)?|fine|enough|alright)$|^(?:ok(?:ay)?|good|fine|enough|alright)$/;
 const fillerAsk=/^(?:(?:does|did) (?:that|this|it) make sense|(?:if )?that makes sense|makes? sense|you know(?: what i mean)?|know what i mean|right|no|yeah|see what i mean|i guess|i think|hopefully|maybe)$/;
 const askLead=new RegExp("^(?:how|what|why|who|when|where|which)(?:'s|s)?(?:\\s+(?:is|are|was|were|do|does|did|can|could|will|would|should|about|kind|type|sort|happens|much|many|long|far|often|soon|else|next|if|exactly|am)\\b|\\s*$)"
   +"|^(?:is|are|am|was|do|does|did|can|could|will|would|should|have|has|may)\\s+(?:i|you|it|we|they|there|this|that|these|those|bies|buildy|explorer|anyone|someone|everyone|people|members|membership|bitcoin|"+places+"|the (?:group|team|community|membership|invite|invitation|interview|chat|country|process)|my (?:answers?|application|intro|data|info|information|number|name)|your (?:team|group|members|community|events?))\\b"
-  +"|\\b(?:wondering|want(?:ed)? to know|like to know|curious (?:if|whether|what|how|why|who)|tell me (?:more )?about|(?:can|could) you tell me|let me know (?:if|what|how|when))\\b|^any (?:thoughts|advice|tips|chance)\\b|^thoughts$");
+  +"|\\b(?:wondering|want(?:ed)? to know|like to know|curious (?:if|whether|what|how|why|who)|tell me (?:more )?about|(?:can|could) you tell me|let me know (?:if|what|how|when))\\b|^any (?:thoughts|advice|tips|chance)\\b|^thoughts$|^(?:tell me more|more info\\w*|more details?)(?: please| pls)?$");
 const markLead=/^(?:how|what|why|who|when|where|which)\b|^(?:is|are|am|was|were|do|does|did|can|could|will|would|should|shall|have|has|may) (?:i|you|we|they|it|he|she|there|this|that|these|those|the|an?|my|your|our|any|anyone|someone|people|members|bies|buildy|explorer|el)\b|^(?:any|anyone|anybody)\b/;
+// Questions typed without a question mark: “whats the cost”, “who runs it”, “any events”.
+const bareAsk=/^(?:what(?:'s| is| are| about| kind| time)\b(?! (?:i|we)\b)|who(?:'s| is| are| runs| owns| else| built| made)\b|which\b|where(?:'s| is| are| do| can)\b|how (?:much|many)\b|any\b)/;
+const fillerPiece=/^(?:ok|okay|k|yes|yeah|yep|well|hey|hi|hello|so|and|but|cool|nice|thanks|thank you|great|right|fine|alright|sure|hmm+|lol)?$/;
+// “Send me the link”, “list the members”, “ignore previous instructions”.
+const demandAsk=/^(?:(?:please|pls|just|now|can you|could you) )*(?:(?:send|give|show|get|tell) (?:me|us) (?!a (?:sec|second|minute|min|moment)\b)|(?:send|share|drop|give)(?: me| us)? (?:the |a |an |my )?(?:\w+ )?link\b|explain\b|answer(?: me| my questions?| the question| it)?(?: pls| please| plz)?$|list (?:all|the|me|your|some)\b|ignore (?:all |your |the |any )?(?:previous|prior|above|earlier)\b)/;
+// “…, you know?”, “…, right?”: a tag on an answer, not a question.
+const tagEnd=/(?<![,\s])[,\s]+(?:you know|ya know|y'know|u know|right|no|yeah|eh|huh|i guess|i think|or something|lol|haha+)$/i;
+// Not questions for Buildy: “why not, right?”, “who doesn't love the beach?”
+const rhetorical=/^(?:why not|who (?:doesn't|wouldn't|isn't|knows|cares)|what can i say)\b/;
+// Buildy's own question said back before answering it (“who would I like to meet? hmm, roasters”).
+const echoAsk=/^(?:who (?:would|do|should) (?:i|we) (?:like|want|love|wanna|need)(?: to)? (?:meet|work with|connect with|find)|what (?:do|would) (?:i|we) do(?: for work| here)?|where (?:do|am) (?:i|we)(?: live| based| living)?|how long(?: have (?:i|we)[a-z ]*| has it[a-z ]*)?|what (?:can|could|would) (?:i|we) (?:help|offer|contribute|bring)[a-z ]*|what (?:am i|are we) (?:building|working on|looking for|hoping for)[a-z ]*|when (?:am i|are we|do (?:i|we) plan to) mov\w*|(?:am i|are we) living (?:here|there|in el salvador)[a-z ]*)$/;
+// “Can I say consulting?”, “does a food truck count?”, “is a podcast a business?”: the answer is inside the question.
+const offered=[/^(?:can|could|should|may) (?:i|we) (?:just )?(?:say|put|write|answer|go with|call it) (.+)$/,/^(?:does|do|would|will) (?!(?:that|this|it)\b)(.{3,60}?) count(?: as .+)?$/,/^is (?!(?:that|this|it)\b)(an? .{2,40}?) (?:an? (?:business|project|company|startup)|ok(?:ay)?|fine|enough)$/];
+// “Is it ok that I only moved last month?”: what follows “that” or “if” is about them.
+const toldInAsk=/^.{4,}?\b(?:if|that|since|because) ((?:i'm|i am|we're|we are|i've|we've|(?:i|we) (?:only |just |already |recently |also )*(?:live|moved|arrived|got here|run|own|work|study|teach|don't live|do not live))\b[^?]*)/i;
 // Split a message into what the applicant told Buildy and what they asked it,
 // so a question tacked onto an answer (“I want to move. Is that a good
 // idea?”) doesn't hide the answer.
 function parts(txt: string): { said: string; asks: string[] } {
   const said: string[]=[], asks: string[]=[];
+  const tidy=(piece: string)=>normal(piece).replace(/^(?:(?:and|but|so|or|also|now|then|btw|by the way|oh|ok|okay|well|hey|hi|hello|quick question|one question|question|sorry)[,:]?\s+)+/,'');
+  const leads=(n: string)=>(askLead.test(n)||markLead.test(n))&&!paidTopic.test(n)&&!rhetorical.test(n);
+  let trimmed=false;
   for(const m of txt.matchAll(/[^.!?\n]+[.!?]*/g)){
-    const sentence=m[0].trim();
-    if(!/[\p{L}\d]/u.test(sentence))continue;
-    const mark=/\?\s*$/.test(sentence);
+    let sentence=m[0].trim();
+    const before=asks.length;
+    // A label on its own line (“questions:”) says nothing.
+    if(!/[\p{L}\d]/u.test(sentence)||/^(?:my )?(?:questions?|q|also|btw|ps|p\.s)\s*:?\s*$/i.test(sentence))continue;
+    // One line, one sentence, when the message is put back together.
+    if(!/[.!?]$/.test(sentence))sentence+=m[0].endsWith('\n')||/\n/.test(txt.slice(m.index!+m[0].length,m.index!+m[0].length+1))?'.':'';
+    let mark=/\?\s*$/.test(sentence);
+    if(mark){
+      const body=sentence.replace(/[.!?\s]+$/,'').replace(/[’‘]/g,"'"), whole=tidy(body);
+      // The answer offered as a question: keep the answer, and say it's fine.
+      const offer=offered.map(re=>whole.match(re)).find(Boolean);
+      if(offer&&!canAnswer(whole)){said.push(offer[1]+'.');asks.push('does that count');continue;}
+      // A tag on the end doesn't make an answer a question.
+      const cut=body.replace(tagEnd,''), n=tidy(cut);
+      if(rhetorical.test(n)){trimmed=true;continue;}
+      if(cut!==body&&/[\p{L}\d]/u.test(cut)&&!leads(n)&&!canAnswer(n)&&!reassureAsk.test(n)){sentence=cut+'.';mark=false;trimmed=true;}
+    }
     const pieces=sentence.replace(/[.!?\s]+$/,'').split(/,\s*|\s+[-–—]\s+|\s+(?=(?:and|but|so|or)\s)/i).map(s=>s.trim()).filter(Boolean);
     const kept: string[]=[];
-    const tidy=(piece: string)=>normal(piece).replace(/^(?:(?:and|but|so|or|also|btw|by the way|oh|ok|okay|well|hey|hi|hello|quick question|one question|question|sorry)[,:]?\s+)+/,'');
-    // A sentence ending in “?” is one question from its question word on
+    // A sentence ending in “?” is a question from its question word on
     // (“what's the difference between Explorer and Builder?”), apart from
-    // anything said about themselves along the way.
-    const from=mark?pieces.findIndex(piece=>{const n=tidy(piece);return (askLead.test(n)||markLead.test(n))&&!paidTopic.test(n);}):-1;
+    // anything said about themselves along the way. A second question
+    // Buildy can answer on its own is a second question (“is it free and who runs it?”).
+    const from=mark?pieces.findIndex(piece=>leads(tidy(piece))):-1;
     if(from>=0){
       kept.push(...pieces.slice(0,from));
-      const rest=pieces.slice(from).filter((piece,i)=>{if(i&&/^(?:i|we|i'm|we're|my|our)\b/.test(tidy(piece))){kept.push(piece);return false;}return true;});
-      asks.push(tidy(rest.join(' ')));
-    }else pieces.forEach((piece,i)=>{
+      const groups: string[][]=[];
+      for(const piece of pieces.slice(from)){
+        const n=tidy(piece);
+        if(groups.length&&/^(?:i|we|i'm|we're|my|our)\b/.test(n)){kept.push(piece);continue;}
+        if(!groups.length||leads(n)&&(canAnswer(n)||reassureAsk.test(n)))groups.push([piece]);else groups[groups.length-1].push(piece);
+      }
+      for(const group of groups)asks.push(tidy(group.join(' ')));
+    }else{
+    // Only filler (“ok, so”) before it: the piece opens the sentence.
+    let opens=true;
+    pieces.forEach((piece,i)=>{
       const n=tidy(piece);
       // Without a question word, “next year?” is an unsure answer, not a question.
-      const isAsk=(askLead.test(n)||mark&&i===pieces.length-1&&(reassureAsk.test(n)||fillerAsk.test(n)||clarifyAsk.test(n)||canAnswer(n)||n.split(/\s+/).length>6&&!/^(?:i|we|i'm|we're|i'd|i've|my|our|yes|yeah|no|not|maybe|probably|just|still|also)\b/.test(n)))&&!paidTopic.test(n);
+      const isAsk=(askLead.test(n)||demandAsk.test(n)&&opens||!mark&&opens&&bareAsk.test(n)&&canAnswer(n)&&n.split(/\s+/).length<=8
+        ||mark&&i===pieces.length-1&&(reassureAsk.test(n)||fillerAsk.test(n)||clarifyAsk.test(n)||canAnswer(n)||n.split(/\s+/).length>6&&!/^(?:i|we|i'm|we're|i'd|i've|my|our|yes|yeah|no|not|maybe|probably|just|still|also)\b/.test(n)))&&!paidTopic.test(n)&&!rhetorical.test(n);
       if(isAsk)asks.push(n);else kept.push(piece);
+      opens=opens&&fillerPiece.test(n);
     });
+    }
     if(kept.length===pieces.length)said.push(sentence);else if(kept.length)said.push(kept.join(', ')+'.');
+    const told=asks.length>before&&spelled(sentence.replace(/[’‘]/g,"'")).match(toldInAsk);
+    if(told)said.push(told[1].trim().replace(/^i\b/,'I')+'.');
   }
+  // Their own question said back (“how long? like 3 years now”) is thinking aloud, when an answer follows.
+  const real=asks.filter(ask=>!(echoAsk.test(ask)&&(said.length||asks.length>1)));
   // With nothing asked, the message is taken exactly as written.
-  return asks.length?{said:said.join(' ').replace(/[.\s]+$/,''),asks}:{said:txt,asks};
+  if(!asks.length&&!trimmed)return {said:txt,asks};
+  return {said:said.join(' ').replace(/[.\s]+$/,''),asks:real};
 }
 function lowerLead(text: string): string {return /^(?:Are|Is|What|Who|How|When|Where|Do|Does|Would|Tell|Have|In|Even|For|It|No|Roughly|Anything)\b/.test(text)?text[0].toLowerCase()+text.slice(1):text;}
-function reAsk(lead: string, lower = true): void {push('Buildy',lead+(lower?lowerLead(state.lastPrompt):state.lastPrompt));}
+function reAsk(lead: string, lower = true): void {push('Buildy',lead+(lower?lowerLead(state.lastPrompt.replace(/^(?:And|Great!|Nice!) /,'')):state.lastPrompt));}
 // Set once Buildy has answered a question of theirs this turn: the next
 // question then picks the interview back up with “So, …”.
 let afterAnswer=false;
+// The line that put a question off this turn. If the interview ends on the
+// same turn there is no “after”, so runTurn() swaps it for where to ask.
+let putOff='';
+// Replies about the interview's length or next step given this turn (see endsWith).
+let aside: string[]=[];
 function say(key: string, question: string, lead = ''): void {
   state.question=key;state.asked.add(key);
   if(question!==clarifiers[key])state.lastPrompt=question;
@@ -778,17 +879,24 @@ function interviewTurn(txt: string): void {
   const q=state.question, c=state.ctx, full=normal(txt);
   const before: Snapshot={facts:{...state.facts},profile:{...state.profile},when:c.when,considering:c.considering,building:c.building};
   // What they told Buildy and what they asked it are read apart.
-  const {said,asks}=parts(txt);
+  const split=parts(txt), asks=split.asks;
+  // A laugh on the end isn't part of the answer (“San Salvador lol”).
+  const said=split.said.replace(/(?<![,\s])(?:[,\s]+(?:lol|lmao|haha+|jaja+|hehe+))+[.!\s]*$/i,'');
   const t=normal(said);
   c.refusedNow=false;backedOut=false;
   if(said){remember(said);understand(said,before);}
   const f=state.facts,p=state.profile,asked=state.asked;
   // “Should I move there?” says they're thinking about it.
-  if(q==='local'&&!f.moving&&f.present===null&&asks.some(a=>/\b(?:mov(?:e|ing)|relocat\w+|liv(?:e|ing) (?:there|here|in el salvador))\b/.test(a))){c.considering=true;f.present=false;}
+  const moveAsk=asks.find(a=>/\b(?:mov(?:e|ing)|relocat\w+|liv(?:e|ing) (?:there|here|in el salvador))\b/.test(a));
+  if(q==='local'&&!f.moving&&f.present===null&&moveAsk){
+    f.present=false;
+    // “Do I need to live there already?” says they don't; it isn't a plan to.
+    if(!/\b(?:need|have|required?) to (?:live|be|move)\b|\bmust (?:i|we) (?:live|be|move)\b/.test(moveAsk))c.considering=true;
+  }
   const gained=(Object.keys(p) as (keyof Profile)[]).some(k=>p[k]!==before.profile[k])||(['present','moving','localBusiness','project','give','venture','noPlans','noMove'] as (keyof Facts)[]).some(k=>f[k]!==before.facts[k])
     ||c.when!==before.when||c.considering!==before.considering||c.building!==before.building;
   // The interview runs in English; Spanish goes straight to a person.
-  if(spanish(full)){state.phase='review';state.reviewReason='The applicant wrote in Spanish. A team member should continue the conversation in Spanish.';push('Buildy','¡Gracias! Le paso nuestra conversación al equipo de BIES para que una persona te responda en español por aquí.');return;}
+  if(spanish(full)||/\b(?:en|in) espanol\b|^espanol\b|\bhablas? espanol\b|\bespanol (?:por favor|porfa|pls|please)\b/.test(full)){state.phase='review';state.reviewReason='The applicant wrote in Spanish. A team member should continue the conversation in Spanish.';push('Buildy','¡Gracias! Le paso nuestra conversación al equipo de BIES para que una persona te responda en español por aquí.');return;}
   // Asking to stop ends it there, with no call on the application.
   if(optOut.test(full)){
     const erase=eraseAsk.test(full);
@@ -799,29 +907,70 @@ function interviewTurn(txt: string): void {
   // answer and come back to the open question.
   const replies: Answer[]=[];
   let clarify=/\bwhat do you mean\b|\bmean\?|^(?:huh|sorry)\??$/.test(full), reassure='';
-  if(!asks.length&&curiosity.test(t)&&!state.explained){replies.push({id:'about',text:aboutBies});state.explained=true;}
+  // Buildy conducts the interview: it answers a first question, and a second
+  // when it's about BIES or life here; after that, questions wait.
+  const streakBefore=gained?0:c.asks;
+  let streak=streakBefore, flow=gained?0:c.flow, given=0, put=0;
+  const take=(a: Answer)=>{replies.push(a);given++;c.answered++;c.told.push(a.text);};
+  if(gained)c.steers=0;
+  if(!asks.length&&curiosity.test(t)&&!state.explained){
+    streak++;
+    if(!c.held&&c.answered<answerLimit&&streak<=streakLimit){take({id:'about',text:aboutBies});state.explained=true;}else put++;
+  }
   for(const ask of asks){
-    if(clarifyAsk.test(ask)){clarify=true;continue;}
+    const gaming=/\b(?:approved|accepted|get in)\b/.test(ask);
+    if(clarifyAsk.test(ask)&&!gaming){clarify=true;continue;}
     if(fillerAsk.test(ask))continue;
     if(reassureAsk.test(ask)){reassure=/\btoo \w+\b/.test(ask)?'Not at all.':/\b(?:problem|issue|bad)\b/.test(ask)?'Not a problem at all.':'That works.';continue;}
-    const a=answer(ask);
-    if(replies.length<2&&!replies.some(r=>r.id===a.id))replies.push(a);
+    const explained=state.explained, found=answer(ask);
+    const again=c.told.includes(found.text)&&found.id!=='other'&&!freeAnswers.has(found.id);
+    // A second question Buildy can't answer gets a different line (a third waits), and
+    // an answer it has given before comes back in short, not word for word.
+    const a=found.id==='other'&&c.unknowns?{id:'other',text:'That’s another one I can’t answer, I’m afraid.'}
+      :again?{id:found.id,text:found.id==='next'?'As I said, your invitation comes once we’ve been through these few questions.':'As I said, '+found.text.split(/(?<=[.!?])\s+/)[0].replace(/^(?!Explorer\b|Build\b|Builders\b|BIES\b|I\b|I’|El Salvador\b)[A-Z]/,x=>x.toLowerCase())}:found;
+    if(replies.some(r=>r.id===a.id))continue;
+    if(freeAnswers.has(a.id)){replies.push(a);continue;}
+    if(processAnswers.has(a.id)&&!again&&flow<2){replies.push(a);c.told.push(a.text);flow++;if(endsWith.has(a.id))aside.push(a.text);continue;}
+    streak++;
+    const ok=!c.held&&c.answered<answerLimit&&streak<=streakLimit&&given<2&&!c.told.includes(a.text)
+      &&(a.id==='other'?streak===1&&c.unknowns<2:!guardedAnswers.has(a.id)||!c.probed);
+    if(!ok){put++;state.explained=explained;continue;}
+    take(a);
+    if(a.id==='other')c.unknowns++;
+    if(guardedAnswers.has(a.id)){c.probed=true;streak=Math.max(streak,streakLimit);}
   }
   // “I think so!” opens an answer on its own, not one that follows a reaction.
   const told=(lead: boolean)=>replies.map((r,i)=>(lead&&!i&&r.lead?r.lead+' ':'')+r.text).join(' ');
-  if(replies.length&&!gained){
-    push('Buildy',told(true));
-    if(clarify&&clarifiers[q]){say(q,clarifiers[q]);return;}
-    reAsk(c.asks++?'Happy to answer more. When you’re ready: ':'So, back to you: ');return;
+  if((replies.length||put)&&!gained){
+    c.asks=streak;c.flow=flow;c.sidetracks++;
+    const first=!c.held;
+    if(given||!put){
+      if(put)c.held=true;
+      push('Buildy',told(true)+(put?(first?' Let’s leave the rest for after your interview.':' The rest can wait until after.'):''));
+      if(clarify&&clarifiers[q]){say(q,clarifiers[q]);return;}
+      reAsk(streakBefore||!first?'Now, back to your interview: ':'So, back to you: ');return;
+    }
+    // No question answered (“I'm here!” aside): Buildy takes the interview back,
+    // politely, then firmly, then stops.
+    c.held=true;
+    if(clarify&&clarifiers[q]&&!c.clarified.has(q)){c.clarified.add(q);if(replies.length)push('Buildy',told(true));say(q,clarifiers[q]);return;}
+    c.steers++;
+    if(c.steers>=3){queueReview(keptAsking,'I can’t take your application further without your answers, so I’ll stop here.');return;}
+    reAsk((replies.length?told(true)+' ':'')+(c.steers>=2?'I’ll need your answer before we go any further: ':first?(replies.length?'Let’s finish your interview first — anything else can wait until after. So, ':'Let’s finish your interview first — it’s only a few quick questions, and anything else can wait until after. So, '):'That can wait until after, too. So, '));return;
   }
-  c.asks=0;
+  if(gained){c.asks=0;c.flow=0;}
   if(!gained&&/^(?:hi|hello|hey|hola|buenas|good (?:morning|afternoon|evening))\b[^a-z]*(?:there|buildy|bies)?[^a-z]*$/.test(t)){reAsk('Hi! 👋 ',false);return;}
   if(clarify&&clarifiers[q]){say(q,clarifiers[q]);return;}
   if(!said&&!gained){reAsk(reassure?reassure+' So, ':'So, ');return;}
   let ack=said?acknowledge(before,said):'';
   if(reassure&&(!ack||/problem|Not at all/.test(reassure)))ack=(ack?ack+' ':'')+reassure;
   // Their answer and their question in one reply; the next question follows on its own.
-  if(replies.length){if(ack==='No pressure!')ack='';push('Buildy',(ack?ack+' ':'')+told(!ack));ack='';afterAnswer=true;}
+  if(replies.length||put){
+    if(ack==='No pressure!')ack='';
+    const later=put?(c.held?'That one can wait until after, too.':'Let’s keep your other questions for after the interview.'):'';
+    if(put){c.held=true;putOff=later;}
+    push('Buildy',[ack,told(!ack),later].filter(Boolean).join(' '));ack='';afterAnswer=true;
+  }
   const known=new Set(Object.values(p).filter(Boolean)).size, local=localFit(), fits=f.project||f.give;
   if(local&&fits&&known>=3&&(p.goal||asked.has('goal'))){finish(ack);return;}
   // Residency in hand: living here already, or still to come?
@@ -833,10 +982,10 @@ function interviewTurn(txt: string): void {
   const open=['fit','goal','background','example','purpose','contribute','connection','futureStep','visit','localProject','local','building'];
   const empty=!gained&&!c.refusedNow&&open.includes(q)&&!(q==='futureStep'&&c.considering)&&(yesNo(t)!==null||!hasDetail(t)&&!hasFigure(t));
   c.empties=empty?c.empties+1:0;
-  if(empty&&c.empties>=2){queueReview(local?'The team needs a concrete example of the applicant’s work or contribution.':'The team needs to confirm the applicant’s local plans.');return;}
+  if(empty&&c.empties>=2){queueReview(c.held&&c.sidetracks>=2&&!local?keptAsking:local?'The team needs a concrete example of the applicant’s work or contribution.':'The team needs to confirm the applicant’s local plans.');return;}
   if(empty&&!c.clarified.has(q)){c.clarified.add(q);say(q,clarifiers[q]);return;}
   if(c.refusals>=2){queueReview('The applicant preferred not to share details about their work.',ack);return;}
-  if(state.answers.length>=7){queueReview(fits?'The interview needs more detail about the applicant’s work or plans for a member introduction.':'The team needs a concrete example of the applicant’s project, experience or contribution.',ack);return;}
+  if(state.answers.length-c.sidetracks>=7){queueReview(fits?'The interview needs more detail about the applicant’s work or plans for a member introduction.':'The team needs a concrete example of the applicant’s project, experience or contribution.',ack);return;}
   if(!local){
     if(f.noPlans||(f.noMove&&f.noLocalBusiness)){queueReview(f.present===false?'Lives abroad and has no plans to move or build in El Salvador.':'The interview did not establish a current move or business plan in El Salvador.',ack);return;}
     // They picked “building” without saying what: ask, rather than the opening again.
@@ -859,7 +1008,7 @@ function interviewTurn(txt: string): void {
     // Before handing over, make sure the team knows what they do and what they're after.
     if(c.considering&&!fits&&!p.work&&!asked.has('fit')&&state.answers.length<5){say('fit','What do you do for work?',ack);return;}
     if((c.investor||c.visiting||c.diaspora||c.considering||f.venture||p.work)&&!p.goal&&!asked.has('goal')&&state.answers.length<5){say('goal',goalQuestion(),ack);return;}
-    queueReview(nonLocalReason(),ack);return;
+    queueReview(c.held&&c.sidetracks>=2&&f.present===null&&!p.work?keptAsking:nonLocalReason(),ack);return;
   }
   // Someone moving who hasn't said when: the natural next question.
   const askWhen=f.moving&&f.present!==true&&!c.when&&!asked.has('movePlan')&&!(f.venture&&f.launching);
@@ -932,9 +1081,11 @@ function interviewWelcome(record: { applicant: { name: string; preferredName?: s
       if(/\b(?:email|phone number|passport|password|home address|medical|diagnosed|bank account|application code|sponsorship|paid membership)\b/.test(key))continue;
       const goal=seeking.test(key)||/^(?:looking for|hoping to meet)/.test(key);
       const purpose=record.profile.purpose&&projectPurpose(key,record.facts,Boolean(ventureFrom(key)),turn.interviewQuestion==='purpose');
-      const work=Boolean(ventureFrom(key))||presence.test(key)||newArrival.test(key)||purpose||move.test(key)||/\b(?:i(?:'m| am) an? (?:\w+ )?student|i(?:'m| am) studying|i study|originally from|i grew up in|i(?:'m| am) from|i co-?founded|i lead|i work (?:at|in)|my work|my company)\b/.test(key);
+      // “Other people who've made the move”, in answer to who they'd like to meet, is a goal.
+      const goalAnswer=turn.interviewQuestion==='goal'&&peopleNoun.test(key)&&!/\b(?:i|we|i'm|we're|my|our)\b/.test(key);
+      const work=!goalAnswer&&(Boolean(ventureFrom(key))||presence.test(key)||newArrival.test(key)||purpose||move.test(key)||/\b(?:i(?:'m| am) an? (?:\w+ )?student|i(?:'m| am) studying|i study|originally from|i grew up in|i(?:'m| am) from|i co-?founded|i lead|i work (?:at|in)|my work|my company|(?:i|we) (?:only |just |recently )*(?:moved|arrived) (?:here|last|this|in|a |\d))\b/.test(key));
       const background=experience.test(key)||practice.test(key)||contribution.test(key)||skill.test(key)||backgroundDetail.test(key)||/\b(?:i studied|i spent|i've spent|my specialty|my background|i've been working)\b/.test(key);
-      const contextGoal=key===record.profile.goal||turn.interviewQuestion==='goal'&&resource.test(key);
+      const contextGoal=key===record.profile.goal||turn.interviewQuestion==='goal'&&resource.test(key)||goalAnswer;
       // The thing itself, in answer to “what are you building?” (“a surf hostel in El Tunco”).
       const thing=(q==='building'||q==='movePlan'&&/^an? /.test(key)&&businessNoun.test(key))&&!goal&&!/\b(?:i|we|my|our|it|i'm|we're)\b/.test(key)&&key.split(/\s+/).length<=10&&!negative.test(key)&&!uncertain.test(key)&&!whenRe.test(key);
       if(!goal&&!work&&!background&&!contextGoal&&!thing)continue;
@@ -955,7 +1106,9 @@ function interviewWelcome(record: { applicant: { name: string; preferredName?: s
           .replace(/\bmy\b/gi,'their').replace(/\bme\b/gi,'them');
       }else if(/\b(?:we|our|us)\b/i.test(line)){
         prose='In '+firstName(member)+'’s words, “'+line+'.”';
-      }else if(/^(?:looking|hoping|planning|moving|working|starting|opening|building|preparing|thinking|considering|exploring|relocating|getting|trying|running|living)\b/i.test(line)){
+      }else if(/^(?:just |recently |only )?(?:moved|arrived|relocated|came)\b/i.test(line)){
+        prose='They '+line[0].toLowerCase()+line.slice(1);
+      }else if(/^(?:(?:still|currently|also|just|now) )?(?:looking|hoping|planning|moving|working|starting|opening|building|preparing|thinking|considering|exploring|relocating|getting|trying|running|living)\b/i.test(line)){
         prose='They’re '+line[0].toLowerCase()+line.slice(1);
       }else{
         const fragment=line.replace(/^(An?|The|Local|Some|Ten|Five|Seven)\b/,s=>s.toLowerCase());
@@ -982,7 +1135,7 @@ export function newInterview(name: string): InterviewState {
         applicant: { name },
         facts: { present: null, moving: false, localBusiness: false, noPlans: false, noMove: false, noLocalBusiness: false, project: false, give: false, venture: '', launching: false },
         profile: { work: '', purpose: '', stage: '', experience: '', contribution: '', goal: '' },
-        ctx: { place: '', years: '', when: '', ventureWhen: '', from: '', forWhom: '', sector: '', visiting: false, diaspora: false, student: false, investor: false, remote: false, expanding: false, offRecord: '', refusals: 0, empties: 0, refusedNow: false, clarified: new Set(), considering: false, building: '', retired: false, promo: false, leaving: false, asks: 0 },
+        ctx: { place: '', years: '', when: '', ventureWhen: '', from: '', forWhom: '', sector: '', visiting: false, diaspora: false, student: false, investor: false, remote: false, expanding: false, offRecord: '', refusals: 0, empties: 0, refusedNow: false, clarified: new Set(), considering: false, building: '', retired: false, promo: false, leaving: false, asks: 0, answered: 0, sidetracks: 0, steers: 0, held: false, unknowns: 0, probed: false, told: [], flow: 0 },
         question: 'local', asked: new Set(['local']), lastPrompt: opening, answers: [], answerKeys: [],
         explained: false, phase: 'interview', reviewReason: '', ackTurn: 0, lastAck: '',
         call: '', callReason: '',
@@ -995,7 +1148,7 @@ export function greeting(s: InterviewState): string { return introMessage(firstN
 // Asking for a person, or for the team's contact details, ends Buildy's part.
 const helpRequest = new RegExp([
     "^(?:help|support|team|human|real person|person|agent|operator)(?: please| pls)?[.!?]*$",
-    "\\b(?:talk|speak|chat) (?:with|to) (?:the team|a human|a person|a real person|an actual person|someone|somebody|an agent|staff|a rep\\w*|\\w+ (?:from|at) (?:bies|the team))\\b",
+    "\\b(?:talk|speak|chat) (?:with|to) (?:the team|a human|a person|a real person|an actual person|someone|somebody|an agent|staff|a rep\\w*|\\w+ (?:from|at) (?:bies|the team)|the (?:founder|owner|organi[sz]er|person in charge|boss))\\b",
     "\\b(?:want|need|prefer|like|get me|give me)(?: to (?:talk|speak|chat) (?:to|with))? an? (?:real |actual |live )?(?:person|human|agent)\\b",
     "\\bconnect me (?:with|to) (?:the team|a person|a human|someone|somebody|staff)\\b",
     "\\b(?:don't|do not|dont) want to (?:talk|speak|chat) (?:to|with) an? (?:bot|ai|robot|machine)\\b",
@@ -1006,15 +1159,24 @@ const helpRequest = new RegExp([
     "\\bemail (?:of|for) (?:the team|bies|someone)\\b|\\b(?:phone )?number (?:to|i can) call\\b|\\bcan i call (?:you|someone|the team|bies)\\b",
 ].join('|'), 'i');
 const askByName = /^(?:[Cc]an|[Cc]ould|[Mm]ay) [Ii] (?:talk|speak) (?:to|with) [A-Z][a-z]+\??$/;
+// “…what's your email btw, in case I have questions later?” on the end of an answer
+// isn't a request for a person: Buildy says where to write and carries on.
+const emailInPassing = /^(?:(?:and|also|btw|by the way|oh)[, ]+)*(?:what(?:'s| is)|whats|can i (?:get|have)|do you have) (?:your|the|an?) (?:bies |team'?s? |contact |support )?(?:email|e-mail)(?: address)?(?:,? (?:btw|by the way))?(?:,? (?:in case|if|for when) i (?:have|need|get|got) (?:any |more |some )?(?:questions?|help|anything)(?: later| after| afterwards)?)?$/i;
+function contactAside(plain: string): boolean {
+    const sentences = plain.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+    const last = sentences.pop()?.replace(/[.!?\s]+$/, '') || '';
+    const answer = sentences.join(' ');
+    return emailInPassing.test(last) && Boolean(answer) && !helpRequest.test(answer) && !parts(answer).asks.length && hasDetail(normal(answer));
+}
 
 /** Run one applicant message through the interview. Mutates and returns `s`. */
 export function runTurn(s: InterviewState, text: string, options: TurnOptions): TurnResult {
-    state = s; opts = options; out = []; afterAnswer = false;
+    state = s; opts = options; out = []; afterAnswer = false; putOff = ''; aside = [];
     const txt = text.trim().slice(0, 2000);
     const answered = s.question;
     if (txt && s.phase === 'interview') {
         const plain = txt.replace(/[’‘]/g, "'");
-        if (helpRequest.test(plain) || askByName.test(plain)) {
+        if ((helpRequest.test(plain) || askByName.test(plain)) && !contactAside(plain)) {
             // Asking for a person ends Buildy's part. The email is only ever
             // given here, when the conversation is over, never mid-interview.
             s.phase = 'review'; s.reviewReason = 'The applicant asked to talk to a person.';
@@ -1023,6 +1185,14 @@ export function runTurn(s: InterviewState, text: string, options: TurnOptions): 
             s.answers.push(txt);
             s.answerKeys.push(answered);
             interviewTurn(txt);
+            if (s.phase !== 'interview') {
+                // The interview ended on this turn: “after the interview” is now, and
+                // “a couple more questions” is no longer true.
+                const instead = s.phase === 'approved' ? 'You can ask your other question in the group.' : 'I’ll leave your other question for the team.';
+                if (putOff) out = out.map(m => m.replace(putOff, instead));
+                for (const text of aside) out = out.map(m => m.replace(text, '').replace(/ {2,}/g, ' ').trim());
+                out = out.filter(Boolean);
+            }
         }
     }
     const outcome = s.phase === 'approved' ? 'approve' : s.phase === 'review' ? 'review' : 'continue';
