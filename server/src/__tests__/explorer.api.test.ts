@@ -35,7 +35,8 @@ import { deleteOldExplorerApplications } from '../services/explorer.service';
 import { deleteOldBuildyChats } from '../services/buildyInbox.service';
 
 // What Buildy sent through the Cloud API.
-const sent: { to?: string; type: string; body?: string; template?: string }[] = [];
+// Menus and buttons: `interactive` is list | button, `options` their ids.
+const sent: { to?: string; type: string; body?: string; template?: string; interactive?: string; options?: string[] }[] = [];
 // Kapso's answers when Buildy asks for a voice note's transcript, in order (the last one repeats).
 const kapsoMessages = new Map<string, Record<string, unknown>[]>();
 const KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0/1234567890/messages';
@@ -58,7 +59,9 @@ beforeAll(async () => {
         }
         if (String(url).startsWith('https://graph.facebook.com/') || String(url) === KAPSO) {
             const body = JSON.parse(String(init?.body));
-            sent.push({ to: body.to, type: body.type, body: body.text?.body, template: body.template?.name });
+            const options = body.interactive && (body.interactive.action.sections?.[0]?.rows ?? body.interactive.action.buttons.map((b: { reply: unknown }) => b.reply));
+            sent.push({ to: body.to, type: body.type, body: body.text?.body ?? body.interactive?.body?.text, template: body.template?.name,
+                ...(options ? { interactive: body.interactive.type, options: options.map((o: { id: string }) => o.id) } : {}) });
             return new Response(JSON.stringify({ messages: [{ id: 'wamid.out' + (++outCount) }] }), { status: 200 });
         }
         return realFetch(url, init);
@@ -82,7 +85,14 @@ afterAll(async () => {
 /** Auto-approval is off by default: the team decides and Buildy is scored. */
 const autoApprove = (on: boolean) => prisma.explorerSettings.upsert({ where: { id: 'explorer' }, create: { id: 'explorer', autoApprove: on }, update: { autoApprove: on } });
 
-beforeEach(async () => { sent.length = 0; await autoApprove(false); });
+beforeEach(async () => {
+    sent.length = 0;
+    await autoApprove(false);
+    // Buildy's enquiry menu is off unless a test switches it on.
+    await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: false, partnerCallLink: '', partnerCallWith: '' } });
+});
+const enquiryMenu = (partnerCallLink = 'https://calendly.com/example/partners') =>
+    prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: true, partnerCallLink } });
 
 async function apply(fields: Record<string, unknown>, key = process.env.BIES_MEMBERSHIP_BRIDGE_KEY!) {
     const body = JSON.stringify({ purpose: 'bies-explorer-v1', ...fields, consent: true, issued: Math.floor(Date.now() / 1000) });
@@ -112,6 +122,18 @@ async function whatsapp(text: string, from = '50370001111', secret?: string, wai
     });
     if (wait) await new Promise((resolve) => setTimeout(resolve, wait)); // the webhook answers before it works
     return res;
+}
+
+/** A tap on one of Buildy's menu rows or buttons. */
+async function tap(choice: string, title: string, from: string, kind: 'list_reply' | 'button_reply' = 'list_reply') {
+    const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
+        metadata: { phone_number_id: '1234567890' },
+        contacts: [{ wa_id: from, user_id: 'SV.' + from, profile: { name: 'Applicant' } }],
+        messages: [{ id: 'wamid.in' + (++messageCount), from, from_user_id: 'SV.' + from, timestamp: String(Math.floor(Date.now() / 1000)),
+            type: 'interactive', interactive: { type: kind, [kind]: { id: choice, title } } }],
+    } }] }] });
+    await realFetch(base + '/api/explorer/whatsapp', { method: 'POST', body, headers: { 'Content-Type': 'application/json', ...signature(body) } });
+    await new Promise((resolve) => setTimeout(resolve, 300));
 }
 
 /** Delivery updates for messages Buildy sent. */
@@ -405,7 +427,7 @@ describe('Explorer applications', () => {
         expect(await ready()).toBe(2);
     });
 
-    it('keeps general enquiries in the inbox for the team, and never answers them itself', async () => {
+    it('keeps general enquiries in the inbox for the team, and leaves them alone while the menu is off', async () => {
         await whatsapp('hello? what time is the next event?', '50379990000');
         expect(sent).toEqual([]);
         await whatsapp('My code is EXP-000000', '50379990000');
@@ -454,6 +476,125 @@ describe('Explorer applications', () => {
         expect(await late.json()).toEqual({ error: 'window_closed' });
         expect(sent).toEqual([]);
         expect((await admin('/chats/nope')).status).toBe(404);
+    });
+
+    it('answers a new enquiry with Buildy’s menu once it’s on, and books sponsors a call with the team', async () => {
+        const bad = await admin('/settings', { method: 'PUT', body: JSON.stringify({ partnerCallLink: 'http://calendly.com/x' }) });
+        expect(bad.status).toBe(400);
+        const saved = await (await admin('/settings', { method: 'PUT', body: JSON.stringify({ enquiryMenu: true, partnerCallLink: 'https://calendly.com/example/partners', partnerCallWith: 'Dana Ortega' }) })).json();
+        expect(saved).toMatchObject({ enquiryMenu: true, partnerCallLink: 'https://calendly.com/example/partners', partnerCallWith: 'Dana Ortega' });
+
+        await whatsapp('Hola, buenas tardes', '50379990100');
+        expect(sent).toEqual([expect.objectContaining({ to: '50379990100', type: 'interactive', interactive: 'list',
+            body: '¡Hola, Applicant! 👋 Soy Buildy, el asistente de IA de BIES. ¿En qué le podemos ayudar? Toque Menú para elegir un tema, o escriba su pregunta.' })]);
+        expect(sent[0]!.options).toEqual(['desk.about', 'desk.join', 'desk.events', 'desk.sponsor', 'desk.media', 'desk.team', 'desk.lang']);
+        const id = (await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379990100' } })).id;
+        expect((await (await admin('/inbox?filter=buildy')).json()).chats.find((c: { id: string }) => c.id === id)).toMatchObject({ withStaff: false, needsReply: false, live: true });
+
+        sent.length = 0;
+        await tap('desk.sponsor', 'Patrocinar un evento', '50379990100');
+        expect(sent.map(s => s.body)).toEqual(['¡Excelente, gracias por pensar en BIES! Dos preguntas rápidas para que el equipo esté listo. ¿Cómo se llama su empresa o marca?']);
+        await whatsapp('Cervecería Ejemplo', '50379990100');
+        await whatsapp('La noche de networking de enero', '50379990100');
+        expect(sent.at(-1)!.body).toBe('¡Gracias, Applicant! El siguiente paso es una llamada corta con Dana Ortega. Elija el horario que le quede mejor:\nhttps://calendly.com/example/partners\n\nSi prefiere seguir por aquí, alguien del equipo le responderá.');
+
+        // The lead is the team's now, with what Buildy found out.
+        const chat = await (await admin('/chats/' + id)).json();
+        expect(chat).toMatchObject({ withStaff: true, canHandBack: true, topic: 'sponsor',
+            lead: { topic: 'sponsor', company: 'Cervecería Ejemplo', idea: 'La noche de networking de enero', linkSent: true } });
+        expect(chat).not.toHaveProperty('desk');
+        expect(chat.messages.map((m: { author: string }) => m.author)).toEqual(['contact', 'buildy', 'contact', 'buildy', 'contact', 'buildy', 'contact', 'buildy']);
+        expect(chat.messages[1].body).toMatch(/\n\n☰ Menú: ¿Qué es BIES\? · Unirse a BIES/);
+        expect(chat.messages[2].body).toBe('Patrocinar un evento');
+        const told = await prisma.notification.findMany({ where: { userId: adminId, data: { contains: id } } });
+        expect(told.map(n => n.title + ': ' + n.body)).toEqual(['Sponsorship enquiry: Applicant (Cervecería Ejemplo) wants to sponsor an event. Buildy sent them the link to book a call.']);
+
+        // Buildy has stepped back: their next message waits for the team.
+        sent.length = 0;
+        await whatsapp('¿Cuánto cuesta?', '50379990100');
+        expect(sent).toEqual([]);
+        expect((await (await admin('/inbox')).json()).chats.find((c: { id: string }) => c.id === id)).toMatchObject({ needsReply: true, topic: 'sponsor' });
+    });
+
+    it('answers from the menu and passes what it can’t place to the team', async () => {
+        await enquiryMenu();
+        await whatsapp('When is your next event?', '50379990102');
+        expect(sent).toEqual([expect.objectContaining({ interactive: 'button', options: ['desk.menu', 'desk.team'] })]);
+        expect(sent[0]!.body).toMatch(/^Hi Applicant! 👋 I’m Buildy, BIES’s AI assistant\.\n\nWe host networking nights/);
+        sent.length = 0;
+        await tap('desk.menu', 'Menu', '50379990102', 'button_reply');
+        expect(sent).toEqual([expect.objectContaining({ interactive: 'list', body: 'What else can I help with? Tap Menu to pick a topic.' })]);
+        await whatsapp('Do you know a good accountant?', '50379990102');
+        await whatsapp('For my company taxes', '50379990102');
+        expect(sent.at(-1)!.body).toBe('Thanks! I’ve passed your message to the team, and someone will reply here soon.');
+        const id = (await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379990102' } })).id;
+        const told = await prisma.notification.findMany({ where: { userId: adminId, data: { contains: id } } });
+        expect(told.map(n => n.title + ': ' + n.body)).toEqual(['WhatsApp enquiry for the team: Applicant asked something Buildy couldn’t answer.']);
+    });
+
+    it('leaves a conversation the team is already having to the team, and steps back when the phone replies', async () => {
+        await enquiryMenu();
+        // Someone the team wrote to two days ago: not a new conversation.
+        const recent = await prisma.buildyChat.create({ data: { waId: '50379990103', name: 'Venue', lastMessageAt: new Date(Date.now() - 2 * 864e5),
+            messages: { create: { direction: 'out', author: 'team', body: 'See you Friday!' } } } });
+        await whatsapp('Confirmed, thanks', '50379990103');
+        expect(sent).toEqual([]);
+        // Quiet for 15 days: a new conversation, so Buildy greets them.
+        await prisma.buildyChat.update({ where: { id: recent.id }, data: { lastMessageAt: new Date(Date.now() - 15 * 864e5) } });
+        await whatsapp('Hello again', '50379990103');
+        expect(sent).toEqual([expect.objectContaining({ interactive: 'list' })]);
+        expect((await prisma.buildyChat.findUniqueOrThrow({ where: { id: recent.id } })).withStaff).toBe(false);
+        // Someone answers from the phone: the chat is the team's.
+        await echo('wamid.echo-desk1', '50379990103', 'Hi! Emilio here, what do you need?', 600);
+        expect((await prisma.buildyChat.findUniqueOrThrow({ where: { id: recent.id } })).withStaff).toBe(true);
+        sent.length = 0;
+        await whatsapp('Can we move to Saturday?', '50379990103');
+        expect(sent).toEqual([]);
+    });
+
+    it('alerts admins who want it when someone starts chatting, and lets staff take an enquiry over and hand it back', async () => {
+        expect((await admin('/live-alerts', { method: 'PUT', body: JSON.stringify({ on: 'yes' }) })).status).toBe(400);
+        expect(await (await admin('/live-alerts', { method: 'PUT', body: JSON.stringify({ on: true }) })).json()).toEqual({ liveAlerts: true });
+        expect((await (await admin('/inbox')).json()).liveAlerts).toBe(true);
+        await enquiryMenu();
+        await whatsapp('Hi', '50379990104');
+        await tap('desk.about', 'What is BIES?', '50379990104');
+        const id = (await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379990104' } })).id;
+        const live = await prisma.notification.findMany({ where: { userId: adminId, title: 'Live on WhatsApp', data: { contains: id } } });
+        expect(live.map(n => n.body)).toEqual(['Applicant started chatting with Buildy. Tap to watch.']);
+        const inbox = await (await admin('/inbox?filter=buildy')).json();
+        expect(inbox.counts.buildy).toBeGreaterThanOrEqual(1);
+        expect(inbox.chats.find((c: { id: string }) => c.id === id)).toMatchObject({ live: true, withStaff: false });
+
+        // Hand off to staff: Buildy goes quiet.
+        expect((await admin('/chats/' + id + '/take-over', { method: 'POST' })).status).toBe(200);
+        expect((await admin('/chats/' + id + '/take-over', { method: 'POST' })).status).toBe(409);
+        sent.length = 0;
+        await whatsapp('Thanks, can someone call me?', '50379990104');
+        expect(sent).toEqual([]);
+        // Hand back: Buildy offers the menu again.
+        const back = await admin('/chats/' + id + '/hand-back', { method: 'POST' });
+        expect(await back.json()).toEqual({ withStaff: false, delivery: 'sent' });
+        expect(sent).toEqual([expect.objectContaining({ interactive: 'list', body: 'Buildy here again! Anything else I can help with? Tap Menu to pick a topic.' })]);
+        expect((await admin('/chats/' + id + '/hand-back', { method: 'POST' })).status).toBe(409);
+        // Writing from the app takes it over again.
+        await admin('/chats/' + id + '/reply', { method: 'POST', body: JSON.stringify({ text: 'I’ll call you at 3.' }) });
+        expect(await (await admin('/chats/' + id)).json()).toMatchObject({ withStaff: true, canHandBack: true, live: false });
+        expect(await prisma.auditLog.count({ where: { resource: 'buildy-chat:' + id, action: { in: ['BUILDY_CHAT_TAKE_OVER', 'BUILDY_CHAT_HAND_BACK'] } } })).toBe(2);
+
+        // An Explorer interview starting is live too.
+        const { code } = await (await apply({ name: 'Lia Campos', email: 'lia@example.test', phone: '+503 7000 7171' })).json();
+        await whatsapp(code, '50370007171');
+        const app = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        expect(await prisma.notification.count({ where: { userId: adminId, title: 'Live on WhatsApp', body: 'Lia Campos started the Explorer interview with Buildy. Tap to watch.', data: { contains: app.id } } })).toBe(1);
+
+        // With the menu off, there's nothing to hand back to.
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: false } });
+        const off = await admin('/chats/' + id + '/hand-back', { method: 'POST' });
+        expect(off.status).toBe(409);
+        expect(await off.json()).toEqual({ error: 'menu_off' });
+        expect((await (await admin('/chats/' + id)).json()).canHandBack).toBe(false);
+        await admin('/live-alerts', { method: 'PUT', body: JSON.stringify({ on: false }) });
     });
 
     it('lets staff take an interview over from Buildy and hand it back', async () => {

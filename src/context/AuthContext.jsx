@@ -274,6 +274,8 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
             // onMessage
             (msg) => {
                 if (msg.type === 'audio_call') window.dispatchEvent(new Event('bies:call-changed'));
+                // Admins: a WhatsApp chat on the BIES number changed (Staff → Buildy → WhatsApp inbox).
+                if (msg.type === 'buildy_chat') window.dispatchEvent(new CustomEvent('bies:buildy-chat', { detail: { kind: msg.kind, id: msg.id } }));
                 if (msg.type === 'notification') {
                     setNotifications((prev) => [msg.notification, ...prev]);
                     fetchInitialNotifications();

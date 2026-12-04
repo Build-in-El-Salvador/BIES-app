@@ -14,7 +14,7 @@ function formatNumber(digits) {
 }
 
 /** A switch with its label and a line about what it does. */
-function SwitchRow({ label, hint, checked, disabled, onChange }) {
+export function SwitchRow({ label, hint, checked, disabled, onChange }) {
     const id = useId();
     return <div className="lk-setting lks-explorer-setting">
         <label className="lk-rowtext" htmlFor={id}><strong>{label}</strong><small>{hint}</small></label>
@@ -23,11 +23,12 @@ function SwitchRow({ label, hint, checked, disabled, onChange }) {
 }
 
 /**
- * Staff → Buildy → Interview settings (/admin/buildy/interview): whether the
+ * Staff → Buildy → WhatsApp settings (/admin/buildy/interview): whether the
  * BIES WhatsApp number is connected, whether Buildy may approve clear
  * applications on its own, admin notifications, who approved applicants book
- * a call with and where, and the community group's invite link. Switches save
- * at once; the call details and the link save with their buttons.
+ * a call with and where, the community group's invite link, and whether
+ * Buildy answers general enquiries with its menu, with the call sponsors and
+ * media partners book. Switches save at once; the rest save with their buttons.
  */
 export default function AdminExplorerSettings() {
     const { t } = useTranslation();
@@ -43,6 +44,9 @@ export default function AdminExplorerSettings() {
     const [call, setCall] = useState(null);
     const [callError, setCallError] = useState('');
     const [callSaved, setCallSaved] = useState(false);
+    const [partner, setPartner] = useState(null);
+    const [partnerError, setPartnerError] = useState('');
+    const [partnerSaved, setPartnerSaved] = useState(false);
 
     const load = useCallback(async () => {
         setLoadFailed(false);
@@ -106,6 +110,27 @@ export default function AdminExplorerSettings() {
     }
     const editCall = (key) => (e) => { setCall({ ...callDraft, [key]: e.target.value }); setCallError(''); setCallSaved(false); };
 
+    // The call sponsors and media partners book. No link: Buildy passes them to the team.
+    const partnerDraft = partner ?? { partnerCallWith: settings?.partnerCallWith || '', partnerCallLink: settings?.partnerCallLink || '' };
+    const partnerDirty = partner !== null && (partner.partnerCallWith.trim() !== (settings?.partnerCallWith || '') || partner.partnerCallLink.trim() !== (settings?.partnerCallLink || ''));
+    async function savePartner(event) {
+        event.preventDefault();
+        if (!partnerDirty || saving) return;
+        setSaving('partner');
+        setPartnerError('');
+        setPartnerSaved(false);
+        try {
+            setSettings(await adminApi.saveExplorerSettings({ partnerCallWith: partner.partnerCallWith.trim(), partnerCallLink: partner.partnerCallLink.trim() }));
+            setPartner(null);
+            setPartnerSaved(true);
+        } catch (err) {
+            setPartnerError(err?.status === 400 && err.data?.error ? err.data.error : s('failed'));
+        } finally {
+            setSaving('');
+        }
+    }
+    const editPartner = (key) => (e) => { setPartner({ ...partnerDraft, [key]: e.target.value }); setPartnerError(''); setPartnerSaved(false); };
+
     const title = <PageTitle title={t('lks.explorer.settingsTitle')} lede={s('lede')} />;
     if (!settings) return <>{title}{loadFailed ? <StaffError onRetry={load}>{s('loadFailed')}</StaffError>
         : <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>}</>;
@@ -159,6 +184,23 @@ export default function AdminExplorerSettings() {
             {linkError && <StaffError>{linkError}</StaffError>}
             {saved && !dirty && <StaffNote role="status">{s('saved')}</StaffNote>}
             <Btn type="submit" block disabled={!dirty || !!saving}>{s('save')}</Btn>
+        </form>
+
+        <SectionHead title={s('enquiries')} />
+        <GroupBox>
+            <SwitchRow label={s('enquiryMenu')} hint={s('enquiryMenuHint')} checked={settings.enquiryMenu} disabled={!!saving}
+                onChange={(next) => toggle('enquiryMenu', next)} />
+        </GroupBox>
+        <StaffNote>{s('greetingNote')}</StaffNote>
+        <form className="lks-form" onSubmit={savePartner} noValidate>
+            <Field label={s('partnerWith')} hint={s('partnerWithHint')} autoComplete="off" maxLength={80}
+                value={partnerDraft.partnerCallWith} disabled={saving === 'partner'} onChange={editPartner('partnerCallWith')} />
+            <Field label={s('partnerLink')} hint={s('partnerLinkHint')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                maxLength={300} placeholder="https://calendly.com/…" value={partnerDraft.partnerCallLink} disabled={saving === 'partner'}
+                aria-invalid={partnerError ? true : undefined} onChange={editPartner('partnerCallLink')} />
+            {partnerError && <StaffError>{partnerError}</StaffError>}
+            {partnerSaved && !partnerDirty && <StaffNote role="status">{s('saved')}</StaffNote>}
+            <Btn type="submit" block disabled={!partnerDirty || !!saving}>{s('savePartner')}</Btn>
         </form>
     </>;
 }

@@ -766,6 +766,11 @@ export const adminApi = {
     explorerInbox: (params = {}) => get('/admin/explorer/inbox', params),
     explorerChat: (id) => get('/admin/explorer/chats/' + encodeURIComponent(id)),
     replyExplorerChat: (id, text) => post('/admin/explorer/chats/' + encodeURIComponent(id) + '/reply', { text }),
+    // Enquiries Buildy answers with its menu: staff take them over and hand them back.
+    takeOverExplorerChat: (id) => post('/admin/explorer/chats/' + encodeURIComponent(id) + '/take-over', {}),
+    handBackExplorerChat: (id) => post('/admin/explorer/chats/' + encodeURIComponent(id) + '/hand-back', {}),
+    // This admin's live alerts: a notification when someone starts chatting with Buildy.
+    saveBuildyLiveAlerts: (on) => put('/admin/explorer/live-alerts', { on }),
     // Staff write to an applicant; hand off to staff (Buildy stops) and hand back.
     replyExplorer: (id, text) => post('/admin/explorer/' + encodeURIComponent(id) + '/reply', { text }),
     takeOverExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/take-over', {}),

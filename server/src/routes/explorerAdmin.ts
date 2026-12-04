@@ -5,7 +5,7 @@ import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { route } from './chatValidation';
 import { listApplications, getApplication, decide, inviteToGroup, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack } from '../services/explorer.service';
-import { listInbox, getChat, replyToChat } from '../services/buildyInbox.service';
+import { listInbox, getChat, replyToChat, takeOverChat, handBackChat, liveAlerts, setLiveAlerts } from '../services/buildyInbox.service';
 
 const router = Router();
 router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
@@ -30,6 +30,14 @@ const settingsInput = z.object({
         .optional(),
     // Who they meet: “Michael Ruiz”. Empty: the default.
     callWith: z.string().trim().max(80).refine(v => !/[<>\n]/.test(v), 'Use a plain name').optional(),
+    // General enquiries: Buildy answers new chats with its menu.
+    enquiryMenu: z.boolean().optional(),
+    // The call sponsors and media partners book. Empty: Buildy passes them to the team.
+    partnerCallLink: z.string().trim().max(300)
+        .refine(v => v === '' || /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/\S*)?$/i.test(v), 'Use an https:// booking link')
+        .optional(),
+    // Who they meet. Empty: “the BIES team”.
+    partnerCallWith: z.string().trim().max(80).refine(v => !/[<>\n]/.test(v), 'Use a plain name').optional(),
 }).strict();
 
 router.put('/settings', route(async (req, res) => {
@@ -44,15 +52,39 @@ router.put('/settings', route(async (req, res) => {
 router.get('/score', route(async (_req, res) => { res.json(await buildyScore()); }));
 
 // The inbox: every WhatsApp chat on the BIES number (before /:id).
+const INBOX_FILTERS = ['buildy', 'enquiries', 'all'] as const;
 router.get('/inbox', route(async (req, res) => {
-    const filter = req.query.filter === 'enquiries' || req.query.filter === 'all' ? req.query.filter : 'reply';
-    res.json(await listInbox(filter, String(req.query.q || '').slice(0, 100)));
+    const filter = INBOX_FILTERS.find(f => f === req.query.filter) ?? 'reply';
+    const [inbox, alerts] = await Promise.all([listInbox(filter, String(req.query.q || '').slice(0, 100)), liveAlerts(req.user!.id)]);
+    res.json({ ...inbox, liveAlerts: alerts });
+}));
+
+// Live alerts, for this admin: a notification when someone starts chatting with Buildy.
+const alertsInput = z.object({ on: z.boolean() }).strict();
+router.put('/live-alerts', route(async (req, res) => {
+    const parsed = alertsInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Invalid setting' }); return; }
+    res.json({ liveAlerts: await setLiveAlerts(req.user!.id, parsed.data.on) });
 }));
 
 router.get('/chats/:id', route(async (req, res) => {
-    const chat = await getChat(String(req.params.id));
+    const chat = await getChat(String(req.params.id), (await explorerSettings()).enquiryMenu);
     if (!chat) { res.sendStatus(404); return; }
     res.json(chat);
+}));
+
+// Hand off to staff: Buildy stops answering the enquiry until it's handed back.
+router.post('/chats/:id/take-over', route(async (req, res) => {
+    const status = await takeOverChat(String(req.params.id), req.user!.id);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ withStaff: true });
+}));
+
+router.post('/chats/:id/hand-back', route(async (req, res) => {
+    const result = await handBackChat(String(req.params.id), req.user!.id, (await explorerSettings()).enquiryMenu);
+    if (result.status === 409 && 'error' in result) { res.status(409).json({ error: result.error }); return; }
+    if (result.status !== 200) { res.sendStatus(result.status); return; }
+    res.json({ withStaff: false, delivery: result.delivery });
 }));
 
 // A WhatsApp text: up to 4,096 characters.

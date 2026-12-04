@@ -867,7 +867,7 @@ function finish(lead: string): void {
   // Enough to approve, but something a person should weigh first. No call either way.
   const check=state.ctx.promo?'Asked about promoting or selling in the group. The team should check the fit.':state.ctx.leaving?'Lives here now but said they’re moving away. The team should decide.':'';
   if(check){state.phase='review';state.reviewReason=check;push('Buildy',(lead?lead+' ':'')+reviewMessage(firstName(state.applicant)));return;}
-  if(!opts.autoApprove){queueReview('Buildy had enough to approve, but auto-approval is switched off in Interview settings.',lead,'approve');return;}
+  if(!opts.autoApprove){queueReview('Buildy had enough to approve, but auto-approval is switched off in WhatsApp settings.',lead,'approve');return;}
   push('Buildy',(lead?lead+' ':'')+'Thanks, '+firstName(state.applicant)+' — that’s everything I need!');
   approve();
 }

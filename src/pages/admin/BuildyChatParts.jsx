@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Send } from 'lucide-react';
+import { Bot, Send, UserRound } from 'lucide-react';
 import { Btn, Field } from '../../design/kit';
 import buildyArt from '../../assets/buildy.webp';
 import { StaffError, StaffNote } from './staffParts';
@@ -87,4 +87,71 @@ export function Composer({ windowOpen, closed, blocked = false, hint, onSend }) 
         {result && <p className="lk-meta" role="status">{result}</p>}
         <Btn type="submit" icon={Send} disabled={busy || !body || off}>{t('lks.inbox.send')}</Btn>
     </form>;
+}
+
+/**
+ * Reload when a WhatsApp chat changes on the server, so staff watch it as it
+ * happens: admins hear about every change over the app's live connection
+ * (AuthContext, "bies:buildy-chat"). `match` picks this screen's chat; leave
+ * it out to hear about all of them.
+ */
+export function useBuildyLive(reload, match) {
+    const latest = useRef({ reload, match });
+    latest.current = { reload, match };
+    useEffect(() => {
+        let timer = null;
+        const changed = (event) => {
+            const { match: wanted } = latest.current;
+            if (wanted && !wanted(event.detail || {})) return;
+            clearTimeout(timer);
+            timer = setTimeout(() => latest.current.reload(), 250);
+        };
+        window.addEventListener('bies:buildy-chat', changed);
+        return () => { clearTimeout(timer); window.removeEventListener('bies:buildy-chat', changed); };
+    }, []);
+}
+
+/**
+ * Who has the chat: Buildy, with Hand off to staff, or the team, with Hand
+ * back to Buildy when Buildy can carry on. `take` and `back` ask the server;
+ * `showStaff` shows the team's line even when Buildy can't take the chat back.
+ */
+export function Handling({ buildyTalking, showStaff, withStaffBy, canHandBack, buildyText, take, back, onChange }) {
+    const { t } = useTranslation();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    if (!buildyTalking && !showStaff && !canHandBack) return null;
+    async function act(request) {
+        setBusy(true);
+        setError('');
+        try {
+            await request();
+        } catch (err) {
+            setError(err?.status === 409 ? (err.data?.error === 'menu_off' ? t('lks.inbox.menuOff') : t('lks.inbox.handlingChanged')) : t('lks.queue.failedAction'));
+        } finally {
+            setBusy(false);
+            onChange();
+        }
+    }
+    return <div className="lks-handling">
+        <StaffNote>{buildyTalking ? buildyText
+            : withStaffBy ? t('lks.inbox.staffTalkingBy', { name: withStaffBy }) : t('lks.inbox.staffTalking')}</StaffNote>
+        {error && <StaffError>{error}</StaffError>}
+        <div className="lk-actions">
+            {buildyTalking && <Btn variant="secondary" icon={UserRound} disabled={busy} onClick={() => act(take)}>{t('lks.inbox.takeOver')}</Btn>}
+            {canHandBack && <Btn variant="secondary" icon={Bot} disabled={busy} onClick={() => act(back)}>{t('lks.inbox.handBack')}</Btn>}
+        </div>
+    </div>;
+}
+
+/** A sponsorship or media enquiry: what Buildy asked them, for whoever calls them back. */
+export function LeadCard({ lead }) {
+    const { t } = useTranslation();
+    if (!lead) return null;
+    const rows = [[t('lks.inbox.lead.company'), lead.company], [t('lks.inbox.lead.idea'), lead.idea]].filter(([, value]) => value);
+    return <div className="lks-callout lks-lead">
+        <strong>{t('lks.inbox.lead.' + (lead.topic === 'media' ? 'media' : 'sponsor'))}</strong>
+        {rows.length > 0 && <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+        <p>{t(lead.linkSent ? 'lks.inbox.lead.linkSent' : 'lks.inbox.lead.noLink')}</p>
+    </div>;
 }

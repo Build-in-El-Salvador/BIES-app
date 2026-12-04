@@ -603,7 +603,7 @@
         },
         "explorer": {
             "title": "Solicitudes de Explorer",
-            "settingsTitle": "Ajustes de la entrevista",
+            "settingsTitle": "Ajustes de WhatsApp",
             "hub": {
                 "waiting_one": "{{count}} por revisar",
                 "waiting_other": "{{count}} por revisar",
@@ -655,7 +655,7 @@
             "inviteMissing": "[Enlace de invitación al grupo de la comunidad]",
             "preview": "Vista previa del mensaje de WhatsApp",
             "english": "Buildy escribe a los solicitantes en inglés.",
-            "noInvite": "No hay enlace de invitación al grupo de la comunidad. Agrégalo en Ajustes de la entrevista antes de enviar la invitación al grupo.",
+            "noInvite": "No hay enlace de invitación al grupo de la comunidad. Agrégalo en Ajustes de WhatsApp antes de enviar la invitación al grupo.",
             "windowOpen": "Escribió en las últimas 24 horas, así que esto sale por WhatsApp ahora.",
             "windowClosed": "Escribió por última vez hace más de 24 horas, así que WhatsApp solo nos deja enviarlo después de su próximo mensaje.",
             "conflict": "Otra persona ya decidió esta solicitud.",
@@ -703,8 +703,8 @@
             "optedIn": "Aceptó recibirlos",
             "notOptedIn": "No aceptó recibirlos",
             "settings": {
-                "lede": "Cómo Buildy hace las entrevistas de Explorer en el número de WhatsApp de BIES.",
-                "loadFailed": "No se pudieron cargar los ajustes de la entrevista.",
+                "lede": "Cómo Buildy hace las entrevistas de Explorer y responde consultas en el número de WhatsApp de BIES.",
+                "loadFailed": "No se pudieron cargar los ajustes de WhatsApp.",
                 "whatsapp": "WhatsApp",
                 "number": "Número de empresa",
                 "connected": "Conectado",
@@ -731,7 +731,16 @@
                 "callWithHint": "A los aprobados se les dice con quién hablarán. Déjalo vacío para Michael Ruiz.",
                 "callLink": "Enlace para agendar",
                 "callLinkHint": "Se envía con cada aprobación. Déjalo vacío para la entrevista de membresía de BIES en Calendly.",
-                "saveCall": "Guardar datos de la llamada"
+                "saveCall": "Guardar datos de la llamada",
+                "enquiries": "Consultas generales",
+                "enquiryMenu": "Buildy responde con un menú",
+                "enquiryMenuHint": "Cuando escribe alguien nuevo, o alguien que lleva 14 días sin escribir, Buildy responde con un menú para tocar: qué es BIES, cómo unirse, eventos, patrocinar un evento, medios y publicidad, o el equipo. Pasa el chat al equipo cuando lo piden y cuando no puede ayudar.",
+                "greetingNote": "Mientras esto esté activado, desactiva el mensaje de bienvenida en WhatsApp Business en el teléfono, o la gente recibirá dos saludos.",
+                "partnerWith": "Llamadas de patrocinio y medios con",
+                "partnerWithHint": "Con quién se les dice que hablarán. Déjalo vacío para «el equipo de BIES».",
+                "partnerLink": "Enlace para agendar (patrocinio y medios)",
+                "partnerLinkHint": "Buildy lo envía después de preguntar por su empresa y lo que tienen en mente. Si lo dejas vacío, Buildy los pasa al equipo.",
+                "savePartner": "Guardar llamada de patrocinio y medios"
             },
             "intro": {
                 "title": "Presentación para el grupo",
@@ -769,7 +778,7 @@
                 "needMore_other": "Faltan {{count}} decisiones del equipo para que la puntuación cuente.",
                 "readyHint": "Buildy coincide con el equipo lo suficiente como para aprobar por su cuenta las solicitudes claras.",
                 "belowHint": "Por debajo del {{target}}%. Sigan decidiendo y, cuando decidan distinto, anoten qué pasó por alto Buildy.",
-                "toSettings": "Activarla en Ajustes de la entrevista",
+                "toSettings": "Activarla en Ajustes de WhatsApp",
                 "rows": {
                     "agreed": "Misma decisión que el equipo",
                     "wouldApprove": "Buildy aprobaría, el equipo rechazó",
@@ -890,6 +899,7 @@
             },
             "filters": {
                 "reply": "Por responder",
+                "buildy": "Con Buildy",
                 "enquiries": "Consultas",
                 "all": "Todos"
             },
@@ -900,7 +910,9 @@
                 "enquiriesHint": "Aquí aparecen los mensajes al WhatsApp de BIES de personas que no están solicitando Explorer.",
                 "all": "Aún no hay chats",
                 "allHint": "Aquí aparece cada chat del número de WhatsApp de BIES.",
-                "matchHint": "Prueba con un nombre."
+                "matchHint": "Prueba con un nombre.",
+                "buildy": "Buildy no está conversando con nadie",
+                "buildyHint": "Aquí aparecen los chats que Buildy está respondiendo, para que los sigas en vivo."
             },
             "enquiry": "Consulta",
             "needsReply": "Por responder",
@@ -919,7 +931,26 @@
             "staffTalkingBy": "{{name}} tomó este chat. Buildy no le responderá.",
             "takeOver": "Pasar al equipo",
             "handBack": "Devolver a Buildy",
-            "handlingChanged": "Otra persona cambió quién lleva este chat. La página ya muestra lo último."
+            "handlingChanged": "Otra persona cambió quién lleva este chat. La página ya muestra lo último.",
+            "live": "En vivo",
+            "withBuildy": "Con Buildy",
+            "buildyAnswering": "Buildy está respondiendo con su menú. Pásalo al equipo para que Buildy deje de responder y contestarle tú.",
+            "menuOff": "Buildy solo responde consultas mientras su menú está activado, en Ajustes de WhatsApp.",
+            "liveAlerts": "Alertas en vivo",
+            "liveAlertsHint": "Recibe una notificación cuando alguien empieza a conversar con Buildy, para seguirlo en vivo.",
+            "liveAlertsFailed": "Las alertas en vivo no cambiaron. Inténtalo de nuevo.",
+            "topic": {
+                "sponsor": "Patrocinio",
+                "media": "Medios"
+            },
+            "lead": {
+                "sponsor": "Consulta de patrocinio",
+                "media": "Consulta de medios y publicidad",
+                "company": "Empresa o marca",
+                "idea": "Lo que tienen en mente",
+                "linkSent": "Buildy les envió el enlace para agendar una llamada.",
+                "noLink": "No hay enlace para agendar en Ajustes de WhatsApp, así que Buildy los pasó al equipo."
+            }
         }
     }
 }

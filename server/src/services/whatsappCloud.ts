@@ -110,6 +110,37 @@ export async function sendText(to: Recipient, body: string): Promise<SendResult>
     return post({ ...target, type: 'text', text: { body: body.slice(0, 4096), preview_url: /https?:\/\//.test(body) } });
 }
 
+export interface MenuRow { id: string; title: string; description?: string }
+
+/**
+ * A message with WhatsApp's list button: tapping it opens the rows to choose
+ * from (up to 10; titles up to 24 characters, descriptions 72). Like any
+ * free-form message, only inside the 24-hour window.
+ */
+export async function sendMenu(to: Recipient, body: string, button: string, section: string, rows: MenuRow[]): Promise<SendResult> {
+    const target = address(to);
+    if (!target) return { delivery: 'failed', error: 'No WhatsApp address for this contact' };
+    return post({
+        ...target, type: 'interactive',
+        interactive: { type: 'list', body: { text: body.slice(0, 1024) }, action: {
+            button: button.slice(0, 20),
+            sections: [{ title: section.slice(0, 24), rows: rows.slice(0, 10).map(r => ({ id: r.id, title: r.title.slice(0, 24), ...(r.description ? { description: r.description.slice(0, 72) } : {}) })) }],
+        } },
+    });
+}
+
+/** A message with up to three reply buttons (titles up to 20 characters). */
+export async function sendButtons(to: Recipient, body: string, buttons: { id: string; title: string }[]): Promise<SendResult> {
+    const target = address(to);
+    if (!target) return { delivery: 'failed', error: 'No WhatsApp address for this contact' };
+    return post({
+        ...target, type: 'interactive',
+        interactive: { type: 'button', body: { text: body.slice(0, 1024) }, action: {
+            buttons: buttons.slice(0, 3).map(b => ({ type: 'reply', reply: { id: b.id, title: b.title.slice(0, 20) } })),
+        } },
+    });
+}
+
 /** An approved template, for messages outside the 24-hour window. */
 export async function sendTemplate(to: Recipient, name: string, language: string, params: string[]): Promise<SendResult> {
     const target = address(to);
@@ -166,7 +197,8 @@ export function validSignature(raw: Buffer, header: string | undefined): boolean
     return timingSafeEqual(expected, Buffer.from(match[1]!, 'hex'));
 }
 
-export interface Inbound { id: string; waUserId: string | null; waId: string | null; name: string; text: string; type: string; at: Date }
+/** A message to our number. `choice`: the id of the menu row or button they tapped. */
+export interface Inbound { id: string; waUserId: string | null; waId: string | null; name: string; text: string; type: string; at: Date; choice?: string }
 export interface StatusUpdate { id: string; status: string; error: string }
 /** A message the team sent from the WhatsApp Business app (coexistence). */
 export interface Echo { id: string; waId: string | null; waUserId: string | null; text: string; at: Date }
@@ -200,8 +232,10 @@ export function readWebhook(payload: unknown): { messages: Inbound[]; statuses: 
                 const text = m.type === 'text' ? String(m.text?.body || '')
                     : m.type === 'button' ? String(m.button?.text || '')
                     : m.type === 'interactive' ? String(m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || '') : '';
+                const reply = m.type === 'interactive' ? (m.interactive?.list_reply || m.interactive?.button_reply) : null;
                 messages.push({
                     id: m.id, type: String(m.type || ''), text: text.slice(0, 4000),
+                    ...(typeof reply?.id === 'string' ? { choice: reply.id.slice(0, 100) } : {}),
                     waId: typeof m.from === 'string' ? m.from : (typeof contact.wa_id === 'string' ? contact.wa_id : null),
                     waUserId: typeof m.from_user_id === 'string' ? m.from_user_id : (typeof contact.user_id === 'string' ? contact.user_id : null),
                     name: String(contact.profile?.name || '').slice(0, 120),

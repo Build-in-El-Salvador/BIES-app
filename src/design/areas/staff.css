@@ -335,7 +335,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 }
 :root[data-theme='dark'] .lks-preview p { background: #064e3b; color: #ecfdf5; }
 
-/* Interview settings: a label with a line about it, then its switch or status. */
+/* WhatsApp settings: a label with a line about it, then its switch or status. */
 .lks-explorer-setting { gap: 12px; }
 .lks-explorer-setting .lk-rowtext strong { font-size: 14px; letter-spacing: -0.02em; }
 .lks-explorer-setting label.lk-rowtext { cursor: pointer; }
@@ -432,3 +432,12 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-composer .lk-btn { justify-self: start; }
 .lks-handling { display: grid; gap: 8px; margin-bottom: 10px; }
 .lks-handling .lk-actions { margin: 0; }
+
+/* A sponsorship or media enquiry: what Buildy asked them, in the callout's warm note. */
+.lks-lead dl { display: grid; gap: 6px; margin: 6px 0 8px; }
+.lks-lead dt { font-size: 12px; color: #8a6a5a; }
+.lks-lead dd { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+:root[data-theme='dark'] .lks-lead dt { color: #d9b8a5; }
+:root[data-theme='dark'] .lks-lead dd { color: #f3d9c9; }
+/* Live alerts above the inbox. */
+.lks-inbox-alerts { margin-bottom: 10px; }

@@ -17,7 +17,10 @@ import {
     newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction, fitProfile,
     callInviteText, groupInviteText, declineText, reviewMessage, resumeMessage, normal, BUILDY_VERSION, type FitProfile,
 } from './explorerInterview';
-import { findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, senderNames, windowOpen, WINDOW_MS } from './buildyInbox.service';
+import {
+    findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, notifyEnquiry, answerEnquiry, alertWatchers, pingStaff,
+    senderNames, windowOpen, inTurn, contactKey, WINDOW_MS,
+} from './buildyInbox.service';
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappStatus, voiceTranscript, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
@@ -38,13 +41,20 @@ export async function explorerSettings() {
         inviteLink: row.inviteLink || process.env.EXPLORER_INVITE_LINK || '',
         callLink: row.callLink || process.env.EXPLORER_CALL_LINK || DEFAULT_CALL_LINK,
         callWith: row.callWith || process.env.EXPLORER_CALL_WITH || DEFAULT_CALL_WITH,
+        // General enquiries: Buildy's menu, and the call sponsors and media partners book (none: Buildy passes them to the team).
+        enquiryMenu: row.enquiryMenu,
+        partnerCallLink: row.partnerCallLink,
+        partnerCallWith: row.partnerCallWith,
         whatsapp: whatsappStatus(),
         updateTemplate: process.env.WHATSAPP_TEMPLATE_UPDATE || '',
     };
 }
 
 /** An empty call link or name falls back to the server's, then the default. */
-export async function updateExplorerSettings(input: { autoApprove?: boolean; notifyAdmins?: boolean; inviteLink?: string; callLink?: string; callWith?: string }) {
+export async function updateExplorerSettings(input: {
+    autoApprove?: boolean; notifyAdmins?: boolean; inviteLink?: string; callLink?: string; callWith?: string;
+    enquiryMenu?: boolean; partnerCallLink?: string; partnerCallWith?: string;
+}) {
     await prisma.explorerSettings.upsert({ where: { id: 'explorer' }, create: { id: 'explorer', ...input }, update: input });
     return explorerSettings();
 }
@@ -100,14 +110,13 @@ async function say(app: Application, body: string, author: 'buildy' | 'team' = '
     // Its echo may have been recorded first (see handleEcho); this record wins.
     if (result.id) await prisma.explorerMessage.upsert({ where: { waMessageId: result.id }, create: data, update: { author, body, sentById } });
     else await prisma.explorerMessage.create({ data });
+    void pingStaff('application', app.id);
     return result;
 }
 
-// Buildy shares the general BIES number with the team, who answer it from
-// the WhatsApp Business app. Buildy only speaks to people who send an
-// application code or are mid-interview; everyone else is left to the team,
-// and nothing about them is stored. This map keeps a retried webhook from
-// answering a mistyped code twice.
+// Someone who sends a code that matches no application gets one note a day
+// about it; this map keeps a retried webhook from sending it twice. Their
+// chat is an enquiry like any other (buildyInbox.service.ts).
 const answeredStrangers = new Map<string, number>();
 function firstTimeToday(key: string) {
     const now = Date.now();
@@ -117,19 +126,7 @@ function firstTimeToday(key: string) {
     return true;
 }
 
-// Each webhook is handled as it arrives, so two quick messages from one
-// person would otherwise run side by side and one answer could be lost. Work
-// for the same person (their messages, the team's echoes to them, a decision
-// going out) waits its turn; different people don't wait for each other.
-const queues = new Map<string, Promise<unknown>>();
-function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
-    const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
-    const tail = run.catch(() => {});
-    queues.set(key, tail);
-    void tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
-    return run;
-}
-const contactKey = (c: { waId?: string | null; waUserId?: string | null; id: string }) => c.waId || c.waUserId || c.id;
+// Work for one person waits its turn (inTurn, buildyInbox.service.ts).
 
 // Statuses can arrive out of order; a message never moves back to an earlier one.
 const DELIVERY_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3 };
@@ -213,6 +210,7 @@ async function handleEcho(echo: Echo) {
     // Not an applicant: the team's reply joins the enquiry's chat in the inbox.
     if (!app) { await recordEnquiryEcho(echo, byItself); return; }
     await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', body: echo.text, waMessageId: echo.id, delivery: 'sent' } });
+    void pingStaff('application', app.id);
     if (app.status === 'interview' && !byItself) {
         await prisma.explorerApplication.update({ where: { id: app.id }, data: {
             status: 'review', reviewReason: 'A team member replied from the WhatsApp app, so Buildy stepped back.',
@@ -229,19 +227,26 @@ async function handleInbound(inbound: Inbound) {
     const sameSender = (a: Application) => (inbound.waUserId && a.waUserId === inbound.waUserId) || (inbound.waId && a.waId === inbound.waId);
 
     if (!app || (code && app.status !== 'awaiting' && !sameSender(app))) {
-        // Not an applicant: a general enquiry. It goes to the inbox for the
-        // team, who answer from the app or the phone; Buildy doesn't reply.
+        // Not an applicant: a general enquiry, kept in the inbox. With the
+        // menu on, Buildy answers it until the team has it; otherwise the
+        // team answers from the app or the phone.
         if (await prisma.buildyChatMessage.findUnique({ where: { waMessageId: inbound.id } })) return; // a retried webhook
-        const chat = await recordEnquiry(inbound, settings.notifyAdmins);
-        if (!code) return;
-        const key = inbound.waUserId || inbound.waId || inbound.id;
-        if (!firstTimeToday(key)) return;
-        const note = 'I couldn’t match that application code. Please check it, or apply again at ' + applyUrl() + '. For help, email ' + supportEmail() + '.';
-        await recordBuildyNote(chat.id, note, await sendText({ waId: inbound.waId, waUserId: inbound.waUserId }, note));
+        const { chat, text, fresh } = await recordEnquiry(inbound);
+        if (code) {
+            if (settings.notifyAdmins) await notifyEnquiry(chat);
+            const key = inbound.waUserId || inbound.waId || inbound.id;
+            if (!firstTimeToday(key)) return;
+            const note = 'I couldn’t match that application code. Please check it, or apply again at ' + applyUrl() + '. For help, email ' + supportEmail() + '.';
+            await recordBuildyNote(chat.id, note, await sendText({ waId: inbound.waId, waUserId: inbound.waUserId }, note));
+            return;
+        }
+        if (await answerEnquiry(chat, inbound, text, fresh, settings)) return;
+        if (settings.notifyAdmins) await notifyEnquiry(chat);
         return;
     }
 
     const stored = await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'in', author: 'applicant', body: inbound.text || '[' + (inbound.type || 'message') + ']', waMessageId: inbound.id } });
+    void pingStaff('application', app.id);
     app = await prisma.explorerApplication.update({ where: { id: app.id }, data: {
         lastInboundAt: inbound.at, waUserId: app.waUserId ?? inbound.waUserId, waId: app.waId ?? inbound.waId,
     } });
@@ -259,6 +264,7 @@ async function handleInbound(inbound: Inbound) {
         const state = newInterview(app.name);
         app = await prisma.explorerApplication.update({ where: { id: app.id }, data: { status: 'interview', interview: serialize(state) } });
         await say(app, greeting(state, settings.callWith), 'buildy', recipient(app, inbound));
+        await alertWatchers(app.name, 'interview', '/admin/buildy/explorer/' + app.id);
         return;
     }
 
@@ -397,7 +403,7 @@ async function checkReadiness() {
         const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true } });
         for (const admin of admins) {
             await createNotification({ userId: admin.id, type: 'SYSTEM', title: 'Buildy is ready to approve on its own',
-                body: 'Buildy agreed with the team on ' + score.agreed + ' of the last ' + score.decisions + ' Explorer decisions (' + score.percent + '%). You can switch on auto-approval in Interview settings.',
+                body: 'Buildy agreed with the team on ' + score.agreed + ' of the last ' + score.decisions + ' Explorer decisions (' + score.percent + '%). You can switch on auto-approval in WhatsApp settings.',
                 data: { link: '/admin/buildy/explorer/score' } }).catch(() => {});
         }
     } else if (!score.ready && row.scoreReadyAt) {
@@ -544,6 +550,7 @@ export async function takeOver(id: string, adminId: string) {
     if (!app) return 404 as const;
     const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'interview', withStaff: false }, data: { withStaff: true, withStaffById: adminId } });
     if (!count) return 409 as const;
+    void pingStaff('application', id);
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_TAKE_OVER', resource: 'explorer:' + app.code } });
     return 200 as const;
 }
@@ -562,6 +569,7 @@ export async function handBack(id: string, adminId: string) {
     // Inside the window Buildy says it's back; otherwise it carries on at their next message.
     let delivery = '';
     if (windowOpen(updated.lastInboundAt)) delivery = (await inTurn(contactKey(updated), () => say(updated, resumeMessage(state)))).delivery;
+    void pingStaff('application', id);
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_HAND_BACK', resource: 'explorer:' + app.code } });
     return { status: 200 as const, delivery };
 }
