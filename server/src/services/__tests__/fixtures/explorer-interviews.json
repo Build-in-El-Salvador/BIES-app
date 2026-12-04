@@ -185,7 +185,7 @@
    {
     "answer": "why do you need to know all this?",
     "replies": [
-     "Fair question! Explorer is for people living in, moving to or building in El Salvador, so I check that first. Your answers also help me draft a short intro for the group, and you’ll see and edit it before anyone else does.",
+     "Fair question! Explorer is for people living in, moving to or building in El Salvador, so I check that first. Your answers also help the team introduce you to the group.",
      "So, back to you: how long has your bakery been running?"
     ]
    },
@@ -203,7 +203,7 @@
    }
   ],
   "outcome": "approve",
-  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Ana, our newest Explorer member.\n\nThey are in Santa Tecla, they run a small bakery. In Ana’s words, “We sell bread and pastries, been open 3 years.”\n\nThey want to find a supplier for good flour.\n\nWelcome to BIES, Ana! 🤝🇸🇻"
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Ana, our newest Explorer member.\n\nThey are in Santa Tecla, they run a small bakery.\n\nIn Ana’s words, “We sell bread and pastries, been open 3 years.”\n\nThey want to find a supplier for good flour.\n\nWelcome to BIES, Ana! 🤝🇸🇻"
  },
  {
   "id": "diaspora",
@@ -219,7 +219,7 @@
    {
     "answer": "I'm a nurse, want to open a small clinic eventually",
     "replies": [
-     "A small clinic — nice. When are you hoping to open? Have you found a place yet?"
+     "A small clinic — nice. How far along are you with your clinic — still an idea, or already underway?"
     ]
    },
    {
@@ -418,7 +418,7 @@
    {
     "answer": "are you a bot?",
     "replies": [
-     "I’m Buildy, an AI assistant for BIES. A person on the team reviews anything I’m not sure about, and you can always email info@buildinelsalvador.com.",
+     "I’m Buildy, BIES’s AI assistant. A person on the team reviews anything I’m not sure about, and you can ask for one any time.",
      "So, back to you: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
     ]
    },
@@ -519,31 +519,11 @@
    {
     "answer": "I'd like to talk to a human",
     "replies": [
-     "You can reach the BIES team at info@buildinelsalvador.com — a person will reply there.",
-     "Happy to keep going here too: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
-    ]
-   },
-   {
-    "answer": "I'm in Santa Ana, I teach English",
-    "replies": [
-     "That would be really useful to people here. Who would you like to meet — other educators, schools, or founders who need training?"
-    ]
-   },
-   {
-    "answer": "I could help people with their English for business",
-    "replies": [
-     "How long have you been doing that, and what have you worked on?"
-    ]
-   },
-   {
-    "answer": "Other teachers and founders who need English help",
-    "replies": [
-     "Got it, that helps. Thanks, Ana — that’s everything I need!"
+     "No problem — I’ve passed our chat to the BIES team, and a person will pick it up right here. You can also reach them at info@buildinelsalvador.com."
     ]
    }
   ],
-  "outcome": "approve",
-  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Ana, our newest Explorer member.\n\nThey are in Santa Ana, they teach English.\n\nThey could help people with their English for business.\n\nThey’re looking for other teachers and founders who need English help.\n\nWelcome to BIES, Ana! 🤝🇸🇻"
+  "outcome": "review"
  },
  {
   "id": "sponsor",
@@ -607,13 +587,25 @@
    {
     "answer": "I'm thinking about maybe moving someday",
     "replies": [
-     "No pressure! What’s your connection to El Salvador at the moment — do you live here, are you planning a move, or building something here?"
+     "Good to hear you’re thinking about it! What’s drawing you to El Salvador — and do you have a rough timeline in mind?"
     ]
    },
    {
     "answer": "not sure yet",
     "replies": [
-     "Thanks, Ana — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here."
+     "No pressure! What do you do for work?"
+    ]
+   },
+   {
+    "answer": "I’m a nurse",
+    "replies": [
+     "Good to know. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "people who’ve made the move",
+    "replies": [
+     "Got it, that helps. Thanks, Ana — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here."
     ]
    }
   ],
@@ -632,5 +624,1079 @@
    }
   ],
   "outcome": "continue"
+ },
+ {
+  "id": "move-good-idea",
+  "name": "Leo Marsh",
+  "greeting": "Hi Leo! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I want to move to El Salvador. Is that a good idea?",
+    "replies": [
+     "That’s great news! The atmosphere here in El Salvador is electric right now, and there are lots of opportunities to grab.",
+     "So, when do you plan to move here, and what do you want to build?"
+    ]
+   },
+   {
+    "answer": "Next summer, I want to open a surf shop",
+    "replies": [
+     "A surf shop — nice. How’s it going so far — have you found a place yet?"
+    ]
+   },
+   {
+    "answer": "Not yet, still looking",
+    "replies": [
+     "Makes sense. What would help most with getting your surf shop off the ground?"
+    ]
+   },
+   {
+    "answer": "other shop owners and people who know the coast",
+    "replies": [
+     "Got it, that helps. Thanks, Leo — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Leo, our newest Explorer member.\n\nThey want to move to El Salvador. They want to open a surf shop.\n\nThey’re looking for other shop owners and people who know the coast.\n\nWelcome to BIES, Leo! 🤝🇸🇻"
+ },
+ {
+  "id": "want-to-move",
+  "name": "Nina Clark",
+  "greeting": "Hi Nina! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I want to move to El Salvador",
+    "replies": [
+     "That’s great news! When do you plan to move here, and what do you want to build?"
+    ]
+   },
+   {
+    "answer": "not sure when. I'm a software developer",
+    "replies": [
+     "Good to know. What could you help other members with? For example, tech advice, code reviews or hiring."
+    ]
+   },
+   {
+    "answer": "code reviews and help with websites",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "other developers and founders who need tech help",
+    "replies": [
+     "Got it, that helps. Thanks, Nina — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Nina, our newest Explorer member.\n\nThey want to move to El Salvador.\n\nThey are a software developer.\n\nThey’re looking for other developers and founders who need tech help.\n\nWelcome to BIES, Nina! 🤝🇸🇻"
+ },
+ {
+  "id": "no-date-yet",
+  "name": "Uma Roy",
+  "greeting": "Hi Uma! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'd love to move there",
+    "replies": [
+     "That’s great news! When do you plan to move here, and what do you want to build?"
+    ]
+   },
+   {
+    "answer": "No idea yet",
+    "replies": [
+     "No problem. What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "I'm an accountant",
+    "replies": [
+     "Good to know. What could you help other members with? For example, bookkeeping, taxes or legal questions."
+    ]
+   },
+   {
+    "answer": "help with bookkeeping",
+    "replies": [
+     "That would be really useful to people here. Who would you like to work with here — founders, small businesses, other professionals?"
+    ]
+   },
+   {
+    "answer": "other expats and small business owners",
+    "replies": [
+     "Got it, that helps. Thanks, Uma — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Uma, our newest Explorer member.\n\nThey’d love to move there.\n\nThey are an accountant. Their background includes help with bookkeeping.\n\nThey’re looking for other expats and small business owners.\n\nWelcome to BIES, Uma! 🤝🇸🇻"
+ },
+ {
+  "id": "thinking-about-moving",
+  "name": "Tom Reed",
+  "greeting": "Hi Tom! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm considering relocating, what's it like there?",
+    "replies": [
+     "Good to hear you’re thinking about it! It’s an exciting place to be right now — a lot is being built. Members who live here can tell you what day-to-day life is really like.",
+     "So, what’s drawing you to El Salvador — and do you have a rough timeline in mind?"
+    ]
+   },
+   {
+    "answer": "Just an idea for now",
+    "replies": [
+     "What do you do for work?"
+    ]
+   },
+   {
+    "answer": "I'm a nurse",
+    "replies": [
+     "Good to know. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "people who made the move",
+    "replies": [
+     "Got it, that helps. Thanks, Tom — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here."
+    ]
+   }
+  ],
+  "outcome": "review"
+ },
+ {
+  "id": "thinking-then-a-date",
+  "name": "Maya Lopez",
+  "greeting": "Hi Maya! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "thinking about moving to El Salvador",
+    "replies": [
+     "Good to hear you’re thinking about it! What’s drawing you to El Salvador — and do you have a rough timeline in mind?"
+    ]
+   },
+   {
+    "answer": "Probably next year, I work remotely in marketing",
+    "replies": [
+     "Next year — exciting! What could you help other members with? For example, marketing, branding or content."
+    ]
+   },
+   {
+    "answer": "help with marketing and branding",
+    "replies": [
+     "That would be really useful to people here. Who would you like to work with here?"
+    ]
+   },
+   {
+    "answer": "Would love to meet other founders",
+    "replies": [
+     "Got it, that helps. Thanks, Maya — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Maya, our newest Explorer member.\n\nThey’re thinking about moving to El Salvador.\n\nThey work remotely in marketing. Their background includes help with marketing and branding.\n\nWelcome to BIES, Maya! 🤝🇸🇻"
+ },
+ {
+  "id": "should-i-move",
+  "name": "Ray Cole",
+  "greeting": "Hi Ray! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "Should I move to El Salvador?",
+    "replies": [
+     "I think so! The atmosphere here in El Salvador is electric right now, and there are lots of opportunities to grab.",
+     "So, what’s drawing you to El Salvador — and do you have a rough timeline in mind?"
+    ]
+   },
+   {
+    "answer": "I like the idea of starting fresh. Next year if work allows",
+    "replies": [
+     "Next year — exciting! What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "I'm an electrician",
+    "replies": [
+     "Good to know. What could you help other members with? Even small things count, like translation, testing apps or local knowledge."
+    ]
+   },
+   {
+    "answer": "wiring and solar installs",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "builders and people fixing up houses",
+    "replies": [
+     "Got it, that helps. Thanks, Ray — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Ray, our newest Explorer member.\n\nThey are an electrician.\n\nThey’re looking for builders and people fixing up houses.\n\nWelcome to BIES, Ray! 🤝🇸🇻"
+ },
+ {
+  "id": "picks-building",
+  "name": "Sam Ortiz",
+  "greeting": "Hi Sam! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "building",
+    "replies": [
+     "Nice! What are you building?"
+    ]
+   },
+   {
+    "answer": "A surf hostel in El Tunco",
+    "replies": [
+     "A surf hostel in El Tunco — nice. When are you hoping to open? Have you found a place yet?"
+    ]
+   },
+   {
+    "answer": "We open in March, found the place already",
+    "replies": [
+     "Good progress. What would help most right now — contractors, permits, other hosts, guests?"
+    ]
+   },
+   {
+    "answer": "contractors and other hosts",
+    "replies": [
+     "Got it, that helps. Thanks, Sam — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Sam, our newest Explorer member.\n\nThey’re building a surf hostel in El Tunco.\n\nThey’re looking for contractors and other hosts.\n\nWelcome to BIES, Sam! 🤝🇸🇻"
+ },
+ {
+  "id": "wants-to-build",
+  "name": "Iris Vega",
+  "greeting": "Hi Iris! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I want to build something there",
+    "replies": [
+     "Nice! What would you like to build here?"
+    ]
+   },
+   {
+    "answer": "an app for farmers",
+    "replies": [
+     "An app — nice. What does it do for farmers?"
+    ]
+   },
+   {
+    "answer": "It helps farmers sell directly to restaurants",
+    "replies": [
+     "That makes sense. Is it live yet, or still being built?"
+    ]
+   },
+   {
+    "answer": "still an idea",
+    "replies": [
+     "Makes sense. Who would be most useful to meet — users, developers, partners?"
+    ]
+   },
+   {
+    "answer": "farmers and developers",
+    "replies": [
+     "Got it, that helps. Thanks, Iris — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Iris, our newest Explorer member.\n\nThey’d like to build an app for farmers. It helps farmers sell directly to restaurants.\n\nThey’re looking for farmers and developers.\n\nWelcome to BIES, Iris! 🤝🇸🇻"
+ },
+ {
+  "id": "has-an-idea",
+  "name": "Noa Katz",
+  "greeting": "Hi Noa! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I have some ideas I want to try in El Salvador",
+    "replies": [
+     "Nice! What’s the idea?"
+    ]
+   },
+   {
+    "answer": "tours for bitcoiners",
+    "replies": [
+     "Good to know. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "tour guides and hotels",
+    "replies": [
+     "Got it, that helps. What’s your own background — what have you worked on before?"
+    ]
+   },
+   {
+    "answer": "I guided tours for 6 years",
+    "replies": [
+     "6 years is a lot of experience. Thanks, Noa — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Noa, our newest Explorer member.\n\nThey have an idea: tours for bitcoiners.\n\nThey guided tours for 6 years.\n\nThey’re looking for tour guides and hotels.\n\nWelcome to BIES, Noa! 🤝🇸🇻"
+ },
+ {
+  "id": "here-and-building",
+  "name": "Max Rios",
+  "greeting": "Hi Max! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm here and I'm building",
+    "replies": [
+     "Nice! What are you building?"
+    ]
+   },
+   {
+    "answer": "a coworking space in Santa Ana",
+    "replies": [
+     "A coworking space in Santa Ana — nice. How far along are you with your coworking space — still an idea, or already underway?"
+    ]
+   },
+   {
+    "answer": "opening in two months",
+    "replies": [
+     "Good progress. What would help most with getting your coworking space off the ground?"
+    ]
+   },
+   {
+    "answer": "freelancers and remote workers",
+    "replies": [
+     "Got it, that helps. Thanks, Max — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Max, our newest Explorer member.\n\nThey’re building a coworking space in Santa Ana.\n\nThey’re looking for freelancers and remote workers.\n\nWelcome to BIES, Max! 🤝🇸🇻"
+ },
+ {
+  "id": "one-word-and-tag-question",
+  "name": "Dan Cruz",
+  "greeting": "Hi Dan! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "living",
+    "replies": [
+     "Nice! What do you do — your own project, a job, or a skill you could share with other members?"
+    ]
+   },
+   {
+    "answer": "I'm a software developer, does that count?",
+    "replies": [
+     "Good to know. What could you help other members with? For example, tech advice, code reviews or hiring."
+    ]
+   },
+   {
+    "answer": "I can help with websites",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "who's in the group?",
+    "replies": [
+     "It’s mostly entrepreneurs and builders, plus people who help them build — some from El Salvador, some who’ve moved here.",
+     "So, back to you: who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "other founders I guess",
+    "replies": [
+     "Got it, that helps. Thanks, Dan — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Dan, our newest Explorer member.\n\nThey are a software developer. They can help with websites.\n\nWelcome to BIES, Dan! 🤝🇸🇻"
+ },
+ {
+  "id": "second-option",
+  "name": "Lia Torres",
+  "greeting": "Hi Lia! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "the second one",
+    "replies": [
+     "That’s great news! When do you plan to move here, and what do you want to build?"
+    ]
+   },
+   {
+    "answer": "January, I want to start a coffee export business",
+    "replies": [
+     "A coffee export business — nice. What does it do, and who’s it for?"
+    ]
+   },
+   {
+    "answer": "We buy from small farms and sell to roasters in Europe",
+    "replies": [
+     "That makes sense. How’s it going so far — have you found a place yet?"
+    ]
+   },
+   {
+    "answer": "just starting, talking to farms",
+    "replies": [
+     "Good progress. Who would you like to meet — growers, roasters, cafés, buyers?"
+    ]
+   },
+   {
+    "answer": "growers",
+    "replies": [
+     "Got it, that helps. Thanks, Lia — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Lia, our newest Explorer member.\n\nThey want to start a coffee export business.\n\nThey’re looking for growers.\n\nWelcome to BIES, Lia! 🤝🇸🇻"
+ },
+ {
+  "id": "salvadoran-abroad",
+  "name": "Rosa Mejia",
+  "greeting": "Hi Rosa! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm Salvadoran",
+    "replies": [
+     "Are you living in El Salvador now, or abroad at the moment?"
+    ]
+   },
+   {
+    "answer": "I live in LA",
+    "replies": [
+     "Are you thinking about moving back, or building something here?"
+    ]
+   },
+   {
+    "answer": "I want to move back and open a restaurant",
+    "replies": [
+     "A restaurant — nice. When are you hoping to open? Have you found a place yet?"
+    ]
+   },
+   {
+    "answer": "still an idea",
+    "replies": [
+     "Makes sense. Who would help most right now — suppliers, other food businesses, new customers?"
+    ]
+   },
+   {
+    "answer": "restaurant owners and suppliers",
+    "replies": [
+     "Got it, that helps. Thanks, Rosa — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Rosa, our newest Explorer member.\n\nThey want to move back and open a restaurant.\n\nThey’re looking for restaurant owners and suppliers.\n\nWelcome to BIES, Rosa! 🤝🇸🇻"
+ },
+ {
+  "id": "residency-approved",
+  "name": "Omar Haddad",
+  "greeting": "Hi Omar! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I just got my residency approved",
+    "replies": [
+     "Congrats on the residency! Are you living here already, or getting ready to move?"
+    ]
+   },
+   {
+    "answer": "moving in two weeks",
+    "replies": [
+     "In two weeks — exciting! What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "I'm a dentist",
+    "replies": [
+     "Good to know. What could you help other members with? Even small things count, like translation, testing apps or local knowledge."
+    ]
+   },
+   {
+    "answer": "dental advice I guess",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "other health professionals",
+    "replies": [
+     "Got it, that helps. Thanks, Omar — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Omar, our newest Explorer member.\n\nThey just got their residency approved. They’re moving in two weeks.\n\nThey’re looking for other health professionals.\n\nWelcome to BIES, Omar! 🤝🇸🇻"
+ },
+ {
+  "id": "house-in-el-zonte",
+  "name": "Joy Hart",
+  "greeting": "Hi Joy! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "We bought land in El Zonte and are building a house",
+    "replies": [
+     "And are you living in El Salvador at the moment, or planning to be?"
+    ]
+   },
+   {
+    "answer": "we move in when the house is done",
+    "replies": [
+     "That’s great news! What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "my husband is a contractor and I do interior design",
+    "replies": [
+     "Good to know. What could you help other members with? For example, marketing, branding or content."
+    ]
+   },
+   {
+    "answer": "design advice",
+    "replies": [
+     "That would be really useful to people here. Who would you like to work with here?"
+    ]
+   },
+   {
+    "answer": "builders and architects",
+    "replies": [
+     "Got it, that helps. Thanks, Joy — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Joy, our newest Explorer member.\n\nIn Joy’s words, “we move in when the house is done.”\n\nTheir husband is a contractor and they do interior design. Their background includes design advice.\n\nThey’re looking for builders and architects.\n\nWelcome to BIES, Joy! 🤝🇸🇻"
+ },
+ {
+  "id": "questions-first",
+  "name": "Paul Stone",
+  "greeting": "Hi Paul! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "what is this?",
+    "replies": [
+     "Build in El Salvador is a community for entrepreneurs and people who help them build here. Members swap practical advice, meet at local events and introduce each other to people they’d like to work with.",
+     "So, back to you: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
+    ]
+   },
+   {
+    "answer": "who are you?",
+    "replies": [
+     "I’m Buildy, BIES’s AI assistant. A person on the team reviews anything I’m not sure about, and you can ask for one any time.",
+     "Happy to answer more. When you’re ready: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
+    ]
+   },
+   {
+    "answer": "how long does this take?",
+    "replies": [
+     "Not long — just a couple more questions.",
+     "Happy to answer more. When you’re ready: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
+    ]
+   },
+   {
+    "answer": "I live in San Miguel and have a hardware store",
+    "replies": [
+     "A hardware store — nice. How long has your hardware store been running?"
+    ]
+   },
+   {
+    "answer": "12 years",
+    "replies": [
+     "12 years — well established. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "suppliers and other store owners",
+    "replies": [
+     "Got it, that helps. Thanks, Paul — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Paul, our newest Explorer member.\n\nThey live in San Miguel and have a hardware store.\n\nThey’re looking for suppliers and other store owners.\n\nWelcome to BIES, Paul! 🤝🇸🇻"
+ },
+ {
+  "id": "bies-questions",
+  "name": "Hal Brooks",
+  "greeting": "Hi Hal! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "What does BIES stand for?",
+    "replies": [
+     "BIES stands for Building In El Salvador.",
+     "So, back to you: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
+    ]
+   },
+   {
+    "answer": "Can I host a workshop?",
+    "replies": [
+     "Yes. When a member wants to host a workshop, roundtable or retreat, BIES helps organise it and promotes it to the community.",
+     "Happy to answer more. When you’re ready: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?"
+    ]
+   },
+   {
+    "answer": "I live in San Salvador. Do you know a good dentist?",
+    "replies": [
+     "San Salvador — nice. That one’s beyond what I know, so I won’t guess.",
+     "So, what do you do — your own project, a job, or a skill you could share with other members?"
+    ]
+   },
+   {
+    "answer": "I run a design studio",
+    "replies": [
+     "A design studio — love it. How long has your design studio been running?"
+    ]
+   },
+   {
+    "answer": "4 years",
+    "replies": [
+     "4 years — well established. Who would you like to work with here?"
+    ]
+   },
+   {
+    "answer": "founders who need branding",
+    "replies": [
+     "Got it, that helps. Thanks, Hal — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Hal, our newest Explorer member.\n\nThey live in San Salvador. They run a design studio.\n\nThey’re looking for founders who need branding.\n\nWelcome to BIES, Hal! 🤝🇸🇻"
+ },
+ {
+  "id": "between-jobs",
+  "name": "Eva Campos",
+  "greeting": "Hi Eva! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I live in Santa Ana and I'm between jobs right now, is that a problem?",
+    "replies": [
+     "Santa Ana — nice. Not a problem at all. What kind of work have you done — and is there a skill you could share with other members?"
+    ]
+   },
+   {
+    "answer": "I used to work in a call center. Does that count?",
+    "replies": [
+     "Nice. What could you help other members with? Even small things count, like translation, testing apps or local knowledge."
+    ]
+   },
+   {
+    "answer": "I speak English and Spanish, I could translate",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "people hiring, you know?",
+    "replies": [
+     "Got it, that helps. Thanks, Eva — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Eva, our newest Explorer member.\n\nThey live in Santa Ana, and they are between jobs right now.\n\nThey used to work in a call center. They speak English and Spanish, they could translate.\n\nThey’re looking for people hiring.\n\nWelcome to BIES, Eva! 🤝🇸🇻"
+ },
+ {
+  "id": "opinion-midway",
+  "name": "Zoe Lang",
+  "greeting": "Hi Zoe! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm moving in March",
+    "replies": [
+     "In March — exciting! What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "I'm a baker. Do you think a bakery would work there?",
+    "replies": [
+     "Good to know. I can’t promise how it would go, but there’s a lot still to build here, and members can tell you what they’ve learned on the ground.",
+     "So, what could you help other members with? Even small things count, like translation, testing apps or local knowledge."
+    ]
+   },
+   {
+    "answer": "bread making classes",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "Is there a good place to buy flour? I'd like to meet suppliers",
+    "replies": [
+     "Got it, that helps. I’d only be guessing, and members who live here deal with that every day — they’re the best people to ask.",
+     "Thanks, Zoe — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Zoe, our newest Explorer member.\n\nThey are moving in March.\n\nThey are a baker.\n\nThey’d like to meet suppliers.\n\nWelcome to BIES, Zoe! 🤝🇸🇻"
+ },
+ {
+  "id": "unsure-answers",
+  "name": "Gus Pena",
+  "greeting": "Hi Gus! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "moving next year?",
+    "replies": [
+     "Next year — exciting! What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "marketing?",
+    "replies": [
+     "Good to know. What could you help other members with? For example, marketing, branding or content."
+    ]
+   },
+   {
+    "answer": "social media help",
+    "replies": [
+     "That would be really useful to people here. Who would you like to work with here?"
+    ]
+   },
+   {
+    "answer": "small businesses?",
+    "replies": [
+     "Got it, that helps. Thanks, Gus — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Gus, our newest Explorer member.\n\nThey’re moving next year.\n\nTheir background includes marketing.\n\nWelcome to BIES, Gus! 🤝🇸🇻"
+ },
+ {
+  "id": "whatsapp-spelling",
+  "name": "Rob Diaz",
+  "greeting": "Hi Rob! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "im movin to el salvador nxt year",
+    "replies": [
+     "Next year — exciting! What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "im a mechanic",
+    "replies": [
+     "Good to know. What could you help other members with? Even small things count, like translation, testing apps or local knowledge."
+    ]
+   },
+   {
+    "answer": "fixing cars lol",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "ppl with car businesses",
+    "replies": [
+     "Got it, that helps. Thanks, Rob — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Rob, our newest Explorer member.\n\nThey are moving to El Salvador next year.\n\nThey are a mechanic.\n\nThey’re looking for people with car businesses.\n\nWelcome to BIES, Rob! 🤝🇸🇻"
+ },
+ {
+  "id": "long-first-message",
+  "name": "Kate Wells",
+  "greeting": "Hi Kate! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "Hi Buildy! So my wife and I have been thinking about this for a while. We're from the UK, we sold our business last year (a small chain of gyms) and we're looking at El Salvador as the place to start again. We visited in March and loved El Tunco. Plan is to move early next year and open a gym or wellness studio. What's the fitness scene like?",
+    "replies": [
+     "A gym — nice. I’d only be guessing, and members who live here deal with that every day — they’re the best people to ask.",
+     "So, how’s it going so far — have you found a place yet?"
+    ]
+   },
+   {
+    "answer": "not yet, we need to find a location first",
+    "replies": [
+     "Makes sense. Thanks, Kate — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Kate, our newest Explorer member.\n\nThey’re planning to move early next year and open a gym or wellness studio.\n\nIn Kate’s words, “We visited in March and loved El Tunco.”\n\nIn Kate’s words, “we need to find a location first.”\n\nWelcome to BIES, Kate! 🤝🇸🇻"
+ },
+ {
+  "id": "visitor-thinking",
+  "name": "Jon Bauer",
+  "greeting": "Hi Jon! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm visiting next month for 2 weeks to see if I like it. Can I join now?",
+    "replies": [
+     "You don’t need to be here yet, and you don’t need a company. Explorer is for people living in El Salvador, getting ready to move here, or building something here.",
+     "So, what’s bringing you here next month — are you thinking about moving, or building something in El Salvador?"
+    ]
+   },
+   {
+    "answer": "I'm thinking about moving",
+    "replies": [
+     "Good to hear you’re thinking about it! What’s drawing you to El Salvador — and do you have a rough timeline in mind?"
+    ]
+   },
+   {
+    "answer": "if I like it, next year",
+    "replies": [
+     "No pressure! What do you do for work?"
+    ]
+   },
+   {
+    "answer": "I'm a web developer",
+    "replies": [
+     "Good to know. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "expats who made the move",
+    "replies": [
+     "Got it, that helps. Thanks, Jon — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here."
+    ]
+   }
+  ],
+  "outcome": "review"
+ },
+ {
+  "id": "none-yet",
+  "name": "Kim Park",
+  "greeting": "Hi Kim! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "none of those yet",
+    "replies": [
+     "No problem! What got you interested in BIES — are you thinking about moving here, or building something in El Salvador?"
+    ]
+   },
+   {
+    "answer": "I'm thinking about it. What's the cost of living like?",
+    "replies": [
+     "Good to hear you’re thinking about it! I’d only be guessing, and members who live here deal with that every day — they’re the best people to ask.",
+     "So, what’s drawing you to El Salvador — and do you have a rough timeline in mind?"
+    ]
+   },
+   {
+    "answer": "no timeline",
+    "replies": [
+     "What do you do for work?"
+    ]
+   },
+   {
+    "answer": "teacher",
+    "replies": [
+     "Good to know. Who would you like to meet — other educators, schools, or founders who need training?"
+    ]
+   },
+   {
+    "answer": "people who did it",
+    "replies": [
+     "Got it, that helps. Thanks, Kim — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here."
+    ]
+   }
+  ],
+  "outcome": "review"
+ },
+ {
+  "id": "retired-mover",
+  "name": "Art Lane",
+  "greeting": "Hi Art! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm retired and moving to El Zonte in May",
+    "replies": [
+     "In May — exciting! What did you do before you retired — and is there something you’d like to help builders here with?"
+    ]
+   },
+   {
+    "answer": "I was an engineer for 40 years",
+    "replies": [
+     "40 years is a lot of experience. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "anyone building things",
+    "replies": [
+     "Got it, that helps. What could you help other members with? For example, tech advice, code reviews or hiring."
+    ]
+   },
+   {
+    "answer": "happy to mentor young engineers",
+    "replies": [
+     "That would be really useful to people here. Thanks, Art — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Art, our newest Explorer member.\n\nThey are retired and moving to El Zonte in May.\n\nThey were an engineer for 40 years. They’re happy to mentor young engineers.\n\nWelcome to BIES, Art! 🤝🇸🇻"
+ },
+ {
+  "id": "remote-job",
+  "name": "Ivy Chen",
+  "greeting": "Hi Ivy! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I live in El Tunco and work remotely for a US company",
+    "replies": [
+     "El Tunco — nice. What kind of work do you do — and is there a skill you could share with other members?"
+    ]
+   },
+   {
+    "answer": "data analyst",
+    "replies": [
+     "Nice. What could you help other members with? Even small things count, like translation, testing apps or local knowledge."
+    ]
+   },
+   {
+    "answer": "not sure, I do data analysis",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "other remote workers",
+    "replies": [
+     "Got it, that helps. Thanks, Ivy — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Ivy, our newest Explorer member.\n\nIn Ivy’s words, “I live in El Tunco and work remotely for a US company.”\n\nThey’re looking for other remote workers.\n\nWelcome to BIES, Ivy! 🤝🇸🇻"
+ },
+ {
+  "id": "keeps-it-out-of-the-intro",
+  "name": "Eli Soto",
+  "greeting": "Hi Eli! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I live in Santa Tecla and run a security company, please keep that out of the intro",
+    "replies": [
+     "A security company — nice. And noted — I’ll keep your group intro to just your name. What does it do, and who’s it for?"
+    ]
+   },
+   {
+    "answer": "We guard offices and events",
+    "replies": [
+     "That makes sense. How long has your security company been running?"
+    ]
+   },
+   {
+    "answer": "8 years",
+    "replies": [
+     "8 years — well established. Who would you like to meet through BIES, and what would you like to do together?"
+    ]
+   },
+   {
+    "answer": "other business owners",
+    "replies": [
+     "Got it, that helps. Thanks, Eli — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\n@Eli just joined us as an Explorer member. If you’re around, say hello!\n\nWelcome to BIES, Eli! 🤝🇸🇻"
+ },
+ {
+  "id": "asks-for-a-person",
+  "name": "Ben Shaw",
+  "greeting": "Hi Ben! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I live here",
+    "replies": [
+     "Nice! What do you do — your own project, a job, or a skill you could share with other members?"
+    ]
+   },
+   {
+    "answer": "can I speak to someone?",
+    "replies": [
+     "No problem — I’ve passed our chat to the BIES team, and a person will pick it up right here. You can also reach them at info@buildinelsalvador.com."
+    ]
+   }
+  ],
+  "outcome": "review"
+ },
+ {
+  "id": "asks-to-stop",
+  "name": "Amy Ford",
+  "greeting": "Hi Amy! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I live in Santa Ana",
+    "replies": [
+     "Santa Ana — nice. What do you do — your own project, a job, or a skill you could share with other members?"
+    ]
+   },
+   {
+    "answer": "not interested anymore, thanks",
+    "replies": [
+     "No problem — I’ll leave it there. If you change your mind, the team is at info@buildinelsalvador.com."
+    ]
+   }
+  ],
+  "outcome": "review"
+ },
+ {
+  "id": "english-teacher",
+  "name": "Ana Rivera",
+  "greeting": "Hi Ana! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm in Santa Ana, I teach English",
+    "replies": [
+     "That would be really useful to people here. Who would you like to meet — other educators, schools, or founders who need training?"
+    ]
+   },
+   {
+    "answer": "I could help people with their English for business",
+    "replies": [
+     "How long have you been doing that, and what have you worked on?"
+    ]
+   },
+   {
+    "answer": "Other teachers and founders who need English help",
+    "replies": [
+     "Got it, that helps. Thanks, Ana — that’s everything I need!"
+    ]
+   }
+  ],
+  "outcome": "approve",
+  "introduction": "Hey everyone! 👋🇸🇻\n\nMeet @Ana, our newest Explorer member.\n\nThey are in Santa Ana, they teach English.\n\nThey could help people with their English for business.\n\nThey’re looking for other teachers and founders who need English help.\n\nWelcome to BIES, Ana! 🤝🇸🇻"
+ },
+ {
+  "id": "changes-their-mind",
+  "name": "Pia Lund",
+  "greeting": "Hi Pia! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, I’ll send your group invitation right here.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?",
+  "turns": [
+   {
+    "answer": "I'm moving in August",
+    "replies": [
+     "In August — exciting! What do you do for work — and is that what you’d like to do here too?"
+    ]
+   },
+   {
+    "answer": "I'm a lawyer",
+    "replies": [
+     "Good to know. What could you help other members with? For example, bookkeeping, taxes or legal questions."
+    ]
+   },
+   {
+    "answer": "actually we just decided to stay in Spain for now, sorry",
+    "replies": [
+     "No problem — thanks for letting me know. Are you planning to build or invest in something here?"
+    ]
+   },
+   {
+    "answer": "no",
+    "replies": [
+     "Thanks, Pia — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here."
+    ]
+   }
+  ],
+  "outcome": "review"
  }
 ]
