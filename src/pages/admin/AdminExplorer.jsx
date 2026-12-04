@@ -37,7 +37,7 @@ const summaryLine = (summary) => String(summary || '').split(' · ').map(sentenc
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || name;
 const callMessage = (name, link, callWith) => 'Hi ' + firstName(name) + '! We think you’re a great fit for the BIES community. Here’s your link to book a short call with '
     + (String(callWith || '').trim() || 'the BIES team') + ':\n' + link
-    + '\n\nPick any time that suits you. After the call, you’ll get your invitation to Builders in El Salvador, our community WhatsApp group.';
+    + '\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!';
 const groupMessage = (name, link) => 'Welcome to Explorer, ' + firstName(name) + '! Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + link
     + '\n\nA group admin approves new members, so your request to join may take a little while.';
 const declineMessage = (name, reason) => 'Hi ' + firstName(name) + ', thanks for telling us about yourself. We’ve reviewed your application'

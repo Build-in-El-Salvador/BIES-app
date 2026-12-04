@@ -1223,7 +1223,7 @@ export function runTurn(s: InterviewState, text: string, options: TurnOptions): 
 /** Sent when an applicant is approved: the link to book their call. */
 export function callInviteText(name: string, callLink: string, callWith = ''): string {
     return 'Hi ' + firstName({ name }) + '! We think you’re a great fit for the BIES community. Here’s your link to book a short call with ' + callWithName(callWith) + ':\n' + callLink +
-        '\n\nPick any time that suits you. After the call, you’ll get your invitation to Builders in El Salvador, our community WhatsApp group.';
+        '\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!';
 }
 
 /** Sent after the call: the invitation to the community group. */

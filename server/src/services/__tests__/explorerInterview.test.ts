@@ -243,7 +243,7 @@ describe('Explorer interview', () => {
     });
 
     it('writes the call, group invite and decline messages', () => {
-        expect(callInviteText('Ana Rivera', 'https://calendly.com/x', 'Michael Ruiz')).toBe('Hi Ana! We think you’re a great fit for the BIES community. Here’s your link to book a short call with Michael Ruiz:\nhttps://calendly.com/x\n\nPick any time that suits you. After the call, you’ll get your invitation to Builders in El Salvador, our community WhatsApp group.');
+        expect(callInviteText('Ana Rivera', 'https://calendly.com/x', 'Michael Ruiz')).toBe('Hi Ana! We think you’re a great fit for the BIES community. Here’s your link to book a short call with Michael Ruiz:\nhttps://calendly.com/x\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!');
         expect(callInviteText('Ana Rivera', 'https://calendly.com/x')).toMatch(/a short call with the BIES team:/);
         expect(groupInviteText('Ana Rivera', 'https://chat.whatsapp.com/x')).toMatch(/^Welcome to Explorer, Ana! .*\nhttps:\/\/chat\.whatsapp\.com\/x\n/s);
         expect(declineText('Ana Rivera', ' Not yet. ')).toContain('\n\nNot yet.\n\n');
