@@ -1,23 +1,79 @@
 // Staff → Buildy → Inbox: every WhatsApp chat on the BIES number, read and
 // answered from the app. Explorer applicants' chats live with their
 // applications (explorer.service.ts); everyone else's (general enquiries) is
-// a BuildyChat here. Buildy never answers an enquiry itself: staff do, from
-// the app or the WhatsApp Business app on the phone (whose messages arrive
-// as echoes and join the chat).
+// a BuildyChat here.
+//
+// With the enquiry menu switched on (WhatsApp settings), Buildy greets a new
+// conversation with WhatsApp's tappable menu and answers from it
+// (buildyDesk.ts) until it hands the chat to the team, or staff take it over:
+// by replying from the app or the phone, or with Hand off to staff. Hand back
+// to Buildy returns it. With the menu off, Buildy never answers an enquiry.
 //
 // WhatsApp only takes free-form replies within 24 hours of the person's last
 // message. An enquiry older than that is answered from the phone, where the
 // WhatsApp Business app has no such limit.
 
+import type { BuildyChat } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
+import { getOnlineUserIds, sendToUser } from './websocket.service';
 import { normal } from './explorerInterview';
-import { sendText, voiceTranscript, type Echo, type Inbound } from './whatsappCloud';
+import { deskTurn, readDesk, newDesk, storedBody, backReply, menuRows, menuLabels, answerButtons, type DeskResult, type Reply } from './buildyDesk';
+import { sendText, sendMenu, sendButtons, voiceTranscript, type Echo, type Inbound, type SendResult } from './whatsappCloud';
 
 export const WINDOW_MS = 23.5 * 60 * 60 * 1000; // a margin inside WhatsApp's 24 hours
 /** At most one "new message" notification per chat in this time. */
 const NOTIFY_EVERY_MS = 60 * 60 * 1000;
+/** A conversation is new after this long with no messages either way (WhatsApp's own rule for greeting messages). */
+const NEW_CONVERSATION_MS = 14 * 864e5;
+/** Buildy's chat counts as live while its last message is this recent. */
+const LIVE_MS = 10 * 60 * 1000;
 export const windowOpen = (lastInboundAt: Date | null | undefined) => Boolean(lastInboundAt && Date.now() - lastInboundAt.getTime() < WINDOW_MS);
+
+// Each webhook is handled as it arrives, so two quick messages from one
+// person would otherwise run side by side and one answer could be lost. Work
+// for the same person (their messages, the team's echoes to them, a decision
+// or a staff reply going out) waits its turn; different people don't wait
+// for each other.
+const queues = new Map<string, Promise<unknown>>();
+export function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const run = (queues.get(key) ?? Promise.resolve()).then(task, task);
+    const tail = run.catch(() => {});
+    queues.set(key, tail);
+    void tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
+    return run;
+}
+export const contactKey = (c: { waId?: string | null; waUserId?: string | null; id: string }) => c.waId || c.waUserId || c.id;
+
+/** Tell admins' open inbox and chat screens that a chat changed, so they show it as it happens. */
+export async function pingStaff(kind: 'enquiry' | 'application', id: string) {
+    try {
+        const online = getOnlineUserIds();
+        if (!online.length) return;
+        const admins = await prisma.user.findMany({ where: { id: { in: online }, isAdmin: true }, select: { id: true } });
+        for (const admin of admins) sendToUser(admin.id, { type: 'buildy_chat', kind, id });
+    } catch { /* screens catch up on their next load */ }
+}
+
+/** Admins who switched on live alerts: someone just started talking to Buildy. */
+export async function alertWatchers(name: string, kind: 'enquiry' | 'interview', link: string) {
+    const watchers = await prisma.userSettings.findMany({ where: { notifyBuildyLive: true, user: { isAdmin: true } }, select: { userId: true } });
+    const who = name || 'Someone';
+    const body = kind === 'interview' ? who + ' started the Explorer interview with Buildy. Tap to watch.' : who + ' started chatting with Buildy. Tap to watch.';
+    for (const w of watchers) {
+        await createNotification({ userId: w.userId, type: 'SYSTEM', title: 'Live on WhatsApp', body, data: { link } }).catch(() => {});
+    }
+}
+
+export async function liveAlerts(userId: string): Promise<boolean> {
+    const row = await prisma.userSettings.findUnique({ where: { userId }, select: { notifyBuildyLive: true } });
+    return Boolean(row?.notifyBuildyLive);
+}
+
+export async function setLiveAlerts(userId: string, on: boolean): Promise<boolean> {
+    await prisma.userSettings.upsert({ where: { userId }, create: { userId, notifyBuildyLive: on }, update: { notifyBuildyLive: on } });
+    return on;
+}
 
 type Sender = { waId?: string | null; waUserId?: string | null };
 export async function findChat(sender: Sender) {
@@ -26,61 +82,174 @@ export async function findChat(sender: Sender) {
     return prisma.buildyChat.findFirst({ where: { OR: who }, orderBy: { lastMessageAt: 'desc' } });
 }
 
+async function admins() {
+    return prisma.user.findMany({ where: { isAdmin: true }, select: { id: true } });
+}
+
 /** Tell admins about a new message, at most once an hour per chat, without its text. */
 export async function notifyNewMessage(name: string, link: string, notifiedAt: Date | null, mark: (at: Date) => Promise<unknown>) {
     if (notifiedAt && Date.now() - notifiedAt.getTime() < NOTIFY_EVERY_MS) return;
     await mark(new Date());
-    const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true } });
-    for (const admin of admins) {
+    for (const admin of await admins()) {
         await createNotification({ userId: admin.id, type: 'SYSTEM', title: 'New WhatsApp message', body: (name || 'Someone') + ' wrote to the BIES WhatsApp number.', data: { link } }).catch(() => {});
     }
 }
 
-/** A message from someone who isn't an Explorer applicant: into their chat, for staff. */
-export async function recordEnquiry(inbound: Inbound, notify: boolean) {
-    let chat = await findChat(inbound);
-    chat = chat
-        ? await prisma.buildyChat.update({ where: { id: chat.id }, data: {
-            lastInboundAt: inbound.at, lastMessageAt: new Date(), name: inbound.name || chat.name,
-            waUserId: chat.waUserId ?? inbound.waUserId, waId: chat.waId ?? inbound.waId,
+/** A new message in an enquiry the team has: at most one notification an hour. */
+export function notifyEnquiry(chat: BuildyChat) {
+    return notifyNewMessage(chat.name, '/admin/buildy/inbox/' + chat.id, chat.notifiedAt,
+        (at) => prisma.buildyChat.update({ where: { id: chat.id }, data: { notifiedAt: at } }));
+}
+
+/**
+ * A message from someone who isn't an Explorer applicant: into their chat.
+ * `text` is what Buildy reads (a voice note's transcript); `fresh` says it
+ * starts a new conversation.
+ */
+export async function recordEnquiry(inbound: Inbound) {
+    const found = await findChat(inbound);
+    const fresh = !found || Date.now() - found.lastMessageAt.getTime() > NEW_CONVERSATION_MS;
+    const chat = found
+        ? await prisma.buildyChat.update({ where: { id: found.id }, data: {
+            lastInboundAt: inbound.at, lastMessageAt: new Date(), name: inbound.name || found.name,
+            waUserId: found.waUserId ?? inbound.waUserId, waId: found.waId ?? inbound.waId,
         } })
         : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId, waId: inbound.waId, name: inbound.name, lastInboundAt: inbound.at, lastMessageAt: new Date() } });
-    let body = inbound.text || '[' + (inbound.type || 'message') + ']';
+    let text = inbound.text, body = inbound.text || '[' + (inbound.type || 'message') + ']';
     if (inbound.type === 'audio') {
-        const transcript = await voiceTranscript(inbound.id);
-        body = transcript ? '🎤 ' + transcript : '🎤 [voice note, no transcript]';
+        text = await voiceTranscript(inbound.id);
+        body = text ? '🎤 ' + text : '🎤 [voice note, no transcript]';
     }
     await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'in', author: 'contact', body, waMessageId: inbound.id } });
-    if (notify) await notifyNewMessage(chat.name, '/admin/buildy/inbox/' + chat.id, chat.notifiedAt,
-        (at) => prisma.buildyChat.update({ where: { id: chat!.id }, data: { notifiedAt: at } }));
-    return chat;
+    void pingStaff('enquiry', chat.id);
+    return { chat, text, fresh };
 }
 
-/** What Buildy sent someone who isn't an applicant (an unmatched code): kept in their chat. */
-export async function recordBuildyNote(chatId: string, body: string, result: { id?: string; delivery: string; error?: string }) {
-    await prisma.buildyChatMessage.create({ data: { chatId, direction: 'out', author: 'buildy', body, waMessageId: result.id ?? null, delivery: result.delivery, error: result.error || '' } });
+/** What Buildy sent someone who isn't an applicant: kept in their chat. */
+export async function recordBuildyNote(chatId: string, body: string, result: SendResult) {
+    const data = { chatId, direction: 'out', author: 'buildy', body, waMessageId: result.id ?? null, delivery: result.delivery, error: result.error || '' };
+    // Its echo may have been recorded first; this record wins.
+    if (result.id) await prisma.buildyChatMessage.upsert({ where: { waMessageId: result.id }, create: data, update: { author: 'buildy', body } });
+    else await prisma.buildyChatMessage.create({ data });
+    await prisma.buildyChat.update({ where: { id: chatId }, data: { lastMessageAt: new Date() } });
+    void pingStaff('enquiry', chatId);
 }
 
-/** A message sent from the WhatsApp Business app to someone who isn't an applicant. */
+/** Send one of Buildy's replies: a text, the menu, or an answer with its buttons. */
+async function deskSay(chat: BuildyChat, reply: Reply) {
+    const to = { waId: chat.waId, waUserId: chat.waUserId };
+    const labels = menuLabels(reply.lang);
+    const result = reply.kind === 'menu' ? await sendMenu(to, reply.body, labels.button, labels.section, menuRows(reply.lang))
+        : reply.kind === 'buttons' ? await sendButtons(to, reply.body, answerButtons(reply.lang))
+        : await sendText(to, reply.body);
+    await recordBuildyNote(chat.id, storedBody(reply), result);
+    return result;
+}
+
+export interface DeskSettings { enquiryMenu: boolean; notifyAdmins: boolean; partnerCallLink: string; partnerCallWith: string }
+
+/**
+ * Buildy's turn in an enquiry: with the menu on, in a new conversation or one
+ * that's still Buildy's. False when the team has the chat.
+ */
+export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: string, fresh: boolean, settings: DeskSettings): Promise<boolean> {
+    if (!settings.enquiryMenu || (!fresh && chat.withStaff)) return false;
+    const result = deskTurn(fresh ? null : readDesk(chat.desk), { text, choice: inbound.choice, name: chat.name },
+        { partnerLink: settings.partnerCallLink, partnerWith: settings.partnerCallWith });
+    const lead = result.state.topic && (result.handOff === 'partner' || result.state.step === 'company' || result.state.step === 'idea');
+    const updated = await prisma.buildyChat.update({ where: { id: chat.id }, data: {
+        desk: JSON.stringify(result.state), withStaff: Boolean(result.handOff), withStaffById: null,
+        ...(lead ? { topic: result.state.topic } : {}),
+        // The team's notification below stands for this message too.
+        ...(result.handOff && settings.notifyAdmins ? { notifiedAt: new Date() } : {}),
+    } });
+    for (const reply of result.replies) await deskSay(updated, reply);
+    if (fresh) await alertWatchers(updated.name, 'enquiry', '/admin/buildy/inbox/' + updated.id);
+    if (result.handOff && settings.notifyAdmins) await notifyHandOff(updated, result);
+    return true;
+}
+
+/** Buildy handed an enquiry to the team: tell admins why. */
+async function notifyHandOff(chat: BuildyChat, result: DeskResult) {
+    const name = chat.name || 'Someone', s = result.state;
+    let title = 'WhatsApp enquiry for the team', body = name + ' asked to talk to the team.';
+    if (result.reason === 'unclear') body = name + ' asked something Buildy couldn’t answer.';
+    if (result.reason === 'file') body = name + ' sent a photo or file.';
+    if (result.reason === 'partner') {
+        const who = name + (s.company ? ' (' + s.company + ')' : '');
+        title = s.topic === 'media' ? 'Media and advertising enquiry' : 'Sponsorship enquiry';
+        body = who + (s.topic === 'media' ? ' is asking about media and advertising. ' : ' wants to sponsor an event. ')
+            + (s.linkSent ? 'Buildy sent them the link to book a call.' : 'Buildy passed it to the team.');
+    }
+    for (const admin of await admins()) {
+        await createNotification({ userId: admin.id, type: 'SYSTEM', title, body, data: { link: '/admin/buildy/inbox/' + chat.id } }).catch(() => {});
+    }
+}
+
+/**
+ * A message sent from the WhatsApp Business app to someone who isn't an
+ * applicant. A person on the team writing takes the chat over from Buildy.
+ */
 export async function recordEnquiryEcho(echo: Echo, automatic: boolean) {
     const chat = await findChat(echo) ?? await prisma.buildyChat.create({ data: { waUserId: echo.waUserId, waId: echo.waId, lastMessageAt: new Date() } });
     await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'out', author: automatic ? 'auto' : 'team', body: echo.text, waMessageId: echo.id, delivery: 'sent' } });
-    await prisma.buildyChat.update({ where: { id: chat.id }, data: { lastMessageAt: new Date() } });
+    await prisma.buildyChat.update({ where: { id: chat.id }, data: { lastMessageAt: new Date(), ...(automatic ? {} : { withStaff: true, withStaffById: null }) } });
+    void pingStaff('enquiry', chat.id);
 }
 
-/** Staff's reply from the app. Outside the 24-hour window it can only go from the phone. */
+/**
+ * Staff's reply from the app. Writing while Buildy has the chat takes it
+ * over. Outside the 24-hour window it can only go from the phone.
+ */
 export async function replyToChat(id: string, adminId: string, text: string) {
     const chat = await prisma.buildyChat.findUnique({ where: { id } });
     if (!chat) return { status: 404 as const };
     if (!windowOpen(chat.lastInboundAt)) return { status: 409 as const };
-    const result = await sendText({ waId: chat.waId, waUserId: chat.waUserId }, text);
-    const data = { chatId: chat.id, direction: 'out', author: 'team', sentById: adminId, body: text, waMessageId: result.id ?? null, delivery: result.delivery, error: result.error || '' };
-    // Its echo may have been recorded first; this record wins.
-    if (result.id) await prisma.buildyChatMessage.upsert({ where: { waMessageId: result.id }, create: data, update: { author: 'team', sentById: adminId, body: text } });
-    else await prisma.buildyChatMessage.create({ data });
-    await prisma.buildyChat.update({ where: { id }, data: { lastMessageAt: new Date(), seenAt: new Date() } });
+    const result = await inTurn(contactKey(chat), async () => {
+        await prisma.buildyChat.updateMany({ where: { id, withStaff: false }, data: { withStaff: true, withStaffById: adminId } });
+        const sent = await sendText({ waId: chat.waId, waUserId: chat.waUserId }, text);
+        const data = { chatId: chat.id, direction: 'out', author: 'team', sentById: adminId, body: text, waMessageId: sent.id ?? null, delivery: sent.delivery, error: sent.error || '' };
+        // Its echo may have been recorded first; this record wins.
+        if (sent.id) await prisma.buildyChatMessage.upsert({ where: { waMessageId: sent.id }, create: data, update: { author: 'team', sentById: adminId, body: text } });
+        else await prisma.buildyChatMessage.create({ data });
+        await prisma.buildyChat.update({ where: { id }, data: { lastMessageAt: new Date(), seenAt: new Date() } });
+        return sent;
+    });
+    void pingStaff('enquiry', id);
     await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_REPLY', resource: 'buildy-chat:' + id, metadata: JSON.stringify({ delivery: result.delivery }) } });
     return { status: 200 as const, delivery: { delivery: result.delivery, error: result.error || '' } };
+}
+
+/** Hand off to staff: Buildy stops answering this enquiry until it's handed back. */
+export async function takeOverChat(id: string, adminId: string) {
+    const chat = await prisma.buildyChat.findUnique({ where: { id } });
+    if (!chat) return 404 as const;
+    const { count } = await prisma.buildyChat.updateMany({ where: { id, withStaff: false }, data: { withStaff: true, withStaffById: adminId } });
+    if (!count) return 409 as const;
+    void pingStaff('enquiry', id);
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_TAKE_OVER', resource: 'buildy-chat:' + id } });
+    return 200 as const;
+}
+
+/**
+ * Hand the chat back: Buildy offers its menu again (at once inside the
+ * 24-hour window, otherwise when they next write). Only with the menu on.
+ */
+export async function handBackChat(id: string, adminId: string, enquiryMenu: boolean) {
+    const chat = await prisma.buildyChat.findUnique({ where: { id } });
+    if (!chat) return { status: 404 as const };
+    if (!enquiryMenu) return { status: 409 as const, error: 'menu_off' };
+    const desk = { ...(readDesk(chat.desk) ?? newDesk()), step: 'menu' as const, misses: 0 };
+    const { count } = await prisma.buildyChat.updateMany({ where: { id, withStaff: true }, data: { withStaff: false, withStaffById: null, desk: JSON.stringify(desk) } });
+    if (!count) return { status: 409 as const };
+    let delivery = '';
+    if (windowOpen(chat.lastInboundAt)) {
+        const current = await prisma.buildyChat.findUniqueOrThrow({ where: { id } });
+        delivery = (await inTurn(contactKey(current), () => deskSay(current, backReply(desk.lang)))).delivery;
+    }
+    void pingStaff('enquiry', id);
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_HAND_BACK', resource: 'buildy-chat:' + id } });
+    return { status: 200 as const, delivery };
 }
 
 /** Names of the admins who wrote messages, for the thread. */
@@ -91,26 +260,35 @@ export async function senderNames(ids: (string | null)[]) {
     return new Map(users.map(u => [u.id, u.profile?.name || '']));
 }
 
-export async function getChat(id: string) {
+const isLive = (withStaff: boolean, lastAt: Date) => !withStaff && Date.now() - lastAt.getTime() < LIVE_MS;
+
+export async function getChat(id: string, enquiryMenu = false) {
     const chat = await prisma.buildyChat.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
     if (!chat) return null;
-    const names = await senderNames(chat.messages.map(m => m.sentById));
-    const { waUserId: _user, notifiedAt: _notified, messages, ...rest } = chat;
+    const names = await senderNames([...chat.messages.map(m => m.sentById), chat.withStaffById]);
+    const { waUserId: _user, notifiedAt: _notified, desk: _desk, withStaffById, messages, ...rest } = chat;
+    const desk = readDesk(chat.desk);
     await prisma.buildyChat.update({ where: { id }, data: { seenAt: new Date() } });
     return {
         ...rest,
         number: chat.waId ? '+' + chat.waId : '',
         windowOpen: windowOpen(chat.lastInboundAt),
+        withStaffBy: withStaffById ? names.get(withStaffById) || '' : '',
+        canHandBack: chat.withStaff && enquiryMenu,
+        live: isLive(chat.withStaff, chat.lastMessageAt),
+        // A sponsorship or media lead: what Buildy found out for the team.
+        lead: chat.topic ? { topic: chat.topic, company: desk?.company || '', idea: desk?.idea || '', linkSent: Boolean(desk?.linkSent) } : null,
         messages: messages.map(({ sentById, ...m }) => ({ ...m, sentBy: sentById ? names.get(sentById) || '' : '' })),
     };
 }
 
-export type InboxFilter = 'reply' | 'enquiries' | 'all';
+export type InboxFilter = 'reply' | 'buildy' | 'enquiries' | 'all';
 
 /**
  * The inbox: enquiries and Explorer applicants' chats, newest first. A chat
  * needs a reply when the last message is theirs and Buildy isn't the one
- * talking to them (an interview in progress that staff haven't taken over).
+ * talking to them; "With Buildy" lists the chats Buildy has, live ones first
+ * in time like everything else.
  */
 export async function listInbox(filter: InboxFilter, query: string) {
     const [chats, apps] = await Promise.all([
@@ -120,23 +298,24 @@ export async function listInbox(filter: InboxFilter, query: string) {
     const rows = [
         ...chats.map(chat => {
             const last = chat.messages[0];
-            return { kind: 'enquiry' as const, id: chat.id, name: chat.name || (chat.waId ? '+' + chat.waId : ''), status: '', withStaff: true,
-                lastAt: last?.createdAt ?? chat.lastMessageAt, preview: last?.body ?? '', lastFrom: last?.direction ?? '',
-                unread: Boolean(chat.lastInboundAt && (!chat.seenAt || chat.lastInboundAt > chat.seenAt)), windowOpen: windowOpen(chat.lastInboundAt) };
+            const lastAt = last?.createdAt ?? chat.lastMessageAt;
+            return { kind: 'enquiry' as const, id: chat.id, name: chat.name || (chat.waId ? '+' + chat.waId : ''), status: '', withStaff: chat.withStaff, topic: chat.topic,
+                lastAt, preview: last?.body ?? '', lastFrom: last?.direction ?? '', live: isLive(chat.withStaff, lastAt),
+                unread: chat.withStaff && Boolean(chat.lastInboundAt && (!chat.seenAt || chat.lastInboundAt > chat.seenAt)), windowOpen: windowOpen(chat.lastInboundAt) };
         }),
         ...apps.filter(app => app.messages.length).map(app => {
             const last = app.messages[0]!;
             const buildyTalking = app.status === 'interview' && !app.withStaff;
-            return { kind: 'application' as const, id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking,
-                lastAt: last.createdAt, preview: last.body, lastFrom: last.direction,
+            return { kind: 'application' as const, id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '',
+                lastAt: last.createdAt, preview: last.body, lastFrom: last.direction, live: isLive(!buildyTalking, last.createdAt),
                 unread: !buildyTalking && Boolean(app.lastInboundAt && (!app.seenAt || app.lastInboundAt > app.seenAt)), windowOpen: windowOpen(app.lastInboundAt) };
         }),
     ].map(row => ({ ...row, needsReply: row.withStaff && row.lastFrom === 'in', preview: row.preview.slice(0, 140) }))
         .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime());
     const q = normal(query || '');
-    const shown = rows.filter(row => (filter !== 'reply' || row.needsReply) && (!q || normal(row.name).includes(q)));
+    const shown = rows.filter(row => (filter !== 'reply' || row.needsReply) && (filter !== 'buildy' || !row.withStaff) && (!q || normal(row.name).includes(q)));
     return {
-        counts: { reply: rows.filter(r => r.needsReply).length, enquiries: chats.length, all: rows.length },
+        counts: { reply: rows.filter(r => r.needsReply).length, buildy: rows.filter(r => !r.withStaff).length, enquiries: chats.length, all: rows.length },
         chats: shown.slice(0, 200).map(({ lastFrom: _from, ...row }) => row),
     };
 }

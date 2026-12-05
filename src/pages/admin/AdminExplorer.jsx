@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, Inbox, Search, Send, UserRound, X, Bot } from 'lucide-react';
+import { Check, Inbox, Search, Send, X } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, Field, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -10,7 +10,7 @@ import buildyArt from '../../assets/buildy.webp';
 import { copyText } from '../../utils/clipboard';
 import { StaffError, StaffNote, StaffQueue, dayLabel, fullDate, useDebounced } from './staffParts';
 import { AgreementChart, DecisionLog } from './BuildyScoreReport';
-import { ChatThread, Composer, deliveryText } from './BuildyChatParts';
+import { ChatThread, Composer, Handling, deliveryText, useBuildyLive } from './BuildyChatParts';
 
 const FILTERS = ['review', 'decided', 'all'];
 const TONES = { interview: 'ongoing', withStaff: 'warm', review: 'warm', approved: 'good', invited: 'good', declined: 'declined' };
@@ -128,6 +128,8 @@ function useApplication(id) {
         }
     }, [id]);
     useEffect(() => { load(); }, [load]);
+    // Buildy's interview, as it happens.
+    useBuildyLive(load, (chat) => chat.kind === 'application' && chat.id === id);
     return { ...state, load };
 }
 
@@ -178,7 +180,9 @@ function ExplorerApplication({ id }) {
         </div>}
         <Profile app={app} />
         <Decision app={app} outcome={outcome?.conflict || outcome?.kind === 'invite' ? null : outcome} lang={lang} onDecide={setDeciding} />
-        <Handling app={app} onChange={load} />
+        <Handling buildyTalking={app.status === 'interview' && !app.withStaff} showStaff={app.withStaff} withStaffBy={app.withStaffBy}
+            canHandBack={app.canHandBack} buildyText={t('lks.inbox.buildyTalking')} onChange={load}
+            take={() => adminApi.takeOverExplorer(app.id)} back={() => adminApi.handBackExplorer(app.id)} />
         <AfterCall app={app} outcome={outcome?.kind === 'invite' ? outcome : null} lang={lang} onInvite={() => setDeciding('invite')} />
         <CallNotes app={app} />
         <BuildyCall key={app.status} app={app} />
@@ -511,40 +515,6 @@ function Learned({ app }) {
 }
 
 /**
- * Who is talking to the applicant: Buildy, or staff. "Hand off to staff" stops
- * Buildy replying; "Hand back to Buildy" lets it pick the interview up again.
- */
-function Handling({ app, onChange }) {
-    const { t } = useTranslation();
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const buildyTalking = app.status === 'interview' && !app.withStaff;
-    if (!buildyTalking && !app.withStaff && !app.canHandBack) return null;
-    async function act(kind) {
-        setBusy(true);
-        setError('');
-        try {
-            await (kind === 'take' ? adminApi.takeOverExplorer(app.id) : adminApi.handBackExplorer(app.id));
-            onChange();
-        } catch (err) {
-            setError(err?.status === 409 ? t('lks.inbox.handlingChanged') : t('lks.queue.failedAction'));
-            onChange();
-        } finally {
-            setBusy(false);
-        }
-    }
-    return <div className="lks-handling">
-        <StaffNote>{buildyTalking ? t('lks.inbox.buildyTalking')
-            : app.withStaffBy ? t('lks.inbox.staffTalkingBy', { name: app.withStaffBy }) : t('lks.inbox.staffTalking')}</StaffNote>
-        {error && <StaffError>{error}</StaffError>}
-        <div className="lk-actions">
-            {buildyTalking && <Btn variant="secondary" icon={UserRound} disabled={busy} onClick={() => act('take')}>{t('lks.inbox.takeOver')}</Btn>}
-            {app.canHandBack && <Btn variant="secondary" icon={Bot} disabled={busy} onClick={() => act('back')}>{t('lks.inbox.handBack')}</Btn>}
-        </div>
-    </div>;
-}
-
-/**
  * Approve (the link to book a call), decline (with a reason), or after the call,
  * invite to the group: the WhatsApp message the applicant gets, then send it.
  */
@@ -555,7 +525,7 @@ function DecisionSheet({ app, kind, onClose, onDone }) {
     const [settings, setSettings] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    // The message carries a link from Interview settings: show the one that will go out.
+    // The message carries a link from WhatsApp settings: show the one that will go out.
     useEffect(() => {
         if (!approving && !inviting) return undefined;
         let live = true;

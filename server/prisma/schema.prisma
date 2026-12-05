@@ -1057,6 +1057,8 @@ model UserSettings {
   notifyProfileViews   Boolean @default(false) @map("notify_profile_views") // off: no "viewed your profile" at all
   notifyZaps           Boolean @default(true) @map("notify_zaps")
   notifyEvents         Boolean @default(true) @map("notify_events")
+  // Admins: a notification when someone starts chatting with Buildy on WhatsApp (Staff → Buildy → WhatsApp inbox)
+  notifyBuildyLive     Boolean @default(false) @map("notify_buildy_live")
   // View profiles without "X viewed your profile" (Settings → Privacy)
   browsePrivately      Boolean @default(false) @map("browse_privately")
   relays               String  @default("[]") // JSON array of relay URLs
@@ -1992,6 +1994,11 @@ model BuildyChat {
   lastMessageAt DateTime  @default(now()) @map("last_message_at")
   seenAt        DateTime? @map("seen_at")
   notifiedAt    DateTime? @map("notified_at")
+  // Buildy answers with its menu until it hands the chat to the team (or staff take it over).
+  withStaff     Boolean   @default(true) @map("with_staff")
+  withStaffById String?   @map("with_staff_by_id")
+  desk          String    @default("") // JSON: Buildy's place in the conversation (buildyDesk.ts)
+  topic         String    @default("") // sponsor | media: a partnership lead
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      BuildyChatMessage[]
@@ -2007,7 +2014,7 @@ model BuildyChatMessage {
   chatId      String   @map("chat_id")
   chat        BuildyChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
   direction   String   // in | out
-  author      String   // contact | team | auto (the WhatsApp Business app's own greeting or away message)
+  author      String   // contact | team | auto (the WhatsApp Business app's own greeting or away message) | buildy
   sentById    String?  @map("sent_by_id") // the admin who wrote it in the app
   body        String
   waMessageId String?  @unique @map("wa_message_id")
@@ -2027,6 +2034,10 @@ model ExplorerSettings {
   // Approved applicants book a call here before they're invited to the group.
   callLink     String   @default("") @map("call_link")
   callWith     String   @default("") @map("call_with")
+  // General enquiries: Buildy's menu, and the call sponsors and media partners book.
+  enquiryMenu     Boolean @default(false) @map("enquiry_menu")
+  partnerCallLink String  @default("") @map("partner_call_link")
+  partnerCallWith String  @default("") @map("partner_call_with")
   // When admins were told Buildy agrees often enough to approve on its own.
   scoreReadyAt DateTime? @map("score_ready_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
