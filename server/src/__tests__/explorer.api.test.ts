@@ -99,7 +99,7 @@ function signature(body: string, secret?: string): Record<string, string> {
 
 let messageCount = 0;
 /** An applicant's message: text, or a voice note when `message` is { audio: true }. Waits for Buildy unless `wait` is 0. */
-async function whatsapp(text: string, from = '50370001111', secret?: string, wait = 150, id = 'wamid.in' + (++messageCount)) {
+async function whatsapp(text: string, from = '50370001111', secret?: string, wait = 300, id = 'wamid.in' + (++messageCount)) {
     const message = text === '<voice>' ? { type: 'audio', audio: { id: 'media.' + id, mime_type: 'audio/ogg; codecs=opus', voice: true } } : { type: 'text', text: { body: text } };
     const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
         metadata: { phone_number_id: '1234567890' },
