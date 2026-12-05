@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { route } from './chatValidation';
-import { listApplications, getApplication, decide, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote } from '../services/explorer.service';
+import { listApplications, getApplication, decide, inviteToGroup, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote } from '../services/explorer.service';
 
 const router = Router();
 router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
@@ -23,13 +23,18 @@ const settingsInput = z.object({
     inviteLink: z.string().trim().max(300)
         .refine(v => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+(?:\?\S*)?$/.test(v), 'Use a chat.whatsapp.com invite link')
         .transform(v => v.replace(/\?.*$/, '')).optional(),
+    // The page approved applicants book their call on (Calendly or similar). Empty: the default.
+    callLink: z.string().trim().max(300)
+        .refine(v => v === '' || /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/\S*)?$/i.test(v), 'Use an https:// booking link')
+        .optional(),
+    // Who they meet: “Michael Ruiz”. Empty: the default.
+    callWith: z.string().trim().max(80).refine(v => !/[<>\n]/.test(v), 'Use a plain name').optional(),
 }).strict();
 
 router.put('/settings', route(async (req, res) => {
     const parsed = settingsInput.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings' }); return; }
     const settings = await updateExplorerSettings(parsed.data);
-    if (!settings) { res.status(400).json({ error: 'Add the community group invite link before Buildy approves on its own.' }); return; }
     await prisma.auditLog.create({ data: { userId: req.user!.id, action: 'EXPLORER_SETTINGS', resource: 'explorer:settings', metadata: JSON.stringify(parsed.data) } });
     res.json(settings);
 }));
@@ -43,8 +48,16 @@ router.get('/:id', route(async (req, res) => {
     res.json(app);
 }));
 
+// Approving sends the link to book a call.
 router.post('/:id/approve', route(async (req, res) => {
     const result = await decide(String(req.params.id), req.user!.id, { approve: true });
+    if (result.status !== 200) { res.sendStatus(result.status); return; }
+    res.json(result.delivery);
+}));
+
+// After the call: the invitation to the community group.
+router.post('/:id/invite', route(async (req, res) => {
+    const result = await inviteToGroup(String(req.params.id), req.user!.id);
     if (result.status === 422) { res.status(422).json({ error: 'no_invite' }); return; }
     if (result.status !== 200) { res.sendStatus(result.status); return; }
     res.json(result.delivery);

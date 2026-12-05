@@ -1,7 +1,9 @@
 // Explorer (free membership) applications: the website creates one, the
 // applicant messages its code to the BIES WhatsApp number, Buildy interviews
-// them, and either approves (sending the invite link to Builders in El Salvador, the community group) or
-// hands the application to the team in Staff → Buildy.
+// them, scores how well they fit and drafts notes for a call, and hands the
+// application to the team in Staff → Buildy. Approving sends the link to book
+// a call (with Michael, by default); after the call, the team sends the invite
+// to Builders in El Salvador, the community group, from the same page.
 //
 // WhatsApp only allows free-form messages within 24 hours of the applicant's
 // last message. A decision made later is held and the applicant gets the
@@ -12,8 +14,8 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import {
-    newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction,
-    approvalText, declineText, paidFollowUpQuestion, reviewMessage, normal, BUILDY_VERSION,
+    newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction, fitProfile,
+    callInviteText, groupInviteText, declineText, reviewMessage, normal, BUILDY_VERSION, type FitProfile,
 } from './explorerInterview';
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappStatus, voiceTranscript, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 
@@ -21,6 +23,9 @@ const WINDOW_MS = 23.5 * 60 * 60 * 1000; // a margin inside WhatsApp's 24 hours
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
 const codePattern = /\bEXP-([0-9A-F]{6})\b/i;
+// The BIES membership interview, as booked from the website (public).
+export const DEFAULT_CALL_LINK = 'https://calendly.com/buildinelsalvador/bies-membership-interview';
+const DEFAULT_CALL_WITH = 'Michael Ruiz';
 const digits = (value: string | null | undefined) => String(value || '').replace(/\D/g, '');
 
 // ─── Settings ────────────────────────────────────────────────────────────────
@@ -31,16 +36,15 @@ export async function explorerSettings() {
         autoApprove: row.autoApprove,
         notifyAdmins: row.notifyAdmins,
         inviteLink: row.inviteLink || process.env.EXPLORER_INVITE_LINK || '',
+        callLink: row.callLink || process.env.EXPLORER_CALL_LINK || DEFAULT_CALL_LINK,
+        callWith: row.callWith || process.env.EXPLORER_CALL_WITH || DEFAULT_CALL_WITH,
         whatsapp: whatsappStatus(),
         updateTemplate: process.env.WHATSAPP_TEMPLATE_UPDATE || '',
     };
 }
 
-/** null when Buildy would approve people with no group link to send them. */
-export async function updateExplorerSettings(input: { autoApprove?: boolean; notifyAdmins?: boolean; inviteLink?: string }) {
-    const current = await explorerSettings();
-    const link = input.inviteLink === undefined ? current.inviteLink : input.inviteLink || process.env.EXPLORER_INVITE_LINK || '';
-    if ((input.autoApprove ?? current.autoApprove) && !link) return null;
+/** An empty call link or name falls back to the server's, then the default. */
+export async function updateExplorerSettings(input: { autoApprove?: boolean; notifyAdmins?: boolean; inviteLink?: string; callLink?: string; callWith?: string }) {
     await prisma.explorerSettings.upsert({ where: { id: 'explorer' }, create: { id: 'explorer', ...input }, update: input });
     return explorerSettings();
 }
@@ -247,7 +251,7 @@ async function handleInbound(inbound: Inbound) {
     if (app.status === 'awaiting') {
         const state = newInterview(app.name);
         app = await prisma.explorerApplication.update({ where: { id: app.id }, data: { status: 'interview', interview: serialize(state) } });
-        await say(app, greeting(state), 'buildy', recipient(app, inbound));
+        await say(app, greeting(state, settings.callWith), 'buildy', recipient(app, inbound));
         return;
     }
 
@@ -266,30 +270,27 @@ async function handleInbound(inbound: Inbound) {
             return;
         }
         const state = deserialize(app.interview, app.name);
-        const result = runTurn(state, text, { autoApprove: settings.autoApprove, supportEmail: supportEmail() });
+        const result = runTurn(state, text, { autoApprove: settings.autoApprove, supportEmail: supportEmail(), callWith: settings.callWith });
         let { outcome, reviewReason } = result;
-        // The group admin checks join requests against the number on the
-        // application, so a different number goes to the team.
+        // The team checks the call booking and the group join request against
+        // the number on the application, so a different number goes to the team.
         const formNumber = digits(app.phone), chatNumber = digits(app.waId || inbound.waId);
         const otherNumber = Boolean(chatNumber && formNumber !== chatNumber);
         const numberNote = 'The applicant is messaging from a different WhatsApp number than the one on the application.';
         if (outcome === 'approve' && otherNumber) {
             outcome = 'review';
             reviewReason = 'Buildy would approve, but ' + numberNote[0]!.toLowerCase() + numberNote.slice(1);
-        } else if (outcome === 'approve' && !settings.inviteLink) {
-            outcome = 'review';
-            reviewReason = 'Buildy would approve, but no community group invite link is set. Add it in Interview settings.';
-        }
-        // While the team decides every application, Buildy's call is kept for
-        // its score and hidden until the team has decided, so it can't sway them.
-        if (outcome === 'review' && result.call && !settings.autoApprove) {
-            reviewReason = blindReason + (otherNumber ? ' ' + numberNote : '');
+        } else if (outcome === 'review' && otherNumber) {
+            reviewReason = (reviewReason ? reviewReason + ' ' : '') + numberNote;
         }
         const status = outcome === 'approve' ? 'approved' : outcome === 'review' ? 'review' : 'interview';
+        // Buildy's score and notes for the call, kept as they were when the interview ended.
+        const profile = status === 'interview' ? null : fitProfile(state, result.paidInterest);
         app = await prisma.explorerApplication.update({ where: { id: app.id }, data: {
             interview: serialize(state), status, reviewReason: status === 'review' ? reviewReason : app.reviewReason,
             ...(result.call ? { buildyCall: result.call, buildyReason: result.callReason, buildyVersion: BUILDY_VERSION } : {}),
-            ...(status === 'approved' ? { decidedBy: 'buildy', decidedAt: new Date(), paidInterest: result.paidInterest, followUp: result.paidInterest ? 'asked' : '' } : {}),
+            ...(profile ? { buildyProfile: JSON.stringify(profile), paidInterest: result.paidInterest } : {}),
+            ...(status === 'approved' ? { decidedBy: 'buildy', decidedAt: new Date() } : {}),
         } });
         const replies = result.messages.slice();
         if (outcome === 'review' && result.outcome === 'approve' && replies.length) {
@@ -298,29 +299,19 @@ async function handleInbound(inbound: Inbound) {
         }
         for (const text of replies) await say(app, text, 'buildy', recipient(app, inbound));
         if (status === 'approved') {
-            await say(app, approvalText(app.name, settings.inviteLink, false), 'buildy', recipient(app, inbound));
-            if (result.paidInterest) await say(app, paidFollowUpQuestion(result.paidInterest), 'buildy', recipient(app, inbound));
+            await say(app, callInviteText(app.name, settings.callLink, settings.callWith), 'buildy', recipient(app, inbound));
             await prisma.auditLog.create({ data: { action: 'EXPLORER_AUTO_APPROVE', resource: 'explorer:' + app.code } });
         }
-        if (status === 'review' && settings.notifyAdmins) await notifyAdmins(app);
+        if (status === 'review' && settings.notifyAdmins) await notifyAdmins(app, undefined, profile);
         return;
     }
 
-    if (app.status === 'approved' && app.followUp === 'asked') {
-        const t = normal(text);
-        const yes = /^(?:yes|yeah|yep|sure|please|ok(?:ay)?|si)\b/.test(t), no = /^(?:no|nope|not now|no thanks|maybe later)\b/.test(t);
-        if (yes || no) {
-            await prisma.explorerApplication.update({ where: { id: app.id }, data: { followUp: yes ? 'yes' : 'no' } });
-            await say(app, yes ? 'Great — I’ll pass your request about ' + app.paidInterest + ' to the BIES team.' : 'No problem — your Explorer invitation is ready whenever you are.', 'buildy', recipient(app, inbound));
-            if (yes && (await explorerSettings()).notifyAdmins) await notifyAdmins(app, 'Paid membership interest', app.name + ' would like a follow-up about ' + app.paidInterest + '.');
-            return;
-        }
-    }
     // After Buildy hands over or a decision is made, the team replies from
     // the app; the message is kept here so the admin screen shows it too.
 }
 
-async function notifyAdmins(app: Application, title = 'Explorer application to review', body = app.name + ' finished the WhatsApp interview. Buildy handed it to the team.') {
+async function notifyAdmins(app: Application, title = 'Explorer application to review', profile: FitProfile | null = null) {
+    const body = app.name + ' finished the WhatsApp interview.' + (profile ? ' Buildy’s compatibility score: ' + profile.score + '/100.' : '');
     const admins = await prisma.user.findMany({ where: { isAdmin: true }, select: { id: true } });
     for (const admin of admins) {
         await createNotification({ userId: admin.id, type: 'SYSTEM', title, body, data: { link: '/admin/buildy/explorer/' + app.id } }).catch(() => {});
@@ -330,7 +321,13 @@ async function notifyAdmins(app: Application, title = 'Explorer application to r
 // ─── Admin ───────────────────────────────────────────────────────────────────
 
 const decidedStatuses = ['approved', 'declined'];
-const blindReason = 'Buildy finished the interview. Auto-approval is off, so the team decides.';
+
+/** Buildy's profile: as stored when the interview ended, or worked out now for older applications. */
+function profileOf(row: { status: string; buildyProfile: string; interview: string; name: string; paidInterest: string }): FitProfile | null {
+    if (row.status === 'awaiting' || row.status === 'interview') return null;
+    try { if (row.buildyProfile) return JSON.parse(row.buildyProfile) as FitProfile; } catch { /* work it out again */ }
+    return row.interview ? fitProfile(deserialize(row.interview, row.name), row.paidInterest) : null;
+}
 
 // ─── Buildy's score ──────────────────────────────────────────────────────────
 //
@@ -420,6 +417,7 @@ export async function listApplications(filter: 'review' | 'decided' | 'all', que
         applications: rows.map(row => {
             const facts = summarize(deserialize(row.interview, row.name));
             return { id: row.id, code: row.code, name: row.name, status: row.status, createdAt: row.createdAt, updatedAt: row.updatedAt,
+                score: profileOf(row)?.score ?? null, groupInvited: Boolean(row.groupInvitedAt),
                 summary: [facts.where, facts.venture || facts.work || facts.experience].filter(Boolean).join(' · ') };
         }).filter(row => !q || normal(row.name + ' ' + row.summary + ' ' + row.code).includes(q)).slice(0, 300),
     };
@@ -429,14 +427,14 @@ export async function getApplication(id: string) {
     const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
     if (!app) return null;
     const state = deserialize(app.interview, app.name);
-    const { interview: _state, waUserId: _user, buildyCall, buildyReason, buildyVersion: _version, teamNote, ...rest } = app;
-    const settings = await explorerSettings();
+    const { interview: _state, waUserId: _user, buildyCall, buildyReason, buildyVersion: _version, teamNote, buildyProfile: _profile, ...rest } = app;
     const byTeam = decidedStatuses.includes(app.status) && app.decidedBy !== 'buildy';
     return {
         ...rest,
-        // Buildy's call: hidden while the team decides, then shown with whether they agreed.
-        buildy: !buildyCall ? null : app.status === 'review' && !settings.autoApprove ? { hidden: true }
-            : { call: buildyCall, reason: buildyReason, agreed: byTeam ? agrees({ buildyCall, status: app.status }) : null, note: teamNote },
+        // Buildy's score and notes for the call, shown from the start.
+        profile: profileOf(app),
+        // Buildy's call, and once the team has decided, whether they agreed.
+        buildy: !buildyCall ? null : { call: buildyCall, reason: buildyReason, agreed: byTeam ? agrees({ buildyCall, status: app.status }) : null, note: teamNote },
         learned: summarize(state),
         preferredName: state.applicant.preferredName || '',
         // What an admin posts in the community group: a draft while it waits for
@@ -465,8 +463,6 @@ export async function decide(id: string, adminId: string, decision: { approve: t
     if (app.status !== 'review') return { status: 409 as const };
     const settings = await explorerSettings();
     const approving = decision.approve;
-    // The approval is the group invitation: without the link there's nothing to send.
-    if (approving && !settings.inviteLink) return { status: 422 as const };
     const reason = approving ? '' : decision.reason.trim();
     // Only one decision goes through, however many admins press at once.
     const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'review' }, data: {
@@ -474,10 +470,26 @@ export async function decide(id: string, adminId: string, decision: { approve: t
     } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
-    const body = approving ? approvalText(app.name, settings.inviteLink, true) : declineText(app.name, reason);
+    // Approval is the link to book a call; the group invitation follows the call.
+    const body = approving ? callInviteText(app.name, settings.callLink, settings.callWith) : declineText(app.name, reason);
     const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, body));
     await prisma.auditLog.create({ data: { userId: adminId, action: approving ? 'EXPLORER_APPROVE' : 'EXPLORER_DECLINE', resource: 'explorer:' + app.code, metadata: JSON.stringify({ delivery: delivery.delivery }) } });
     if (app.buildyCall) await checkReadiness().catch((err) => console.error('[explorer] score check failed', (err as Error)?.message));
+    return { status: 200 as const, delivery };
+}
+
+/** After the call: send the invitation to the community group, once. */
+export async function inviteToGroup(id: string, adminId: string) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id } });
+    if (!app) return { status: 404 as const };
+    if (app.status !== 'approved' || app.groupInvitedAt) return { status: 409 as const };
+    const settings = await explorerSettings();
+    if (!settings.inviteLink) return { status: 422 as const };
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'approved', groupInvitedAt: null }, data: { groupInvitedAt: new Date() } });
+    if (!count) return { status: 409 as const };
+    const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
+    const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, groupInviteText(app.name, settings.inviteLink)));
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_GROUP_INVITE', resource: 'explorer:' + app.code, metadata: JSON.stringify({ delivery: delivery.delivery }) } });
     return { status: 200 as const, delivery };
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, Inbox, Search, X } from 'lucide-react';
+import { Check, Inbox, Search, Send, X } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, Field, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -12,14 +12,18 @@ import { StaffError, StaffNote, StaffQueue, dayLabel, fullDate, useDebounced } f
 import { AgreementChart, DecisionLog } from './BuildyScoreReport';
 
 const FILTERS = ['review', 'decided', 'all'];
-const TONES = { interview: 'ongoing', review: 'warm', approved: 'good', declined: 'declined' };
+const TONES = { interview: 'ongoing', review: 'warm', approved: 'good', invited: 'good', declined: 'declined' };
+const FIT_TONES = { strong: 'good', good: 'good', unclear: 'warm', weak: 'declined' };
 const LIST = '/admin/buildy/explorer';
 export const SCORE_PAGE = LIST + '/score';
 // Outgoing messages that didn't reach the applicant (yet): their bubble says so.
 const UNDELIVERED = ['held', 'not_sent', 'failed'];
 
-/** An application's status as its pill: [label, tone]. */
-export const statusTag = (t, status) => [t('lks.explorer.status.' + status, { defaultValue: status }), TONES[status]];
+/** An application's status as its pill: [label, tone]. Approved and invited to the group shows as invited. */
+export const statusTag = (t, status, groupInvited = false) => {
+    const shown = status === 'approved' && groupInvited ? 'invited' : status;
+    return [t('lks.explorer.status.' + shown, { defaultValue: shown }), TONES[shown]];
+};
 
 /** Buildy's notes are lowercase: "i run a surf school in el salvador" reads "I run a surf school in El Salvador". */
 const tidy = (value) => String(value || '').trim().replace(/\bi\b/g, 'I').replace(/\bel salvador\b/gi, 'El Salvador').replace(/'/g, '’');
@@ -29,11 +33,13 @@ export function sentence(value) {
 }
 const summaryLine = (summary) => String(summary || '').split(' · ').map(sentence).filter(Boolean).join(' · ');
 
-// What the server sends (server/src/services/explorerInterview.ts approvalText
-// and declineText), for the preview. Buildy writes to applicants in English.
+// What the server sends (server/src/services/explorerInterview.ts callInviteText,
+// groupInviteText and declineText), for the preview. Buildy writes to applicants in English.
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || name;
-const approvalMessage = (name, link) => 'We’ve reviewed your application. Welcome to Explorer, ' + firstName(name)
-    + '! You’re approved for free membership. Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + link
+const callMessage = (name, link, callWith) => 'Hi ' + firstName(name) + '! We think you’re a great fit for the BIES community. Here’s your link to book a short call with '
+    + (String(callWith || '').trim() || 'the BIES team') + ':\n' + link
+    + '\n\nPick any time that suits you. After the call, you’ll get your invitation to Builders in El Salvador, our community WhatsApp group.';
+const groupMessage = (name, link) => 'Welcome to Explorer, ' + firstName(name) + '! Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + link
     + '\n\nA group admin approves new members, so your request to join may take a little while.';
 const declineMessage = (name, reason) => 'Hi ' + firstName(name) + ', thanks for telling us about yourself. We’ve reviewed your application'
     + ' and decided to decline Explorer membership for now.\n\n' + reason + '\n\nYou’re welcome to apply again if your circumstances change.';
@@ -105,8 +111,9 @@ function ExplorerQueue() {
         }}
         state={data.status} onRetry={load} empty={empty}
         rows={data.applications.map((app) => {
-            const [tag, tone] = statusTag(t, app.status);
-            return { id: app.id, title: app.name, meta: summaryLine(app.summary) || tag, tag, tone, className: 'lks-oneline',
+            const [tag, tone] = statusTag(t, app.status, app.groupInvited);
+            const score = app.score == null ? '' : t('lks.explorer.profile.short', { score: app.score });
+            return { id: app.id, title: app.name, meta: [score, summaryLine(app.summary)].filter(Boolean).join(' · ') || tag, tag, tone, className: 'lks-oneline',
                 lead: <MemberAvatar person={{ name: app.name }} />, to: LIST + '/' + encodeURIComponent(app.id) };
         })} />;
 }
@@ -150,13 +157,13 @@ function ExplorerApplication({ id }) {
     if (!app) return status === 'error' ? <StaffError onRetry={load}>{t('lks.explorer.loadFailed')}</StaffError>
         : <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>;
 
-    const [tag, tone] = statusTag(t, app.status);
+    const [tag, tone] = statusTag(t, app.status, Boolean(app.groupInvitedAt));
     // "Applied today", not "Applied Today"; dates keep their capitals ("Applied Dec 1").
     const day = dayLabel(app.createdAt, t, lang);
     const applied = [t('lks.dates.today'), t('lks.dates.yesterday')].includes(day) ? day.toLowerCase() : day;
     const decided = (result) => {
+        setOutcome({ ...result, kind: deciding });
         setDeciding('');
-        setOutcome(result);
         load();
     };
 
@@ -177,10 +184,13 @@ function ExplorerApplication({ id }) {
             <strong>{t('lks.explorer.why')}</strong>
             <p>{app.reviewReason}</p>
         </div>}
-        <Decision app={app} outcome={outcome?.conflict ? null : outcome} lang={lang} onDecide={setDeciding} />
+        <Profile app={app} />
+        <Decision app={app} outcome={outcome?.conflict || outcome?.kind === 'invite' ? null : outcome} lang={lang} onDecide={setDeciding} />
+        <AfterCall app={app} outcome={outcome?.kind === 'invite' ? outcome : null} lang={lang} onInvite={() => setDeciding('invite')} />
+        <CallNotes app={app} />
         <BuildyCall key={app.status} app={app} />
-        <Introduction app={app} />
         <Learned app={app} />
+        <Introduction app={app} />
         <SectionHead title={t('lks.explorer.conversation')} />
         <Conversation app={app} lang={lang} />
         <SectionHead title={t('lks.explorer.contact')} />
@@ -191,6 +201,101 @@ function ExplorerApplication({ id }) {
             [t('lks.explorer.fields.events'), t(app.eventEmails ? 'lks.explorer.optedIn' : 'lks.explorer.notOptedIn')],
         ]} />
         {deciding && <DecisionSheet app={app} kind={deciding} onClose={() => setDeciding('')} onDone={decided} />}
+    </>;
+}
+
+// Buildy's profile lines: a key the locale words, with the applicant's words as the value.
+const profileValue = (item) => (item.value ? sentence(item.value) : '');
+const signalText = (t, item) => t('lks.explorer.profile.signal.' + item.key, { value: profileValue(item) || (item.key === 'lives' || item.key === 'building' ? 'El Salvador' : ''), defaultValue: item.key });
+// Mid-sentence, their words keep their own case (“how their coffee roastery is going”).
+const noteText = (t, group, item) => t('lks.explorer.profile.' + group + '.' + (item.key === 'owner' && !item.value ? 'ownerPlain' : item.key), { value: tidy(item.value), defaultValue: item.key });
+const askedText = (question) => '“' + sentence(question).replace(/[?.!]*$/, '?') + '”';
+
+/**
+ * Buildy's compatibility score: how well the applicant fits BIES (0–100), and
+ * what added to it or was missing. Staff see it from the start; they decide.
+ */
+function Profile({ app }) {
+    const { t } = useTranslation();
+    const p = app.profile;
+    if (!p) return null;
+    return <>
+        <SectionHead title={t('lks.explorer.profile.title')} />
+        <div className="lk-groupbox lks-profile">
+            <div className="lks-profile-head">
+                <div className="lks-profile-score" role="img" aria-label={t('lks.explorer.profile.scoreLabel', { score: p.score })}>
+                    <strong>{p.score}</strong><span>/100</span>
+                </div>
+                <div>
+                    <Tag tone={FIT_TONES[p.fit]}>{t('lks.explorer.profile.fit.' + p.fit)}</Tag>
+                    <p className="lk-meta">{t('lks.explorer.profile.lede')}</p>
+                </div>
+            </div>
+            <ul className="lks-profile-signals">
+                {p.signals.map((item, i) => <li key={item.key + i} className={item.points > 0 ? 'lks-up' : item.points < 0 ? 'lks-down' : 'lks-gap'}>
+                    <span>{signalText(t, item)}</span>
+                    <b>{item.points > 0 ? '+' + item.points : item.points < 0 ? '−' + Math.abs(item.points) : '0'}</b>
+                </li>)}
+            </ul>
+        </div>
+    </>;
+}
+
+/**
+ * Notes for the call with Michael: what to ask, who to introduce, openings for a
+ * paid plan, and the questions Buildy left for later. A Copy button takes them
+ * to wherever the call happens.
+ */
+function CallNotes({ app }) {
+    const { t } = useTranslation();
+    const [copied, setCopied] = useState(null);
+    const p = app.profile;
+    if (!p || app.status === 'declined') return null;
+    const talking = (p.talkingPoints || []).map((item) => noteText(t, 'talking', item));
+    const upsell = (p.upsell || []).map((item) => noteText(t, 'upsell', item));
+    const questions = (p.questions || []).map(askedText);
+    const lists = [['talkingTitle', talking], ['upsellTitle', upsell], ['questionsTitle', questions]].filter(([, items]) => items.length);
+    const copy = async () => setCopied(await copyText([
+        app.name + ' — ' + t('lks.explorer.profile.short', { score: p.score }) + ' (' + t('lks.explorer.profile.fit.' + p.fit) + ')',
+        ...lists.map(([title, items]) => t('lks.explorer.profile.' + title) + '\n' + items.map((line) => '• ' + line).join('\n')),
+    ].join('\n\n')));
+    return <>
+        <SectionHead title={t('lks.explorer.profile.callTitle')} />
+        <div className="lk-groupbox lks-callnotes">
+            {lists.map(([title, items]) => <div key={title}>
+                <h3>{t('lks.explorer.profile.' + title)}</h3>
+                <ul>{items.map((line, i) => <li key={i}>{line}</li>)}</ul>
+            </div>)}
+            <div className="lks-intro-foot">
+                <small>{t('lks.explorer.profile.copyHint')}</small>
+                <Btn variant="secondary" onClick={copy}>{t('lks.explorer.intro.copy')}</Btn>
+            </div>
+            {copied !== null && <p className="lk-meta" role="status">{t(copied ? 'lks.explorer.profile.copied' : 'lks.explorer.intro.copyFailed')}</p>}
+        </div>
+    </>;
+}
+
+/** After the call: send the invitation to the community group, once. */
+function AfterCall({ app, outcome, lang, onInvite }) {
+    const { t } = useTranslation();
+    if (app.status !== 'approved') return null;
+    const sent = outcome && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
+    if (app.groupInvitedAt) return <div className="lks-decided lks-approved">
+        <Send strokeWidth={STROKE} aria-hidden="true" />
+        <div>
+            <strong>{t('lks.explorer.group.sent')}</strong>
+            <small>{fullDate(app.groupInvitedAt, lang)}</small>
+            {sent && <div role="status">
+                <p className="lks-delivery">{sent}</p>
+                {outcome.delivery === 'held' && outcome.error && <p>{outcome.error}</p>}
+            </div>}
+        </div>
+    </div>;
+    return <>
+        <StaffNote>{t('lks.explorer.group.hint')}</StaffNote>
+        <div className="lk-actions lks-decide">
+            <Btn icon={Send} aria-haspopup="dialog" onClick={onInvite}>{t('lks.explorer.group.send')}</Btn>
+        </div>
     </>;
 }
 
@@ -223,10 +328,9 @@ function Decision({ app, outcome, lang, onDecide }) {
 }
 
 /**
- * What Buildy would have decided on its own. While the team decides every
- * application it stays hidden until they have, so it can't sway them; then it
- * shows whether they agreed, and where they didn't, a note on what Buildy
- * should learn (listed on the score page).
+ * What Buildy would have decided on its own, and once the team has decided,
+ * whether they agreed; where they didn't, a note on what Buildy should learn
+ * (listed on the score page).
  */
 function BuildyCall({ app }) {
     const { t } = useTranslation();
@@ -235,8 +339,7 @@ function BuildyCall({ app }) {
     const [draft, setDraft] = useState(null);
     const [busy, setBusy] = useState(false);
     const [result, setResult] = useState('');
-    if (!call || app.decidedBy === 'buildy') return null;
-    if (call.hidden) return <StaffNote>{t('lks.explorer.call.hidden')}</StaffNote>;
+    if (!call || call.hidden || app.decidedBy === 'buildy') return null;
     const differs = call.agreed === false;
     const note = draft ?? saved;
 
@@ -436,27 +539,32 @@ function Conversation({ app, lang }) {
     </ol>;
 }
 
-/** Approve or decline: the WhatsApp message the applicant gets, then send it. */
+/**
+ * Approve (the link to book a call), decline (with a reason), or after the call,
+ * invite to the group: the WhatsApp message the applicant gets, then send it.
+ */
 function DecisionSheet({ app, kind, onClose, onDone }) {
     const { t, i18n } = useTranslation();
-    const approving = kind === 'approve';
+    const approving = kind === 'approve', inviting = kind === 'invite';
     const [reason, setReason] = useState('');
-    const [invite, setInvite] = useState(null);
+    const [settings, setSettings] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    // The approval carries the group's invite link: show the one that will go out.
+    // The message carries a link from Interview settings: show the one that will go out.
     useEffect(() => {
-        if (!approving) return undefined;
+        if (!approving && !inviting) return undefined;
         let live = true;
-        adminApi.explorerSettings().then((s) => { if (live) setInvite(s?.inviteLink || ''); }).catch(() => {});
+        adminApi.explorerSettings().then((s) => { if (live) setSettings(s || {}); }).catch(() => { if (live) setSettings({}); });
         return () => { live = false; };
-    }, [approving]);
+    }, [approving, inviting]);
 
     const text = reason.trim();
-    // No approval without the group link: it's what the applicant is sent.
-    const ready = approving ? invite !== '' : text.length >= 3 && text.length <= 550;
-    const preview = approving ? approvalMessage(app.name, invite || t('lks.explorer.inviteMissing'))
-        : declineMessage(app.name, text || t('lks.explorer.reasonEmpty'));
+    const invite = settings ? settings.inviteLink || '' : null;
+    // No group invitation without the group's link: it's what the applicant is sent.
+    const ready = approving ? settings !== null : inviting ? Boolean(invite) : text.length >= 3 && text.length <= 550;
+    const preview = approving ? callMessage(app.name, settings?.callLink || t('lks.explorer.callLinkMissing'), settings?.callWith)
+        : inviting ? groupMessage(app.name, invite || t('lks.explorer.inviteMissing'))
+            : declineMessage(app.name, text || t('lks.explorer.reasonEmpty'));
 
     async function submit(event) {
         event.preventDefault();
@@ -464,21 +572,24 @@ function DecisionSheet({ app, kind, onClose, onDone }) {
         setBusy(true);
         setError('');
         try {
-            const result = approving ? await adminApi.approveExplorer(app.id) : await adminApi.declineExplorer(app.id, text);
+            const result = approving ? await adminApi.approveExplorer(app.id) : inviting ? await adminApi.inviteExplorerToGroup(app.id)
+                : await adminApi.declineExplorer(app.id, text);
             onDone({ delivery: result?.delivery, error: result?.error || '' });
         } catch (err) {
-            // Someone else decided first: the page reloads and shows their decision.
+            // Someone else got there first: the page reloads and shows what they did.
             if (err?.status === 409) { onDone({ conflict: true }); return; }
-            if (err?.status === 422) { setInvite(''); setBusy(false); return; }
+            if (err?.status === 422) { setSettings((s) => ({ ...s, inviteLink: '' })); setBusy(false); return; }
             setError(err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
             setBusy(false);
         }
     }
 
-    return <BottomSheet title={t(approving ? 'lks.explorer.approveTitle' : 'lks.explorer.declineTitle', { name: firstName(app.name) })}
+    const titleKey = approving ? 'approveTitle' : inviting ? 'group.title' : 'declineTitle';
+    const sendKey = approving ? 'approveSend' : inviting ? 'group.send' : 'declineSend';
+    return <BottomSheet title={t('lks.explorer.' + titleKey, { name: firstName(app.name) })}
         onClose={onClose} className="lks-sheet">
         <form onSubmit={submit} noValidate>
-            {!approving && <Field label={t('lks.explorer.reason')} hint={t('lks.explorer.reasonHint')} as="textarea" rows={3} maxLength={550}
+            {!approving && !inviting && <Field label={t('lks.explorer.reason')} hint={t('lks.explorer.reasonHint')} as="textarea" rows={3} maxLength={550}
                 required value={reason} disabled={busy} placeholder={t('lks.explorer.reasonPlaceholder')}
                 onChange={(e) => { setReason(e.target.value); setError(''); }} />}
             <div className="lks-preview">
@@ -486,11 +597,11 @@ function DecisionSheet({ app, kind, onClose, onDone }) {
                 <p>{preview}</p>
             </div>
             {!i18n.language?.startsWith('en') && <StaffNote>{t('lks.explorer.english')}</StaffNote>}
-            {approving && invite === '' && <StaffError>{t('lks.explorer.noInvite')}</StaffError>}
+            {inviting && invite === '' && <StaffError>{t('lks.explorer.noInvite')}</StaffError>}
             <StaffNote>{t(app.windowOpen ? 'lks.explorer.windowOpen' : 'lks.explorer.windowClosed')}</StaffNote>
             {error && <StaffError>{error}</StaffError>}
             <div className="lk-actions">
-                <Btn type="submit" disabled={busy || !ready}>{t(approving ? 'lks.explorer.approveSend' : 'lks.explorer.declineSend')}</Btn>
+                <Btn type="submit" disabled={busy || !ready}>{t('lks.explorer.' + sendKey)}</Btn>
                 <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
             </div>
         </form>

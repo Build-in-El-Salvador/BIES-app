@@ -11,7 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import fixtures from './fixtures/explorer-interviews.json';
 import {
     newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction,
-    approvalText, declineText, paidInterest,
+    callInviteText, groupInviteText, declineText, paidInterest, fitProfile,
 } from '../explorerInterview';
 
 const options = { autoApprove: true, supportEmail: 'info@buildinelsalvador.com' };
@@ -114,7 +114,7 @@ describe('Explorer interview', () => {
         // A question about the cost of living isn't one about Explorer's price.
         expect(ask('how much is rent there?')).not.toMatch(/Explorer is free/);
         // What happens next depends on who decides.
-        expect(ask('what happens after this?')).toMatch(/I’ll send your invitation/);
+        expect(ask('what happens after this?')).toMatch(/I’ll send you a link right here to book a short call with the BIES team/);
         expect(ask('what happens after this?', { ...options, autoApprove: false })).toMatch(/then the BIES team takes a look/);
     });
 
@@ -242,8 +242,10 @@ describe('Explorer interview', () => {
         expect(paidInterest(["I'm not interested in sponsorship"])).toBe('');
     });
 
-    it('writes the approval and decline messages', () => {
-        expect(approvalText('Ana Rivera', 'https://chat.whatsapp.com/x', false)).toMatch(/^Welcome to Explorer, Ana! .*\nhttps:\/\/chat\.whatsapp\.com\/x\n/s);
+    it('writes the call, group invite and decline messages', () => {
+        expect(callInviteText('Ana Rivera', 'https://calendly.com/x', 'Michael Ruiz')).toBe('Hi Ana! We think you’re a great fit for the BIES community. Here’s your link to book a short call with Michael Ruiz:\nhttps://calendly.com/x\n\nPick any time that suits you. After the call, you’ll get your invitation to Builders in El Salvador, our community WhatsApp group.');
+        expect(callInviteText('Ana Rivera', 'https://calendly.com/x')).toMatch(/a short call with the BIES team:/);
+        expect(groupInviteText('Ana Rivera', 'https://chat.whatsapp.com/x')).toMatch(/^Welcome to Explorer, Ana! .*\nhttps:\/\/chat\.whatsapp\.com\/x\n/s);
         expect(declineText('Ana Rivera', ' Not yet. ')).toContain('\n\nNot yet.\n\n');
     });
 
@@ -268,6 +270,69 @@ describe('Explorer interview', () => {
     it('starts over cleanly from missing or broken stored state', () => {
         expect(deserialize('not json', 'Ana Rivera').question).toBe('local');
         expect(deserialize('', 'Ana Rivera').asked.has('local')).toBe(true);
+    });
+});
+
+describe('Buildy’s profile for the call', () => {
+    const interview = (answers: string[], name = 'Ana Rivera') => {
+        const state = newInterview(name);
+        for (const answer of answers) runTurn(state, answer, options);
+        return state;
+    };
+
+    it('says who the call is with from the first message', () => {
+        expect(greeting(newInterview('Ana Rivera'), 'Michael Ruiz')).toMatch(/If Explorer is a fit, you’ll get a link right here to book a short call with Michael Ruiz\./);
+        expect(greeting(newInterview('Ana Rivera'))).toMatch(/a short call with the BIES team\./);
+        const next = runTurn(newInterview('Ana Rivera'), 'what happens next?', { ...options, autoApprove: false, callWith: 'Michael Ruiz' }).messages[0];
+        expect(next).toBe('Just a few quick questions, then the BIES team takes a look. If Explorer is a fit, you’ll get a link right here to book a short call with Michael Ruiz. Your invitation to Builders in El Salvador, the BIES community WhatsApp group, follows the call.');
+    });
+
+    it('scores a clear local applicant high, with notes for the call', () => {
+        const profile = fitProfile(interview(['I live in Santa Ana and run a bakery', '6 years', 'suppliers and other bakers']));
+        expect(profile).toMatchObject({ score: 93, fit: 'strong', questions: [] });
+        expect(profile.signals).toEqual([
+            { key: 'lives', points: 35, value: 'Santa Ana' }, { key: 'venture', points: 25, value: 'bakery' }, { key: 'offersSomething', points: 8 },
+            { key: 'goal', points: 15, value: 'suppliers and other bakers' }, { key: 'clear', points: 10 },
+        ]);
+        expect(profile.talkingPoints).toEqual([{ key: 'business', value: 'bakery' }, { key: 'introduce', value: 'suppliers and other bakers' }]);
+        expect(profile.upsell).toEqual([{ key: 'owner', value: 'bakery' }]);
+        // What they offered, in their own words, when they said it.
+        const offered = fitProfile(interview(['I live here and I’m a software developer', 'I can help with websites', 'other founders']));
+        expect(offered).toMatchObject({ score: 93, talkingPoints: [{ key: 'introduce', value: 'other founders' }, { key: 'share', value: 'I can help with websites' }] });
+    });
+
+    it('scores someone abroad with no plans low, and says what to ask', () => {
+        const state = newInterview('Lena Ortiz');
+        runTurn(state, "No I'm in Canada", options);
+        runTurn(state, 'not really, maybe someday', options);
+        const profile = fitProfile(state);
+        expect(profile.fit).toBe('weak');
+        expect(profile.score).toBeLessThan(40);
+        expect(profile.signals).toEqual(expect.arrayContaining([{ key: 'noTie', points: 0 }, { key: 'noPlans', points: -10 }, { key: 'incomplete', points: 0 }]));
+        expect(profile.talkingPoints).toEqual(expect.arrayContaining([{ key: 'askWork' }, { key: 'askGoal' }]));
+    });
+
+    it('counts steering against them and keeps their questions for the call', () => {
+        const state = newInterview('Dana Whitlock');
+        for (const question of ['What is BIES?', 'How much does it cost?', 'Who runs it?', 'Where are the events?']) runTurn(state, question, options);
+        for (const answer of ['I live in San Salvador and run a coffee roastery', '3 years', 'cafés and other roasters']) runTurn(state, answer, options);
+        const profile = fitProfile(state);
+        expect(profile.signals).toEqual(expect.arrayContaining([{ key: 'steered', points: -8, value: '2' }, { key: 'rest', points: 2 }]));
+        expect(profile).toMatchObject({ score: 77, fit: 'good' });
+        expect(profile.questions).toEqual(['who runs it', 'where are the events']);
+    });
+
+    it('flags selling in the group and turns paid interest into an opening', () => {
+        const profile = fitProfile(interview(['I live in El Tunco and run a hostel', '4 years', 'Can I promote my hostel in the group?', 'I would like to know about event sponsorship']));
+        expect(profile.signals).toEqual(expect.arrayContaining([{ key: 'promo', points: -15 }, { key: 'noGoal', points: 0 }]));
+        expect(profile.talkingPoints).toEqual(expect.arrayContaining([{ key: 'promo' }, { key: 'askGoal' }]));
+        expect(profile.upsell[0]).toEqual({ key: 'asked', value: 'event sponsorship' });
+    });
+
+    it('stays the same through storage', () => {
+        const state = interview(['I’m moving to Santa Tecla in March', 'I’m a nurse', 'health advice for newcomers', 'other people who’ve made the move']);
+        expect(fitProfile(deserialize(serialize(state), 'Ana Rivera'))).toEqual(fitProfile(state));
+        expect(fitProfile(state)).toMatchObject({ fit: 'strong', upsell: [{ key: 'newcomer' }] });
     });
 });
 

@@ -621,8 +621,9 @@
                 "awaiting": "Not started",
                 "interview": "In interview",
                 "review": "Needs review",
-                "approved": "Approved",
-                "declined": "Declined"
+                "approved": "Call link sent",
+                "declined": "Declined",
+                "invited": "Invited to the group"
             },
             "empty": {
                 "review": "Nothing waiting for review",
@@ -643,7 +644,7 @@
             "decline": "Decline",
             "approveTitle": "Approve {{name}}",
             "declineTitle": "Decline {{name}}",
-            "approveSend": "Approve and send invite",
+            "approveSend": "Send call link",
             "declineSend": "Decline and send",
             "cancel": "Cancel",
             "reason": "Reason for the applicant",
@@ -653,14 +654,14 @@
             "inviteMissing": "[community group invite link]",
             "preview": "WhatsApp message preview",
             "english": "Buildy writes to applicants in English.",
-            "noInvite": "No community group invite link is set. Add it in Interview settings before approving: the approval is the group invitation.",
+            "noInvite": "No community group invite link is set. Add it in Interview settings before sending the group invite.",
             "windowOpen": "They wrote in the last 24 hours, so this goes out on WhatsApp now.",
             "windowClosed": "They last wrote more than 24 hours ago, so WhatsApp only lets us send this after their next message.",
             "conflict": "Someone else already decided this application.",
             "notStarted": "Waiting for the applicant to message Buildy on WhatsApp.",
             "interviewing": "Buildy is still interviewing. You can decide once it hands the application over.",
-            "approvedBuildy": "Approved by Buildy",
-            "approvedTeam": "Approved by the team",
+            "approvedBuildy": "Approved by Buildy — call link sent",
+            "approvedTeam": "Approved — call link sent",
             "declinedTeam": "Declined by the team",
             "delivery": {
                 "sent": "Sent on WhatsApp",
@@ -713,24 +714,30 @@
                 "noTemplate": "Late decisions wait for the applicant’s next message (no update template set up)",
                 "decisions": "Decisions",
                 "autoApprove": "Let Buildy approve clear applications",
-                "autoApproveHint": "When this is off, every finished interview waits for the team, and Buildy’s call is scored against the team’s decision.",
+                "autoApproveHint": "When this is on, Buildy sends the call link to clear applications itself. When it’s off, every finished interview waits for the team, and Buildy’s call is scored against the team’s decision.",
                 "notify": "Notify admins about new reviews",
                 "notifyHint": "An app notification when Buildy hands an application over.",
                 "group": "Community group",
                 "invite": "Community group invite link (Builders in El Salvador)",
-                "inviteHint": "Sent with every approval. A group admin still approves each join request in WhatsApp.",
+                "inviteHint": "Sent from the application page after the call. A group admin still approves each join request in WhatsApp.",
                 "save": "Save link",
                 "saved": "Saved.",
-                "failed": "That didn’t save. Try again."
+                "failed": "That didn’t save. Try again.",
+                "call": "Call before joining",
+                "callWith": "Call with",
+                "callWithHint": "Approved applicants are told who they’ll meet. Leave empty for Michael Ruiz.",
+                "callLink": "Booking link",
+                "callLinkHint": "Sent with every approval. Leave empty for the BIES membership interview on Calendly.",
+                "saveCall": "Save call details"
             },
             "intro": {
                 "title": "Group introduction",
-                "draft": "If you approve, this is how Buildy would introduce them. An admin posts it when they join the group.",
+                "draft": "Buildy drafted this from the interview. Post it in Builders in El Salvador once they’ve joined.",
                 "ready": "Buildy drafted this from the interview. Post it in Builders in El Salvador when they join.",
                 "copy": "Copy",
                 "copied": "Copied. Paste it in Builders in El Salvador when they join.",
                 "copyFailed": "Couldn’t copy. Select the text to copy it.",
-                "copiedDraft": "Copied. Post it once you’ve approved them and they’ve joined the group."
+                "copiedDraft": "Copied. Post it once they’ve joined the group."
             },
             "call": {
                 "title": "Buildy’s call",
@@ -790,6 +797,84 @@
                     "all": "Show all {{count}}",
                     "fewer": "Show the latest 10"
                 }
+            },
+            "callLinkMissing": "[booking link]",
+            "group": {
+                "title": "Invite {{name}} to the group",
+                "send": "Send group invite",
+                "sent": "Group invite sent",
+                "hint": "After the call, send their invitation to Builders in El Salvador."
+            },
+            "profile": {
+                "title": "Buildy’s profile",
+                "short": "{{score}}/100",
+                "scoreLabel": "Compatibility score: {{score}} out of 100",
+                "lede": "How well Buildy thinks they fit BIES, from the interview. You decide.",
+                "fit": {
+                    "strong": "Strong fit",
+                    "good": "Good fit",
+                    "unclear": "Unclear",
+                    "weak": "Weak fit"
+                },
+                "signal": {
+                    "lives": "Lives in {{value}}",
+                    "building": "Building something in {{value}}",
+                    "moving": "Moving here {{value}}",
+                    "movingNoDate": "Moving here, no date yet",
+                    "considering": "Thinking about moving, no plan yet",
+                    "visiting": "Visiting",
+                    "diaspora": "Family ties to El Salvador",
+                    "noTie": "No tie to El Salvador yet",
+                    "venture": "Runs: {{value}}",
+                    "starting": "Starting: {{value}}",
+                    "investor": "Invests",
+                    "work": "Work: {{value}}",
+                    "student": "Student",
+                    "noWork": "Didn’t say what they do",
+                    "offers": "Can help with: {{value}}",
+                    "experience": "Experience: {{value}}",
+                    "offersSomething": "Has experience to share",
+                    "noOffer": "Didn’t say what they could offer",
+                    "goal": "Looking for: {{value}}",
+                    "noGoal": "Didn’t say who they’d like to meet",
+                    "clear": "Answered Buildy’s questions",
+                    "steered": "Buildy had to steer them back to the interview ({{value}}×)",
+                    "refused": "Preferred not to share some details",
+                    "rest": "Answered in the end",
+                    "promo": "Asked about selling in the group",
+                    "leaving": "Lives here but is moving away",
+                    "noPlans": "No plans to move or build here",
+                    "incomplete": "Too little said to judge"
+                },
+                "callTitle": "Notes for the call",
+                "talkingTitle": "Talking points",
+                "upsellTitle": "Paid plan openings",
+                "questionsTitle": "Questions Buildy left for the call",
+                "talking": {
+                    "askTiming": "Ask when they plan to move, and what’s drawing them here.",
+                    "newcomer": "They’re moving here {{value}}: ask what would help most in their first months.",
+                    "askWork": "Ask what they do for work, and whether they’re building something.",
+                    "business": "Ask how their {{value}} is going and what’s holding it back.",
+                    "launch": "Ask where they are with their {{value}} and what they need to get it going.",
+                    "introduce": "Looking for “{{value}}”: think of members to introduce.",
+                    "askGoal": "Ask who they’d like to meet through BIES.",
+                    "share": "Offered “{{value}}”: ask whether they’d share it at a BIES workshop or meetup.",
+                    "promo": "They asked about promoting or selling in the group: explain what the group is for.",
+                    "leaving": "They said they’re moving away: ask about their plans.",
+                    "offRecord": "They asked to keep some details out of their group introduction."
+                },
+                "upsell": {
+                    "asked": "Asked about {{value}}: a natural opening for a paid plan.",
+                    "owner": "Runs their own business ({{value}}): a good candidate for a paid plan.",
+                    "ownerPlain": "Runs their own business: a good candidate for a paid plan.",
+                    "founder": "Starting their {{value}}: ask what would help them launch; a paid plan may fit.",
+                    "investor": "Invests: a candidate for a paid plan.",
+                    "remote": "Works remotely: ask where they work from day to day.",
+                    "newcomer": "New to El Salvador: ask what would help them settle in and meet people fast.",
+                    "explore": "Ask what they’d want from BIES beyond the community group."
+                },
+                "copyHint": "Take these into the call.",
+                "copied": "Copied."
             }
         }
     }

@@ -25,8 +25,9 @@ function SwitchRow({ label, hint, checked, disabled, onChange }) {
 /**
  * Staff → Buildy → Interview settings (/admin/buildy/interview): whether the
  * BIES WhatsApp number is connected, whether Buildy may approve clear
- * applications on its own, admin notifications, and the community group's
- * invite link. Switches save at once; the link saves with its button.
+ * applications on its own, admin notifications, who approved applicants book
+ * a call with and where, and the community group's invite link. Switches save
+ * at once; the call details and the link save with their buttons.
  */
 export default function AdminExplorerSettings() {
     const { t } = useTranslation();
@@ -39,6 +40,9 @@ export default function AdminExplorerSettings() {
     const [linkError, setLinkError] = useState('');
     const [saved, setSaved] = useState(false);
     const [score, setScore] = useState(null);
+    const [call, setCall] = useState(null);
+    const [callError, setCallError] = useState('');
+    const [callSaved, setCallSaved] = useState(false);
 
     const load = useCallback(async () => {
         setLoadFailed(false);
@@ -81,6 +85,27 @@ export default function AdminExplorerSettings() {
         }
     }
 
+    // Who approved applicants meet, and the page they book on. Empty goes back to the default.
+    const callDraft = call ?? { callWith: settings?.callWith || '', callLink: settings?.callLink || '' };
+    const callDirty = call !== null && (call.callWith.trim() !== (settings?.callWith || '') || call.callLink.trim() !== (settings?.callLink || ''));
+    async function saveCall(event) {
+        event.preventDefault();
+        if (!callDirty || saving) return;
+        setSaving('call');
+        setCallError('');
+        setCallSaved(false);
+        try {
+            setSettings(await adminApi.saveExplorerSettings({ callWith: call.callWith.trim(), callLink: call.callLink.trim() }));
+            setCall(null);
+            setCallSaved(true);
+        } catch (err) {
+            setCallError(err?.status === 400 && err.data?.error ? err.data.error : s('failed'));
+        } finally {
+            setSaving('');
+        }
+    }
+    const editCall = (key) => (e) => { setCall({ ...callDraft, [key]: e.target.value }); setCallError(''); setCallSaved(false); };
+
     const title = <PageTitle title={t('lks.explorer.settingsTitle')} lede={s('lede')} />;
     if (!settings) return <>{title}{loadFailed ? <StaffError onRetry={load}>{s('loadFailed')}</StaffError>
         : <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>}</>;
@@ -112,6 +137,18 @@ export default function AdminExplorerSettings() {
             <Row icon={Target} tone="rose" title={t('lks.explorer.score.title')} meta={scoreLine(t, score)} to="/admin/buildy/explorer/score" />
         </GroupBox>
         {error && <StaffError>{error}</StaffError>}
+
+        <SectionHead title={s('call')} />
+        <form className="lks-form" onSubmit={saveCall} noValidate>
+            <Field label={s('callWith')} hint={s('callWithHint')} autoComplete="off" maxLength={80}
+                value={callDraft.callWith} disabled={saving === 'call'} onChange={editCall('callWith')} />
+            <Field label={s('callLink')} hint={s('callLinkHint')} type="url" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false}
+                maxLength={300} placeholder="https://calendly.com/…" value={callDraft.callLink} disabled={saving === 'call'}
+                aria-invalid={callError ? true : undefined} onChange={editCall('callLink')} />
+            {callError && <StaffError>{callError}</StaffError>}
+            {callSaved && !callDirty && <StaffNote role="status">{s('saved')}</StaffNote>}
+            <Btn type="submit" block disabled={!callDirty || !!saving}>{s('saveCall')}</Btn>
+        </form>
 
         <SectionHead title={s('group')} />
         <form className="lks-form" onSubmit={saveLink} noValidate>

@@ -346,6 +346,25 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     .lks-page { padding-bottom: 48px; }
 }
 
+/* Buildy's profile of an applicant: the compatibility score and what it rests on, then notes for the call. */
+.lks-profile { padding: 12px 14px; display: grid; gap: 10px; }
+.lks-profile-head { display: flex; align-items: center; gap: 14px; }
+.lks-profile-head > div:last-child { min-width: 0; display: grid; gap: 4px; justify-items: start; }
+.lks-profile-head .lk-meta { margin: 0; }
+.lks-profile-score { flex: none; display: flex; align-items: baseline; gap: 2px; }
+.lks-profile-score strong { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.lks-profile-score span { font-size: 14px; color: var(--lk-muted); }
+.lks-profile-signals { list-style: none; margin: 0; padding: 0; }
+.lks-profile-signals li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--lk-divider); font-size: 13.5px; line-height: 1.4; }
+.lks-profile-signals li span { min-width: 0; overflow-wrap: anywhere; }
+.lks-profile-signals li b { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
+.lks-profile-signals .lks-gap span, .lks-profile-signals .lks-gap b { color: var(--lk-muted); }
+.lks-profile-signals .lks-down b { color: var(--lk-danger); }
+.lks-callnotes { padding: 12px 14px; display: grid; gap: 12px; }
+.lks-callnotes h3 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
+.lks-callnotes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.45; }
+.lks-callnotes li { overflow-wrap: anywhere; }
+
 /* Buildy's call on an application, and its score against the team (Buildy's calls). */
 .lks-call { padding: 12px; display: grid; gap: 10px; }
 .lks-call-head { display: flex; align-items: flex-start; gap: 10px; }
@@ -406,3 +425,4 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-log .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lks-log tr.is-different td:nth-child(4) { font-weight: 600; }
 .lks-more-link { border: 0; background: none; padding: 6px 2px; font: inherit; font-size: 13px; font-weight: 600; color: var(--lk-ink); text-decoration: underline; cursor: pointer; }
+:root[data-theme='dark'] .lks-profile-signals .lks-down b { color: #f19b8c; }
