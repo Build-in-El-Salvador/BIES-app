@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import {
-    newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction, fitProfile,
+    newInterview, greeting, signupGreeting, runTurn, serialize, deserialize, summarize, introduction, fitProfile,
     callInviteText, groupInviteText, declineText, reviewMessage, resumeMessage, normal, paidInterest, BUILDY_VERSION,
     type FitProfile, type InterviewState, type Call,
 } from './explorerInterview';
@@ -27,6 +27,8 @@ import {
     senderNames, windowOpen, inTurn, contactKey, WINDOW_MS,
 } from './buildyInbox.service';
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappStatus, voiceTranscript, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
+import type { BuildyChat } from '@prisma/client';
+import type { Lang } from './buildyDesk';
 
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
@@ -82,27 +84,54 @@ export interface NewApplication { name: string; email: string; phone: string; pu
  * another applicant's contacts.
  */
 export async function createApplication(input: NewApplication) {
+    const app = await saveApplication(input);
+    const message = 'Hi BIES! I’d like to start my Explorer interview. My application code is ' + app.code + '.';
+    return { code: app.code, message, whatsappUrl: chatLink(message) };
+}
+
+/** A new application, or the open one with the same email and number. */
+async function saveApplication(input: NewApplication, statuses = ['awaiting', 'interview']) {
     const email = input.email.trim().toLowerCase();
     const phone = '+' + digits(input.phone);
-    const details = { name: input.name.trim(), publicBio: (input.publicBio || '').trim(), eventEmails: Boolean(input.eventEmails), consentAt: new Date() };
+    // A sign-up in the WhatsApp chat gives no bio or event-email choice: one given on the website stays.
+    const details = {
+        name: input.name.trim(), consentAt: new Date(),
+        ...(input.publicBio !== undefined ? { publicBio: input.publicBio.trim() } : {}),
+        ...(input.eventEmails !== undefined ? { eventEmails: Boolean(input.eventEmails) } : {}),
+    };
     const open = await prisma.explorerApplication.findFirst({
-        where: { status: { in: ['awaiting', 'interview'] }, email, phone, createdAt: { gt: new Date(Date.now() - 30 * 864e5) } },
+        where: { status: { in: statuses }, email, phone, createdAt: { gt: new Date(Date.now() - 30 * 864e5) } },
         orderBy: { createdAt: 'desc' },
     });
-    if (open) await prisma.explorerApplication.update({ where: { id: open.id }, data: details });
-    let code = open?.code;
-    for (let attempt = 0; !code && attempt < 5; attempt++) {
-        const candidate = 'EXP-' + randomBytes(3).toString('hex').toUpperCase();
+    if (open) return prisma.explorerApplication.update({ where: { id: open.id }, data: details });
+    for (let attempt = 0; attempt < 5; attempt++) {
+        const code = 'EXP-' + randomBytes(3).toString('hex').toUpperCase();
         try {
-            await prisma.explorerApplication.create({ data: { code: candidate, email, phone, ...details } });
-            code = candidate;
+            return await prisma.explorerApplication.create({ data: { code, email, phone, ...details } });
         } catch (err) {
             if ((err as { code?: string })?.code !== 'P2002') throw err; // retry only on a code collision
         }
     }
-    if (!code) throw new Error('Could not allocate an application code');
-    const message = 'Hi BIES! I’d like to start my Explorer interview. My application code is ' + code + '.';
-    return { code, message, whatsappUrl: chatLink(message) };
+    throw new Error('Could not allocate an application code');
+}
+
+/**
+ * Someone signed up for Explorer in the WhatsApp menu (buildyDesk.ts): the
+ * application starts at the interview, in the same chat. An application
+ * they started on the website and never sent the code for becomes this one.
+ */
+async function signUpOnWhatsApp(chat: BuildyChat, inbound: Inbound, details: { name: string; email: string; phone: string }, lang: Lang, settings: Settings): Promise<string> {
+    const saved = await saveApplication(details, ['awaiting']);
+    const state = newInterview(saved.name);
+    const app = await prisma.explorerApplication.update({ where: { id: saved.id }, data: {
+        status: 'interview', interview: serialize(state), lastInboundAt: inbound.at,
+        waId: inbound.waId ?? chat.waId, waUserId: inbound.waUserId ?? chat.waUserId,
+    } });
+    const spanish = lang === 'es' && settings.interviewAI && claudeReady();
+    await say(app, signupGreeting(state, settings.callWith, spanish ? 'es' : 'en'), 'buildy', recipient(app, inbound));
+    await prisma.auditLog.create({ data: { action: 'EXPLORER_WHATSAPP_SIGNUP', resource: 'explorer:' + app.code } });
+    await alertWatchers(app.name, 'interview', '/admin/buildy/explorer/' + app.id);
+    return app.id;
 }
 
 // ─── WhatsApp ────────────────────────────────────────────────────────────────
@@ -251,7 +280,7 @@ async function handleInbound(inbound: Inbound) {
             await recordBuildyNote(chat.id, note, await sendText({ waId: inbound.waId, waUserId: inbound.waUserId }, note));
             return;
         }
-        if (await answerEnquiry(chat, inbound, text, fresh, settings)) return;
+        if (await answerEnquiry(chat, inbound, text, fresh, settings, (c, details, lang) => signUpOnWhatsApp(c, inbound, details, lang, settings))) return;
         if (settings.notifyAdmins) await notifyEnquiry(chat);
         return;
     }

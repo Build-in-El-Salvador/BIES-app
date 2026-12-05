@@ -734,7 +734,7 @@
                 "saveCall": "Save call details",
                 "enquiries": "General enquiries",
                 "enquiryMenu": "Buildy answers with a menu",
-                "enquiryMenuHint": "When someone new writes, or someone who’s been quiet for 14 days, Buildy replies with a menu they tap through: what BIES is, joining, events, sponsoring an event, media and advertising, or the team. It hands the chat to the team when they ask, and when it can’t help.",
+                "enquiryMenuHint": "When someone new writes, or someone who’s been quiet for 14 days, Buildy replies with a menu they tap through: what BIES is, joining (they can sign up for Explorer and do the interview right in the chat), events, a question for Buildy, sponsoring an event, media and advertising, or the team (they pick a topic and write what they need). It hands the chat to the team when they ask, and when it can’t help.",
                 "greetingNote": "While this is on, turn off the greeting message in the WhatsApp Business app on the phone, or people get two greetings.",
                 "partnerWith": "Sponsor and media calls with",
                 "partnerWithHint": "Who sponsors and media partners are told they’ll meet. Leave empty for “the BIES team”.",
@@ -966,7 +966,20 @@
                 "linkSent": "Buildy sent them the link to book a call.",
                 "noLink": "There’s no booking link in WhatsApp settings, so Buildy passed them to the team."
             },
-            "teamReason": "Why Buildy passed it on: {{reason}}"
+            "teamReason": "Why Buildy passed it on: {{reason}}",
+            "request": {
+                "title": "Wants to talk to the team: {{topic}}",
+                "details": "What they wrote",
+                "topics": {
+                    "membership": "Membership",
+                    "events": "Events",
+                    "sponsor": "Sponsorship",
+                    "media": "Media and advertising",
+                    "other": "Something else"
+                }
+            },
+            "signedUp": "They signed up for Explorer in this chat. Their interview carries on with the application, so reply to them from there.",
+            "openApplication": "Open application"
         }
     }
 }

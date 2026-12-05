@@ -6,7 +6,7 @@ import { adminApi } from '../../services/api';
 import { Btn, Empty, GroupBox, Tag } from '../../design/kit';
 import { MemberAvatar } from '../directory/listingParts';
 import { StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
-import { ChatThread, Composer, Handling, LeadCard, useBuildyLive } from './BuildyChatParts';
+import { ChatThread, Composer, Handling, LeadCard, RequestCard, useBuildyLive } from './BuildyChatParts';
 import { SwitchRow } from './AdminExplorerSettings';
 import { statusTag } from './AdminExplorer';
 
@@ -105,7 +105,8 @@ function InboxList() {
             const [tag, tone] = chat.needsReply ? [t('lks.inbox.needsReply'), 'warm']
                 : chat.live ? [t('lks.inbox.live'), 'good']
                     : !chat.withStaff && chat.kind === 'enquiry' ? [t('lks.inbox.withBuildy'), undefined] : [kindTag, kindTone];
-            const topic = chat.topic ? t('lks.inbox.topic.' + (chat.topic === 'media' ? 'media' : 'sponsor')) : '';
+            const topic = chat.topic ? t('lks.inbox.topic.' + (chat.topic === 'media' ? 'media' : 'sponsor'))
+                : chat.teamTopic ? t('lks.inbox.request.topics.' + chat.teamTopic) : '';
             const preview = (chat.unread ? '● ' : '') + chat.preview;
             return { id: chat.kind + chat.id, title: shownNumber(chat.name) || t('lks.inbox.noName'),
                 meta: [dayLabel(chat.lastAt, t, i18n.language), topic, preview].filter(Boolean).join(' · '),
@@ -122,8 +123,9 @@ function ChatRoute() {
 
 /**
  * One general enquiry: who has it (Buildy's menu or the team), what Buildy
- * found out from a sponsor or media enquiry, the chat as it happens, and a
- * reply box while WhatsApp's 24 hours are open.
+ * found out from a sponsor or media enquiry, what they asked the team for,
+ * the Explorer application they signed up with here, the chat as it happens,
+ * and a reply box while WhatsApp's 24 hours are open.
  */
 function EnquiryChat({ id }) {
     const { t, i18n } = useTranslation();
@@ -165,13 +167,19 @@ function EnquiryChat({ id }) {
         </div>
         {status === 'error' && <StaffError onRetry={load}>{t('lks.inbox.loadFailed')}</StaffError>}
         <LeadCard lead={chat.lead} />
+        <RequestCard request={chat.request} />
+        {chat.application && <div className="lks-callout lks-signed-up">
+            <p>{t('lks.inbox.signedUp')}</p>
+            <Btn variant="secondary" to={'/admin/buildy/explorer/' + encodeURIComponent(chat.application.id)}>{t('lks.inbox.openApplication')}</Btn>
+        </div>}
         {chat.teamReason && <StaffNote>{t('lks.inbox.teamReason', { reason: chat.teamReason })}</StaffNote>}
-        <Handling buildyTalking={buildyTalking} showStaff={chat.canHandBack} withStaffBy={chat.withStaffBy} canHandBack={chat.canHandBack}
+        {/* Once they've signed up, the chat carries on with the application: staff answer from there. */}
+        {!chat.application && <Handling buildyTalking={buildyTalking} showStaff={chat.canHandBack} withStaffBy={chat.withStaffBy} canHandBack={chat.canHandBack}
             buildyText={t('lks.inbox.buildyAnswering')} onChange={load}
-            take={() => adminApi.takeOverExplorerChat(chat.id)} back={() => adminApi.handBackExplorerChat(chat.id)} />
+            take={() => adminApi.takeOverExplorerChat(chat.id)} back={() => adminApi.handBackExplorerChat(chat.id)} />}
         <ChatThread messages={chat.messages} contactName={name} lang={i18n.language} />
-        <Composer windowOpen={chat.windowOpen} blocked closed={t('lks.inbox.windowClosedPhone')}
+        {!chat.application && <Composer windowOpen={chat.windowOpen} blocked closed={t('lks.inbox.windowClosedPhone')}
             hint={buildyTalking ? t('lks.inbox.takesOver') : undefined}
-            onSend={async (text) => { const res = await adminApi.replyExplorerChat(chat.id, text); load(); return res; }} />
+            onSend={async (text) => { const res = await adminApi.replyExplorerChat(chat.id, text); load(); return res; }} />}
     </>;
 }

@@ -734,7 +734,7 @@
                 "saveCall": "Guardar datos de la llamada",
                 "enquiries": "Consultas generales",
                 "enquiryMenu": "Buildy responde con un menú",
-                "enquiryMenuHint": "Cuando escribe alguien nuevo, o alguien que lleva 14 días sin escribir, Buildy responde con un menú para tocar: qué es BIES, cómo unirse, eventos, patrocinar un evento, medios y publicidad, o el equipo. Pasa el chat al equipo cuando lo piden y cuando no puede ayudar.",
+                "enquiryMenuHint": "Cuando escribe alguien nuevo, o alguien que lleva 14 días sin escribir, Buildy responde con un menú para tocar: qué es BIES, cómo unirse (pueden inscribirse en Explorer y hacer la entrevista en el mismo chat), eventos, una pregunta para Buildy, patrocinar un evento, medios y publicidad, o el equipo (eligen un tema y escriben lo que necesitan). Pasa el chat al equipo cuando lo piden y cuando no puede ayudar.",
                 "greetingNote": "Mientras esto esté activado, desactiva el mensaje de bienvenida en WhatsApp Business en el teléfono, o la gente recibirá dos saludos.",
                 "partnerWith": "Llamadas de patrocinio y medios con",
                 "partnerWithHint": "Con quién se les dice que hablarán. Déjalo vacío para «el equipo de BIES».",
@@ -966,7 +966,20 @@
                 "linkSent": "Buildy les envió el enlace para agendar una llamada.",
                 "noLink": "No hay enlace para agendar en Ajustes de WhatsApp, así que Buildy los pasó al equipo."
             },
-            "teamReason": "Por qué Buildy lo pasó al equipo: {{reason}}"
+            "teamReason": "Por qué Buildy lo pasó al equipo: {{reason}}",
+            "request": {
+                "title": "Quiere hablar con el equipo: {{topic}}",
+                "details": "Lo que escribió",
+                "topics": {
+                    "membership": "Membresía",
+                    "events": "Eventos",
+                    "sponsor": "Patrocinio",
+                    "media": "Medios y publicidad",
+                    "other": "Otro tema"
+                }
+            },
+            "signedUp": "Se inscribió en Explorer en este chat. Su entrevista sigue en la solicitud, así que respóndele desde ahí.",
+            "openApplication": "Abrir solicitud"
         }
     }
 }
