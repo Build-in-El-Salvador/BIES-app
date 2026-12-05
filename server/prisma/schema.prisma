@@ -1947,6 +1947,12 @@ model ExplorerApplication {
   buildyProfile String    @default("") @map("buildy_profile")
   // Approval sends the call link; the group invitation follows the call.
   groupInvitedAt DateTime? @map("group_invited_at")
+  // Staff took the chat over from Buildy in the app (Buildy stays quiet until they hand it back).
+  withStaff     Boolean   @default(false) @map("with_staff")
+  withStaffById String?   @map("with_staff_by_id")
+  // When staff last opened the chat, and when admins were last told of a new message.
+  seenAt        DateTime? @map("seen_at")
+  notifiedAt    DateTime? @map("notified_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      ExplorerMessage[]
@@ -1963,6 +1969,7 @@ model ExplorerMessage {
   application   ExplorerApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
   direction     String   // in | out
   author        String   // applicant | buildy | team
+  sentById      String?  @map("sent_by_id") // the admin who wrote a team message in the app
   body          String
   waMessageId   String?  @unique @map("wa_message_id")
   delivery      String   @default("") // sent | delivered | read | failed | not_sent
@@ -1971,6 +1978,45 @@ model ExplorerMessage {
 
   @@index([applicationId, createdAt])
   @@map("explorer_messages")
+}
+
+// WhatsApp chats on the BIES number with people who aren't Explorer applicants
+// (general enquiries). Buildy doesn't answer them: staff do, from Staff →
+// Buildy → Inbox or the WhatsApp Business app. Kept 12 months after the last message.
+model BuildyChat {
+  id            String    @id @default(cuid())
+  waUserId      String?   @map("wa_user_id")
+  waId          String?   @map("wa_id")
+  name          String    @default("") // their WhatsApp profile name
+  lastInboundAt DateTime? @map("last_inbound_at")
+  lastMessageAt DateTime  @default(now()) @map("last_message_at")
+  seenAt        DateTime? @map("seen_at")
+  notifiedAt    DateTime? @map("notified_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  messages      BuildyChatMessage[]
+
+  @@index([waUserId])
+  @@index([waId])
+  @@index([lastMessageAt])
+  @@map("buildy_chats")
+}
+
+model BuildyChatMessage {
+  id          String   @id @default(cuid())
+  chatId      String   @map("chat_id")
+  chat        BuildyChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  direction   String   // in | out
+  author      String   // contact | team | auto (the WhatsApp Business app's own greeting or away message)
+  sentById    String?  @map("sent_by_id") // the admin who wrote it in the app
+  body        String
+  waMessageId String?  @unique @map("wa_message_id")
+  delivery    String   @default("")
+  error       String   @default("")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([chatId, createdAt])
+  @@map("buildy_chat_messages")
 }
 
 model ExplorerSettings {

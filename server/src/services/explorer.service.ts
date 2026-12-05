@@ -15,11 +15,11 @@ import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import {
     newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction, fitProfile,
-    callInviteText, groupInviteText, declineText, reviewMessage, normal, BUILDY_VERSION, type FitProfile,
+    callInviteText, groupInviteText, declineText, reviewMessage, resumeMessage, normal, BUILDY_VERSION, type FitProfile,
 } from './explorerInterview';
+import { findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, senderNames, windowOpen, WINDOW_MS } from './buildyInbox.service';
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappStatus, voiceTranscript, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 
-const WINDOW_MS = 23.5 * 60 * 60 * 1000; // a margin inside WhatsApp's 24 hours
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
 const codePattern = /\bEXP-([0-9A-F]{6})\b/i;
@@ -94,11 +94,11 @@ const recipient = (app: Application, inbound?: Inbound): Recipient => {
     return { waId, waUserId, phone: waId || waUserId ? null : app.phone };
 };
 
-async function say(app: Application, body: string, author: 'buildy' | 'team' = 'buildy', to: Recipient = recipient(app)): Promise<SendResult> {
+async function say(app: Application, body: string, author: 'buildy' | 'team' = 'buildy', to: Recipient = recipient(app), sentById: string | null = null): Promise<SendResult> {
     const result = await sendText(to, body);
-    const data = { applicationId: app.id, direction: 'out', author, body, waMessageId: result.id ?? null, delivery: result.delivery, error: result.error || '' };
+    const data = { applicationId: app.id, direction: 'out', author, sentById, body, waMessageId: result.id ?? null, delivery: result.delivery, error: result.error || '' };
     // Its echo may have been recorded first (see handleEcho); this record wins.
-    if (result.id) await prisma.explorerMessage.upsert({ where: { waMessageId: result.id }, create: data, update: { author, body } });
+    if (result.id) await prisma.explorerMessage.upsert({ where: { waMessageId: result.id }, create: data, update: { author, body, sentById } });
     else await prisma.explorerMessage.create({ data });
     return result;
 }
@@ -146,10 +146,9 @@ export async function handleWebhook(payload: unknown) {
         const rank = DELIVERY_RANK[s.status];
         if (!rank && s.status !== 'failed') continue;
         const earlier = rank ? { in: ['', ...Object.keys(DELIVERY_RANK).filter(k => DELIVERY_RANK[k]! < rank)] } : { not: 'read' };
-        await prisma.explorerMessage.updateMany({
-            where: { waMessageId: s.id, delivery: earlier },
-            data: { delivery: s.status, ...(s.error ? { error: s.error } : {}) },
-        });
+        const update = { where: { waMessageId: s.id, delivery: earlier }, data: { delivery: s.status, ...(s.error ? { error: s.error } : {}) } };
+        await prisma.explorerMessage.updateMany(update);
+        await prisma.buildyChatMessage.updateMany(update);
     }
     await Promise.all(work);
 }
@@ -179,7 +178,7 @@ function heard(inbound: Inbound) {
     for (const key of [inbound.waId, inbound.waUserId]) if (key) lastHeard.set(key, inbound.at.getTime());
 }
 
-function automatic(echo: Echo, app: Application | null): boolean {
+function automatic(echo: Echo, app: { lastInboundAt: Date | null } | null): boolean {
     const text = normal(echo.text);
     if (text && (fastReplies.get(text)?.size ?? 0) >= 2) return true;
     const keys = [echo.waId, echo.waUserId].filter((k): k is string => Boolean(k));
@@ -205,10 +204,14 @@ const echoSettleMs = () => Number(process.env.EXPLORER_ECHO_SETTLE_MS ?? 3000);
  */
 async function handleEcho(echo: Echo) {
     const app = await findForSender(echo);
-    if (app) await new Promise((resolve) => setTimeout(resolve, echoSettleMs()));
-    if (await prisma.explorerMessage.findUnique({ where: { waMessageId: echo.id } })) return; // Buildy's own, or a retried webhook
-    const byItself = automatic(echo, app);
-    if (!app) return; // a general enquiry, not an applicant
+    const chat = app ? null : await findChat(echo);
+    if (app || chat) await new Promise((resolve) => setTimeout(resolve, echoSettleMs()));
+    // Buildy's own or the app's own message, or a retried webhook.
+    if (await prisma.explorerMessage.findUnique({ where: { waMessageId: echo.id } })) return;
+    if (await prisma.buildyChatMessage.findUnique({ where: { waMessageId: echo.id } })) return;
+    const byItself = automatic(echo, app ?? chat);
+    // Not an applicant: the team's reply joins the enquiry's chat in the inbox.
+    if (!app) { await recordEnquiryEcho(echo, byItself); return; }
     await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', body: echo.text, waMessageId: echo.id, delivery: 'sent' } });
     if (app.status === 'interview' && !byItself) {
         await prisma.explorerApplication.update({ where: { id: app.id }, data: {
@@ -226,11 +229,15 @@ async function handleInbound(inbound: Inbound) {
     const sameSender = (a: Application) => (inbound.waUserId && a.waUserId === inbound.waUserId) || (inbound.waId && a.waId === inbound.waId);
 
     if (!app || (code && app.status !== 'awaiting' && !sameSender(app))) {
-        if (!code) return; // a general enquiry: the team answers it from the app
+        // Not an applicant: a general enquiry. It goes to the inbox for the
+        // team, who answer from the app or the phone; Buildy doesn't reply.
+        if (await prisma.buildyChatMessage.findUnique({ where: { waMessageId: inbound.id } })) return; // a retried webhook
+        const chat = await recordEnquiry(inbound, settings.notifyAdmins);
+        if (!code) return;
         const key = inbound.waUserId || inbound.waId || inbound.id;
         if (!firstTimeToday(key)) return;
-        await sendText({ waId: inbound.waId, waUserId: inbound.waUserId },
-            'I couldn’t match that application code. Please check it, or apply again at ' + applyUrl() + '. For help, email ' + supportEmail() + '.');
+        const note = 'I couldn’t match that application code. Please check it, or apply again at ' + applyUrl() + '. For help, email ' + supportEmail() + '.';
+        await recordBuildyNote(chat.id, note, await sendText({ waId: inbound.waId, waUserId: inbound.waUserId }, note));
         return;
     }
 
@@ -262,7 +269,7 @@ async function handleInbound(inbound: Inbound) {
         await prisma.explorerMessage.update({ where: { id: stored.id }, data: { body: text ? '🎤 ' + text : '🎤 [voice note, no transcript]' } });
     }
 
-    if (app.status === 'interview') {
+    if (app.status === 'interview' && !app.withStaff) {
         if (!text) {
             await say(app, inbound.type === 'audio'
                 ? 'Sorry, I couldn’t make out that voice note. Could you type your answer, or record it again?'
@@ -306,8 +313,10 @@ async function handleInbound(inbound: Inbound) {
         return;
     }
 
-    // After Buildy hands over or a decision is made, the team replies from
-    // the app; the message is kept here so the admin screen shows it too.
+    // Buildy isn't talking to them (it handed over, a decision was made, or
+    // staff took the chat over): the message waits in the inbox for the team.
+    if (settings.notifyAdmins) await notifyNewMessage(app.name, '/admin/buildy/explorer/' + app.id, app.notifiedAt,
+        (at) => prisma.explorerApplication.update({ where: { id: app!.id }, data: { notifiedAt: at } }));
 }
 
 async function notifyAdmins(app: Application, title = 'Explorer application to review', profile: FitProfile | null = null) {
@@ -323,8 +332,8 @@ async function notifyAdmins(app: Application, title = 'Explorer application to r
 const decidedStatuses = ['approved', 'declined'];
 
 /** Buildy's profile: as stored when the interview ended, or worked out now for older applications. */
-function profileOf(row: { status: string; buildyProfile: string; interview: string; name: string; paidInterest: string }): FitProfile | null {
-    if (row.status === 'awaiting' || row.status === 'interview') return null;
+function profileOf(row: { status: string; withStaff: boolean; buildyProfile: string; interview: string; name: string; paidInterest: string }): FitProfile | null {
+    if (row.status === 'awaiting' || row.status === 'interview' && !row.withStaff) return null;
     try { if (row.buildyProfile) return JSON.parse(row.buildyProfile) as FitProfile; } catch { /* work it out again */ }
     return row.interview ? fitProfile(deserialize(row.interview, row.name), row.paidInterest) : null;
 }
@@ -427,10 +436,16 @@ export async function getApplication(id: string) {
     const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
     if (!app) return null;
     const state = deserialize(app.interview, app.name);
-    const { interview: _state, waUserId: _user, buildyCall, buildyReason, buildyVersion: _version, teamNote, buildyProfile: _profile, ...rest } = app;
+    const { interview: _state, waUserId: _user, buildyCall, buildyReason, buildyVersion: _version, teamNote, buildyProfile: _profile, notifiedAt: _notified, messages, ...rest } = app;
     const byTeam = decidedStatuses.includes(app.status) && app.decidedBy !== 'buildy';
+    const names = await senderNames([app.withStaffById, ...messages.map(m => m.sentById)]);
+    await prisma.explorerApplication.update({ where: { id }, data: { seenAt: new Date() } });
     return {
         ...rest,
+        messages: messages.map(({ sentById, ...m }) => ({ ...m, sentBy: sentById ? names.get(sentById) || '' : '' })),
+        withStaffBy: app.withStaffById ? names.get(app.withStaffById) || '' : '',
+        // Staff can hand an unfinished interview back to Buildy.
+        canHandBack: canHandBack(app, state),
         // Buildy's score and notes for the call, shown from the start.
         profile: profileOf(app),
         // Buildy's call, and once the team has decided, whether they agreed.
@@ -440,17 +455,22 @@ export async function getApplication(id: string) {
         // What an admin posts in the community group: a draft while it waits for
         // review, the welcome to use once approved.
         introduction: app.status === 'review' || app.status === 'approved' ? introduction(state, app.publicBio) : '',
-        windowOpen: Boolean(app.lastInboundAt && Date.now() - app.lastInboundAt.getTime() < WINDOW_MS),
+        windowOpen: windowOpen(app.lastInboundAt),
     };
 }
 
+/** Taken over in the app, or Buildy stepped back because the team replied from the phone, with the interview unfinished. */
+function canHandBack(app: Application, state: ReturnType<typeof deserialize>) {
+    return state.phase === 'interview' && (app.status === 'interview' && app.withStaff || app.status === 'review' && !app.decidedBy && /team member replied/.test(app.reviewReason));
+}
+
 /** Send a team decision now, or hold it for the applicant's next message. */
-async function deliverDecision(app: Application, body: string) {
-    if (app.lastInboundAt && Date.now() - app.lastInboundAt.getTime() < WINDOW_MS) {
-        const result = await say(app, body, 'team');
+async function deliverDecision(app: Application, body: string, sentById: string | null = null) {
+    if (windowOpen(app.lastInboundAt)) {
+        const result = await say(app, body, 'team', recipient(app), sentById);
         return { delivery: result.delivery, error: result.error || '' };
     }
-    await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', body, delivery: 'held' } });
+    await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', sentById, body, delivery: 'held' } });
     const template = process.env.WHATSAPP_TEMPLATE_UPDATE;
     if (!template) return { delivery: 'held', error: 'Outside WhatsApp’s 24-hour window and no update template is set up. The message goes out when the applicant next writes.' };
     const nudge = await sendTemplate(recipient(app), template, process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en', [app.name.split(/\s+/)[0] || app.name]);
@@ -460,19 +480,22 @@ async function deliverDecision(app: Application, body: string) {
 export async function decide(id: string, adminId: string, decision: { approve: true } | { approve: false; reason: string }) {
     const app = await prisma.explorerApplication.findUnique({ where: { id } });
     if (!app) return { status: 404 as const };
-    if (app.status !== 'review') return { status: 409 as const };
+    // Waiting for the team, or a chat staff took over from Buildy.
+    const open = [{ status: 'review' }, { status: 'interview', withStaff: true }];
+    if (app.status !== 'review' && !(app.status === 'interview' && app.withStaff)) return { status: 409 as const };
     const settings = await explorerSettings();
     const approving = decision.approve;
     const reason = approving ? '' : decision.reason.trim();
     // Only one decision goes through, however many admins press at once.
-    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'review' }, data: {
-        status: approving ? 'approved' : 'declined', decidedBy: adminId, decidedAt: new Date(), declineReason: reason,
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id, OR: open }, data: {
+        status: approving ? 'approved' : 'declined', decidedBy: adminId, decidedAt: new Date(), declineReason: reason, withStaff: false,
+        ...(app.buildyProfile || !app.interview ? {} : { buildyProfile: JSON.stringify(fitProfile(deserialize(app.interview, app.name), app.paidInterest)) }),
     } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
     // Approval is the link to book a call; the group invitation follows the call.
     const body = approving ? callInviteText(app.name, settings.callLink, settings.callWith) : declineText(app.name, reason);
-    const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, body));
+    const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId));
     await prisma.auditLog.create({ data: { userId: adminId, action: approving ? 'EXPLORER_APPROVE' : 'EXPLORER_DECLINE', resource: 'explorer:' + app.code, metadata: JSON.stringify({ delivery: delivery.delivery }) } });
     if (app.buildyCall) await checkReadiness().catch((err) => console.error('[explorer] score check failed', (err as Error)?.message));
     return { status: 200 as const, delivery };
@@ -488,8 +511,58 @@ export async function inviteToGroup(id: string, adminId: string) {
     const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'approved', groupInvitedAt: null }, data: { groupInvitedAt: new Date() } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
-    const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, groupInviteText(app.name, settings.inviteLink)));
+    const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, groupInviteText(app.name, settings.inviteLink), adminId));
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_GROUP_INVITE', resource: 'explorer:' + app.code, metadata: JSON.stringify({ delivery: delivery.delivery }) } });
+    return { status: 200 as const, delivery };
+}
+
+/**
+ * Staff's own message to an applicant, from the app. Writing to someone Buildy
+ * is interviewing takes the chat over. Outside the 24-hour window it's held
+ * for their next message, with the update template as a nudge.
+ */
+export async function replyToApplicant(id: string, adminId: string, text: string) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id } });
+    if (!app) return { status: 404 as const };
+    if (app.status === 'awaiting') return { status: 409 as const };
+    const delivery = await inTurn(contactKey(app), async () => {
+        let current = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
+        if (current.status === 'interview' && !current.withStaff) {
+            current = await prisma.explorerApplication.update({ where: { id }, data: { withStaff: true, withStaffById: adminId } });
+        }
+        const result = await deliverDecision(current, text, adminId);
+        await prisma.explorerApplication.update({ where: { id }, data: { seenAt: new Date() } });
+        return result;
+    });
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_REPLY', resource: 'explorer:' + app.code, metadata: JSON.stringify({ delivery: delivery.delivery }) } });
+    return { status: 200 as const, delivery };
+}
+
+/** Hand off to staff: Buildy stops replying to this applicant until it's handed back. */
+export async function takeOver(id: string, adminId: string) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id } });
+    if (!app) return 404 as const;
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'interview', withStaff: false }, data: { withStaff: true, withStaffById: adminId } });
+    if (!count) return 409 as const;
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_TAKE_OVER', resource: 'explorer:' + app.code } });
+    return 200 as const;
+}
+
+/** Hand the chat back: Buildy picks the interview up again where it left off. */
+export async function handBack(id: string, adminId: string) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id } });
+    if (!app) return { status: 404 as const };
+    const state = deserialize(app.interview, app.name);
+    if (!canHandBack(app, state)) return { status: 409 as const };
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: app.status, withStaff: app.withStaff, decidedBy: null }, data: {
+        status: 'interview', withStaff: false, withStaffById: null, reviewReason: '',
+    } });
+    if (!count) return { status: 409 as const };
+    const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
+    // Inside the window Buildy says it's back; otherwise it carries on at their next message.
+    let delivery = '';
+    if (windowOpen(updated.lastInboundAt)) delivery = (await inTurn(contactKey(updated), () => say(updated, resumeMessage(state)))).delivery;
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_HAND_BACK', resource: 'explorer:' + app.code } });
     return { status: 200 as const, delivery };
 }
 

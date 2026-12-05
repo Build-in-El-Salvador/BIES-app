@@ -762,6 +762,14 @@ export const adminApi = {
     approveExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/approve', {}),
     // After the call: the invitation to the community group.
     inviteExplorerToGroup: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/invite', {}),
+    // The inbox: every WhatsApp chat on the BIES number. filter: reply | enquiries | all.
+    explorerInbox: (params = {}) => get('/admin/explorer/inbox', params),
+    explorerChat: (id) => get('/admin/explorer/chats/' + encodeURIComponent(id)),
+    replyExplorerChat: (id, text) => post('/admin/explorer/chats/' + encodeURIComponent(id) + '/reply', { text }),
+    // Staff write to an applicant; hand off to staff (Buildy stops) and hand back.
+    replyExplorer: (id, text) => post('/admin/explorer/' + encodeURIComponent(id) + '/reply', { text }),
+    takeOverExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/take-over', {}),
+    handBackExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/hand-back', {}),
     declineExplorer: (id, reason) => post('/admin/explorer/' + encodeURIComponent(id) + '/decline', { reason }),
     explorerSettings: () => get('/admin/explorer/settings'),
     saveExplorerSettings: (settings) => put('/admin/explorer/settings', settings),

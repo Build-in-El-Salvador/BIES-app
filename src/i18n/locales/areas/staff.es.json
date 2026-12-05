@@ -623,7 +623,8 @@
                 "review": "Por revisar",
                 "approved": "Enlace de llamada enviado",
                 "declined": "Rechazada",
-                "invited": "Invitado al grupo"
+                "invited": "Invitado al grupo",
+                "withStaff": "Con el equipo"
             },
             "empty": {
                 "review": "Nada por revisar",
@@ -694,7 +695,9 @@
             "noMessages": "El solicitante aún no ha escrito a Buildy.",
             "who": {
                 "buildy": "Buildy",
-                "team": "Equipo BIES"
+                "team": "Equipo BIES",
+                "teamBy": "Equipo de BIES · {{name}}",
+                "auto": "Respuesta automática de WhatsApp"
             },
             "contact": "Contacto",
             "optedIn": "Aceptó recibirlos",
@@ -876,6 +879,47 @@
                 "copyHint": "Llévalas a la llamada.",
                 "copied": "Copiado."
             }
+        },
+        "inbox": {
+            "title": "Bandeja de WhatsApp",
+            "search": "Buscar un chat",
+            "hub": {
+                "waiting_one": "{{count}} chat necesita respuesta",
+                "waiting_other": "{{count}} chats necesitan respuesta",
+                "nothing": "Todo al día"
+            },
+            "filters": {
+                "reply": "Por responder",
+                "enquiries": "Consultas",
+                "all": "Todos"
+            },
+            "empty": {
+                "reply": "Todo al día",
+                "replyHint": "Aquí aparecen los chats en los que alguien espera respuesta del equipo.",
+                "enquiries": "Aún no hay consultas",
+                "enquiriesHint": "Aquí aparecen los mensajes al WhatsApp de BIES de personas que no están solicitando Explorer.",
+                "all": "Aún no hay chats",
+                "allHint": "Aquí aparece cada chat del número de WhatsApp de BIES.",
+                "matchHint": "Prueba con un nombre."
+            },
+            "enquiry": "Consulta",
+            "needsReply": "Por responder",
+            "noName": "Sin nombre",
+            "missing": "Este chat no está aquí",
+            "missingHint": "Puede que se haya eliminado.",
+            "loadFailed": "Este chat no se cargó.",
+            "reply": "Responder por WhatsApp",
+            "replyPlaceholder": "Escribe un mensaje…",
+            "send": "Enviar",
+            "windowOpen": "Escribió en las últimas 24 horas, así que esto sale por WhatsApp ahora.",
+            "windowClosedPhone": "Escribió por última vez hace más de 24 horas. WhatsApp solo permite responder desde la app dentro de 24 horas, así que responde desde WhatsApp Business en el teléfono.",
+            "takesOver": "Al enviar esto, el chat pasa al equipo: Buildy deja de responderle.",
+            "buildyTalking": "Buildy le está entrevistando. Pásalo al equipo para que Buildy deje de responder y contestarle tú.",
+            "staffTalking": "El equipo lleva este chat. Buildy no le responderá.",
+            "staffTalkingBy": "{{name}} tomó este chat. Buildy no le responderá.",
+            "takeOver": "Pasar al equipo",
+            "handBack": "Devolver a Buildy",
+            "handlingChanged": "Otra persona cambió quién lleva este chat. La página ya muestra lo último."
         }
     }
 }

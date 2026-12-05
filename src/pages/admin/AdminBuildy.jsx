@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, Clock, Inbox, MapPin, MessageCircle, SlidersHorizontal, Target } from 'lucide-react';
+import { ChevronRight, Clock, Inbox, MapPin, MessageCircle, MessagesSquare, SlidersHorizontal, Target } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Field, GroupBox, PageTitle, Row, STROKE } from '../../design/kit';
 import buildyArt from '../../assets/buildy.webp';
@@ -45,13 +45,14 @@ export default function AdminBuildy() {
     </Routes>;
 }
 
-/** For the Explorer rows: how many applications wait for the team, whether Buildy approves on its own, and its score. */
+/** For the inbox and Explorer rows: chats waiting for a reply, applications waiting for the team, whether Buildy approves on its own, and its score. */
 function useExplorerSummary() {
     const [summary, setSummary] = useState({});
     useEffect(() => {
         let live = true;
         const keep = (key, value) => { if (live && value != null) setSummary((prev) => ({ ...prev, [key]: value })); };
         adminApi.explorerApplications({ filter: 'review' }).then((r) => keep('waiting', r?.counts?.review)).catch(() => {});
+        adminApi.explorerInbox({ filter: 'reply' }).then((r) => keep('replies', r?.counts?.reply)).catch(() => {});
         adminApi.explorerSettings().then((r) => keep('autoApprove', r?.autoApprove)).catch(() => {});
         adminApi.explorerScore().then((r) => keep('score', r)).catch(() => {});
         return () => { live = false; };
@@ -62,7 +63,7 @@ function useExplorerSummary() {
 function BuildyHome() {
     const { t } = useTranslation();
     const [params] = useSearchParams();
-    const { waiting, autoApprove, score } = useExplorerSummary();
+    const { waiting, replies, autoApprove, score } = useExplorerSummary();
     // Links from before Buildy's pages had their own addresses.
     const job = params.get('job');
     const scope = params.get('scope');
@@ -72,6 +73,8 @@ function BuildyHome() {
         <div className="lks-cover"><img src={buildyArt} alt={t('lks.buildy.art')} /></div>
         <PageTitle title={t('lks.pages.buildy')} lede={t('lks.buildy.lede')} />
         <GroupBox>
+            <Row icon={MessagesSquare} tone="rose" title={t('lks.inbox.title')} to="/admin/buildy/inbox"
+                meta={replies == null ? undefined : replies > 0 ? t('lks.inbox.hub.waiting', { count: replies }) : t('lks.inbox.hub.nothing')} />
             <Row icon={Inbox} tone="rose" title={t('lks.explorer.title')} to="/admin/buildy/explorer"
                 meta={waiting == null ? undefined : waiting > 0 ? t('lks.explorer.hub.waiting', { count: waiting }) : t('lks.explorer.hub.nothing')} />
             <Row icon={Target} tone="rose" title={t('lks.explorer.score.title')} to="/admin/buildy/explorer/score"

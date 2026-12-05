@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, Inbox, Search, Send, X } from 'lucide-react';
+import { Check, Inbox, Search, Send, UserRound, X, Bot } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, Field, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -10,18 +10,17 @@ import buildyArt from '../../assets/buildy.webp';
 import { copyText } from '../../utils/clipboard';
 import { StaffError, StaffNote, StaffQueue, dayLabel, fullDate, useDebounced } from './staffParts';
 import { AgreementChart, DecisionLog } from './BuildyScoreReport';
+import { ChatThread, Composer, deliveryText } from './BuildyChatParts';
 
 const FILTERS = ['review', 'decided', 'all'];
-const TONES = { interview: 'ongoing', review: 'warm', approved: 'good', invited: 'good', declined: 'declined' };
+const TONES = { interview: 'ongoing', withStaff: 'warm', review: 'warm', approved: 'good', invited: 'good', declined: 'declined' };
 const FIT_TONES = { strong: 'good', good: 'good', unclear: 'warm', weak: 'declined' };
 const LIST = '/admin/buildy/explorer';
 export const SCORE_PAGE = LIST + '/score';
-// Outgoing messages that didn't reach the applicant (yet): their bubble says so.
-const UNDELIVERED = ['held', 'not_sent', 'failed'];
 
-/** An application's status as its pill: [label, tone]. Approved and invited to the group shows as invited. */
-export const statusTag = (t, status, groupInvited = false) => {
-    const shown = status === 'approved' && groupInvited ? 'invited' : status;
+/** An application's status as its pill: [label, tone]. Approved and invited to the group shows as invited; an interview staff took over, as with staff. */
+export const statusTag = (t, status, groupInvited = false, withStaff = false) => {
+    const shown = status === 'approved' && groupInvited ? 'invited' : status === 'interview' && withStaff ? 'withStaff' : status;
     return [t('lks.explorer.status.' + shown, { defaultValue: shown }), TONES[shown]];
 };
 
@@ -38,19 +37,12 @@ const summaryLine = (summary) => String(summary || '').split(' · ').map(sentenc
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || name;
 const callMessage = (name, link, callWith) => 'Hi ' + firstName(name) + '! We think you’re a great fit for the BIES community. Here’s your link to book a short call with '
     + (String(callWith || '').trim() || 'the BIES team') + ':\n' + link
-    + '\n\nPick any time that suits you. After the call, you’ll get your invitation to Builders in El Salvador, our community WhatsApp group.';
+    + '\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!';
 const groupMessage = (name, link) => 'Welcome to Explorer, ' + firstName(name) + '! Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + link
     + '\n\nA group admin approves new members, so your request to join may take a little while.';
 const declineMessage = (name, reason) => 'Hi ' + firstName(name) + ', thanks for telling us about yourself. We’ve reviewed your application'
     + ' and decided to decline Explorer membership for now.\n\n' + reason + '\n\nYou’re welcome to apply again if your circumstances change.';
 
-/** Whether a WhatsApp message went out, in words ('' for one that did). */
-function deliveryText(t, delivery, error) {
-    if (delivery === 'held') return t('lks.explorer.delivery.held');
-    if (delivery === 'not_sent') return t('lks.explorer.delivery.notSent');
-    if (delivery === 'failed') return error ? t('lks.explorer.delivery.failed', { error }) : t('lks.explorer.delivery.failedPlain');
-    return '';
-}
 
 /**
  * Staff → Buildy → Explorer applications: the applicants Buildy interviewed
@@ -157,7 +149,7 @@ function ExplorerApplication({ id }) {
     if (!app) return status === 'error' ? <StaffError onRetry={load}>{t('lks.explorer.loadFailed')}</StaffError>
         : <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>;
 
-    const [tag, tone] = statusTag(t, app.status, Boolean(app.groupInvitedAt));
+    const [tag, tone] = statusTag(t, app.status, Boolean(app.groupInvitedAt), Boolean(app.withStaff));
     // "Applied today", not "Applied Today"; dates keep their capitals ("Applied Dec 1").
     const day = dayLabel(app.createdAt, t, lang);
     const applied = [t('lks.dates.today'), t('lks.dates.yesterday')].includes(day) ? day.toLowerCase() : day;
@@ -186,13 +178,17 @@ function ExplorerApplication({ id }) {
         </div>}
         <Profile app={app} />
         <Decision app={app} outcome={outcome?.conflict || outcome?.kind === 'invite' ? null : outcome} lang={lang} onDecide={setDeciding} />
+        <Handling app={app} onChange={load} />
         <AfterCall app={app} outcome={outcome?.kind === 'invite' ? outcome : null} lang={lang} onInvite={() => setDeciding('invite')} />
         <CallNotes app={app} />
         <BuildyCall key={app.status} app={app} />
         <Learned app={app} />
         <Introduction app={app} />
         <SectionHead title={t('lks.explorer.conversation')} />
-        <Conversation app={app} lang={lang} />
+        <ChatThread messages={app.messages} contactName={app.preferredName || firstName(app.name)} lang={lang} />
+        {app.status !== 'awaiting' && <Composer windowOpen={app.windowOpen} closed={t('lks.explorer.windowClosed')}
+            hint={app.status === 'interview' && !app.withStaff ? t('lks.inbox.takesOver') : undefined}
+            onSend={async (text) => { const res = await adminApi.replyExplorer(app.id, text); load(); return res; }} />}
         <SectionHead title={t('lks.explorer.contact')} />
         <Facts rows={[
             [t('lks.explorer.fields.goesBy'), app.preferredName],
@@ -302,13 +298,13 @@ function AfterCall({ app, outcome, lang, onInvite }) {
 /** The decision: the buttons while it waits for the team, else who decided and how it went out. */
 function Decision({ app, outcome, lang, onDecide }) {
     const { t } = useTranslation();
-    if (app.status === 'review') return <div className="lk-actions lks-decide">
+    if (app.status === 'review' || app.status === 'interview' && app.withStaff) return <div className="lk-actions lks-decide">
         <Btn icon={Check} aria-haspopup="dialog" onClick={() => onDecide('approve')}>{t('lks.explorer.approve')}</Btn>
         <Btn variant="secondary" icon={X} aria-haspopup="dialog" onClick={() => onDecide('decline')}>{t('lks.explorer.decline')}</Btn>
     </div>;
-    if (app.status !== 'approved' && app.status !== 'declined') {
-        return <StaffNote>{t(app.status === 'awaiting' ? 'lks.explorer.notStarted' : 'lks.explorer.interviewing')}</StaffNote>;
-    }
+    // An interview in progress: Handling says Buildy is talking and offers the hand-off.
+    if (app.status === 'interview') return null;
+    if (app.status !== 'approved' && app.status !== 'declined') return <StaffNote>{t('lks.explorer.notStarted')}</StaffNote>;
     const approved = app.status === 'approved';
     const who = approved ? (app.decidedBy === 'buildy' ? 'approvedBuildy' : 'approvedTeam') : 'declinedTeam';
     const Icon = approved ? Check : X;
@@ -514,29 +510,38 @@ function Learned({ app }) {
     </>;
 }
 
-/** The WhatsApp chat: the applicant on the right, Buildy and the team on the left. */
-function Conversation({ app, lang }) {
+/**
+ * Who is talking to the applicant: Buildy, or staff. "Hand off to staff" stops
+ * Buildy replying; "Hand back to Buildy" lets it pick the interview up again.
+ */
+function Handling({ app, onChange }) {
     const { t } = useTranslation();
-    const messages = app.messages || [];
-    if (!messages.length) return <StaffNote>{t('lks.explorer.noMessages')}</StaffNote>;
-    const applicant = app.preferredName || firstName(app.name);
-    const when = new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-    return <ol className="lks-thread">
-        {messages.map((m) => {
-            const author = m.direction === 'in' ? 'applicant' : m.author === 'team' ? 'team' : 'buildy';
-            const note = m.direction === 'out' && UNDELIVERED.includes(m.delivery) ? deliveryText(t, m.delivery, m.error) : '';
-            const date = new Date(m.createdAt);
-            return <li key={m.id} className={'lks-msg lks-msg-' + author}>
-                {author === 'buildy' && <img src={buildyArt} alt="" />}
-                <div>
-                    <span className="lks-msg-who">{author === 'applicant' ? applicant : t('lks.explorer.who.' + author)}
-                        {!Number.isNaN(date.getTime()) && <time dateTime={m.createdAt}>{when.format(date)}</time>}</span>
-                    <p>{m.body}</p>
-                    {note && <small className={'lks-msg-delivery' + (m.delivery === 'failed' ? ' lks-failed' : '')}>{note}</small>}
-                </div>
-            </li>;
-        })}
-    </ol>;
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const buildyTalking = app.status === 'interview' && !app.withStaff;
+    if (!buildyTalking && !app.withStaff && !app.canHandBack) return null;
+    async function act(kind) {
+        setBusy(true);
+        setError('');
+        try {
+            await (kind === 'take' ? adminApi.takeOverExplorer(app.id) : adminApi.handBackExplorer(app.id));
+            onChange();
+        } catch (err) {
+            setError(err?.status === 409 ? t('lks.inbox.handlingChanged') : t('lks.queue.failedAction'));
+            onChange();
+        } finally {
+            setBusy(false);
+        }
+    }
+    return <div className="lks-handling">
+        <StaffNote>{buildyTalking ? t('lks.inbox.buildyTalking')
+            : app.withStaffBy ? t('lks.inbox.staffTalkingBy', { name: app.withStaffBy }) : t('lks.inbox.staffTalking')}</StaffNote>
+        {error && <StaffError>{error}</StaffError>}
+        <div className="lk-actions">
+            {buildyTalking && <Btn variant="secondary" icon={UserRound} disabled={busy} onClick={() => act('take')}>{t('lks.inbox.takeOver')}</Btn>}
+            {app.canHandBack && <Btn variant="secondary" icon={Bot} disabled={busy} onClick={() => act('back')}>{t('lks.inbox.handBack')}</Btn>}
+        </div>
+    </div>;
 }
 
 /**

@@ -129,6 +129,7 @@ const LessonPlayer = lazyPage(() => import('./pages/courses/LessonPlayer'));
 const AdminDashboard = lazyPage(() => import('./pages/admin/AdminDashboard'));
 const AdminBuildy = lazyPage(() => import('./pages/admin/AdminBuildy'));
 const AdminExplorer = lazyPage(() => import('./pages/admin/AdminExplorer'));
+const AdminBuildyInbox = lazyPage(() => import('./pages/admin/AdminBuildyInbox'));
 const AdminExplorerSettings = lazyPage(() => import('./pages/admin/AdminExplorerSettings'));
 const AdminOverview = lazyPage(() => import('./pages/admin/AdminOverview'));
 const AdminProjects = lazyPage(() => import('./pages/admin/AdminProjects'));
@@ -725,6 +726,7 @@ const AppContent = () => {
                         {MEMBER_TEST && <Route path="buildy/*" element={<AdminBuildy />} />}
                         {/* Buildy's Explorer interviews: the queue, each application (/admin/buildy/explorer/:id) and its settings. */}
                         {MEMBER_TEST && <Route path="buildy/explorer/*" element={<AdminExplorer />} />}
+                        {MEMBER_TEST && <Route path="buildy/inbox/*" element={<AdminBuildyInbox />} />}
                         {MEMBER_TEST && <Route path="buildy/interview" element={<AdminExplorerSettings />} />}
                         <Route path="projects" element={<AdminProjects />} />
                         <Route path="events" element={<AdminEvents />} />

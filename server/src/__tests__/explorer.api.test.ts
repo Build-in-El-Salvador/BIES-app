@@ -32,6 +32,7 @@ import prisma from '../lib/prisma';
 import explorerRoutes from '../routes/explorer.routes';
 import explorerAdmin from '../routes/explorerAdmin';
 import { deleteOldExplorerApplications } from '../services/explorer.service';
+import { deleteOldBuildyChats } from '../services/buildyInbox.service';
 
 // What Buildy sent through the Cloud API.
 const sent: { to?: string; type: string; body?: string; template?: string }[] = [];
@@ -404,7 +405,7 @@ describe('Explorer applications', () => {
         expect(await ready()).toBe(2);
     });
 
-    it('leaves general enquiries to the team and stores nothing about them', async () => {
+    it('keeps general enquiries in the inbox for the team, and never answers them itself', async () => {
         await whatsapp('hello? what time is the next event?', '50379990000');
         expect(sent).toEqual([]);
         await whatsapp('My code is EXP-000000', '50379990000');
@@ -412,6 +413,103 @@ describe('Explorer applications', () => {
         expect(sent).toHaveLength(1);
         expect(sent[0]!.body).toMatch(/^I couldn’t match that application code/);
         expect(await prisma.explorerApplication.count({ where: { waId: '50379990000' } })).toBe(0);
+        // One chat with everything in it, waiting for a reply.
+        const inbox = await (await admin('/inbox')).json();
+        const row = inbox.chats.find((c: { kind: string; name: string }) => c.kind === 'enquiry' && c.name === 'Applicant');
+        expect(row).toMatchObject({ needsReply: true, unread: true, windowOpen: true, withStaff: true });
+        const chat = await (await admin('/chats/' + row.id)).json();
+        expect(chat.messages.map((m: { author: string; body: string }) => m.author + ': ' + m.body.slice(0, 20))).toEqual([
+            'contact: hello? what time is ', 'contact: My code is EXP-00000', 'buildy: I couldn’t match tha', 'contact: My code is EXP-00000',
+        ]);
+        expect(chat).toMatchObject({ number: '+50379990000', windowOpen: true });
+        expect(chat).not.toHaveProperty('waUserId');
+        // Admins hear about it once an hour per chat, without the message itself.
+        const told = await prisma.notification.findMany({ where: { userId: adminId, title: 'New WhatsApp message', data: { contains: row.id } } });
+        expect(told).toHaveLength(1);
+        expect(told[0]!.body).toBe('Applicant wrote to the BIES WhatsApp number.');
+        // Opening it marks it read.
+        expect((await (await admin('/inbox?filter=enquiries')).json()).chats.find((c: { id: string }) => c.id === row.id).unread).toBe(false);
+    });
+
+    it('lets staff answer an enquiry from the app within WhatsApp’s 24 hours, and keeps the phone’s replies too', async () => {
+        await whatsapp('Do you have office space for rent?', '50379990001');
+        const id = (await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379990001' } })).id;
+        expect((await (await admin('/inbox')).json()).chats.find((c: { id: string }) => c.id === id)).toMatchObject({ needsReply: true });
+        expect((await admin('/chats/' + id + '/reply', { method: 'POST', body: JSON.stringify({ text: '  ' }) })).status).toBe(400);
+        sent.length = 0;
+        const res = await admin('/chats/' + id + '/reply', { method: 'POST', body: JSON.stringify({ text: 'Hi! Not yet, but we’ll let you know.' }) });
+        expect(await res.json()).toEqual({ delivery: 'sent', error: '' });
+        expect(sent).toEqual([expect.objectContaining({ to: '50379990001', type: 'text', body: 'Hi! Not yet, but we’ll let you know.' })]);
+        expect(await prisma.auditLog.count({ where: { action: 'BUILDY_CHAT_REPLY', resource: 'buildy-chat:' + id } })).toBe(1);
+        // Someone on the phone answers too: it joins the same chat.
+        await echo('wamid.echo-enq1', '50379990001', 'Michael here, call me tomorrow', 600);
+        const chat = await (await admin('/chats/' + id)).json();
+        expect(chat.messages.slice(1).map((m: { author: string; sentBy: string }) => m.author)).toEqual(['team', 'team']);
+        expect((await (await admin('/inbox?filter=all')).json()).chats.find((c: { id: string }) => c.id === id)).toMatchObject({ needsReply: false });
+        // After 24 hours, replies go from the phone.
+        await prisma.buildyChat.update({ where: { id }, data: { lastInboundAt: new Date(Date.now() - 2 * 864e5) } });
+        sent.length = 0;
+        const late = await admin('/chats/' + id + '/reply', { method: 'POST', body: JSON.stringify({ text: 'Following up' }) });
+        expect(late.status).toBe(409);
+        expect(await late.json()).toEqual({ error: 'window_closed' });
+        expect(sent).toEqual([]);
+        expect((await admin('/chats/nope')).status).toBe(404);
+    });
+
+    it('lets staff take an interview over from Buildy and hand it back', async () => {
+        const { code } = await (await apply({ name: 'Hugo Prado', email: 'hugo@example.test', phone: '+503 7000 6161' })).json();
+        await whatsapp(code, '50370006161');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        expect((await admin('/' + row.id + '/hand-back', { method: 'POST' })).status).toBe(409);
+        expect(await (await admin('/' + row.id + '/take-over', { method: 'POST' })).json()).toEqual({ withStaff: true });
+        expect((await admin('/' + row.id + '/take-over', { method: 'POST' })).status).toBe(409);
+        // Buildy stays quiet; the message waits in the inbox, and admins hear about it.
+        sent.length = 0;
+        await whatsapp('Is this a real person?', '50370006161');
+        expect(sent).toEqual([]);
+        expect((await (await admin('/inbox')).json()).chats.find((c: { id: string }) => c.id === row.id)).toMatchObject({ kind: 'application', needsReply: true, withStaff: true });
+        expect(await prisma.notification.count({ where: { userId: adminId, title: 'New WhatsApp message', body: 'Hugo Prado wrote to the BIES WhatsApp number.' } })).toBe(1);
+        const reply = await admin('/' + row.id + '/reply', { method: 'POST', body: JSON.stringify({ text: 'Yes! Ana from BIES here.' }) });
+        expect(await reply.json()).toEqual({ delivery: 'sent', error: '' });
+        const detail = await (await admin('/' + row.id)).json();
+        expect(detail).toMatchObject({ status: 'interview', withStaff: true, canHandBack: true });
+        expect(detail.messages.at(-1)).toMatchObject({ author: 'team', body: 'Yes! Ana from BIES here.', sentBy: '' });
+        // A staff-held interview can be decided straight away, with Buildy's profile so far.
+        expect(detail.profile).toMatchObject({ fit: expect.any(String) });
+        // Handing back: Buildy says it's back and asks its question again, then carries on.
+        sent.length = 0;
+        expect(await (await admin('/' + row.id + '/hand-back', { method: 'POST' })).json()).toEqual({ withStaff: false, delivery: 'sent' });
+        expect(sent[0]!.body).toBe('Buildy here again! Picking up where we left off: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?');
+        sent.length = 0;
+        await whatsapp('I live in Santa Ana and run a bakery', '50370006161');
+        expect(sent[0]!.body).toBe('A bakery — nice. How long has your bakery been running?');
+    });
+
+    it('takes the interview over when staff write to someone Buildy is interviewing', async () => {
+        const { code } = await (await apply({ name: 'Rita Solis', email: 'rita@example.test', phone: '+503 7000 6262' })).json();
+        await whatsapp(code, '50370006262');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        await admin('/' + row.id + '/reply', { method: 'POST', body: JSON.stringify({ text: 'Hi Rita, quick question from the team.' }) });
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'interview', withStaff: true, withStaffById: adminId });
+        sent.length = 0;
+        await whatsapp('Sure, go ahead', '50370006262');
+        expect(sent).toEqual([]);
+        // Approving from here sends the call link like any approval.
+        const ok = await admin('/' + row.id + '/approve', { method: 'POST' });
+        expect(ok.status).toBe(200);
+        expect(sent[0]!.body).toMatch(/book a short call/);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'approved', withStaff: false });
+    });
+
+    it('hands back to Buildy after a team reply from the phone, if the interview wasn’t finished', async () => {
+        const { code } = await (await apply({ name: 'Nico Vela', email: 'nico@example.test', phone: '+503 7000 6363' })).json();
+        await whatsapp(code, '50370006363');
+        await echo('wamid.echo-nico', '50370006363', 'Hi Nico, team here!', 60);
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        expect(row.status).toBe('review');
+        expect((await (await admin('/' + row.id)).json()).canHandBack).toBe(true);
+        expect((await admin('/' + row.id + '/hand-back', { method: 'POST' })).status).toBe(200);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'interview', withStaff: false, reviewReason: '' });
     });
 
     it('saves settings and only accepts WhatsApp invite links and https booking links', async () => {
@@ -484,6 +582,12 @@ describe('Explorer applications', () => {
         expect((await prisma.explorerMessage.findUnique({ where: { waMessageId: nextId } }))!.delivery).toBe('delivered');
         await statuses([nextId, 'read']);
         expect((await prisma.explorerMessage.findUnique({ where: { waMessageId: nextId } }))!.delivery).toBe('read');
+    });
+
+    it('deletes other WhatsApp chats 12 months after their last message', async () => {
+        const chat = await prisma.buildyChat.create({ data: { waId: '50379998888', lastMessageAt: new Date(Date.now() - 366 * 864e5), messages: { create: { direction: 'in', author: 'contact', body: 'old' } } } });
+        expect(await deleteOldBuildyChats()).toBe(1);
+        expect(await prisma.buildyChatMessage.count({ where: { chatId: chat.id } })).toBe(0);
     });
 
     it('deletes applications 12 months after their last activity', async () => {
