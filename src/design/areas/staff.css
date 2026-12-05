@@ -439,5 +439,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-lead dd { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 :root[data-theme='dark'] .lks-lead dt { color: #d9b8a5; }
 :root[data-theme='dark'] .lks-lead dd { color: #f3d9c9; }
+/* An enquiry that became an Explorer application. */
+.lks-signed-up { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.lks-signed-up p { margin: 0; flex: 1 1 220px; }
 /* Live alerts above the inbox. */
 .lks-inbox-alerts { margin-bottom: 10px; }

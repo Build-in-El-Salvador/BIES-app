@@ -145,6 +145,16 @@ export function Handling({ buildyTalking, showStaff, withStaffBy, canHandBack, b
 }
 
 /** A sponsorship or media enquiry: what Buildy asked them, for whoever calls them back. */
+/** Someone who asked to talk to the team: the topic they picked, and what they wrote. */
+export function RequestCard({ request }) {
+    const { t } = useTranslation();
+    if (!request) return null;
+    return <div className="lks-callout lks-lead">
+        <strong>{t('lks.inbox.request.title', { topic: t('lks.inbox.request.topics.' + request.topic) })}</strong>
+        {request.details && <dl><div><dt>{t('lks.inbox.request.details')}</dt><dd>{request.details}</dd></div></dl>}
+    </div>;
+}
+
 export function LeadCard({ lead }) {
     const { t } = useTranslation();
     if (!lead) return null;

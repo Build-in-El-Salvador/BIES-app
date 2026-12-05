@@ -1167,6 +1167,20 @@ export function resumeMessage(s: InterviewState): string {
 /** Buildy's first message, sent when the applicant messages their code. */
 export function greeting(s: InterviewState, callWith = ''): string { return introMessage(firstName(s.applicant), callWith); }
 
+/**
+ * Buildy's first interview message to someone who just signed up in the
+ * chat: they've already met Buildy, so it goes straight to the questions.
+ * Spanish only when Claude runs the interview; the rules interview in English.
+ */
+export function signupGreeting(s: InterviewState, callWith = '', lang: 'en' | 'es' = 'en'): string {
+    const first = firstName(s.applicant);
+    if (lang === 'es') {
+        return '¡Gracias, ' + first + '! Su solicitud quedó registrada. Ahora unas preguntas rápidas para conocerle. Si Explorer encaja, recibirá aquí mismo un enlace para agendar una llamada corta con ' + (callWith.trim() || 'el equipo de BIES') + '.\n\n'
+            + 'Cuénteme un poco sobre usted: ¿vive en El Salvador, se está preparando para mudarse aquí, o está construyendo algo aquí?';
+    }
+    return 'Thanks, ' + first + '! Your application is in. Now a few quick questions so we can get to know you. If Explorer is a fit, you’ll get a link right here to book a short call with ' + callWithName(callWith) + '.\n\n' + opening;
+}
+
 // Asking for a person, or for the team's contact details, ends Buildy's part.
 const helpRequest = new RegExp([
     "^(?:help|support|team|human|real person|person|agent|operator)(?: please| pls)?[.!?]*$",

@@ -20,7 +20,7 @@ import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import { getOnlineUserIds, sendToUser } from './websocket.service';
 import { normal } from './explorerInterview';
-import { deskTurn, readDesk, newDesk, storedBody, backReply, menuRows, menuLabels, answerButtons, isRoutine, hiLine, CHOICES, choiceId, type DeskResult, type DeskState, type Reply } from './buildyDesk';
+import { deskTurn, readDesk, newDesk, storedBody, backReply, listParts, isRoutine, isTap, wantsDesk, hiLine, choiceId, type DeskOptions, type DeskResult, type DeskState, type Lang, type Reply, type TeamTopic } from './buildyDesk';
 import { claudeReady, claudeDeskAnswer, deskReplyText, type DeskAnswer, type Turn } from './buildyClaude';
 import { sendText, sendMenu, sendButtons, voiceTranscript, type Echo, type Inbound, type SendResult } from './whatsappCloud';
 
@@ -138,31 +138,45 @@ export async function recordBuildyNote(chatId: string, body: string, result: Sen
     void pingStaff('enquiry', chatId);
 }
 
-/** Send one of Buildy's replies: a text, the menu, or an answer with its buttons. */
+/** Send one of Buildy's replies: a text, a list (the menu, or the team's topics), or a question with buttons. */
 async function deskSay(chat: BuildyChat, reply: Reply) {
     const to = { waId: chat.waId, waUserId: chat.waUserId };
-    const labels = menuLabels(reply.lang);
-    const result = reply.kind === 'menu' ? await sendMenu(to, reply.body, labels.button, labels.section, menuRows(reply.lang))
-        : reply.kind === 'buttons' ? await sendButtons(to, reply.body, answerButtons(reply.lang))
+    const list = listParts(reply);
+    const result = reply.kind === 'menu' || reply.kind === 'list' ? await sendMenu(to, reply.body, list.button, list.section, list.rows)
+        : reply.kind === 'buttons' ? await sendButtons(to, reply.body, reply.options || [])
         : await sendText(to, reply.body);
     await recordBuildyNote(chat.id, storedBody(reply), result);
     return result;
 }
 
-export interface DeskSettings { enquiryMenu: boolean; notifyAdmins: boolean; partnerCallLink: string; partnerCallWith: string; deskAI?: boolean; buildyNotes?: string }
+export interface DeskSettings {
+    enquiryMenu: boolean; notifyAdmins: boolean; partnerCallLink: string; partnerCallWith: string; deskAI?: boolean; buildyNotes?: string;
+    /** Who Explorers have their call with, and whether Claude runs interviews (so they can be in Spanish). */
+    callWith?: string; interviewAI?: boolean;
+}
+
+/** Someone finished signing up for Explorer in the chat: make the application and start the interview. Returns its id. */
+export type SignUp = (chat: BuildyChat, details: { name: string; email: string; phone: string }, lang: Lang) => Promise<string | null>;
+
+const deskOptions = (settings: DeskSettings): DeskOptions => ({
+    partnerLink: settings.partnerCallLink, partnerWith: settings.partnerCallWith, callWith: settings.callWith,
+    spanishInterview: Boolean(settings.interviewAI && claudeReady()),
+});
 
 /**
  * Buildy's turn in an enquiry: with the menu on, in a new conversation or one
  * that's still Buildy's. False when the team has the chat.
  */
-export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: string, fresh: boolean, settings: DeskSettings): Promise<boolean> {
+export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: string, fresh: boolean, settings: DeskSettings, signUp?: SignUp): Promise<boolean> {
     if (!settings.enquiryMenu || (!fresh && chat.withStaff)) return false;
     const prev = fresh ? null : readDesk(chat.desk);
-    const tapped = CHOICES.some(c => inbound.choice === choiceId(c));
-    // Typed questions go to Claude when it's on; taps, greetings and thanks keep the set answers.
-    const result = (settings.deskAI && claudeReady() && text.trim() && !tapped && !isRoutine(text, !prev)
-        ? await claudeDesk(chat, prev, settings) : null)
-        ?? deskTurn(prev, { text, choice: inbound.choice, name: chat.name }, { partnerLink: settings.partnerCallLink, partnerWith: settings.partnerCallWith });
+    const number = chat.waId || inbound.waId || '';
+    // Typed questions go to Claude when it's on; taps, greetings, thanks and
+    // the answers to Buildy's set questions (signing up, talking to the team)
+    // keep the set answers.
+    const result = (settings.deskAI && claudeReady() && text.trim() && !isTap(inbound.choice) && !isRoutine(text, !prev) && !wantsDesk(prev, text)
+        ? await claudeDesk(chat, prev, settings, number) : null)
+        ?? deskTurn(prev, { text, choice: inbound.choice, name: chat.name, number }, deskOptions(settings));
     const lead = result.state.topic && (result.handOff === 'partner' || result.state.step === 'company' || result.state.step === 'idea');
     const updated = await prisma.buildyChat.update({ where: { id: chat.id }, data: {
         desk: JSON.stringify(result.state), withStaff: Boolean(result.handOff), withStaffById: null,
@@ -173,7 +187,29 @@ export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: st
     for (const reply of result.replies) await deskSay(updated, reply);
     if (fresh) await alertWatchers(updated.name, 'enquiry', '/admin/buildy/inbox/' + updated.id);
     if (result.handOff && settings.notifyAdmins) await notifyHandOff(updated, result);
+    if (result.signUp && signUp) await finishSignUp(updated, result, settings, signUp);
     return true;
+}
+
+/** They've given their name, email and number: the application takes the chat from here. */
+async function finishSignUp(chat: BuildyChat, result: DeskResult, settings: DeskSettings, signUp: SignUp) {
+    let applicationId: string | null = null;
+    try {
+        applicationId = await signUp(chat, result.signUp!, result.state.lang);
+    } catch (err) {
+        console.error('[buildy] sign-up failed', chat.id, (err as Error)?.message);
+    }
+    if (applicationId) {
+        await prisma.buildyChat.update({ where: { id: chat.id }, data: { desk: JSON.stringify({ ...result.state, applicationId }) } });
+        return;
+    }
+    // Something went wrong: the team picks it up with what they gave.
+    const state: DeskState = { ...result.state, step: 'done', teamReason: 'Signing up for Explorer didn’t go through, so Buildy passed the chat on.' };
+    const failed = await prisma.buildyChat.update({ where: { id: chat.id }, data: { desk: JSON.stringify(state), withStaff: true, withStaffById: null } });
+    await deskSay(failed, { kind: 'text', lang: state.lang, body: state.lang === 'es'
+        ? 'Disculpe, algo falló al guardar su solicitud. Ya le avisé al equipo y alguien le responderá por aquí pronto.'
+        : 'Sorry, something went wrong saving your application. I’ve let the team know, and someone will reply here soon.' });
+    if (settings.notifyAdmins) await notifyHandOff(failed, { ...result, state, handOff: 'team', reason: 'claude' });
 }
 
 /** The chat so far in this conversation (the last 14 days), as Claude reads it. */
@@ -184,36 +220,47 @@ async function conversation(chatId: string): Promise<Turn[]> {
 }
 
 /** Claude's answer to a typed message, as a turn of the menu: null when Claude didn't answer. */
-async function claudeDesk(chat: BuildyChat, prev: DeskState | null, settings: DeskSettings): Promise<DeskResult | null> {
+async function claudeDesk(chat: BuildyChat, prev: DeskState | null, settings: DeskSettings, number: string): Promise<DeskResult | null> {
     const first = !prev;
     const answer = await claudeDeskAnswer(contactKey(chat), await conversation(chat.id), {
         first, name: chat.name, topic: prev?.topic || '', company: prev?.company || '', idea: prev?.idea || '',
         partnerWith: settings.partnerCallWith, hasLink: Boolean(settings.partnerCallLink), notes: settings.buildyNotes || '',
     });
-    return answer ? fromClaude(prev, answer, chat.name, settings) : null;
+    return answer ? fromClaude(prev, answer, chat.name, { ...deskOptions(settings), number }) : null;
 }
 
-/** What the server makes of Claude's answer: who has the chat next, and the message to send. */
-export function fromClaude(prev: DeskState | null, a: DeskAnswer, name: string, settings: Pick<DeskSettings, 'partnerCallLink'>): DeskResult {
+/**
+ * What the server makes of Claude's answer: who has the chat next, and the
+ * message to send. Joining and talking to the team start Buildy's set
+ * questions instead of Claude's words.
+ */
+export function fromClaude(prev: DeskState | null, a: DeskAnswer, name: string, options: Partial<DeskOptions> & { number?: string }): DeskResult {
+    if (a.action === 'join' || a.action === 'talk_to_team') {
+        return deskTurn(prev, { text: '', choice: choiceId(a.action === 'join' ? 'join' : 'team'), name, number: options.number, lang: a.language },
+            { partnerLink: options.partnerLink || '', partnerWith: options.partnerWith || '', callWith: options.callWith, spanishInterview: options.spanishInterview });
+    }
+    const settings = { partnerCallLink: options.partnerLink || '' };
     const s: DeskState = { ...(prev ?? newDesk(a.language)), lang: a.language, misses: 0 };
     if (a.topic !== 'none') s.topic = a.topic;
     if (a.company.trim()) s.company = a.company.trim().slice(0, 120);
     if (a.idea.trim()) s.idea = a.idea.trim().slice(0, 500);
     const link = settings.partnerCallLink;
     let body = deskReplyText(a, link ? [link] : []);
-    let kind: Reply['kind'] = 'buttons', handOff: DeskResult['handOff'] = '', reason: DeskResult['reason'] = '';
+    // An answer carries the menu, so the topics are one tap away.
+    let kind: Reply['kind'] = 'menu', handOff: DeskResult['handOff'] = '', reason: DeskResult['reason'] = '';
     if (a.action === 'book_call' && s.topic) {
         kind = 'text'; handOff = 'partner'; reason = 'partner'; s.step = 'done'; s.linkSent = Boolean(link);
         if (link && !body.includes(link)) body += '\n' + link;
     } else if (a.action === 'hand_to_team' || a.action === 'book_call') {
         kind = 'text'; handOff = 'team'; reason = 'claude'; s.step = 'done'; s.teamReason = a.team_reason.trim().slice(0, 300);
     } else {
-        if (a.action === 'show_menu' || !prev) kind = 'menu';
         s.step = s.topic && (!s.company || !s.idea) ? (s.company ? 'idea' : 'company') : 'menu';
     }
     if (!prev) body = hiLine(s.lang, name) + (kind === 'menu' ? ' ' : '\n\n') + body;
     return { state: s, replies: [{ kind, body: body.slice(0, kind === 'text' ? 4000 : 1024), lang: s.lang }], handOff, reason };
 }
+
+const TEAM_TOPIC_WORDS: Record<TeamTopic, string> = { membership: 'membership', events: 'events', sponsor: 'sponsorship', media: 'media and advertising', other: 'something else' };
 
 /** Buildy handed an enquiry to the team: tell admins why. */
 async function notifyHandOff(chat: BuildyChat, result: DeskResult) {
@@ -222,6 +269,7 @@ async function notifyHandOff(chat: BuildyChat, result: DeskResult) {
     if (result.reason === 'unclear') body = name + ' asked something Buildy couldn’t answer.';
     if (result.reason === 'file') body = name + ' sent a photo or file.';
     if (result.reason === 'claude') body = name + ' needs the team. Buildy passed the chat on.';
+    if (result.reason === 'asked' && s.teamTopic) body = name + ' wants to talk to the team about ' + TEAM_TOPIC_WORDS[s.teamTopic] + '.';
     if (result.reason === 'partner') {
         const who = name + (s.company ? ' (' + s.company + ')' : '');
         title = s.topic === 'media' ? 'Media and advertising enquiry' : 'Sponsorship enquiry';
@@ -286,7 +334,8 @@ export async function handBackChat(id: string, adminId: string, enquiryMenu: boo
     const chat = await prisma.buildyChat.findUnique({ where: { id } });
     if (!chat) return { status: 404 as const };
     if (!enquiryMenu) return { status: 409 as const, error: 'menu_off' };
-    const desk = { ...(readDesk(chat.desk) ?? newDesk()), step: 'menu' as const, misses: 0, teamReason: '' };
+    // What they asked the team for was dealt with: the next request starts fresh.
+    const desk = { ...(readDesk(chat.desk) ?? newDesk()), step: 'menu' as const, misses: 0, teamReason: '', teamTopic: '' as const, teamDetails: '' };
     const { count } = await prisma.buildyChat.updateMany({ where: { id, withStaff: true }, data: { withStaff: false, withStaffById: null, desk: JSON.stringify(desk) } });
     if (!count) return { status: 409 as const };
     let delivery = '';
@@ -327,6 +376,10 @@ export async function getChat(id: string, enquiryMenu = false) {
         live: isLive(chat.withStaff, chat.lastMessageAt),
         // A sponsorship or media lead: what Buildy found out for the team.
         lead: chat.topic ? { topic: chat.topic, company: desk?.company || '', idea: desk?.idea || '', linkSent: Boolean(desk?.linkSent) } : null,
+        // They picked a topic to talk to the team about, and wrote what they need.
+        request: desk?.teamTopic ? { topic: desk.teamTopic, details: desk.teamDetails || '' } : null,
+        // They signed up for Explorer here; the interview carries on with the application.
+        application: desk?.applicationId ? { id: desk.applicationId } : null,
         messages: messages.map(({ sentById, ...m }) => ({ ...m, sentBy: sentById ? names.get(sentById) || '' : '' })),
     };
 }
@@ -348,14 +401,19 @@ export async function listInbox(filter: InboxFilter, query: string) {
         ...chats.map(chat => {
             const last = chat.messages[0];
             const lastAt = last?.createdAt ?? chat.lastMessageAt;
+            const desk = readDesk(chat.desk);
+            // Buildy's "I've passed this to the team", or the phone's own
+            // automatic reply, isn't an answer: the chat still needs the
+            // team, unless a lead got the booking link.
+            const waiting = last?.direction === 'in' || ((last?.author === 'buildy' || last?.author === 'auto') && !(chat.topic && desk?.linkSent));
             return { kind: 'enquiry' as const, id: chat.id, name: chat.name || (chat.waId ? '+' + chat.waId : ''), status: '', withStaff: chat.withStaff, topic: chat.topic,
-                lastAt, preview: last?.body ?? '', lastFrom: last?.direction ?? '', live: isLive(chat.withStaff, lastAt),
+                teamTopic: desk?.teamTopic || '', lastAt, preview: last?.body ?? '', lastFrom: waiting ? 'in' : 'out', live: isLive(chat.withStaff, lastAt),
                 unread: chat.withStaff && Boolean(chat.lastInboundAt && (!chat.seenAt || chat.lastInboundAt > chat.seenAt)), windowOpen: windowOpen(chat.lastInboundAt) };
         }),
         ...apps.filter(app => app.messages.length).map(app => {
             const last = app.messages[0]!;
             const buildyTalking = app.status === 'interview' && !app.withStaff;
-            return { kind: 'application' as const, id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '',
+            return { kind: 'application' as const, id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
                 lastAt: last.createdAt, preview: last.body, lastFrom: last.direction, live: isLive(!buildyTalking, last.createdAt),
                 unread: !buildyTalking && Boolean(app.lastInboundAt && (!app.seenAt || app.lastInboundAt > app.seenAt)), windowOpen: windowOpen(app.lastInboundAt) };
         }),
