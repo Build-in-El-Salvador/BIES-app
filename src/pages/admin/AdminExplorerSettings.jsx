@@ -26,9 +26,10 @@ export function SwitchRow({ label, hint, checked, disabled, onChange }) {
  * Staff → Buildy → WhatsApp settings (/admin/buildy/interview): whether the
  * BIES WhatsApp number is connected, whether Buildy may approve clear
  * applications on its own, admin notifications, who approved applicants book
- * a call with and where, the community group's invite link, and whether
- * Buildy answers general enquiries with its menu, with the call sponsors and
- * media partners book. Switches save at once; the rest save with their buttons.
+ * a call with and where, the community group's invite link, whether Buildy
+ * answers general enquiries with its menu (and the call sponsors and media
+ * partners book), and whether Claude writes Buildy's replies, with the notes it
+ * may use. Switches save at once; the rest save with their buttons.
  */
 export default function AdminExplorerSettings() {
     const { t } = useTranslation();
@@ -47,6 +48,9 @@ export default function AdminExplorerSettings() {
     const [partner, setPartner] = useState(null);
     const [partnerError, setPartnerError] = useState('');
     const [partnerSaved, setPartnerSaved] = useState(false);
+    const [notes, setNotes] = useState(null);
+    const [notesError, setNotesError] = useState('');
+    const [notesSaved, setNotesSaved] = useState(false);
 
     const load = useCallback(async () => {
         setLoadFailed(false);
@@ -131,11 +135,31 @@ export default function AdminExplorerSettings() {
     }
     const editPartner = (key) => (e) => { setPartner({ ...partnerDraft, [key]: e.target.value }); setPartnerError(''); setPartnerSaved(false); };
 
+    // What the team wants Buildy to know when Claude writes its answers.
+    const notesDirty = notes !== null && notes.trim() !== (settings?.buildyNotes || '');
+    async function saveNotes(event) {
+        event.preventDefault();
+        if (!notesDirty || saving) return;
+        setSaving('notes');
+        setNotesError('');
+        setNotesSaved(false);
+        try {
+            setSettings(await adminApi.saveExplorerSettings({ buildyNotes: notes.trim() }));
+            setNotes(null);
+            setNotesSaved(true);
+        } catch (err) {
+            setNotesError(err?.status === 400 && err.data?.error ? err.data.error : s('failed'));
+        } finally {
+            setSaving('');
+        }
+    }
+
     const title = <PageTitle title={t('lks.explorer.settingsTitle')} lede={s('lede')} />;
     if (!settings) return <>{title}{loadFailed ? <StaffError onRetry={load}>{s('loadFailed')}</StaffError>
         : <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>}</>;
 
     const wa = settings.whatsapp || {};
+    const claude = settings.claude || {};
     const [state, tone, line] = wa.sending ? ['connected', 'good', formatNumber(wa.number)]
         : wa.dryRun ? ['dryRun', 'warm', s('dryRunHint')] : ['notConnected', undefined, s('connectHint')];
 
@@ -201,6 +225,28 @@ export default function AdminExplorerSettings() {
             {partnerError && <StaffError>{partnerError}</StaffError>}
             {partnerSaved && !partnerDirty && <StaffNote role="status">{s('saved')}</StaffNote>}
             <Btn type="submit" block disabled={!partnerDirty || !!saving}>{s('savePartner')}</Btn>
+        </form>
+
+        <SectionHead title={s('claude')} />
+        <GroupBox>
+            <div className="lk-setting lks-explorer-setting">
+                <span className="lk-rowtext"><strong>{s('claudeKey')}</strong>
+                    <small>{claude.configured ? s('claudeModel', { model: claude.model }) : s('claudeMissing')}</small></span>
+                <Tag tone={claude.configured ? 'good' : undefined}>{s(claude.configured ? 'connected' : 'notConnected')}</Tag>
+            </div>
+            <SwitchRow label={s('deskAI')} hint={s('deskAIHint')} checked={settings.deskAI} disabled={!!saving || !claude.configured}
+                onChange={(next) => toggle('deskAI', next)} />
+            <SwitchRow label={s('interviewAI')} hint={s('interviewAIHint')} checked={settings.interviewAI} disabled={!!saving || !claude.configured}
+                onChange={(next) => toggle('interviewAI', next)} />
+        </GroupBox>
+        <StaffNote>{s('claudeCost')}</StaffNote>
+        <form className="lks-form" onSubmit={saveNotes} noValidate>
+            <Field label={s('notes')} hint={s('notesHint')} as="textarea" rows={5} maxLength={4000}
+                value={notes ?? settings.buildyNotes ?? ''} disabled={saving === 'notes'} aria-invalid={notesError ? true : undefined}
+                onChange={(e) => { setNotes(e.target.value); setNotesError(''); setNotesSaved(false); }} />
+            {notesError && <StaffError>{notesError}</StaffError>}
+            {notesSaved && !notesDirty && <StaffNote role="status">{s('saved')}</StaffNote>}
+            <Btn type="submit" block disabled={!notesDirty || !!saving}>{s('saveNotes')}</Btn>
         </form>
     </>;
 }

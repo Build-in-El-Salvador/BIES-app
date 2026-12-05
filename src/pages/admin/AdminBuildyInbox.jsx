@@ -5,7 +5,7 @@ import { Inbox, MessageCircle, Search } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, GroupBox, Tag } from '../../design/kit';
 import { MemberAvatar } from '../directory/listingParts';
-import { StaffError, StaffQueue, dayLabel, useDebounced } from './staffParts';
+import { StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
 import { ChatThread, Composer, Handling, LeadCard, useBuildyLive } from './BuildyChatParts';
 import { SwitchRow } from './AdminExplorerSettings';
 import { statusTag } from './AdminExplorer';
@@ -165,6 +165,7 @@ function EnquiryChat({ id }) {
         </div>
         {status === 'error' && <StaffError onRetry={load}>{t('lks.inbox.loadFailed')}</StaffError>}
         <LeadCard lead={chat.lead} />
+        {chat.teamReason && <StaffNote>{t('lks.inbox.teamReason', { reason: chat.teamReason })}</StaffNote>}
         <Handling buildyTalking={buildyTalking} showStaff={chat.canHandBack} withStaffBy={chat.withStaffBy} canHandBack={chat.canHandBack}
             buildyText={t('lks.inbox.buildyAnswering')} onChange={load}
             take={() => adminApi.takeOverExplorerChat(chat.id)} back={() => adminApi.handBackExplorerChat(chat.id)} />

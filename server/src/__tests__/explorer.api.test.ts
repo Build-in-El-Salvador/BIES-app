@@ -19,6 +19,7 @@ const env = vi.hoisted(() => {
     process.env.WHATSAPP_TEMPLATE_UPDATE = 'explorer_update';
     process.env.EXPLORER_INVITE_LINK = 'https://chat.whatsapp.com/TestInvite123';
     process.env.EXPLORER_ECHO_SETTLE_MS = '20';
+    process.env.BUILDY_SITE_URL = 'https://site.test';
     return { dir };
 });
 
@@ -33,6 +34,7 @@ import explorerRoutes from '../routes/explorer.routes';
 import explorerAdmin from '../routes/explorerAdmin';
 import { deleteOldExplorerApplications } from '../services/explorer.service';
 import { deleteOldBuildyChats } from '../services/buildyInbox.service';
+import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
 
 // What Buildy sent through the Cloud API.
 // Menus and buttons: `interactive` is list | button, `options` their ids.
@@ -41,6 +43,10 @@ const sent: { to?: string; type: string; body?: string; template?: string; inter
 const kapsoMessages = new Map<string, Record<string, unknown>[]>();
 const KAPSO = 'https://api.kapso.ai/meta/whatsapp/v24.0/1234567890/messages';
 const realFetch = globalThis.fetch;
+// Claude: the answers it gives, in order (none left: the API refuses the request), and what it was asked.
+const claudeAnswers: unknown[] = [];
+const claudeAsked: { body: Record<string, any>; beta: string }[] = [];
+const SITE_TEXT = '# Build in El Salvador (BIES): test profile\nBIES is a network for builders in El Salvador. We do not rent office space.';
 let outCount = 0;
 let base = '';
 let server: http.Server;
@@ -56,6 +62,19 @@ beforeAll(async () => {
             const answers = kapsoMessages.get(id);
             if (!answers) return new Response('{}', { status: 404 });
             return new Response(JSON.stringify({ id, type: 'audio', kapso: answers.length > 1 ? answers.shift() : answers[0] }), { status: 200 });
+        }
+        if (String(url) === 'https://site.test/llms-full.txt') return new Response(SITE_TEXT, { status: 200 });
+        if (String(url) === 'https://site.test/api/events') return new Response(JSON.stringify({ upcoming: [
+            { title: 'Test Mixer', start: '2026-12-17T00:00:00Z', timezone: 'America/El_Salvador', location: 'Test Plaza', tickets_url: 'https://tickets.buildinelsalvador.com/bies/test-mixer/', price_from: 25, currency: 'USD' },
+        ] }), { status: 200 });
+        if (String(url).startsWith('https://api.anthropic.com/v1/messages')) {
+            const headers = new Headers(init?.headers);
+            claudeAsked.push({ body: JSON.parse(String(init?.body)), beta: headers.get('anthropic-beta') || '' });
+            const json = { 'Content-Type': 'application/json' };
+            if (!claudeAnswers.length) return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'no answer queued' } }), { status: 400, headers: json });
+            return new Response(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', stop_sequence: null,
+                content: [{ type: 'thinking', thinking: '', signature: 'sig' }, { type: 'text', text: JSON.stringify(claudeAnswers.shift()) }],
+                usage: { input_tokens: 1200, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }), { status: 200, headers: json });
         }
         if (String(url).startsWith('https://graph.facebook.com/') || String(url) === KAPSO) {
             const body = JSON.parse(String(init?.body));
@@ -89,8 +108,17 @@ beforeEach(async () => {
     sent.length = 0;
     await autoApprove(false);
     // Buildy's enquiry menu is off unless a test switches it on.
-    await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: false, partnerCallLink: '', partnerCallWith: '' } });
+    await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: false, partnerCallLink: '', partnerCallWith: '', deskAI: false, interviewAI: false, buildyNotes: '' } });
+    // Claude is off unless a test gives it a key.
+    delete process.env.ANTHROPIC_API_KEY;
+    claudeAnswers.length = 0; claudeAsked.length = 0;
+    resetClaudeLimits(); forgetKnowledge();
 });
+/** Claude on, with these answers queued. */
+function claude(...answers: unknown[]) { process.env.ANTHROPIC_API_KEY = 'test-anthropic-key'; claudeAnswers.push(...answers); }
+const deskAnswer = (fields: Record<string, unknown>) => ({ reply: '', language: 'en', action: 'answer', topic: 'none', company: '', idea: '', team_reason: '', ...fields });
+const noFacts = { location: 'unknown', place: '', when: '', work: '', building: '', offer: '', goal: '', experience: '' };
+const interviewAnswer = (fields: Record<string, unknown>) => ({ reply: '', language: 'en', status: 'continue', team_reason: '', facts: noFacts, paid_interest: '', ...fields });
 const enquiryMenu = (partnerCallLink = 'https://calendly.com/example/partners') =>
     prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: true, partnerCallLink } });
 
@@ -595,6 +623,121 @@ describe('Explorer applications', () => {
         expect(await off.json()).toEqual({ error: 'menu_off' });
         expect((await (await admin('/chats/' + id)).json()).canHandBack).toBe(false);
         await admin('/live-alerts', { method: 'PUT', body: JSON.stringify({ on: false }) });
+    });
+
+    it('answers typed enquiries with Claude, keeps the set answers for taps, and keeps only BIES links', async () => {
+        await enquiryMenu();
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { deskAI: true, buildyNotes: 'Office space: BIES does not rent desks yet.' } });
+        claude(deskAnswer({ reply: 'BIES doesn’t rent desks yet, but members often share leads. See https://evil.example/x or https://buildinelsalvador.com/events.' }));
+        await whatsapp('Do you rent office space?', '50379990200', undefined, 900);
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({ interactive: 'list' });
+        expect(sent[0]!.body).toBe('Hi Applicant! 👋 I’m Buildy, BIES’s AI assistant. BIES doesn’t rent desks yet, but members often share leads. See or https://buildinelsalvador.com/events.');
+        // What Claude was given: the rules, the website and events, the team's notes, and the chat.
+        const asked = claudeAsked[0]!;
+        expect(asked.body).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', output_config: { effort: 'low', format: { type: 'json_schema' } } });
+        expect(asked.beta).toContain('server-side-fallback-2026-07-01');
+        const system = asked.body.system.map((b: { text: string }) => b.text).join('\n');
+        expect(system).toContain('test profile');
+        expect(system).toContain('Test Mixer: Wednesday, December 16');
+        expect(system).toContain('BIES does not rent desks yet');
+        expect(asked.body.system[1].cache_control).toEqual({ type: 'ephemeral' });
+        expect(asked.body.messages).toEqual([{ role: 'user', content: 'Do you rent office space?' }]);
+
+        // A tap keeps its set answer: no call to Claude.
+        sent.length = 0;
+        await tap('desk.events', 'Events', '50379990200');
+        expect(claudeAsked).toHaveLength(1);
+        expect(sent[0]!.body).toMatch(/^We host networking nights/);
+
+        // A sponsor, in Claude's own words, then the booking link.
+        sent.length = 0;
+        claude(
+            deskAnswer({ reply: 'Wonderful! Which company or brand is this for?', topic: 'sponsor', idea: 'Sponsor the Test Mixer' }),
+            deskAnswer({ reply: 'Thanks! The next step is a short call with the team.', action: 'book_call', topic: 'sponsor', company: 'Acme Coffee', idea: 'Sponsor the Test Mixer' }),
+        );
+        await whatsapp('We’d love to sponsor the mixer', '50379990200', undefined, 900);
+        await whatsapp('Acme Coffee', '50379990200', undefined, 900);
+        expect(sent.map(s => s.body)).toEqual(['Wonderful! Which company or brand is this for?', 'Thanks! The next step is a short call with the team.\nhttps://calendly.com/example/partners']);
+        expect(sent[0]).toMatchObject({ interactive: 'button' });
+        expect(claudeAsked[2]!.body.messages.at(-1)).toEqual({ role: 'user', content: 'Acme Coffee' });
+        const id = (await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379990200' } })).id;
+        expect(await (await admin('/chats/' + id)).json()).toMatchObject({ withStaff: true, lead: { topic: 'sponsor', company: 'Acme Coffee', idea: 'Sponsor the Test Mixer', linkSent: true } });
+    });
+
+    it('passes enquiries to the team when Claude says so, and uses the menu when Claude can’t answer', async () => {
+        await enquiryMenu();
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { deskAI: true } });
+        claude(deskAnswer({ reply: 'I’m sorry to hear that. I’ve passed this to the team; someone will reply here.', action: 'hand_to_team', team_reason: 'Wants a refund for a ticket.' }));
+        await whatsapp('I need a refund for my ticket', '50379990201', undefined, 900);
+        const id = (await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379990201' } })).id;
+        expect(await (await admin('/chats/' + id)).json()).toMatchObject({ withStaff: true, teamReason: 'Wants a refund for a ticket.' });
+        const told = await prisma.notification.findMany({ where: { userId: adminId, data: { contains: id }, title: 'WhatsApp enquiry for the team' } });
+        expect(told.map(n => n.body)).toEqual(['Applicant needs the team. Buildy passed the chat on.']);
+
+        // No answer from Claude: the menu answers instead.
+        sent.length = 0;
+        await whatsapp('Do you know a good accountant?', '50379990202', undefined, 900);
+        expect(sent).toEqual([expect.objectContaining({ interactive: 'list' })]);
+        expect(sent[0]!.body).toMatch(/^Hi Applicant! 👋 I’m Buildy, BIES’s AI assistant\. How can we help\?/);
+        // Over the daily limit, Claude isn't asked at all.
+        process.env.BUILDY_AI_DAILY_LIMIT = '0';
+        const before = claudeAsked.length;
+        await whatsapp('Is there parking at the venue?', '50379990202', undefined, 900);
+        expect(claudeAsked).toHaveLength(before);
+        delete process.env.BUILDY_AI_DAILY_LIMIT;
+    });
+
+    it('lets Claude run the interview and write the profile for the call', async () => {
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { interviewAI: true } });
+        claude(
+            interviewAnswer({ reply: 'A coffee roastery in San Salvador, love it! What could you offer other members?', facts: { ...noFacts, location: 'lives_here', place: 'San Salvador', work: 'runs a coffee roastery' } }),
+            interviewAnswer({ reply: 'Thanks, Nadia! The BIES team will look at your answers, and if Explorer is a fit you’ll get a link right here to book a short call with Michael Ruiz.', status: 'done',
+                facts: { ...noFacts, location: 'lives_here', place: 'San Salvador', work: 'runs a coffee roastery', offer: 'roasting workshops', goal: 'meet other founders' } }),
+            { score: 86, recommendation: 'approve', reason: 'Lives here, runs a business and offers workshops.', signals: [{ text: 'Lives in San Salvador', points: 35 }, { text: 'Runs a coffee roastery', points: 25 }],
+                talking_points: ['Ask how the roastery is going'], upsell: ['Could sponsor a coffee break'], their_questions: [], introduction: 'Nadia runs a coffee roastery in San Salvador and offers roasting workshops.' },
+        );
+        const { code } = await (await apply({ name: 'Nadia Flores', email: 'nadia@example.test', phone: '+503 7000 8282' })).json();
+        await whatsapp(code, '50370008282', undefined, 900);
+        expect(sent[0]!.body).toMatch(/^Hi Nadia! 👋 I’m Buildy/); // the greeting stays the same
+        expect(claudeAsked).toHaveLength(0);
+        await whatsapp('I live in San Salvador and run a coffee roastery', '50370008282', undefined, 900);
+        expect(sent.at(-1)!.body).toBe('A coffee roastery in San Salvador, love it! What could you offer other members?');
+        expect(claudeAsked[0]!.body.messages.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant', 'user']);
+        await whatsapp('I can teach roasting, and I want to meet other founders', '50370008282', undefined, 900);
+        expect(sent.at(-1)!.body).toMatch(/^Thanks, Nadia! The BIES team will look at your answers/);
+        // The profile is a second, more careful call over the whole interview.
+        expect(claudeAsked[2]!.body.output_config.effort).toBe('medium');
+        expect(claudeAsked[2]!.body.messages[0].content).toContain('Applicant: I can teach roasting');
+
+        const app = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        expect(app).toMatchObject({ status: 'review', buildyCall: 'approve', buildyVersion: 'claude:claude-opus-5-5' });
+        expect(app.reviewReason).toBe('Buildy recommends approving; auto-approval is off, so the team decides. Lives here, runs a business and offers workshops.');
+        const page = await (await admin('/' + app.id)).json();
+        expect(page.profile).toMatchObject({ score: 86, fit: 'strong', signals: [{ key: 'claude', points: 35, value: 'Lives in San Salvador' }, { key: 'claude', points: 25 }],
+            talkingPoints: [{ key: 'claude', value: 'Ask how the roastery is going' }], upsell: [{ key: 'claude', value: 'Could sponsor a coffee break' }] });
+        expect(page.introduction).toBe('Nadia runs a coffee roastery in San Salvador and offers roasting workshops.');
+        expect(page.learned).toMatchObject({ where: 'San Salvador', work: 'runs a coffee roastery', contribution: 'roasting workshops', goal: 'meet other founders' });
+    });
+
+    it('hands an interview Claude started to the team when Claude stops answering', async () => {
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { interviewAI: true } });
+        claude(interviewAnswer({ reply: 'Great! What are you building?', facts: { ...noFacts, location: 'moving_here', when: 'March' } }));
+        const { code } = await (await apply({ name: 'Omar Vega', email: 'omar@example.test', phone: '+503 7000 8383' })).json();
+        await whatsapp(code, '50370008383', undefined, 900);
+        await whatsapp('I’m moving there in March', '50370008383', undefined, 900);
+        await whatsapp('A surf school', '50370008383', undefined, 900);
+        const app = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        expect(app).toMatchObject({ status: 'review', reviewReason: 'Claude couldn’t be reached during the interview, so Buildy passed it to the team.' });
+        expect(sent.at(-1)!.body).toBe('Thanks, Omar — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here.');
+    });
+
+    it('saves the Claude settings and says whether the key is set', async () => {
+        const off = await (await admin('/settings')).json();
+        expect(off.claude).toEqual({ configured: false, model: 'claude-opus-5-5' });
+        const saved = await (await admin('/settings', { method: 'PUT', body: JSON.stringify({ deskAI: true, interviewAI: true, buildyNotes: '  Next mixer: December 16.  ' }) })).json();
+        expect(saved).toMatchObject({ deskAI: true, interviewAI: true, buildyNotes: 'Next mixer: December 16.' });
+        expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ buildyNotes: 'x'.repeat(4001) }) })).status).toBe(400);
     });
 
     it('lets staff take an interview over from Buildy and hand it back', async () => {

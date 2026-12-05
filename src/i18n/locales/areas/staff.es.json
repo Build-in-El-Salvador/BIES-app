@@ -740,7 +740,19 @@
                 "partnerWithHint": "Con quién se les dice que hablarán. Déjalo vacío para «el equipo de BIES».",
                 "partnerLink": "Enlace para agendar (patrocinio y medios)",
                 "partnerLinkHint": "Buildy lo envía después de preguntar por su empresa y lo que tienen en mente. Si lo dejas vacío, Buildy los pasa al equipo.",
-                "savePartner": "Guardar llamada de patrocinio y medios"
+                "savePartner": "Guardar llamada de patrocinio y medios",
+                "claude": "Buildy con Claude",
+                "claudeKey": "Clave de la API de Claude",
+                "claudeModel": "Modelo: {{model}}",
+                "claudeMissing": "Aún no está en el servidor, así que Buildy usa sus respuestas y preguntas fijas.",
+                "deskAI": "Claude responde las consultas escritas",
+                "deskAIHint": "Los toques en el menú mantienen sus respuestas fijas. Cuando alguien escribe, Buildy responde con sus propias palabras, a partir del sitio web, los próximos eventos y las notas de abajo.",
+                "interviewAI": "Claude hace las entrevistas de Explorer",
+                "interviewAIHint": "Buildy pregunta las mismas cuatro cosas con sus propias palabras, responde preguntas, funciona en inglés o español y escribe la puntuación y las notas para la llamada. Si no se puede contactar a Claude a mitad de la entrevista, la toma el equipo.",
+                "claudeCost": "Se cobra a la cuenta de Anthropic de BIES: unos 2 a 4 centavos de dólar por mensaje, unos 25 centavos por entrevista. Un límite diario lo acota.",
+                "notes": "Notas para Buildy",
+                "notesHint": "Datos que Buildy puede usar cuando Claude escribe sus respuestas, como lo que BIES no ofrece o a quién preguntar por locales. Buildy los trata como palabra de BIES.",
+                "saveNotes": "Guardar notas"
             },
             "intro": {
                 "title": "Presentación para el grupo",
@@ -856,7 +868,8 @@
                     "promo": "Preguntó por vender en el grupo",
                     "leaving": "Vive aquí pero se va",
                     "noPlans": "Sin planes de mudarse ni de construir aquí",
-                    "incomplete": "Dijo muy poco para juzgar"
+                    "incomplete": "Dijo muy poco para juzgar",
+                    "claude": "{{value}}"
                 },
                 "callTitle": "Notas para la llamada",
                 "talkingTitle": "Temas para conversar",
@@ -873,7 +886,8 @@
                     "share": "Ofreció “{{value}}”: pregunta si lo compartiría en un taller o encuentro de BIES.",
                     "promo": "Preguntó por promocionar o vender en el grupo: explica para qué es el grupo.",
                     "leaving": "Dijo que se va: pregunta por sus planes.",
-                    "offRecord": "Pidió dejar algunos datos fuera de su presentación en el grupo."
+                    "offRecord": "Pidió dejar algunos datos fuera de su presentación en el grupo.",
+                    "claude": "{{value}}"
                 },
                 "upsell": {
                     "asked": "Preguntó por {{value}}: una apertura natural para un plan de pago.",
@@ -883,7 +897,8 @@
                     "investor": "Invierte: candidato para un plan de pago.",
                     "remote": "Trabaja en remoto: pregunta desde dónde trabaja día a día.",
                     "newcomer": "Nuevo en El Salvador: pregunta qué le ayudaría a instalarse y conocer gente rápido.",
-                    "explore": "Pregunta qué buscaría en BIES más allá del grupo de la comunidad."
+                    "explore": "Pregunta qué buscaría en BIES más allá del grupo de la comunidad.",
+                    "claude": "{{value}}"
                 },
                 "copyHint": "Llévalas a la llamada.",
                 "copied": "Copiado."
@@ -950,7 +965,8 @@
                 "idea": "Lo que tienen en mente",
                 "linkSent": "Buildy les envió el enlace para agendar una llamada.",
                 "noLink": "No hay enlace para agendar en Ajustes de WhatsApp, así que Buildy los pasó al equipo."
-            }
+            },
+            "teamReason": "Por qué Buildy lo pasó al equipo: {{reason}}"
         }
     }
 }

@@ -16,8 +16,11 @@ export type Topic = 'sponsor' | 'media';
 export type Step = 'menu' | 'company' | 'idea' | 'done';
 export type Choice = 'about' | 'join' | 'events' | 'sponsor' | 'media' | 'team' | 'lang' | 'menu';
 
-/** `linkSent`: a partnership lead got the link to book a call. `misses`: messages in a row Buildy couldn't place. */
-export interface DeskState { lang: Lang; step: Step; topic: '' | Topic; company: string; idea: string; linkSent: boolean; misses: number }
+/**
+ * `linkSent`: a partnership lead got the link to book a call. `misses`: messages in a row Buildy couldn't place.
+ * `teamReason`: why Claude passed the chat to the team (buildyClaude.ts).
+ */
+export interface DeskState { lang: Lang; step: Step; topic: '' | Topic; company: string; idea: string; linkSent: boolean; misses: number; teamReason?: string }
 
 /** A WhatsApp message: plain text, the topic menu (a list), or an answer with Menu and Talk to the team buttons. */
 export interface Reply { kind: 'text' | 'menu' | 'buttons'; body: string; lang: Lang }
@@ -36,8 +39,8 @@ export interface DeskResult {
     replies: Reply[];
     /** Buildy steps back: 'team' when they asked or it couldn't help; 'partner' for a sponsorship or media lead. */
     handOff: '' | 'team' | 'partner';
-    /** Why, for the team's notification. */
-    reason: '' | 'asked' | 'unclear' | 'file' | 'partner';
+    /** Why, for the team's notification. 'claude': Claude judged the team should answer. */
+    reason: '' | 'asked' | 'unclear' | 'file' | 'partner' | 'claude';
 }
 
 export const CHOICES: Choice[] = ['about', 'join', 'events', 'sponsor', 'media', 'team', 'lang', 'menu'];
@@ -176,8 +179,21 @@ function readText(t: string, first: boolean): Read {
     return null;
 }
 
+/**
+ * Messages the menu answers by itself whoever writes them: the word "menu",
+ * a bare greeting, thanks. Anything else typed may go to Claude
+ * (buildyClaude.ts) when that's switched on.
+ */
+export function isRoutine(text: string, first: boolean): boolean {
+    const read = readText(normal(text || ''), first);
+    return read === 'menu' || read === 'greeting' || read === 'thanks';
+}
+
+/** The line that opens Buildy's first reply in a conversation. */
+export const hiLine = (lang: Lang, name: string) => COPY[lang].hi(firstName(name));
+
 /** Their first name, if their WhatsApp name starts with one. */
-function firstName(name: string): string {
+export function firstName(name: string): string {
     const word = (name || '').trim().split(/\s+/)[0] || '';
     return /^\p{L}[\p{L}'’-]{0,19}$/u.test(word) ? word : '';
 }

@@ -66,6 +66,8 @@ export interface InterviewState {
     reviewReason: string; ackTurn: number; lastAck: string;
     /** What Buildy would decide on its own, and why ('' when it makes no call). */
     call: Call; callReason: string;
+    /** Set once Claude runs the interview (buildyClaude.ts): the group introduction it wrote. */
+    ai?: { introduction?: string };
 }
 /**
  * Buildy's call when an interview ends. It never declines anyone itself: a

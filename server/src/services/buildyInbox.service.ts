@@ -5,7 +5,9 @@
 //
 // With the enquiry menu switched on (WhatsApp settings), Buildy greets a new
 // conversation with WhatsApp's tappable menu and answers from it
-// (buildyDesk.ts) until it hands the chat to the team, or staff take it over:
+// (buildyDesk.ts); with Claude switched on too, typed messages get an answer
+// Claude writes (buildyClaude.ts). Buildy answers until it hands the chat to
+// the team, or staff take it over:
 // by replying from the app or the phone, or with Hand off to staff. Hand back
 // to Buildy returns it. With the menu off, Buildy never answers an enquiry.
 //
@@ -18,7 +20,8 @@ import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import { getOnlineUserIds, sendToUser } from './websocket.service';
 import { normal } from './explorerInterview';
-import { deskTurn, readDesk, newDesk, storedBody, backReply, menuRows, menuLabels, answerButtons, type DeskResult, type Reply } from './buildyDesk';
+import { deskTurn, readDesk, newDesk, storedBody, backReply, menuRows, menuLabels, answerButtons, isRoutine, hiLine, CHOICES, choiceId, type DeskResult, type DeskState, type Reply } from './buildyDesk';
+import { claudeReady, claudeDeskAnswer, deskReplyText, type DeskAnswer, type Turn } from './buildyClaude';
 import { sendText, sendMenu, sendButtons, voiceTranscript, type Echo, type Inbound, type SendResult } from './whatsappCloud';
 
 export const WINDOW_MS = 23.5 * 60 * 60 * 1000; // a margin inside WhatsApp's 24 hours
@@ -146,7 +149,7 @@ async function deskSay(chat: BuildyChat, reply: Reply) {
     return result;
 }
 
-export interface DeskSettings { enquiryMenu: boolean; notifyAdmins: boolean; partnerCallLink: string; partnerCallWith: string }
+export interface DeskSettings { enquiryMenu: boolean; notifyAdmins: boolean; partnerCallLink: string; partnerCallWith: string; deskAI?: boolean; buildyNotes?: string }
 
 /**
  * Buildy's turn in an enquiry: with the menu on, in a new conversation or one
@@ -154,8 +157,12 @@ export interface DeskSettings { enquiryMenu: boolean; notifyAdmins: boolean; par
  */
 export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: string, fresh: boolean, settings: DeskSettings): Promise<boolean> {
     if (!settings.enquiryMenu || (!fresh && chat.withStaff)) return false;
-    const result = deskTurn(fresh ? null : readDesk(chat.desk), { text, choice: inbound.choice, name: chat.name },
-        { partnerLink: settings.partnerCallLink, partnerWith: settings.partnerCallWith });
+    const prev = fresh ? null : readDesk(chat.desk);
+    const tapped = CHOICES.some(c => inbound.choice === choiceId(c));
+    // Typed questions go to Claude when it's on; taps, greetings and thanks keep the set answers.
+    const result = (settings.deskAI && claudeReady() && text.trim() && !tapped && !isRoutine(text, !prev)
+        ? await claudeDesk(chat, prev, settings) : null)
+        ?? deskTurn(prev, { text, choice: inbound.choice, name: chat.name }, { partnerLink: settings.partnerCallLink, partnerWith: settings.partnerCallWith });
     const lead = result.state.topic && (result.handOff === 'partner' || result.state.step === 'company' || result.state.step === 'idea');
     const updated = await prisma.buildyChat.update({ where: { id: chat.id }, data: {
         desk: JSON.stringify(result.state), withStaff: Boolean(result.handOff), withStaffById: null,
@@ -169,12 +176,52 @@ export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: st
     return true;
 }
 
+/** The chat so far in this conversation (the last 14 days), as Claude reads it. */
+async function conversation(chatId: string): Promise<Turn[]> {
+    const rows = await prisma.buildyChatMessage.findMany({ where: { chatId, createdAt: { gte: new Date(Date.now() - NEW_CONVERSATION_MS) } }, orderBy: { createdAt: 'desc' }, take: 24 });
+    return rows.reverse().filter(m => m.author !== 'auto')
+        .map(m => ({ from: m.direction === 'in' ? 'them' as const : m.author === 'team' ? 'team' as const : 'buildy' as const, text: m.body }));
+}
+
+/** Claude's answer to a typed message, as a turn of the menu: null when Claude didn't answer. */
+async function claudeDesk(chat: BuildyChat, prev: DeskState | null, settings: DeskSettings): Promise<DeskResult | null> {
+    const first = !prev;
+    const answer = await claudeDeskAnswer(contactKey(chat), await conversation(chat.id), {
+        first, name: chat.name, topic: prev?.topic || '', company: prev?.company || '', idea: prev?.idea || '',
+        partnerWith: settings.partnerCallWith, hasLink: Boolean(settings.partnerCallLink), notes: settings.buildyNotes || '',
+    });
+    return answer ? fromClaude(prev, answer, chat.name, settings) : null;
+}
+
+/** What the server makes of Claude's answer: who has the chat next, and the message to send. */
+export function fromClaude(prev: DeskState | null, a: DeskAnswer, name: string, settings: Pick<DeskSettings, 'partnerCallLink'>): DeskResult {
+    const s: DeskState = { ...(prev ?? newDesk(a.language)), lang: a.language, misses: 0 };
+    if (a.topic !== 'none') s.topic = a.topic;
+    if (a.company.trim()) s.company = a.company.trim().slice(0, 120);
+    if (a.idea.trim()) s.idea = a.idea.trim().slice(0, 500);
+    const link = settings.partnerCallLink;
+    let body = deskReplyText(a, link ? [link] : []);
+    let kind: Reply['kind'] = 'buttons', handOff: DeskResult['handOff'] = '', reason: DeskResult['reason'] = '';
+    if (a.action === 'book_call' && s.topic) {
+        kind = 'text'; handOff = 'partner'; reason = 'partner'; s.step = 'done'; s.linkSent = Boolean(link);
+        if (link && !body.includes(link)) body += '\n' + link;
+    } else if (a.action === 'hand_to_team' || a.action === 'book_call') {
+        kind = 'text'; handOff = 'team'; reason = 'claude'; s.step = 'done'; s.teamReason = a.team_reason.trim().slice(0, 300);
+    } else {
+        if (a.action === 'show_menu' || !prev) kind = 'menu';
+        s.step = s.topic && (!s.company || !s.idea) ? (s.company ? 'idea' : 'company') : 'menu';
+    }
+    if (!prev) body = hiLine(s.lang, name) + (kind === 'menu' ? ' ' : '\n\n') + body;
+    return { state: s, replies: [{ kind, body: body.slice(0, kind === 'text' ? 4000 : 1024), lang: s.lang }], handOff, reason };
+}
+
 /** Buildy handed an enquiry to the team: tell admins why. */
 async function notifyHandOff(chat: BuildyChat, result: DeskResult) {
     const name = chat.name || 'Someone', s = result.state;
     let title = 'WhatsApp enquiry for the team', body = name + ' asked to talk to the team.';
     if (result.reason === 'unclear') body = name + ' asked something Buildy couldn’t answer.';
     if (result.reason === 'file') body = name + ' sent a photo or file.';
+    if (result.reason === 'claude') body = name + ' needs the team. Buildy passed the chat on.';
     if (result.reason === 'partner') {
         const who = name + (s.company ? ' (' + s.company + ')' : '');
         title = s.topic === 'media' ? 'Media and advertising enquiry' : 'Sponsorship enquiry';
@@ -239,7 +286,7 @@ export async function handBackChat(id: string, adminId: string, enquiryMenu: boo
     const chat = await prisma.buildyChat.findUnique({ where: { id } });
     if (!chat) return { status: 404 as const };
     if (!enquiryMenu) return { status: 409 as const, error: 'menu_off' };
-    const desk = { ...(readDesk(chat.desk) ?? newDesk()), step: 'menu' as const, misses: 0 };
+    const desk = { ...(readDesk(chat.desk) ?? newDesk()), step: 'menu' as const, misses: 0, teamReason: '' };
     const { count } = await prisma.buildyChat.updateMany({ where: { id, withStaff: true }, data: { withStaff: false, withStaffById: null, desk: JSON.stringify(desk) } });
     if (!count) return { status: 409 as const };
     let delivery = '';
@@ -275,6 +322,8 @@ export async function getChat(id: string, enquiryMenu = false) {
         windowOpen: windowOpen(chat.lastInboundAt),
         withStaffBy: withStaffById ? names.get(withStaffById) || '' : '',
         canHandBack: chat.withStaff && enquiryMenu,
+        // Why Claude passed the chat to the team, while the team has it.
+        teamReason: chat.withStaff ? desk?.teamReason || '' : '',
         live: isLive(chat.withStaff, chat.lastMessageAt),
         // A sponsorship or media lead: what Buildy found out for the team.
         lead: chat.topic ? { topic: chat.topic, company: desk?.company || '', idea: desk?.idea || '', linkSent: Boolean(desk?.linkSent) } : null,

@@ -15,8 +15,13 @@ import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import {
     newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction, fitProfile,
-    callInviteText, groupInviteText, declineText, reviewMessage, resumeMessage, normal, BUILDY_VERSION, type FitProfile,
+    callInviteText, groupInviteText, declineText, reviewMessage, resumeMessage, normal, paidInterest, BUILDY_VERSION,
+    type FitProfile, type InterviewState, type Call,
 } from './explorerInterview';
+import {
+    claudeReady, claudeStatus, claudeModel, claudeInterviewTurn, claudeProfile, interviewReplyText,
+    type InterviewAnswer, type ProfileAnswer, type Turn,
+} from './buildyClaude';
 import {
     findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, notifyEnquiry, answerEnquiry, alertWatchers, pingStaff,
     senderNames, windowOpen, inTurn, contactKey, WINDOW_MS,
@@ -45,6 +50,11 @@ export async function explorerSettings() {
         enquiryMenu: row.enquiryMenu,
         partnerCallLink: row.partnerCallLink,
         partnerCallWith: row.partnerCallWith,
+        // Claude writes Buildy's replies to typed enquiries, and runs interviews, when switched on and the key is set.
+        deskAI: row.deskAI,
+        interviewAI: row.interviewAI,
+        buildyNotes: row.buildyNotes,
+        claude: claudeStatus(),
         whatsapp: whatsappStatus(),
         updateTemplate: process.env.WHATSAPP_TEMPLATE_UPDATE || '',
     };
@@ -54,6 +64,7 @@ export async function explorerSettings() {
 export async function updateExplorerSettings(input: {
     autoApprove?: boolean; notifyAdmins?: boolean; inviteLink?: string; callLink?: string; callWith?: string;
     enquiryMenu?: boolean; partnerCallLink?: string; partnerCallWith?: string;
+    deskAI?: boolean; interviewAI?: boolean; buildyNotes?: string;
 }) {
     await prisma.explorerSettings.upsert({ where: { id: 'explorer' }, create: { id: 'explorer', ...input }, update: input });
     return explorerSettings();
@@ -283,8 +294,11 @@ async function handleInbound(inbound: Inbound) {
             return;
         }
         const state = deserialize(app.interview, app.name);
-        const result = runTurn(state, text, { autoApprove: settings.autoApprove, supportEmail: supportEmail(), callWith: settings.callWith });
-        let { outcome, reviewReason } = result;
+        // Claude runs the interview when it's on. An interview Claude started
+        // goes to the team if Claude can't carry on; the rules can't pick it up.
+        const turn = (settings.interviewAI && claudeReady() ? await claudeTurn(app, state, text, settings) : null)
+            ?? (state.ai ? claudeUnavailable(state) : ruleTurn(state, text, settings));
+        let { outcome, reviewReason } = turn;
         // The team checks the call booking and the group join request against
         // the number on the application, so a different number goes to the team.
         const formNumber = digits(app.phone), chatNumber = digits(app.waId || inbound.waId);
@@ -298,15 +312,15 @@ async function handleInbound(inbound: Inbound) {
         }
         const status = outcome === 'approve' ? 'approved' : outcome === 'review' ? 'review' : 'interview';
         // Buildy's score and notes for the call, kept as they were when the interview ended.
-        const profile = status === 'interview' ? null : fitProfile(state, result.paidInterest);
+        const profile = status === 'interview' ? null : turn.profile ?? fitProfile(state, turn.paidInterest);
         app = await prisma.explorerApplication.update({ where: { id: app.id }, data: {
             interview: serialize(state), status, reviewReason: status === 'review' ? reviewReason : app.reviewReason,
-            ...(result.call ? { buildyCall: result.call, buildyReason: result.callReason, buildyVersion: BUILDY_VERSION } : {}),
-            ...(profile ? { buildyProfile: JSON.stringify(profile), paidInterest: result.paidInterest } : {}),
+            ...(turn.call ? { buildyCall: turn.call, buildyReason: turn.callReason, buildyVersion: turn.version } : {}),
+            ...(profile ? { buildyProfile: JSON.stringify(profile), paidInterest: turn.paidInterest } : {}),
             ...(status === 'approved' ? { decidedBy: 'buildy', decidedAt: new Date() } : {}),
         } });
-        const replies = result.messages.slice();
-        if (outcome === 'review' && result.outcome === 'approve' && replies.length) {
+        const replies = turn.messages.slice();
+        if (outcome === 'review' && turn.rulesApproved && replies.length) {
             const first = state.applicant.preferredName || app.name.split(/\s+/)[0] || app.name;
             replies[replies.length - 1] = replies[replies.length - 1]!.replace(/Thanks, .+ — that’s everything I need!$/, reviewMessage(first));
         }
@@ -323,6 +337,99 @@ async function handleInbound(inbound: Inbound) {
     // staff took the chat over): the message waits in the inbox for the team.
     if (settings.notifyAdmins) await notifyNewMessage(app.name, '/admin/buildy/explorer/' + app.id, app.notifiedAt,
         (at) => prisma.explorerApplication.update({ where: { id: app!.id }, data: { notifiedAt: at } }));
+}
+
+// ─── One interview turn: the rules or Claude ─────────────────────────────────
+
+type Settings = Awaited<ReturnType<typeof explorerSettings>>;
+interface EngineTurn {
+    messages: string[];
+    outcome: 'continue' | 'approve' | 'review';
+    reviewReason: string;
+    call: Call; callReason: string;
+    paidInterest: string;
+    /** Claude's profile; null for the rules, whose profile is worked out from the interview. */
+    profile: FitProfile | null;
+    /** Stored with Buildy's call, so the score can be read per version. */
+    version: string;
+    /** The rules would approve: the closing line changes when the server sends it to the team instead. */
+    rulesApproved: boolean;
+}
+
+function ruleTurn(state: InterviewState, text: string, settings: Settings): EngineTurn {
+    const r = runTurn(state, text, { autoApprove: settings.autoApprove, supportEmail: supportEmail(), callWith: settings.callWith });
+    return { messages: r.messages, outcome: r.outcome, reviewReason: r.reviewReason, call: r.call, callReason: r.callReason,
+        paidInterest: r.paidInterest, profile: null, version: BUILDY_VERSION, rulesApproved: r.outcome === 'approve' };
+}
+
+function claudeUnavailable(state: InterviewState): EngineTurn {
+    state.phase = 'review';
+    const first = state.applicant.preferredName || state.applicant.name.split(/\s+/)[0] || state.applicant.name;
+    return { messages: [reviewMessage(first)], outcome: 'review', reviewReason: 'Claude couldn’t be reached during the interview, so Buildy passed it to the team.',
+        call: '', callReason: '', paidInterest: paidInterest(state.answers), profile: null, version: BUILDY_VERSION, rulesApproved: false };
+}
+
+/** What Claude learned, where the admin screens read it (summary, "What Buildy learned"). */
+function applyFacts(s: InterviewState, f: InterviewAnswer['facts']) {
+    if (f.location === 'lives_here') s.facts.present = true;
+    if (f.location === 'abroad' || f.location === 'moving_here' || f.location === 'visiting') s.facts.present = false;
+    s.facts.moving = f.location === 'moving_here';
+    s.ctx.visiting = f.location === 'visiting';
+    if (f.place.trim()) s.ctx.place = f.place.trim();
+    if (f.when.trim()) s.ctx.when = f.when.trim();
+    const set = (key: keyof InterviewState['profile'], value: string) => { if (value.trim()) s.profile[key] = value.trim(); };
+    set('work', f.work); set('purpose', f.building); set('contribution', f.offer); set('goal', f.goal); set('experience', f.experience);
+}
+
+/** The question a reply ends with, for "picking up where we left off". */
+function lastQuestion(reply: string): string {
+    return /([^.!?\n]*\?)\s*$/.exec(reply.trim())?.[1]?.trim() ?? '';
+}
+
+/** Claude's profile in the shape the admin screens show; each line is Claude's own words. */
+function claudeFitProfile(p: ProfileAnswer): FitProfile {
+    const fit = p.score >= 80 ? 'strong' : p.score >= 60 ? 'good' : p.score >= 40 ? 'unclear' : 'weak';
+    return {
+        score: p.score, fit,
+        signals: p.signals.map(s => ({ key: 'claude', points: s.points, value: s.text })),
+        talkingPoints: p.talking_points.map(value => ({ key: 'claude', value })),
+        upsell: p.upsell.map(value => ({ key: 'claude', value })),
+        questions: p.their_questions,
+        version: 'claude:' + claudeModel(),
+    };
+}
+
+/** Claude's turn in an interview; null when Claude didn't answer. */
+async function claudeTurn(app: Application, state: InterviewState, text: string, settings: Settings): Promise<EngineTurn | null> {
+    const rows = await prisma.explorerMessage.findMany({ where: { applicationId: app.id }, orderBy: { createdAt: 'asc' } });
+    const turns: Turn[] = rows.filter(m => m.author !== 'auto' && m.delivery !== 'held')
+        .map(m => ({ from: m.direction === 'in' ? 'them' as const : m.author === 'team' ? 'team' as const : 'buildy' as const, text: m.body }));
+    const contact = contactKey(app);
+    const answer = await claudeInterviewTurn(contact, turns, {
+        name: app.name, preferredName: state.applicant.preferredName || '', callWith: settings.callWith, turnsSoFar: state.answers.length + 1, notes: settings.buildyNotes,
+    });
+    if (!answer) return null;
+    state.ai = state.ai ?? {};
+    state.answers.push(text);
+    state.answerKeys.push('claude');
+    applyFacts(state, answer.facts);
+    const reply = interviewReplyText(answer, [settings.callLink]);
+    state.lastPrompt = lastQuestion(reply) || state.lastPrompt;
+    const paid = answer.paid_interest.trim() || paidInterest(state.answers);
+    const version = 'claude:' + claudeModel();
+    if (answer.status === 'continue') {
+        return { messages: [reply], outcome: 'continue', reviewReason: '', call: '', callReason: '', paidInterest: paid, profile: null, version, rulesApproved: false };
+    }
+    state.phase = 'review';
+    const profile = await claudeProfile(contact, [...turns, { from: 'buildy', text: reply }], app.name);
+    if (profile?.introduction.trim()) state.ai.introduction = profile.introduction.trim();
+    const call: Call = answer.status === 'done' && profile ? (profile.recommendation === 'approve' ? 'approve' : profile.recommendation === 'decline' ? 'decline' : '') : '';
+    const reason = answer.status === 'hand_to_team' ? answer.team_reason.trim() || 'Buildy passed the interview to the team.'
+        : (call === 'approve' ? 'Buildy recommends approving; auto-approval is off, so the team decides.' : 'Buildy finished the interview.') + (profile?.reason ? ' ' + profile.reason.trim() : '');
+    return {
+        messages: [reply], outcome: call === 'approve' && settings.autoApprove ? 'approve' : 'review', reviewReason: reason,
+        call, callReason: profile?.reason.trim() || '', paidInterest: paid, profile: profile ? claudeFitProfile(profile) : null, version, rulesApproved: false,
+    };
 }
 
 async function notifyAdmins(app: Application, title = 'Explorer application to review', profile: FitProfile | null = null) {
@@ -460,7 +567,7 @@ export async function getApplication(id: string) {
         preferredName: state.applicant.preferredName || '',
         // What an admin posts in the community group: a draft while it waits for
         // review, the welcome to use once approved.
-        introduction: app.status === 'review' || app.status === 'approved' ? introduction(state, app.publicBio) : '',
+        introduction: app.status === 'review' || app.status === 'approved' ? (state.ai?.introduction || introduction(state, app.publicBio)) : '',
         windowOpen: windowOpen(app.lastInboundAt),
     };
 }

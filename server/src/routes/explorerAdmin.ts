@@ -38,6 +38,11 @@ const settingsInput = z.object({
         .optional(),
     // Who they meet. Empty: “the BIES team”.
     partnerCallWith: z.string().trim().max(80).refine(v => !/[<>\n]/.test(v), 'Use a plain name').optional(),
+    // Claude writes Buildy's replies to typed enquiries, and runs Explorer interviews.
+    deskAI: z.boolean().optional(),
+    interviewAI: z.boolean().optional(),
+    // Facts the team wants Buildy to use in its answers.
+    buildyNotes: z.string().trim().max(4000, 'Keep the notes under 4,000 characters').optional(),
 }).strict();
 
 router.put('/settings', route(async (req, res) => {
