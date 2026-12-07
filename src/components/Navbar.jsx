@@ -96,6 +96,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
     if (path === '/' || path === '/feed') return t('pageTitles.biesFeed');
     if (path === '/hub') return t('hub.shortTitle');
     if (path === '/dining' || path === '/dining/new') return t('luma.dining');
+    if (path === '/health' || path === '/health/new') return t('luma.health');
     if (path === '/directory') return t('memberDirectory.title');
     if (MEMBER_TEST && path === '/events') return t('nav.events');
     if (path.startsWith('/farms')) return t('pageTitles.farmDirectory');

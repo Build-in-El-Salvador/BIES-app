@@ -13,7 +13,7 @@ import { MEMBER_TEST } from '../config/featureFlags.js';
 // The section, and the feature it needs. A page under several (the
 // dashboard's messages) needs them all.
 const SECTIONS = [
-    ['/directory','directory'], ['/dining','directories'], ['/dining','dining'], ['/hub','hub'], ['/feed','feed'],
+    ['/directory','directory'], ['/dining','directories'], ['/dining','dining'], ['/health','directories'], ['/health','health'], ['/hub','hub'], ['/feed','feed'],
     ['/members','members'], ['/community','community'], ['/notifications','notifications'],
     ['/farms', 'directories'], ['/farms', 'farms'],
     ['/trusted', 'directories'],

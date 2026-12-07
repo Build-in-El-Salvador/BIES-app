@@ -4,7 +4,7 @@ import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { coursesApi, directoryApi, marketplaceApi, projectsApi, talentApi } from '../services/api';
 import { nostrService } from '../services/nostrService';
 import { isBlocked } from '../utils/nip99';
-import { DINING } from './directory/categories';
+import { categorySection } from './directory/categories';
 import { publicUrl } from '../utils/publicUrl';
 import ModerationSheet from './moderation/ModerationSheet';
 
@@ -55,12 +55,7 @@ export default function ListingRecommendation({ onChoose, onClose }) {
                     return items
                         .filter((item) => {
                             if (feature !== 'directories') return true;
-                            const section =
-                                item.type === 'FARM'
-                                    ? 'farms'
-                                    : DINING.includes(item.category)
-                                      ? 'dining'
-                                      : 'services';
+                            const section = item.type === 'FARM' ? 'farms' : categorySection(item.category);
                             return flags[section] !== false;
                         })
                         .filter((item) =>

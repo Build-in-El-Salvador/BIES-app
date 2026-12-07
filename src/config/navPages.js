@@ -5,6 +5,7 @@ import {
   Lightbulb,
   Calendar,
   Utensils,
+  HeartPulse,
   User,
 
   Mail,
@@ -40,6 +41,7 @@ const currentPage = id => ({ cowork: 'events', bounties: 'opportunities', news: 
 export const NAV_PAGES = [
   { id: 'directory', path: '/directory', flag: 'directory', icon: Compass, labelKey: 'memberDirectory.title', auth: true },
   { id: 'dining', path: '/dining', icon: Utensils, labelKey: 'luma.dining', auth: true, flag: 'dining' },
+  { id: 'health', path: '/health', icon: HeartPulse, labelKey: 'mobileNav.health', auth: true, flag: 'health' },
   { id: 'hub', flag: 'hub', path: '/hub', icon: LayoutGrid, labelKey: 'hub.shortTitle', auth: true },
   { id: 'feed', flag: 'feed', path: '/feed', icon: MessageSquare, labelKey: 'mobileNav.home' },
   // Opportunities: investments, businesses for sale, jobs, partnerships, programs.
@@ -76,7 +78,7 @@ export const NAV_PAGES_BY_ID = Object.fromEntries(NAV_PAGES.map((p) => [p.id, p]
 
 // Legacy public navigation used by signed-out and pilot previews.
 export const MENU_PAGES = [
-  'profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'dining', 'farms', 'talent', 'opportunities', 'marketplace',
+  'profile', 'hub', 'feed', 'members', 'directory', 'trusted', 'dining', 'health', 'farms', 'talent', 'opportunities', 'marketplace',
   'events', 'media', 'courses', 'news', 'community', 'messages', 'notifications', 'cowork', 'wallet', 'bounties',
   'leaderboard', 'dashboard',
 ];
@@ -84,7 +86,7 @@ export const MENU_BOTTOM_PAGES = ['settings', 'feedback'];
 
 export function pageEnabled(page, flags, user) {
   if (!page) return false;
-  if (['farms','trusted','dining'].includes(page.id) && flags.directories === false) return false;
+  if (['farms','trusted','dining','health'].includes(page.id) && flags.directories === false) return false;
   if (page.id === 'wallet' && flags.wallet === false) return false;
   if (page.staffOnly && !(user?.isAdmin || user?.role === 'MOD')) return false;
   if (page.id === 'courses' && !COURSES_ENABLED) return false;

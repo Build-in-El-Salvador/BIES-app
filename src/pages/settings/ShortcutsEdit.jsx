@@ -9,7 +9,7 @@ import { usePageCrumb } from '../../design/chrome';
 import { Toggle } from './SettingsKit';
 
 // The design study's order (its `mains`); pages it doesn't list follow.
-const STUDY_ORDER = ['directory', 'events', 'community', 'messages', 'members', 'profile', 'wallet', 'feed', 'farms', 'trusted', 'dining',
+const STUDY_ORDER = ['directory', 'events', 'community', 'messages', 'members', 'profile', 'wallet', 'feed', 'farms', 'trusted', 'dining', 'health',
     'talent', 'opportunities', 'notifications', 'marketplace', 'courses', 'leaderboard', 'dashboard', 'settings'];
 const rank = (id) => { const i = STUDY_ORDER.indexOf(id); return i === -1 ? STUDY_ORDER.length : i; };
 

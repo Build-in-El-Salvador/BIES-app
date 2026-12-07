@@ -14,6 +14,7 @@ export const FEEDBACK_PAGES = [
     { id: 'farms', paths: ['/farms', '/discover/farms'], flags: ['directories', 'farms'] },
     { id: 'trusted', paths: ['/trusted', '/discover/trusted', '/discover/certified'], flags: ['directories', 'services'] },
     { id: 'dining', paths: ['/dining'], flags: ['directories', 'dining'] },
+    { id: 'health', paths: ['/health'], flags: ['directories', 'health'] },
     { id: 'talent', paths: ['/talents'], flags: ['talent'] },
     { id: 'opportunities', paths: ['/opportunities', '/project'], flags: ['projects'] },
     { id: 'market', paths: ['/market'], flags: ['marketplace'] },

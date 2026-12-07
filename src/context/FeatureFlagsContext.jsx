@@ -112,7 +112,7 @@ export const FeatureFlagsProvider = ({ children }) => {
     const flags = useMemo(() => flagsFrom(known), [known]);
     const scoped = useMemo(() => {
         const enabled = scopeFlags(flags, isNativePlatform(), MEMBER_TEST);
-        return enabled.directories === false ? {...enabled, farms:false, dining:false, services:false} : enabled;
+        return enabled.directories === false ? {...enabled, farms:false, dining:false, health:false, services:false} : enabled;
     }, [flags]);
 
     return (

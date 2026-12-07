@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { objectionableMessage } from '../../components/moderation/objectionable';
 import { fieldErrorText } from '../../utils/fieldErrors';
-import { sectionCategories } from '../../components/directory/categories';
+import { categoryLabel, categorySection, sectionCategories } from '../../components/directory/categories';
 import { connectionFields, connectionOf, runsListing } from '../../components/directory/listingRoles';
 import { TeamSheet } from '../../components/directory/ListingTeam';
 import { nostrService } from '../../services/nostrService';
@@ -59,7 +59,7 @@ const productsOf = (text) => {
  * logo, and "I work there".
  *
  * @param {'FARM'|'PROVIDER'} [type] - a new listing's directory
- * @param {'services'|'dining'} [section] - a new business's page
+ * @param {'services'|'dining'|'health'} [section] - a new business's page
  * @param {boolean} [editMode]
  */
 export default function ListingEditor({ type: typeProp, section = 'services', editMode = false }) {
@@ -75,6 +75,7 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     const [type, setType] = useState(typeProp || 'FARM');
     const isFarm = type === 'FARM';
     const dining = !isFarm && section === 'dining';
+    const health = !isFarm && section === 'health';
     const [form, setForm] = useState(() => ({
         ...blank,
         listingType: dining ? '' : 'service',
@@ -350,7 +351,7 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     };
 
     if (submitted) return <StatePage title={t('directory.submittedTitle')} icon={CheckCircle} tone="leaf" body={t('directory.submittedForReview')}
-        action={{ label: t('directory.backToDirectory'), to: isFarm ? '/farms' : dining ? '/dining' : '/trusted' }} />;
+        action={{ label: t('directory.backToDirectory'), to: isFarm ? '/farms' : dining || health ? '/' + section : '/trusted' }} />;
     if (loading) return <div className="lk-page lkd-form"><p className="lk-status" role="status">{t('common.loading', 'Loading...')}</p></div>;
     if (loadError) return <div className="lk-page lkd-form">
         <Empty icon={AlertCircle} title={t('lkd.form.cantEdit')}>{loadError}</Empty>
@@ -414,12 +415,19 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     </MoreDetailsPage>;
 
     const title = editMode ? t(isFarm ? 'lkd.form.editFarm' : 'lkd.form.editListing')
-        : t(isFarm ? 'lkd.form.addFarm' : dining ? 'lkd.form.addDining' : 'lkd.form.addService');
-    const nameLabel = isFarm ? t('lkd.form.farmName') : editMode ? t('lkd.form.listingName') : dining ? t('lkd.form.venueName') : t('lkd.form.serviceName');
+        : t(isFarm ? 'lkd.form.addFarm' : dining ? 'lkd.form.addDining' : health ? 'lkd.form.addHealth' : 'lkd.form.addService');
+    const nameLabel = isFarm ? t('lkd.form.farmName') : editMode ? t('lkd.form.listingName') : dining ? t('lkd.form.venueName')
+        : health ? t('lkd.form.healthName') : t('lkd.form.serviceName');
     // A new service is a service; a new dining venue picks its type; an edit can move between them.
     const typeChoices = isFarm ? [] : editMode
         ? [...(flags.services !== false || form.listingType === 'service' ? ['service'] : []), ...(flags.dining !== false || venue ? VENUES : [])]
         : dining ? VENUES : [];
+    // A service's category: a new one's from its own section, Services or
+    // Health; an edit can move between the two, as between those and Dining.
+    const categoryGroups = editMode
+        ? ['services', 'health'].filter((s) => flags[s] !== false || categorySection(form.category) === s)
+        : [health ? 'health' : 'services'];
+    const categoryOption = (c) => <option key={c} value={c}>{categoryLabel(t, c)}</option>;
     const busyNow = !!busy;
     const fieldProps = (key) => ({
         id: 'lkd-' + key, value: form[key], onChange: (e) => set(key, e.target.value),
@@ -452,10 +460,12 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
                 <FieldError id="lkd-listingType-error">{errors.listingType}</FieldError>
             </>}
             {!isFarm && !venue && !dining && <>
-                <Field label={t('lkd.form.serviceCategory')}>
+                <Field label={t(health ? 'lkd.form.healthKind' : 'lkd.form.serviceCategory')}>
                     <select {...fieldProps('category')} required>
-                        <option value="">{t('directory.chooseCategory')}</option>
-                        {sectionCategories('services').map((c) => <option key={c} value={c}>{t(`directory.categories.${c}`)}</option>)}
+                        <option value="">{t(health ? 'lkd.form.chooseType' : 'directory.chooseCategory')}</option>
+                        {categoryGroups.length > 1
+                            ? categoryGroups.map((s) => <optgroup key={s} label={t('lk.sections.' + s)}>{sectionCategories(s).map(categoryOption)}</optgroup>)
+                            : sectionCategories(categoryGroups[0] || 'services').map(categoryOption)}
                     </select>
                 </Field>
                 <FieldError id="lkd-category-error">{errors.category}</FieldError>

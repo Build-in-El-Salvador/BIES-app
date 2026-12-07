@@ -12,7 +12,7 @@
 // events; paying in sats needs `zaps`, which the app leaves out.
 import { FEATURE_SLUGS } from './featureSlugs.js';
 
-export const APP_FEATURES = ['directory', 'hub', 'members', 'notifications', 'feed', 'directories', 'services', 'dining', 'farms', 'talent', 'projects', 'feedback', 'events'];
+export const APP_FEATURES = ['directory', 'hub', 'members', 'notifications', 'feed', 'directories', 'services', 'dining', 'health', 'farms', 'talent', 'projects', 'feedback', 'events'];
 
 // Opportunities the app leaves out (the website shows them; the app never asks
 // for them, links to one show "not found", and it can't post one). None since

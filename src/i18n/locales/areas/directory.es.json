@@ -5,6 +5,21 @@
             "cafe": "Café",
             "bar": "Bar"
         },
+        "health": {
+            "doctor": "Médico",
+            "dentist": "Dentista",
+            "hospital": "Hospital",
+            "clinic": "Clínica",
+            "chiropractor": "Quiropráctico",
+            "physiotherapy": "Fisioterapia",
+            "mental-health": "Salud mental",
+            "pharmacy": "Farmacia",
+            "laboratory": "Laboratorio y diagnóstico",
+            "eye-care": "Cuidado de la vista",
+            "fitness": "Gimnasio y fitness",
+            "spa": "Spa y masajes",
+            "health": "Otros de salud y bienestar"
+        },
         "locations": {
             "country": "El Salvador",
             "none": "Ningún lugar coincide",
@@ -110,6 +125,7 @@
             "category": "Categoría",
             "produce": "Productos",
             "venueType": "Tipo de lugar",
+            "healthType": "Tipo de lugar",
             "noMatches": "Ningún listado coincide",
             "noMatchesHint": "Prueba con otra búsqueda o guarda un listado.",
             "noneYet": "Todavía no hay listados",
@@ -130,16 +146,22 @@
             "dining": {
                 "search": "Buscar dónde comer",
                 "add": "Añadir un lugar para comer"
+            },
+            "health": {
+                "search": "Buscar salud y bienestar",
+                "add": "Añadir un lugar de salud o bienestar"
             }
         },
         "form": {
             "addService": "Añadir un servicio",
             "addDining": "Añadir un lugar para comer",
+            "addHealth": "Añadir un lugar de salud o bienestar",
             "addFarm": "Añadir una finca",
             "editListing": "Editar listado",
             "editFarm": "Editar finca",
             "serviceName": "Nombre del servicio",
             "venueName": "Nombre del lugar",
+            "healthName": "Nombre del médico o del lugar",
             "listingName": "Nombre del listado",
             "farmName": "Nombre de la finca",
             "listingType": "Tipo de listado",
@@ -147,6 +169,7 @@
             "service": "Servicio",
             "typeRequired": "Elige un tipo de listado",
             "serviceCategory": "Categoría del servicio",
+            "healthKind": "Tipo de lugar",
             "produce": "Productos",
             "produceHint": "(separados por comas)",
             "description": "Descripción",
@@ -271,7 +294,8 @@
     "hub": {
         "descriptions": {
             "directory": "Explora lo que los miembros publican en BIES.",
-            "dining": "Encuentra restaurantes, cafés y bares."
+            "dining": "Encuentra restaurantes, cafés y bares.",
+            "health": "Encuentra médicos, dentistas, clínicas y más en los que confían los miembros."
         }
     }
 }

@@ -37,6 +37,7 @@ const appVersion: string = fs.existsSync(versionFile)
 // ─── Route imports ────────────────────────────────────────────────────────────
 import { startMemberTestRelay } from './services/relayWhitelist.service';
 import { liveMemberServer, memberTestServer } from './services/memberAccess';
+import { DINING_CATEGORIES, HEALTH_CATEGORIES } from './services/directorySections';
 import { membershipRoutes, startMembershipVerification } from './routes/membership.routes';
 import { authenticate } from './middleware/auth';
 import { memberTestGate } from './middleware/memberTest';
@@ -86,17 +87,23 @@ import moderationRoutes from './routes/moderation.routes';
 import { servableUploadsOnly } from './middleware/uploads';
 
 const app = express();
-const DINING = new Set(['restaurant', 'cafe', 'bar']);
-function legacyListingCategories(value: unknown, depth = 0): unknown {
+const DINING = new Set(DINING_CATEGORIES);
+const HEALTH = new Set(HEALTH_CATEGORIES);
+type Legacy = { dining: boolean; health: boolean };
+function legacyListingCategories(value: unknown, legacy: Legacy, depth = 0): unknown {
     if (depth > 8 || !value || typeof value !== 'object') return value;
-    if (Array.isArray(value)) return value.map(item => legacyListingCategories(item, depth + 1));
+    if (Array.isArray(value)) return value.map(item => legacyListingCategories(item, legacy, depth + 1));
     // Plain objects only: a Date (or any other class) must reach res.json as
     // it is, or it serialises as {} instead of its ISO string.
     const proto = Object.getPrototypeOf(value);
     if (proto !== Object.prototype && proto !== null) return value;
     const out: Record<string, unknown> = {};
-    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = legacyListingCategories(item, depth + 1);
-    if (out.type === 'PROVIDER' && typeof out.category === 'string' && DINING.has(out.category)) out.category = 'food';
+    for (const [key, item] of Object.entries(value as Record<string, unknown>)) out[key] = legacyListingCategories(item, legacy, depth + 1);
+    const category = out.category;
+    if (out.type === 'PROVIDER' && typeof category === 'string') {
+        if (legacy.dining && DINING.has(category)) out.category = 'food';
+        if (legacy.health && HEALTH.has(category)) out.category = 'health';
+    }
     return out;
 }
 // Keep build 19 and website integrations on their existing API contract. The
@@ -109,15 +116,25 @@ app.use((req, res, next) => {
     }
     next();
 });
-// Restaurants, cafés and bars were split out of "food" on 1 Dec 2026. Clients
-// from before then (build 19, the old website) have no names for the new
-// categories, so they keep seeing and filtering one "food" category.
+// Restaurants, cafés and bars were split out of "food" on 1 Dec 2026, and
+// doctors, dentists, clinics… out of "health" on 2 Dec 2026. Clients from
+// before then (build 19, the old website; build 50 for health) have no names
+// for the new categories, so they keep seeing and filtering one "food" and
+// one "health" category. A client says what it knows in X-BIES-Client:
+// "luma" (dining), "health".
 app.use('/api', (req, res, next) => {
     res.vary('X-BIES-Client');
-    if (res.locals.liveMemberApp === true || req.get('X-BIES-Client') === 'luma' || process.env.BIES_MEMBER_TEST === '1') return next();
-    res.locals.legacyCategories = true;
+    const knows = new Set((req.get('X-BIES-Client') || '').split(/[\s,]+/));
+    const memberTest = process.env.BIES_MEMBER_TEST === '1';
+    const legacy: Legacy = {
+        dining: !(res.locals.liveMemberApp === true || knows.has('luma') || memberTest),
+        health: !(knows.has('health') || memberTest),
+    };
+    if (!legacy.dining && !legacy.health) return next();
+    res.locals.legacyCategories = legacy.dining;
+    res.locals.legacyHealth = legacy.health;
     const json = res.json.bind(res);
-    res.json = (body: unknown) => json(legacyListingCategories(body));
+    res.json = (body: unknown) => json(legacyListingCategories(body, legacy));
     next();
 });
 

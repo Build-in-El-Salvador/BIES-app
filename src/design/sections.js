@@ -7,7 +7,7 @@
  * Pure module (no browser globals or React) so it runs under `node --test`.
  */
 
-import { DINING } from '../components/directory/categories.js';
+import { categorySection } from '../components/directory/categories.js';
 
 // [section, the feature switch it needs (FeatureFlagsContext), its home]
 const SECTIONS = {
@@ -15,6 +15,7 @@ const SECTIONS = {
     services: ['services', '/trusted'],
     farms: ['farms', '/farms'],
     dining: ['dining', '/dining'],
+    health: ['health', '/health'],
     talents: ['talent', '/talents'],
     opportunities: ['projects', '/opportunities'],
     marketplace: ['marketplace', '/market'],
@@ -46,6 +47,7 @@ const RULES = [
     [/^\/(trusted|discover\/trusted|discover\/certified)(\/|$)/, 'services'],
     [/^\/(farms|discover\/farms)(\/|$)/, 'farms'],
     [/^\/dining(\/|$)/, 'dining'],
+    [/^\/health(\/|$)/, 'health'],
     [/^\/talents(\/|$)/, 'talents'],
     [/^\/(opportunities|project|bounties)(\/|$)/, 'opportunities'],
     [/^\/(market|discover\/market)(\/|$)/, 'marketplace'],
@@ -106,12 +108,12 @@ export function resolveCrumb({ label, pageKey, section, ticketsOnly = false, pat
 /**
  * The section a business or farm listing is in, by what it is rather than
  * the path it was opened at: a farm, a dining venue (a restaurant, café or
- * bar) or a service. Null while it isn't known, or when that section's
+ * bar), a health or wellness place, or a service. Null while it isn't known, or when that section's
  * feature is off (the crumb then stays the path's).
  */
 export function listingSection(listing, isOn = () => true) {
     if (!listing?.type) return null;
-    const id = listing.type === 'FARM' ? 'farms' : DINING.includes(listing.category) ? 'dining' : 'services';
+    const id = listing.type === 'FARM' ? 'farms' : categorySection(listing.category);
     return isOn(SECTIONS[id][0]) ? id : null;
 }
 
@@ -162,7 +164,7 @@ export function defaultActions(section, isOn = () => true) {
 // The drawer's tile tones (the study's iconTones), by navPages id.
 const TILE_TONES = {
     directory: 'leaf', events: 'fig', wallet: 'leaf', marketplace: 'sand', members: 'leaf', community: 'rose',
-    farms: 'leaf', trusted: 'sky', dining: 'sand', talent: 'fig', opportunities: 'gold', hub: 'sky', messages: 'sky',
+    farms: 'leaf', trusted: 'sky', dining: 'sand', health: 'rose', talent: 'fig', opportunities: 'gold', hub: 'sky', messages: 'sky',
     profile: 'rose', feed: 'fig', notifications: 'gold', courses: 'fig', dashboard: 'sky', leaderboard: 'gold',
     settings: 'sand',
 };

@@ -55,8 +55,9 @@ async function sendAuthorized(path, init) {
     const send = async (token) => {
         const options = {
             ...init,
-            // X-BIES-Client: this client knows the dining categories (server index.ts).
-            headers: { 'X-BIES-Client': 'luma', ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            // X-BIES-Client: this client knows the dining ("luma") and health
+            // categories (server index.ts).
+            headers: { 'X-BIES-Client': 'luma health', ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         };
         if (isNativePlatform()) {
             const { canSendNatively, nativeFetch } = await loadNativeHttp();

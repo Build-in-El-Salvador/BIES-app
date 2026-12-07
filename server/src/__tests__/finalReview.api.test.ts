@@ -209,6 +209,10 @@ describe('a switched-off feature closes its endpoints', () => {
             expect((await prisma.directoryListing.findUnique({ where: { id: shop.id } }))?.category).toBe('tech');
             expect((await call('PUT', `/api/directory/${shop.id}`, { token: farmer.token, body: { category: 'legal' } })).status).toBe(200);
         });
+        await switchedOff(['health'], async () => {
+            expect((await call('PUT', `/api/directory/${shop.id}`, { token: farmer.token, body: { category: 'dentist' } })).status).toBe(404);
+            expect((await prisma.directoryListing.findUnique({ where: { id: shop.id } }))?.category).toBe('legal');
+        });
     });
 
     it("Feed off: the Feed's names and its like and reply notices close", async () => {

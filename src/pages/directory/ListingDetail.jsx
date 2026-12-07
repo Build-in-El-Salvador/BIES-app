@@ -30,6 +30,7 @@ import { Btn, Empty, GroupBox, Row, SectionHead } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { usePageActions, usePageCrumb } from '../../design/chrome';
 import { crumbKey, listingSection } from '../../design/sections';
+import { categoryLabel } from '../../components/directory/categories';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { CreditPill, ListingHero, ListingIcons, OwnerBadge, PhotoMosaic, PlaceHeader, TrustCard, sectionTitleStyle } from './listingParts';
 import { profilePath } from './listingLinks';
@@ -220,7 +221,6 @@ const ListingDetail = () => {
 
     const photos = (Array.isArray(listing.photos) ? listing.photos : []).filter(Boolean);
     const photoUrls = photos.map((p) => getAssetUrl(p));
-    const categoryLabel = listing.category ? t(`directory.categories.${listing.category}`) : '';
 
     const instagramValue = (listing.instagram || '').trim();
     const websiteValue = (listing.website || '').trim();
@@ -257,10 +257,10 @@ const ListingDetail = () => {
         }
     };
     const { mine: myReview, canReview } = reviewState(listing, user);
-    const venue = ['restaurant', 'cafe', 'bar'].includes(listing.category);
-    // The study's lede: a venue's type, a business's category, a farm's produce.
+    // The study's lede: a venue's type, a business's category (a health
+    // place's kind), a farm's produce.
     const lede = isFarm ? products.map((p) => p.label).slice(0, 4).join(', ')
-        : venue ? t('lkd.venue.' + listing.category) : categoryLabel;
+        : listing.category ? categoryLabel(t, listing.category) : '';
     // Who's credited: the member who runs it ("Owner"), else who added it ("Posted by").
     const runner = runnerOf(listing);
     const poster = listing.owner;

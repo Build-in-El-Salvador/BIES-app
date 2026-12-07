@@ -3,8 +3,9 @@ import { coverOf } from '../../components/talent/talentOptions';
 import { typesShown } from '../../components/opportunities/opportunityOptions';
 import { isNativePlatform } from '../../utils/platform';
 import { dayKey, venueName } from '../../utils/eventFormat';
+import { categorySection } from '../../components/directory/categories';
 
-export const directoryCategories = ['business', 'food', 'farm', 'talent', 'opportunity'];
+export const directoryCategories = ['business', 'food', 'health', 'farm', 'talent', 'opportunity'];
 const directoryPaths = { business: 'trusted', farm: 'farms', talent: 'talents', opportunity: 'opportunities' };
 export { dayKey };
 export const normalize = (text) =>
@@ -25,7 +26,9 @@ async function pages(read, params, active) {
 }
 function listing(row, kind) {
     const category = kind === 'listing' ? (row.type === 'FARM' ? 'farm' : 'business') : kind;
-    const tags = category === 'business' && ['restaurant','cafe','bar'].includes(row.category) ? ['food'] : [category];
+    // A business's tag is its section's: Dining ("food"), Health, else Services.
+    const section = category === 'business' ? categorySection(row.category) : '';
+    const tags = section === 'dining' ? ['food'] : section === 'health' ? ['health'] : [category];
     const photo =
         kind === 'listing' ? row.photo : kind === 'talent' ? coverOf(row) : row.thumbnail || row.photos?.[0];
     const title = row.name || row.title;
@@ -105,7 +108,7 @@ export async function loadCatalog({ events, past, flags, active }) {
     if (flags.directories !== false)
         sources.push(pages(directoryApi.list, {}, active).then((rows) => rows.map((r) => listing(r, 'listing')).filter(item => {
             const [category] = item.tags;
-            return flags[category === 'farm' ? 'farms' : category === 'food' ? 'dining' : 'services'] !== false;
+            return flags[{ farm: 'farms', food: 'dining', health: 'health' }[category] || 'services'] !== false;
         })));
     if (flags.talent !== false)
         sources.push(pages(talentApi.list, {}, active).then((rows) => rows.map((r) => listing(r, 'talent'))));

@@ -10,6 +10,7 @@ import { openExternal } from '../../utils/openExternal';
 import { membershipLinks } from '../../utils/storeBuild';
 import { ListingHero, OwnerBadge, TrustCard } from './listingParts';
 import { previewOwnerStatus } from './previewOwner';
+import { categoryLabel } from '../../components/directory/categories';
 
 const ICONS = { trusted: Building2, farms: Leaf, talents: Briefcase, opportunities: Lightbulb };
 const MEMBERSHIP_URL = 'https://buildinelsalvador.com/membership';
@@ -68,8 +69,7 @@ export default function ListingPreview({ section }) {
     const kind = found.section === 'opportunities' ? t(`opportunities.types.${found.type}`, { defaultValue: '' })
         : found.section === 'talents' ? t(`talent.categories.${found.category}`, { defaultValue: '' })
             : found.section === 'farms' ? (found.products || []).slice(0, 3).join(', ')
-                : ['restaurant', 'cafe', 'bar'].includes(found.category) ? t('lkd.venue.' + found.category)
-                    : found.category ? t(`directory.categories.${found.category}`, { defaultValue: '' }) : '';
+                : found.category ? categoryLabel(t, found.category) : '';
     const business = found.section === 'trusted';
     return <div className="lk-page lkd-detail lkd-preview">
         <ListingHero tall photo={found.photo} frame={found.coverFrame} alt={found.name} icon={ICONS[section]} />

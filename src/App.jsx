@@ -593,6 +593,8 @@ const AppContent = () => {
                     <Route path="/directory/:page/*" element={<DirectoryHome />} />
                     <Route path="/dining" element={<FeatureRoute flag="dining"><ProtectedRoute><DirectoryList key="dining" type="PROVIDER" section="dining" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/dining/new" element={<FeatureRoute flag="dining"><ProtectedRoute><CreateListing key="new-dining" type="PROVIDER" section="dining" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/health" element={<FeatureRoute flag="health"><ProtectedRoute><DirectoryList key="health" type="PROVIDER" section="health" /></ProtectedRoute></FeatureRoute>} />
+                    <Route path="/health/new" element={<FeatureRoute flag="health"><ProtectedRoute><CreateListing key="new-health" type="PROVIDER" section="health" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/farms" element={<FeatureRoute flag="farms"><ProtectedRoute><DirectoryList type="FARM" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/farms/new" element={<FeatureRoute flag="farms"><ProtectedRoute><CreateListing key="new-farm" type="FARM" /></ProtectedRoute></FeatureRoute>} />
                     <Route path="/farms/:id" element={<FeatureRoute flag="farms"><MemberOrPreview section="farms"><ListingDetail /></MemberOrPreview></FeatureRoute>} />
