@@ -23,10 +23,13 @@ export const coverFrameSchema = z.string().max(40).refine((text) => text === '' 
 
 /**
  * A new cover sent without its own framing starts centred: the old photo's
- * framing doesn't fit it. (An app from before framing sends the photo alone.)
+ * framing doesn't fit it. (An app from before framing sends the photo alone,
+ * and one from before a listing's thumbnail sends its cover's framing alone.)
+ * `frames`: the cover's framings, its page's first.
  */
-export function frameNewCover(data: Record<string, unknown>, cover: string, oldCover: string | null | undefined): void {
-    if (data[cover] !== undefined && data[cover] !== (oldCover ?? '') && data.coverFrame === undefined) data.coverFrame = '';
+export function frameNewCover(data: Record<string, unknown>, cover: string, oldCover: string | null | undefined, frames: string[] = ['coverFrame']): void {
+    if (data[cover] === undefined || data[cover] === (oldCover ?? '')) return;
+    for (const frame of frames) if (data[frame] === undefined) data[frame] = '';
 }
 
 export interface Frame { x: number; y: number; w: number; h: number }

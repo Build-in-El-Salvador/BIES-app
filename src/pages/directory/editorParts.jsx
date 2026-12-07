@@ -72,9 +72,12 @@ export function ExtrasField({ title, action, note, empty = true, children }) {
 
 /**
  * Photos: "Add photos" picks several; each thumbnail opens a sheet to make
- * it the cover (the first, the listing's hero) or take it off.
+ * it the cover (the first, the listing's hero) or take it off. With
+ * `onCover(i)` (a directory listing, whose display photo has its own field)
+ * these are its gallery: no cover among them, and any can become the
+ * display photo instead.
  */
-export function PhotosField({ photos, max, busy, onAdd, onChange, note }) {
+export function PhotosField({ photos, max, busy, onAdd, onChange, note, onCover }) {
     const { t } = useTranslation();
     const input = useRef(null);
     const [editing, setEditing] = useState(-1);
@@ -90,13 +93,15 @@ export function PhotosField({ photos, max, busy, onAdd, onChange, note }) {
         {photos.length > 0 && <div className="lkd-extras-thumbs">{photos.map((src, i) =>
             <button key={src} type="button" onClick={() => setEditing(i)} aria-label={t('lkd.form.editPhoto', { n: i + 1 })}>
                 <img src={getAssetUrl(src)} alt="" />
-                {i === 0 && <span className="lkd-cover-mark" aria-hidden="true"><Star strokeWidth={STROKE} /></span>}
+                {i === 0 && !onCover && <span className="lkd-cover-mark" aria-hidden="true"><Star strokeWidth={STROKE} /></span>}
                 <span aria-hidden="true"><Pencil strokeWidth={STROKE} /></span>
             </button>)}</div>}
         {editing >= 0 && photos[editing] && <BottomSheet title={t('lkd.form.photo', { n: editing + 1 })} onClose={() => setEditing(-1)}>
             <div className="lkd-photo-preview"><img src={getAssetUrl(photos[editing])} alt="" /></div>
             <GroupBox>
-                {editing > 0 && <Row icon={Star} tone="gold" title={t('lkd.form.makeCover')} onClick={() => { move(editing); setEditing(-1); }} />}
+                {onCover
+                    ? <Row icon={Star} tone="gold" title={t('lkd.crop.useAsDisplay')} onClick={() => { onCover(editing); setEditing(-1); }} />
+                    : editing > 0 && <Row icon={Star} tone="gold" title={t('lkd.form.makeCover')} onClick={() => { move(editing); setEditing(-1); }} />}
                 <Row icon={Trash2} tone="rose" title={t('lkd.form.removePhoto')} onClick={() => { onChange(photos.filter((_, j) => j !== editing)); setEditing(-1); }} />
             </GroupBox>
         </BottomSheet>}

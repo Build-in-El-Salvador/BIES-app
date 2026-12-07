@@ -229,7 +229,7 @@ const DirectoryList = ({ type = 'FARM', section }) => {
             {loading || (shown.length === 0 && hasMore) ? <p className="lk-status" role="status">{t('lkd.list.loading')}</p>
                 : shown.length > 0 ? <div className="lk-stack">
                     {shown.map((l) => <ArtCard key={l.id} to={`${basePath}/${l.id}`} state={{ preview: l }}
-                        art={<ListArt photo={l.photo || l.photos?.[0]} />} title={l.name} meta={meta(l)} />)}
+                        art={<ListArt photo={l.photo || l.photos?.[0]} frame={l.photo ? l.thumbFrame : ''} />} title={l.name} meta={meta(l)} />)}
                 </div>
                     : searchQuery || filtering ? <Empty icon={Search} title={t('lkd.list.noMatches')}>{t('lkd.list.noMatchesHint')}</Empty>
                         : savedOnly ? <Empty icon={Bookmark} title={t('lkd.list.noSaved')}>{t('lkd.list.noSavedHint')}</Empty>

@@ -189,6 +189,32 @@ describe("a farm's or business's cover", () => {
         await call('PUT', `/api/directory/${id}`, { token: owner.token, body: { coverFrame: WHOLE_FLYER } });
         expect((await call('GET', `/api/directory/${id}`, { token: owner.token })).body.coverFrame).toBe(WHOLE_FLYER);
     });
+
+    it('keeps its thumbnail square beside its banner; a new photo from an older app resets both', async () => {
+        const owner = await member();
+        const SQUARE = '30,10,40,64';
+        const created = await call('POST', '/api/directory', {
+            token: owner.token,
+            body: { type: 'PROVIDER', name: `Thumb Café ${++counter}`, category: 'legal', isOwnBusiness: true, photo: await uploaded(owner), coverFrame: TOP_PART, thumbFrame: SQUARE },
+        });
+        expect(created.status, JSON.stringify(created.body)).toBe(201);
+        const id = created.body.id;
+        const read = async () => (await call('GET', `/api/directory/${id}`, { token: owner.token })).body;
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: SQUARE });
+        // Lists carry it too.
+        const list = await call('GET', '/api/directory?limit=50', { token: owner.token });
+        expect(list.body.data.find((l: { id: string }) => l.id === id)?.thumbFrame).toBe(SQUARE);
+        expect((await call('PUT', `/api/directory/${id}`, { token: owner.token, body: { thumbFrame: 'square' } })).status).toBe(400);
+
+        // An app from before thumbnails sends the banner's framing alone, then a new photo alone.
+        await call('PUT', `/api/directory/${id}`, { token: owner.token, body: { coverFrame: WHOLE_FLYER } });
+        expect(await read()).toMatchObject({ coverFrame: WHOLE_FLYER, thumbFrame: SQUARE });
+        await call('PUT', `/api/directory/${id}`, { token: owner.token, body: { photo: await uploaded(owner), coverFrame: TOP_PART } });
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: '' });
+        // This app sends both with the new photo.
+        await call('PUT', `/api/directory/${id}`, { token: owner.token, body: { photo: await uploaded(owner), coverFrame: TOP_PART, thumbFrame: SQUARE } });
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: SQUARE });
+    });
 });
 
 describe("a talent's cover", () => {
