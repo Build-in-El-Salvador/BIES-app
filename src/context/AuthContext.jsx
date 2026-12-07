@@ -256,7 +256,6 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
             fetchInitialNotifications();
             registerNativePushIfAllowed();
         };
-        initPushSubscription();
         fetchInitialNotifications();
         window.addEventListener('bies:notifications-changed', fetchInitialNotifications);
         document.addEventListener('visibilitychange', resume);
@@ -265,7 +264,14 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
             window.removeEventListener('bies:notifications-changed', fetchInitialNotifications);
             document.removeEventListener('visibilitychange', resume);
         };
-    }, [memberId, loading, fetchInitialNotifications, initPushSubscription]);
+    }, [memberId, loading, fetchInitialNotifications]);
+
+    // Asking for push waits until the terms and the name step are done: on a
+    // first sign-in the system prompt would open over them (App Review 4.5.4).
+    const pushMember = !termsPending && !profilePending ? memberId : null;
+    useEffect(() => {
+        if (!loading && pushMember) initPushSubscription();
+    }, [pushMember, loading, initPushSubscription]);
 
     const initWebSocket = useCallback((user) => {
         if (!liveConnectionAllowed(user)) return null;

@@ -117,6 +117,8 @@
         "access": {
             "notPaid": "This account has no active Builder or Pioneer membership.",
             "notPaidOpen": "This account has no active Builder or Pioneer membership. You can still use {{pages}}.",
+            "notPaidApp": "This account has no active BIES membership.",
+            "notPaidOpenApp": "This account has no active BIES membership. You can still use {{pages}}.",
             "and": " and "
         },
         "push": {
@@ -142,21 +144,23 @@
             "codeTitle": "Have a Satlantis code?",
             "codeBody": "Enter it at Satlantis checkout. A partial discount lowers the price. A full discount covers the payment.",
             "opens": "Member access opens when Satlantis confirms your membership is active.",
+            "opensApp": "Member access opens once your membership is active.",
             "continue": "Continue to Satlantis",
             "signIn": "Already a member? Sign in",
             "titleApp": "BIES membership",
-            "ledeApp": "Member access comes with a BIES membership on Satlantis.",
+            "ledeApp": "Member access comes with a BIES membership.",
             "memberTitle": "Already a member?",
-            "memberBody": "Sign in with the email or Nostr account your Satlantis membership uses."
+            "memberBody": "Sign in with the email or Nostr account you use for BIES."
         },
         "pending": {
             "title": "Membership pending",
             "body": "Satlantis hasn't made your membership active yet. It may be waiting for a payment, or for your invitation or request to be accepted there. Member access opens by itself once it's active.",
-            "bodyApp": "Satlantis hasn't confirmed your membership yet. Member access opens by itself once it's active.",
+            "bodyApp": "Your membership isn't active yet. Member access opens by itself once it's active.",
             "meanwhile": "Meanwhile, you can explore the public calendar.",
             "check": "Check membership access",
             "view": "View membership status",
-            "short": "Satlantis hasn't made your membership active yet."
+            "short": "Satlantis hasn't made your membership active yet.",
+            "shortApp": "Your membership isn't active yet."
         },
         "profileSetup": {
             "title": "Set up your profile",

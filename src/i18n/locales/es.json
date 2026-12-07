@@ -106,7 +106,6 @@
   },
   "luma": {
     "staff": "Equipo",
-    "onlineCheckoutUnavailable": "Las entradas para este evento en línea no están a la venta en la app móvil.",
     "courseCheckoutUnavailable": "Este curso requiere acceso. Las compras de cursos no están disponibles en la app móvil.",
     "confirmingTicket": "Confirmando tu entrada…",
     "eventType": "Tipo de evento",
@@ -3538,8 +3537,6 @@
     "title": "Mercado",
     "subtitle": "Compra y vende con la comunidad BIES, impulsado por Nostr",
     "searchPlaceholder": "Buscar anuncios, categorias...",
-    "scopeBies": "BIES",
-    "scopeGlobal": "Global",
     "myListings": "Mis anuncios",
     "showSold": "Mostrar vendidos",
     "sold": "Vendido",
@@ -3985,7 +3982,7 @@
       "notHosted": "BIES no guarda ninguna clave para esta cuenta: usted ya tiene la suya.",
       "generic": "Algo salió mal. Intente de nuevo.",
       "wrongSigner": "Su firmador usa una clave de Nostr distinta a la de esta cuenta. Vuelva a iniciar sesión con la clave de esta cuenta e intente de nuevo.",
-      "reviewAccount": "Llevarse la clave no está disponible en la cuenta de demostración de App Review."
+      "reviewAccount": "Llevarse la clave no está disponible en esta cuenta."
     },
     "delete": {
       "title": "Eliminar su cuenta",

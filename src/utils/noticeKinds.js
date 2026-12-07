@@ -27,7 +27,9 @@ const RETIRED = new Set(['BOUNTY_SUBMISSION', 'BOUNTY_AWARDED', 'BOUNTY_PAID', '
 
 // Pitch decks and investment interest in projects: the store app leaves them
 // out (config/appScope.js), with their switch in Settings → Notifications.
-const INVESTOR = new Set(['INVESTMENT_INTEREST', 'INVESTMENT_STATUS', 'WATCHLIST_ADD', 'DECK_REQUEST', 'DECK_APPROVED', 'DECK_DENIED', 'PROJECT_VIEW', 'PROJECT_UPDATE']);
+// Zaps too: no sats in the store app, even with Zaps on (utils/storeBuild.js).
+const STORE_LEFT_OUT = new Set(['INVESTMENT_INTEREST', 'INVESTMENT_STATUS', 'WATCHLIST_ADD', 'DECK_REQUEST', 'DECK_APPROVED', 'DECK_DENIED', 'PROJECT_VIEW', 'PROJECT_UPDATE',
+    'ZAP_RECEIVED']);
 
 /** A notice's data, parsed (the server sends it as a JSON string). */
 export function noticeData(notice) {
@@ -56,7 +58,7 @@ export function noticeFeature(notice) {
  */
 export function noticeShown(notice, flags = {}, native = false) {
     if (!notice || RETIRED.has(notice.type)) return false;
-    if (native && INVESTOR.has(notice.type)) return false;
+    if (native && STORE_LEFT_OUT.has(notice.type)) return false;
     const feature = noticeFeature(notice);
     if (feature && flags[feature] === false) return false;
     // A notice about a page that isn't here (a farm while Farms is off).

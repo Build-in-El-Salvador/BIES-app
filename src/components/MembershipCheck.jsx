@@ -5,7 +5,7 @@ import { membershipApi } from '../services/api';
 import { nostrSigner } from '../services/nostrSigner';
 import { Btn, Field } from '../design/kit';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
-import { ticketsOnly } from '../utils/storeBuild';
+import { membershipLinks, ticketsOnly } from '../utils/storeBuild';
 
 export const isRosterOwner = user => user?.email?.toLowerCase() === 'admin@buildinelsalvador.com' ||
     user?.nostrPubkey === '17fb34867c73b6319d9eb4e2bc9492d42754a7373fe110e23b7478fc4d3f91ec';
@@ -25,6 +25,8 @@ export default function MembershipCheck({ user, organizer = false, open = false,
     const [busy, setBusy] = useState(false);
     const pending = useRef(false);
     const [status, setStatus] = useState(null);
+    // The store apps don't name the seller or its plans (utils/storeBuild.js).
+    const app = !membershipLinks();
     useEffect(() => {
         let active = true;
         if (!organizer || !opened) return;
@@ -55,13 +57,14 @@ export default function MembershipCheck({ user, organizer = false, open = false,
             const stillOpen = [flags.events !== false && t('lk.sections.events'),
                 flags.wallet !== false && t(ticketsOnly() ? 'lk.sections.tickets' : 'lk.sections.wallet')].filter(Boolean);
             setMessage(result.paid ? t('wa.check.verified')
-                : stillOpen.length ? t('st.access.notPaidOpen', { pages: stillOpen.join(t('st.access.and')) }) : t('st.access.notPaid'));
+                : stillOpen.length ? t(app ? 'st.access.notPaidOpenApp' : 'st.access.notPaidOpen', { pages: stillOpen.join(t('st.access.and')) })
+                    : t(app ? 'st.access.notPaidApp' : 'st.access.notPaid'));
             onResult?.(result);
             window.dispatchEvent(new Event('bies:membership-checked'));
         } catch (err) {
             const reason = err.data?.reason || err.reason;
             setMessage(t(reason === 'invalid_code' ? 'wa.check.badCode' : reason === 'wrong_organizer' ? 'wa.check.wrongOrganizer'
-                : reason === 'already_linked' ? 'wa.check.alreadyLinked' : 'wa.check.failed'));
+                : reason === 'already_linked' ? 'wa.check.alreadyLinked' : app ? 'wa.check.failedApp' : 'wa.check.failed'));
         } finally { pending.current = false; setBusy(false); }
     };
     if (!opened) return <Btn block variant={organizer ? 'secondary' : 'primary'} icon={BadgeCheck} onClick={() => setOpened(true)}>
@@ -76,8 +79,9 @@ export default function MembershipCheck({ user, organizer = false, open = false,
         }}>{t('wa.check.disconnect')}</Btn>{message && <p className="wa-alert" role="alert">{message}</p>}</div>;
     return <form className="wa-check" onSubmit={run}>
         {organizer && <p className="lk-meta">{t('wa.check.organizerBody')}</p>}
-        <p className="lk-meta">{user.hostedKey ? t('wa.check.emailBody', { email: user.email }) : t('wa.check.keyBody')}</p>
-        {challenge && <Field label={t('wa.check.code')} required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8}
+        <p className="lk-meta">{user.hostedKey ? t(app ? 'wa.check.emailBodyApp' : 'wa.check.emailBody', { email: user.email })
+            : t(app ? 'wa.check.keyBodyApp' : 'wa.check.keyBody')}</p>
+        {challenge && <Field label={t(app ? 'wa.check.codeApp' : 'wa.check.code')} required autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{4,8}" maxLength={8}
             className="wa-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} />}
         <Btn block type="submit" icon={user.hostedKey && !challenge ? Mail : BadgeCheck} disabled={busy}>
             {t(user.hostedKey && !challenge ? 'wa.check.sendCode' : organizer ? 'wa.check.connectOwner' : 'wa.check.verify')}</Btn>

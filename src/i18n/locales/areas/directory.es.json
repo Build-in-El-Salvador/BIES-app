@@ -256,7 +256,7 @@
             "typeRequired": "Elige un tipo de oportunidad",
             "deleteYes": "Eliminar oportunidad",
             "types": {
-                "investment": "Inversión",
+                "investment": "Proyecto",
                 "business-for-sale": "Negocio en venta",
                 "job": "Empleo",
                 "partnership": "Alianza",
@@ -267,7 +267,6 @@
             "add": "Vender un artículo",
             "search": "Buscar en el mercado",
             "sold": "Vendido",
-            "from": "Listados de",
             "newest": "Más recientes",
             "name": "Nombre (A–Z)",
             "failed": "No se pudo cargar el mercado",

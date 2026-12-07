@@ -16,3 +16,8 @@ export function isReviewAddress(email: string): boolean {
         email === config.reviewLogin.email
     );
 }
+
+/** Whether an account's stored email is App Review's address. */
+export function isReviewAccount(email: string | null | undefined): boolean {
+    return !!email && isReviewAddress(email.trim().toLowerCase());
+}

@@ -16,7 +16,7 @@ import { useFeature } from '../../context/FeatureFlagsContext';
 import BackButton from '../../components/BackButton';
 import { Btn, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag, TileIcon } from '../../design/kit';
 import { ErrorLine, Note, Toggle } from './SettingsKit';
-import { keyPagePath } from './keyPath';
+import { keyPagePath, takeKeyOffered } from './keyPath';
 
 const DOMAIN = 'buildinelsalvador.com';
 const NAME_RE = /^[a-z0-9._-]{3,30}$/;
@@ -62,7 +62,7 @@ const NostrSettings = ({ identity = false }) => {
         <PageTitle title={t('lk.settings.nostr')} lede={t('st.nostr.lede')} />
         {!npub ? <div className="lk-box"><p>{t('settings.noNostrKey')}</p></div> : <GroupBox>
             <Row icon={Key} tone="sand" title={t('st.nostr.identity')} to="/settings/nostr/identity" data-testid="nostr-identity" />
-            <Row icon={Key} tone="sand" title={t('st.key.title')} to={keyPagePath(user)} data-testid="nostr-your-key" />
+            {takeKeyOffered(user) && <Row icon={Key} tone="sand" title={t('st.key.title')} to={keyPagePath(user)} data-testid="nostr-your-key" />}
             {walletRow && <Row icon={LinkIcon} tone="gold" title={t('wa.connected.title')} to="/settings/wallet/connected" />}
         </GroupBox>}
     </div>;
@@ -106,7 +106,7 @@ function NostrIdentity() {
                 <p>{t('st.nostr.identityBody')}</p>
                 <span title={npub} data-testid="nostr-npub"><Tag>{t('st.nostr.publicId', { npub: shortNpub(npub) })}</Tag></span>
             </div>
-            <Btn block icon={ArrowRight} to={keyPagePath(user)}>{t('st.nostr.viewKey')}</Btn>
+            {takeKeyOffered(user) && <Btn block icon={ArrowRight} to={keyPagePath(user)}>{t('st.nostr.viewKey')}</Btn>}
             <div className="st-links">
                 <Row icon={copied ? Check : Copy} tone="sand" title={copied ? t('nostrSettings.copied') : t('st.nostr.copyId')} onClick={copyNpub} chevron={false} />
                 <Row icon={QrCode} tone="sand" title={showQr ? t('nostrSettings.hideQr') : t('nostrSettings.showQr')} onClick={() => setShowQr((v) => !v)}

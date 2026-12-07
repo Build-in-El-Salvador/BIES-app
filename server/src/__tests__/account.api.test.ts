@@ -724,6 +724,9 @@ describe('the App Review account', () => {
         const first = await call('POST', '/api/auth/email/verify', { body: { email, code: '424242' } });
         expect([200, 201]).toContain(first.status);
         const { token } = first.body;
+        // The app hides Take your key for it, and only for it.
+        expect(first.body.user.reviewAccount).toBe(true);
+        expect((await signInByEmail('not-review@example.test')).user).not.toHaveProperty('reviewAccount');
 
         const start = await call('POST', '/api/account/key/start', { token });
         expect(start.status).toBe(409);

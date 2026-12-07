@@ -46,8 +46,8 @@ test('retired bounty and voucher notices never show', () => {
     }
 });
 
-test('the store app leaves out pitch-deck and investment notices', () => {
-    for (const type of ['DECK_REQUEST', 'DECK_APPROVED', 'INVESTMENT_INTEREST', 'WATCHLIST_ADD', 'PROJECT_VIEW']) {
+test('the store app leaves out pitch-deck, investment and zap notices', () => {
+    for (const type of ['DECK_REQUEST', 'DECK_APPROVED', 'INVESTMENT_INTEREST', 'WATCHLIST_ADD', 'PROJECT_VIEW', 'ZAP_RECEIVED']) {
         assert.equal(noticeShown(notice(type), on, true), false, type);
         assert.equal(noticeShown(notice(type), on, false), true, type);
     }

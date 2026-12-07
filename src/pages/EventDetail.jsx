@@ -496,7 +496,8 @@ const EventDetail = () => {
             <div className="lk-actions lke-actions" role="group" aria-label={t('lk.actions.event')}>
                 {main}{!ended && saveKey}{shareKey}
             </div>
-            {restrictedCheckout && !ended && <p className="lke-actions-note">{t(ticket ? 'events.detail.ticketBought' : 'luma.onlineCheckoutUnavailable')}</p>}
+            {/* A paid online event in the store apps has no ticket line, only a ticket already held (App Review 3.1.1). */}
+            {restrictedCheckout && !ended && ticket && <p className="lke-actions-note">{t('events.detail.ticketBought')}</p>}
             {proposed && <p className="lke-actions-note">
                 {mine ? t('events.proposals.youProposed') : isGoing ? t('events.proposals.youreIn') : closed ? t('events.proposals.joinClosed')
                     : invitedBy ? t('events.proposals.invitedYouAsk', { name: inviter }) : t('events.proposals.areYouIn')}

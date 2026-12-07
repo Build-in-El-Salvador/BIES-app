@@ -256,7 +256,7 @@
             "typeRequired": "Choose an opportunity type",
             "deleteYes": "Delete opportunity",
             "types": {
-                "investment": "Investment",
+                "investment": "Project",
                 "business-for-sale": "Business for sale",
                 "job": "Job",
                 "partnership": "Partnership",
@@ -267,7 +267,6 @@
             "add": "Sell an item",
             "search": "Search marketplace",
             "sold": "Sold",
-            "from": "Listings from",
             "newest": "Newest",
             "name": "Name (A–Z)",
             "failed": "The marketplace didn't load",

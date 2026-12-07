@@ -106,7 +106,6 @@
   },
   "luma": {
     "staff": "Staff",
-    "onlineCheckoutUnavailable": "Tickets for this online event aren’t sold in the mobile app.",
     "courseCheckoutUnavailable": "This course requires access. Course purchases are unavailable in the mobile app.",
     "confirmingTicket": "Confirming your ticket…",
     "eventType": "Event type",
@@ -3489,8 +3488,6 @@
     "title": "Marketplace",
     "subtitle": "Buy and sell with the BIES community, powered by Nostr",
     "searchPlaceholder": "Search listings, categories...",
-    "scopeBies": "BIES",
-    "scopeGlobal": "Global",
     "myListings": "My listings",
     "showSold": "Show sold",
     "sold": "Sold",
@@ -3905,7 +3902,7 @@
       "notHosted": "BIES holds no key for this account: you already hold your own.",
       "generic": "Something went wrong. Try again.",
       "wrongSigner": "Your signer is using a different Nostr key from this account's. Sign in again with this account's key, then try again.",
-      "reviewAccount": "Taking the key isn't available on the App Review demo account."
+      "reviewAccount": "Taking the key isn't available on this account."
     },
     "delete": {
       "title": "Delete your account",

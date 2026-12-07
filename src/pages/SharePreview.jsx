@@ -168,7 +168,6 @@ export default function SharePreview({ section }) {
                             {hostsLine && <p className="sp-hosts">{hostsLine}</p>}
                             {found.about && <p className="sp-about">{found.about}</p>}
 
-                            {isEvent && !eventOver && needsStoreBilling(found, native) && <p className="sp-note">{t('luma.onlineCheckoutUnavailable')}</p>}
                             {isEvent && !eventOver && !needsStoreBilling(found, native) && (found.ticketUrl || found.bitcoinUrl) && (
                                 <>
                                     {found.ticketUrl && (

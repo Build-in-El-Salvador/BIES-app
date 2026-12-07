@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { BadgeCheck, LogIn, LogOut, Moon, Settings, Ticket, Trash2, User, Users, Wallet } from 'lucide-react';
 import MembershipCheck, { isRosterOwner } from '../components/MembershipCheck';
+import LegalSupport from '../components/settings/LegalSupport';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
@@ -21,6 +22,8 @@ export default function GuestAccount({ settings = false }) {
     const { theme, setTheme } = useTheme();
     const { flags } = useFeatureFlags();
     const tickets = ticketsOnly();
+    // The store apps don't name the seller or say what a membership unlocks (utils/storeBuild.js).
+    const links = membershipLinks();
     const walletOn = flags.wallet !== false;
     const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
 
@@ -31,10 +34,12 @@ export default function GuestAccount({ settings = false }) {
             {user && walletOn && !tickets && <Row icon={Settings} tone="gold" title={t('wa.walletSettings.title')} to="/settings/wallet" />}
             {user && <Row icon={Trash2} tone="sand" title={t('account.deleteLabel')} to="/settings/delete-account" />}
         </GroupBox>
+        {/* Help, terms and privacy, as in a member's Settings. */}
+        <LegalSupport />
     </main>;
 
     const settingsRow = <Row icon={Settings} tone="sky" title={t('nav.settings')} meta={t('wa.account.appearance')} to="/settings" />;
-    const join = membershipLinks() && <Row icon={user ? BadgeCheck : Users} tone="leaf" title={t('wa.account.join')} meta={t('wa.account.joinMeta')}
+    const join = links && <Row icon={user ? BadgeCheck : Users} tone="leaf" title={t('wa.account.join')} meta={t('wa.account.joinMeta')}
         href={JOIN_URL} target="_blank" rel="noopener noreferrer" />;
 
     if (!user) {
@@ -50,7 +55,7 @@ export default function GuestAccount({ settings = false }) {
             </section>
             <GroupBox>
                 {settingsRow}
-                {join || <Row icon={BadgeCheck} tone="leaf" title={t('wa.account.check')} meta={t('wa.account.checkMeta')} to="/login" />}
+                {join || <Row icon={BadgeCheck} tone="leaf" title={t('wa.account.check')} meta={t(links ? 'wa.account.checkMeta' : 'wa.account.checkMetaApp')} to="/login" />}
             </GroupBox>
         </main>;
     }
@@ -67,7 +72,7 @@ export default function GuestAccount({ settings = false }) {
             {walletOn && (tickets
                 ? <Row icon={Ticket} tone="sky" title={t('lk.sections.tickets')} meta={t('wa.account.ticketsMeta')} to="/wallet" />
                 : <Row icon={Wallet} tone="sky" title={t('nav.wallet')} meta={t('wa.account.walletMeta')} to="/wallet" />)}
-            <Row icon={BadgeCheck} tone="leaf" title={t('wa.account.status')} meta={t('wa.account.statusMeta')} to="/settings/membership/access" />
+            <Row icon={BadgeCheck} tone="leaf" title={t('wa.account.status')} meta={t(links ? 'wa.account.statusMeta' : 'wa.account.statusMetaApp')} to="/settings/membership/access" />
             {join}
             {settingsRow}
             <Row icon={LogOut} tone="sand" title={t('settings.logOut')} to="/logout" />

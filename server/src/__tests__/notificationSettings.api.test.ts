@@ -161,6 +161,14 @@ describe('push follows the switches; the bell keeps everything', () => {
         expect(push.apns).toEqual([expect.objectContaining({ title: 'Sofía wants to take over Finca El Roble', url: '/farms/abc' })]);
     });
 
+    it('a zap is pushed to the browser, never to the phone: no sats in the store app, even with Zaps on', async () => {
+        const ana = await member('Ana Z');
+        await notify(ana.id, 'ZAP_RECEIVED', 'You received 21 sats');
+        expect(push.web.map((p) => p.title)).toEqual(['You received 21 sats']);
+        expect(push.apns).toEqual([]);
+        expect(await bell(ana.id)).toBe(1);
+    });
+
     it('push off stops everything, even notices; the bell still has them', async () => {
         const ana = await member('Ana G');
         await call('PUT', '/api/settings/notifications', { token: ana.token, body: { pushNotifications: false } });

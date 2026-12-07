@@ -21,7 +21,11 @@ const CATEGORY_SLUGS = (MARKETPLACE_CATEGORIES || [])
  * listing list: the title with its filter and add keys, "Search
  * marketplace", All / Saved (the member's bookmarks), then one art card per
  * listing (price · category · place). The filter sheet has the location,
- * category, BIES or everywhere, the sort, only mine and sold ones.
+ * category, the sort, only mine and sold ones.
+ *
+ * Listings come from the BIES relay only: the Marketplace is for the BIES
+ * community, and its sellers have accepted the terms and pass the word
+ * filter. Strangers' listings on public relays never show.
  */
 const MarketplaceList = () => {
     const [filtersOpen,setFiltersOpen] = useState(false);
@@ -29,7 +33,6 @@ const MarketplaceList = () => {
     const { user } = useAuth();
     const myPubkey = user?.nostrPubkey || '';
 
-    const [scope, setScope] = useState('bies'); // private relay is spam-free
     const [myOnly, setMyOnly] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategories, setSelectedCategories] = useState([]);
@@ -41,16 +44,17 @@ const MarketplaceList = () => {
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
 
-    // Search + category filters are client-side; only scope changes refetch.
+    // Search + category filters are client-side; only "My listings" refetches.
     useEffect(() => {
         let cancelled = false;
         (async () => {
             setLoading(true);
             setLoadError(false);
             try {
+                // My listings: the member's own, wherever they were published.
                 const params = myOnly
                     ? { scope: 'global', authors: [myPubkey], limit: 100 }
-                    : { scope, limit: 100 };
+                    : { scope: 'bies', limit: 100 };
                 const [result, blRes] = await Promise.all([
                     nostrService.fetchMarketplaceListings(params),
                     marketplaceApi.blocklist().catch(() => null),
@@ -69,7 +73,7 @@ const MarketplaceList = () => {
             }
         })();
         return () => { cancelled = true; };
-    }, [scope, myOnly, myPubkey]);
+    }, [myOnly, myPubkey]);
 
     // Sellers this member blocked (or muted, when they aren't BIES members).
     const blocks = useBlocks();
@@ -107,11 +111,10 @@ const MarketplaceList = () => {
     if (sort === 'name') shown.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
     const places = [...new Set(listings.map((l) => (l.location || '').trim()).filter(Boolean))].sort();
     const title = t('marketplace.title');
-    const filtering = !!(q || place || selectedCategories.length || myOnly || showSold || scope !== 'bies' || sort);
+    const filtering = !!(q || place || selectedCategories.length || myOnly || showSold || sort);
     const applyFilters = (v) => {
         setPlace(v.place.trim());
         setSelectedCategories(v.facet ? [v.facet] : []);
-        setScope(v.scope || 'bies');
         setMyOnly(!!v.mine);
         setShowSold(!!v.sold);
         setSort(v.sort);
@@ -124,16 +127,15 @@ const MarketplaceList = () => {
     return (
         <div className="lk-page lkd-list">
             <PageTitle title={title}
-                filter={{ label: t('lkd.filters.label', { name: title }), active: !!(place || selectedCategories.length || myOnly || showSold || scope !== 'bies' || sort), expanded: filtersOpen, onClick: () => setFiltersOpen(true) }}
+                filter={{ label: t('lkd.filters.label', { name: title }), active: !!(place || selectedCategories.length || myOnly || showSold || sort), expanded: filtersOpen, onClick: () => setFiltersOpen(true) }}
                 add={{ label: t('lkd.market.add'), to: '/market/new' }} />
             <SearchField value={searchQuery} onChange={setSearchQuery} placeholder={t('lkd.market.search')} />
             <Seg items={[['all', t('lkd.list.all')], ['saved', t('lkd.list.saved')]]} value={savedOnly ? 'saved' : 'all'}
                 label={title} onChange={(v) => { setSavedOnly(v === 'saved'); if (v === 'saved') setSaved(null); }} />
 
             {filtersOpen && <BrowseFilterSheet places={places}
-                value={{ place, facet: selectedCategories[0] || '', scope: scope === 'bies' ? '' : scope, sort, mine: myOnly, sold: showSold }}
+                value={{ place, facet: selectedCategories[0] || '', sort, mine: myOnly, sold: showSold }}
                 facet={{ label: t('lkd.list.category'), options: CATEGORY_SLUGS.map((c) => [c, marketCategoryLabel(t, c)]) }}
-                facets={[{ key: 'scope', label: t('lkd.market.from'), all: t('marketplace.scopeBies'), options: [['global', t('marketplace.scopeGlobal')]] }]}
                 sorts={[['', t('lkd.market.newest')], ['name', t('lkd.market.name')]]}
                 checks={[
                     ...(myPubkey ? [{ key: 'mine', label: t('marketplace.myListings') }] : []),
