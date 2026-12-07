@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { BadgeCheck, LogIn, LogOut, Moon, Settings, Ticket, Trash2, User, Users, Wallet } from 'lucide-react';
 import MembershipCheck, { isRosterOwner } from '../components/MembershipCheck';
+import LegalSupport from '../components/settings/LegalSupport';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
@@ -33,6 +34,8 @@ export default function GuestAccount({ settings = false }) {
             {user && walletOn && !tickets && <Row icon={Settings} tone="gold" title={t('wa.walletSettings.title')} to="/settings/wallet" />}
             {user && <Row icon={Trash2} tone="sand" title={t('account.deleteLabel')} to="/settings/delete-account" />}
         </GroupBox>
+        {/* Help, terms and privacy, as in a member's Settings. */}
+        <LegalSupport />
     </main>;
 
     const settingsRow = <Row icon={Settings} tone="sky" title={t('nav.settings')} meta={t('wa.account.appearance')} to="/settings" />;

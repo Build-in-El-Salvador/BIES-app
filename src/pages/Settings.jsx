@@ -2,14 +2,14 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    Bell, Moon, Globe, Users, Play, CalendarDays, Mail, AtSign, Trash2, LogOut, Wallet, FileText, Shield, LifeBuoy,
-    MonitorSmartphone, Camera, BadgeCheck, Eye, Volume2, PanelBottom, Settings as SettingsIcon, Radio, MessageSquare, Ban, ExternalLink,
+    Bell, Moon, Globe, Users, Play, CalendarDays, AtSign, Trash2, LogOut, Wallet, Shield,
+    MonitorSmartphone, Camera, BadgeCheck, Eye, Volume2, PanelBottom, Settings as SettingsIcon, Radio, MessageSquare, Ban,
 } from 'lucide-react';
 import WalletConnect from '../components/WalletConnect';
 import MembershipCheck, { isRosterOwner } from '../components/MembershipCheck';
 import { SettingsSelect } from '../components/settings/SettingsUI';
+import LegalSupport from '../components/settings/LegalSupport';
 import { GroupBox, PageTitle, Row, SectionHead, SettingRow } from '../design/kit';
-import { openExternal } from '../utils/openExternal';
 import { useTheme } from '../context/ThemeContext';
 import { useViewPreference } from '../context/ViewContext';
 import { useAuth } from '../context/AuthContext';
@@ -17,7 +17,6 @@ import { useUserMode } from '../context/UserModeContext';
 import { useFeature } from '../context/FeatureFlagsContext';
 import { authApi, preferencesApi } from '../services/api';
 import { CUSTOM_BOTTOM_NAV_ENABLED, MEMBER_TEST } from '../config/featureFlags';
-import { legalPage, SUPPORT_EMAIL } from '../config/legal';
 import { isNativePlatform } from '../utils/platform';
 import { ticketsOnly } from '../utils/storeBuild';
 import { appVersionInfo } from '../utils/deviceInfo';
@@ -44,7 +43,6 @@ const Settings = () => {
     const feedbackOn = useFeature('feedback');
     const notificationsOn = useFeature('notifications');
     const membersOn = useFeature('members');
-    const external = (href) => (e) => { e.preventDefault(); openExternal(href); };
     // The store app shows its store version and build ("1.0 (17)"); the site its own.
     const [version, setVersion] = useState(() => (typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''));
     useEffect(() => {
@@ -171,16 +169,7 @@ const Settings = () => {
             </GroupBox>
 
             {/* Terms, privacy and help: on buildinelsalvador.com, in the app's language. */}
-            <SectionHead title={t('moderation.settings.legalTitle')} />
-            <GroupBox>
-                <Row icon={LifeBuoy} tone="sky" title={t('moderation.settings.support')} href={legalPage(i18n.language, 'support')} onClick={external(legalPage(i18n.language, 'support'))}
-                    end={<ExternalLink className="lk-arrow" aria-hidden="true" />} />
-                <Row icon={Mail} tone="sky" title={t('moderation.settings.email')} meta={SUPPORT_EMAIL} href={`mailto:${SUPPORT_EMAIL}`} />
-                <Row icon={FileText} tone="sky" title={t('moderation.settings.terms')} href={legalPage(i18n.language, 'terms')} onClick={external(legalPage(i18n.language, 'terms'))}
-                    end={<ExternalLink className="lk-arrow" aria-hidden="true" />} />
-                <Row icon={Shield} tone="sky" title={t('moderation.settings.privacy')} href={legalPage(i18n.language, 'privacy')} onClick={external(legalPage(i18n.language, 'privacy'))}
-                    end={<ExternalLink className="lk-arrow" aria-hidden="true" />} />
-            </GroupBox>
+            <LegalSupport />
 
             <p className="lk-settings-version">BIES v{version}</p>
         </div>
