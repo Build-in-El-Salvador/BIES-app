@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { membershipLinks } from '../utils/storeBuild';
 
 const states = {
     active:['Active','Activa'], free:['Free','Gratuita'], grace:['In grace period','En período de gracia'],
@@ -6,10 +7,19 @@ const states = {
     inactive:['Inactive','Inactiva'], unmatched:['No verified Satlantis match','Sin cuenta de Satlantis verificada'],
     organizer:['Member access','Acceso de miembro'], unavailable:['Membership data unavailable','Datos de membresía no disponibles'],
 };
+// The store apps don't name the seller (utils/storeBuild.js).
+const unmatchedApp = ['No membership found','No se encontró una membresía'];
 const periods = {monthly:['Monthly','Mensual'],annual:['Annual','Anual'],quarterly:['Quarterly','Trimestral']};
 
 /** A membership status in words ("Active", "Expired"…). */
-export const membershipStatus = (status, lang) => (states[status] || states.unavailable)[Number(String(lang).startsWith('es'))];
+export const membershipStatus = (status, lang) => (status === 'unmatched' && !membershipLinks() ? unmatchedApp
+    : states[status] || states.unavailable)[Number(String(lang).startsWith('es'))];
+
+// Statuses that give access by themselves (server: satlantisAccess).
+const GIVES_ACCESS = new Set(['active','free','grace','organizer']);
+
+/** Access BIES gave (a grant, or a staff role) with no membership behind it: no membership status to show. */
+export const accessGivenByBies = (info) => !!info?.exception && !GIVES_ACCESS.has(info.status);
 
 export default function MembershipDetails({membership}) {
     const { i18n } = useTranslation();

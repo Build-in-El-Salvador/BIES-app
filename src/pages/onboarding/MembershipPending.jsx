@@ -30,14 +30,15 @@ export default function MembershipPending() {
         return () => { active = false; };
     }, [user.id]);
     const eventsOn = flags.events !== false;
+    const links = membershipLinks();
     return <div className="lk-page st-page lk-state">
         <BackButton fallback="/settings/membership/access" />
         <PageTitle title={t('st.pending.title')} />
         <div className="lk-over st-state-tile"><TileIcon icon={Clock} tone="sand" /></div>
         <div className="lk-box st-state-box">
             {/* The store apps don't point at paying elsewhere (utils/storeBuild.js). */}
-            <p>{t(membershipLinks() ? 'st.pending.body' : 'st.pending.bodyApp')}{eventsOn && ' ' + t('st.pending.meanwhile')}</p>
-            <Tag tone="warm">{t('wa.access.status', { status: info ? membershipStatus(info.status, i18n.language) : t('common.loading') })}</Tag>
+            <p>{t(links ? 'st.pending.body' : 'st.pending.bodyApp')}{eventsOn && ' ' + t('st.pending.meanwhile')}</p>
+            <Tag tone="warm">{t(links ? 'wa.access.status' : 'wa.access.statusApp', { status: info ? membershipStatus(info.status, i18n.language) : t('common.loading') })}</Tag>
         </div>
         {eventsOn && <Btn block icon={ArrowRight} to="/events">{t('st.welcome.explore')}</Btn>}
         <Btn block variant={eventsOn ? 'secondary' : 'primary'} icon={BadgeCheck} to="/settings/membership/access">{t('st.pending.check')}</Btn>

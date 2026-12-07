@@ -4,7 +4,7 @@ import { ArrowUpRight, BadgeCheck, CalendarCheck, CalendarClock, Repeat, ShieldC
 import { membershipApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import BackButton from '../../components/BackButton';
-import { membershipStatus } from '../../components/MembershipDetails';
+import { accessGivenByBies, membershipStatus } from '../../components/MembershipDetails';
 import { Btn, GroupBox, PageTitle, Row, SectionHead, Tag } from '../../design/kit';
 import { membershipLinks } from '../../utils/storeBuild';
 import '../../design/areas/wallet.css';
@@ -26,27 +26,32 @@ export default function MembershipSettings() {
     const good = ['active', 'free', 'organizer'].includes(m.status);
     const name = user.profile?.name || user.displayName || user.email || '';
     const fmt = value => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'America/El_Salvador' }).format(new Date(value));
+    // Access from a grant or a staff role: no membership status to contradict it.
+    const given = accessGivenByBies(info);
+    // The store apps show no seller, plan or billing (utils/storeBuild.js).
+    const links = membershipLinks();
+    const line = [links && m.tier, links && !given && t('wa.membership.managed')].filter(Boolean).join(' · ');
     const exception = m.exception && t(m.exception === 'admin' ? 'wa.membership.byAdminRole' : m.exception === 'moderator' ? 'wa.membership.byModerator' : 'wa.membership.byGrant');
     return <div className="lk-page wa-page">
         <BackButton fallback={user.communityAccess ? '/settings' : '/account'} />
         <PageTitle title={t('wa.membership.title')} />
         <div className="wa-pass wa-membership">
-            <Tag tone={info ? (good ? 'good' : 'warm') : undefined}>{status}</Tag>
+            <Tag tone={info ? (good || given ? 'good' : 'warm') : undefined}>{given ? t('wa.access.given') : status}</Tag>
             <strong className="wa-pass-title">Build in El Salvador</strong>
             {name && <p>{name}</p>}
-            <small>{[m.tier, t('wa.membership.managed')].filter(Boolean).join(' · ')}</small>
+            {line && <small>{line}</small>}
         </div>
         <SectionHead title={t('wa.membership.details')} />
         <GroupBox>
             <Row icon={User} tone="sky" title={t('wa.membership.identity')} meta={name} to={user.communityAccess ? '/profile' : undefined} />
             <Row icon={BadgeCheck} tone="fig" title={t('wa.membership.access')} meta={exception || status} to="/settings/membership/access" />
             {m.organizer && <Row icon={ShieldCheck} tone="fig" title={t(m.organizer === 'owner' ? 'wa.membership.creator' : 'wa.membership.coAdmin')} />}
-            {m.tier && m.period && <Row icon={Repeat} tone="sky" title={t('wa.membership.period')} meta={t('wa.membership.period_' + m.period, { defaultValue: m.period })} />}
+            {links && m.tier && m.period && <Row icon={Repeat} tone="sky" title={t('wa.membership.period')} meta={t('wa.membership.period_' + m.period, { defaultValue: m.period })} />}
             {m.tier && <Row icon={CalendarCheck} tone="sky" title={t('wa.membership.start')} meta={m.joinedAt ? fmt(m.joinedAt) : t('wa.membership.notProvided')} />}
             {m.tier && <Row icon={CalendarClock} tone="sky" title={t('wa.membership.expiry')}
                 meta={m.status === 'grace' && m.graceEndsAt ? t('wa.membership.graceUntil', { date: fmt(m.graceEndsAt) }) : m.expiresAt ? fmt(m.expiresAt) : t('wa.membership.noDate')} />}
         </GroupBox>
-        {membershipLinks() && <Btn block href={MANAGE_URL} target="_blank" rel="noopener noreferrer">
+        {links && <Btn block href={MANAGE_URL} target="_blank" rel="noopener noreferrer">
             {t('wa.membership.manage')}<ArrowUpRight strokeWidth={1.8} aria-hidden="true" /></Btn>}
     </div>;
 }

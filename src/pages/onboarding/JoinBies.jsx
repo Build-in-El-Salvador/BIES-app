@@ -39,7 +39,7 @@ export default function JoinBies() {
                 <TileIcon icon={BadgeCheck} tone="sky" />
                 <div><h2>{t('st.join.memberTitle')}</h2><p>{t('st.join.memberBody')}</p></div>
             </div>}
-        <p className="lk-lede st-access-copy">{t('st.join.opens')}</p>
+        <p className="lk-lede st-access-copy">{t(links ? 'st.join.opens' : 'st.join.opensApp')}</p>
         {links
             ? <>
                 <Btn block href={SATLANTIS_URL} target="_blank" rel="noopener noreferrer">

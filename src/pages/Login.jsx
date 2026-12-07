@@ -14,6 +14,7 @@ import { privateKeyFromSeedWords, validateWords } from 'nostr-tools/nip06';
 import { MEMBER_TEST, PASSKEY_ENABLED, NIP46_ENABLED, AMBER_NIP55_ENABLED } from '../config/featureFlags';
 import { isLikelyExtensionInterference } from '../services/keytrService';
 import { isNativePlatform } from '../utils/platform';
+import { membershipLinks } from '../utils/storeBuild';
 import { authService } from '../services/authService';
 import { isMobileUA, isAndroid } from '../utils/device';
 import logoIcon from '../assets/logo-icon.svg';
@@ -1133,7 +1134,8 @@ function GuestSignIn(p) {
     if (!nostr) return page(<>
         {emailStep === 'email' && <>
             <div className="wa-login-art"><img src={highlands} alt={t('wa.login.artAlt')} /><div className="wa-login-brand"><img src={logoIcon} alt="BIES" /></div></div>
-            <PageTitle title={t('wa.login.welcome')} lede={t('wa.login.welcomeLede')} />
+            {/* The store apps don't name the seller (utils/storeBuild.js). */}
+            <PageTitle title={t('wa.login.welcome')} lede={t(membershipLinks() ? 'wa.login.welcomeLede' : 'wa.login.welcomeLedeApp')} />
         </>}
         <EmailSignIn design onSuccess={p.handleResult} onStep={setEmailStep} />
         {emailStep === 'email' && <>
@@ -1218,7 +1220,10 @@ function GuestSignIn(p) {
         <SectionHead title={t('wa.login.importKey')} />
         <GroupBox>{nostrRow('nsec')}{nostrRow('seed')}{nostrRow('file')}</GroupBox>
         {more.length > 0 && <details className="wa-auth-more"><summary>{t('wa.login.moreOptions')}</summary><GroupBox>{more.map(nostrRow)}</GroupBox></details>}
-        <Link className="wa-auth-link" to="/signup"><Plus strokeWidth={STROKE} aria-hidden="true" />{t('wa.login.createKey')}</Link>
+        {/* In the member app /signup is Join BIES, which makes no key. The store apps
+            sell no membership, so there it is a private account: a key made on the phone. */}
+        <Link className="wa-auth-link" to={membershipLinks() ? '/signup' : '/login/private'} state={{ from: p.from }}>
+            <Plus strokeWidth={STROKE} aria-hidden="true" />{t('wa.login.createKey')}</Link>
     </>);
 }
 
