@@ -64,6 +64,11 @@ model User {
   // and when. A missing or older version shows the app's terms gate.
   termsVersion     String?   @map("terms_version")
   termsAcceptedAt  DateTime? @map("terms_accepted_at")
+  // Sign in with Apple (services/appleSignIn.service.ts): the Apple ID's
+  // stable user id for this app, never sent to any client, and the refresh
+  // token deleting the account revokes, encrypted (null when not configured).
+  appleSub          String?  @unique @map("apple_sub")
+  appleRefreshToken String?  @map("apple_refresh_token")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 

@@ -12,11 +12,13 @@ import {
     type EmailCodePurpose,
 } from '../services/emailCode.service';
 import {
+    checkAppleConfirmation,
     checkSignedChallenge,
     deleteAccount,
     exportKey,
     issueChallenge,
     releaseKey,
+    type AppleConfirmation,
     type ChallengeCheck,
 } from '../services/account.service';
 import { clearRefreshCookie, clientKind } from '../services/session.service';
@@ -28,18 +30,31 @@ import { publicUser } from './auth.controller';
 
 // ─── Request bodies ───────────────────────────────────────────────────────────
 
-export const remoteLoginSchema = z.object({
-    code: z.string().trim().regex(/^\d{6}$/),
-    event: z.object({
-        kind: z.number().int(), created_at: z.number().int(), pubkey: z.string().regex(/^[0-9a-f]{64}$/).optional(),
-        tags: z.array(z.array(z.string().max(2048)).length(2)).max(3), content: z.string().max(4096),
-    }),
-});
-
 const HEX64 = /^[0-9a-f]{64}$/;
 
 const lang = z.enum(['en', 'es']).optional();
 const code = z.string().trim().regex(/^\d{6}$/, 'The code is 6 digits');
+
+/**
+ * Sign in with Apple accounts confirm with Apple in place of an emailed code:
+ * on starting, `apple: true` says this device can (the iOS app); the answer
+ * is then { method: 'apple', nonce } instead of an email, and the confirming
+ * request carries Apple's answer for that nonce.
+ */
+const appleProof = z.object({
+    identityToken: z.string().min(1).max(8192),
+    authorizationCode: z.string().min(1).max(2048).optional(),
+});
+const oneProof = (b: { code?: unknown; apple?: unknown }) => !!b.code !== !!b.apple;
+
+export const remoteLoginSchema = z.object({
+    code: z.string().trim().regex(/^\d{6}$/).optional(),
+    apple: appleProof.optional(),
+    event: z.object({
+        kind: z.number().int(), created_at: z.number().int(), pubkey: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+        tags: z.array(z.array(z.string().max(2048)).length(2)).max(3), content: z.string().max(4096),
+    }),
+}).refine(oneProof, { message: 'The code is 6 digits', path: ['code'] });
 
 /** A signed Nostr event, as the app sends it. The signature is checked later. */
 const signedEvent = z.object({
@@ -52,16 +67,18 @@ const signedEvent = z.object({
     sig: z.string().regex(/^[0-9a-f]{128}$/),
 });
 
-export const langSchema = z.object({ lang });
-export const remoteLoginStartSchema = z.object({ lang, eventId:z.string().regex(HEX64) });
+export const confirmStartSchema = z.object({ lang, apple: z.boolean().optional() });
+export const remoteLoginStartSchema = z.object({ lang, eventId:z.string().regex(HEX64), apple: z.boolean().optional() });
 
 export const deleteConfirmSchema = z.object({
     code: code.optional(),
     signedEvent: signedEvent.optional(),
+    apple: appleProof.optional(),
     lang,
 });
 
-export const keyExportSchema = z.object({ code });
+export const keyExportSchema = z.object({ code: code.optional(), apple: appleProof.optional() })
+    .refine(oneProof, { message: 'The code is 6 digits', path: ['code'] });
 
 export const keyReleaseSchema = z.object({ signedEvent, lang });
 
@@ -70,9 +87,12 @@ export const keyReleaseSchema = z.object({ signedEvent, lang });
 async function account(userId: string) {
     return prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, email: true, nostrPubkey: true, encryptedPrivkey: true },
+        select: { id: true, email: true, nostrPubkey: true, encryptedPrivkey: true, appleSub: true },
     });
 }
+
+/** Confirm by Sign in with Apple: on this request, and for this account. */
+const byApple = (req: Request, user: { appleSub: string | null }) => req.body.apple === true && !!user.appleSub;
 
 const NOT_HOSTED = {
     error: 'BIES holds no key for this account: it signs in with Nostr.',
@@ -129,18 +149,33 @@ const SIGNATURE_ERRORS: Record<Exclude<ChallengeCheck, 'ok'>, string> = {
     bad_signature: 'That signature does not confirm this request.',
 };
 
+/** Answer a failed Sign in with Apple confirmation as a failed signature is answered. */
+function refuseApple(res: Response, check: Exclude<AppleConfirmation, { ok: true }>): void {
+    res.status(400).json({
+        error: check.reason === 'challenge_expired'
+            ? SIGNATURE_ERRORS.challenge_expired
+            : "Sign in with Apple didn't confirm this account. Use the Apple ID you sign in with.",
+        reason: check.reason,
+    });
+}
+
 // ─── Delete account ───────────────────────────────────────────────────────────
 
 /**
  * POST /account/delete/start
  * Begin deleting the account: email accounts get a code by email, Nostr
- * accounts a challenge to sign with their key.
+ * accounts a challenge to sign with their key, and Sign in with Apple
+ * accounts on the iOS app (`apple: true`) a nonce to sign in with Apple for.
  */
 export async function startDeletion(req: Request, res: Response): Promise<void> {
     try {
         const user = await account(req.user!.id);
         if (!user) { res.status(404).json({ error: 'Account not found' }); return; }
 
+        if (user.encryptedPrivkey && byApple(req, user)) {
+            res.json({ method: 'apple', nonce: issueChallenge(user.id, 'delete_account') });
+            return;
+        }
         if (user.encryptedPrivkey) {
             if (!user.email) {
                 res.status(409).json({ error: 'This account has no email address to confirm with.', reason: 'no_email' });
@@ -164,8 +199,9 @@ export async function startDeletion(req: Request, res: Response): Promise<void> 
 
 /**
  * POST /account/delete
- * Delete the account for good, with the emailed code (email accounts) or a
- * signature over the challenge (Nostr accounts).
+ * Delete the account for good, with the emailed code (email accounts), a
+ * signature over the challenge (Nostr accounts) or Sign in with Apple for
+ * the same Apple ID (`apple`, Apple accounts).
  */
 export async function confirmDeletion(req: Request, res: Response): Promise<void> {
     try {
@@ -173,7 +209,12 @@ export async function confirmDeletion(req: Request, res: Response): Promise<void
         const user = await account(req.user!.id);
         if (!user) { res.status(404).json({ error: 'Account not found' }); return; }
 
-        if (user.encryptedPrivkey) {
+        let apple: { clientId: string; authorizationCode?: string } | undefined;
+        if (user.encryptedPrivkey && body.apple) {
+            const check = await checkAppleConfirmation(user, 'delete_account', body.apple.identityToken);
+            if (!check.ok) { refuseApple(res, check); return; }
+            apple = { clientId: check.clientId, authorizationCode: body.apple.authorizationCode };
+        } else if (user.encryptedPrivkey) {
             if (!body.code || !user.email) {
                 res.status(400).json({ error: 'Enter the code we emailed you.', reason: 'code_required' });
                 return;
@@ -191,7 +232,7 @@ export async function confirmDeletion(req: Request, res: Response): Promise<void
             }
         }
 
-        const result = await deleteAccount(user.id, { lang: body.lang });
+        const result = await deleteAccount(user.id, { lang: body.lang, apple });
         if (clientKind(req) === 'web') clearRefreshCookie(res);
         res.json({ deleted: true, emailed: result.emailed });
     } catch (error) {
@@ -204,13 +245,18 @@ export async function confirmDeletion(req: Request, res: Response): Promise<void
 
 /**
  * POST /account/key/start
- * Email a code that unlocks the key. Email accounts only.
+ * Email a code that unlocks the key. Email accounts only (Sign in with Apple
+ * accounts on the iOS app: a nonce to sign in with Apple for instead).
  */
 export async function startKeyExport(req: Request, res: Response): Promise<void> {
     try {
         const user = await account(req.user!.id);
         if (!user?.encryptedPrivkey) { res.status(409).json(NOT_HOSTED); return; }
         if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
+        if (byApple(req, user)) {
+            res.json({ method: 'apple', nonce: issueChallenge(user.id, 'export_key') });
+            return;
+        }
         if (!user.email) {
             res.status(409).json({ error: 'This account has no email address to confirm with.', reason: 'no_email' });
             return;
@@ -231,15 +277,20 @@ export async function startKeyExport(req: Request, res: Response): Promise<void>
 export async function exportKeyHandler(req: Request, res: Response): Promise<void> {
     res.setHeader('Cache-Control', 'no-store');
     try {
-        const { code: value } = req.body as z.infer<typeof keyExportSchema>;
+        const { code: value, apple } = req.body as z.infer<typeof keyExportSchema>;
         const user = await account(req.user!.id);
         if (!user?.encryptedPrivkey) { res.status(409).json(NOT_HOSTED); return; }
         if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
-        if (!user.email) {
-            res.status(409).json({ error: 'This account has no email address to confirm with.', reason: 'no_email' });
-            return;
+        if (apple) {
+            const check = await checkAppleConfirmation(user, 'export_key', apple.identityToken);
+            if (!check.ok) { refuseApple(res, check); return; }
+        } else {
+            if (!user.email) {
+                res.status(409).json({ error: 'This account has no email address to confirm with.', reason: 'no_email' });
+                return;
+            }
+            if (!(await checkCode(res, user.email, 'export_key', value ?? ''))) return;
         }
-        if (!(await checkCode(res, user.email, 'export_key', value))) return;
 
         const exported = await exportKey(user.id);
         if (!exported) { res.status(409).json(NOT_HOSTED); return; }
@@ -295,21 +346,37 @@ export async function remoteLogin(req: Request, res: Response): Promise<void> {
     res.setHeader('Cache-Control', 'no-store');
     try {
         const user = await account(req.user!.id);
-        if (!user?.encryptedPrivkey || !user.email || isReviewAccount(user.email)) {
+        if (!user?.encryptedPrivkey || isReviewAccount(user.email) || (!user.email && !user.appleSub)) {
             res.status(409).json({ error: 'This account cannot approve a sign-in by email.' });
             return;
         }
         if (!req.body.event) {
+            // Sign in with Apple accounts on the iOS app confirm with Apple, for this request only.
+            if (byApple(req, user)) {
+                res.json({ method: 'apple', nonce: issueChallenge(user.id, 'remote_login', req.sessionId + ':' + req.body.eventId) });
+                return;
+            }
+            if (!user.email) {
+                res.status(409).json({ error: 'This account cannot approve a sign-in by email.' });
+                return;
+            }
             if (await sendCode(req,res,user.email,'remote_login',req.sessionId+':'+req.body.eventId)) res.json({ email: user.email });
             return;
         }
-        const { code: value, event } = req.body as z.infer<typeof remoteLoginSchema>;
+        const { code: value, apple, event } = req.body as z.infer<typeof remoteLoginSchema>;
         const target = remoteLoginTarget(event,user.nostrPubkey,undefined,ownHosts());
         if (!target) {
             res.status(400).json({ error: 'The sign-in request is invalid or expired.' });
             return;
         }
-        if (!(await checkCode(res,user.email,'remote_login',value,req.sessionId+':'+getEventHash({...event,pubkey:user.nostrPubkey})))) return;
+        const binding = req.sessionId+':'+getEventHash({...event,pubkey:user.nostrPubkey});
+        if (apple) {
+            const check = await checkAppleConfirmation(user, 'remote_login', apple.identityToken, binding);
+            if (!check.ok) { refuseApple(res, check); return; }
+        } else if (!user.email || !(await checkCode(res,user.email,'remote_login',value ?? '',binding))) {
+            if (!res.headersSent) res.status(409).json({ error: 'This account cannot approve a sign-in by email.' });
+            return;
+        }
         const signed = await signAsHostedUser(user.id,event,'app');
         if (!signed) { res.status(403).json({ error: 'Signing is unavailable for this account.' }); return; }
         // A record for staff, and a notice for the member: if they didn't

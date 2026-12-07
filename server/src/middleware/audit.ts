@@ -41,6 +41,8 @@ const ACTION_MAP: Array<{ method: string; pattern: RegExp; action: string }> = [
     { method: 'PUT',  pattern: /^\/api\/admin\/invites\/[^/]+\/note$/, action: 'INVITE_NOTE' },
     { method: 'POST', pattern: /^\/api\/auth\/email\/verify/, action: 'AUTH_EMAIL_LOGIN' },
     { method: 'POST', pattern: /^\/api\/auth\/nostr-login/, action: 'AUTH_NOSTR_LOGIN' },
+    // Linking an Apple ID to an existing account writes its own record (AUTH_APPLE_LINKED).
+    { method: 'POST', pattern: /^\/api\/auth\/apple/, action: 'AUTH_APPLE_LOGIN' },
     { method: 'PUT',  pattern: /^\/api\/auth\/role/, action: 'AUTH_ROLE_CHANGED' },
     { method: 'PUT',  pattern: /^\/api\/profiles\/me/, action: 'PROFILE_UPDATE' },
     { method: 'POST', pattern: /^\/api\/projects/, action: 'PROJECT_CREATE' },

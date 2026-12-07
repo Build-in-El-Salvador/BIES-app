@@ -77,3 +77,10 @@ export async function decryptPrivateKeyAsync(encryptedBase64: string): Promise<s
     const key = await pbkdf2(config.encryptionSecret, parts.salt, ITERATIONS, KEY_LENGTH, 'sha512');
     return decryptWithKey(parts, key);
 }
+
+/**
+ * Any other secret kept at rest (a Sign in with Apple refresh token): the
+ * same scheme and key. The functions above take any UTF-8 text.
+ */
+export const encryptSecret = encryptPrivateKey;
+export const decryptSecretAsync = decryptPrivateKeyAsync;

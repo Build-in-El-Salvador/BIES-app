@@ -164,4 +164,19 @@ export const config = {
         // debug builds use the sandbox host. Mismatch => BadDeviceToken.
         production: process.env.APNS_PRODUCTION === 'true',
     },
+
+    // ─── Sign in with Apple (services/appleSignIn.service.ts) ────────────────
+    // The app's bundle IDs, comma-separated: an identity token must be made
+    // for one of them. Unset, Sign in with Apple is off. The team, key id and
+    // key (a .p8 "Sign in with Apple" key, as a file path or the PEM itself)
+    // let BIES keep a refresh token, so deleting the account revokes it with
+    // Apple; without them sign-in still works and deletion skips that step.
+    apple: {
+        clientIds: (process.env.APPLE_SIGNIN_CLIENT_IDS || '').split(',').map((id) => id.trim()).filter(Boolean),
+        teamId: (process.env.APPLE_TEAM_ID || '').trim(),
+        keyId: (process.env.APPLE_SIGNIN_KEY_ID || '').trim(),
+        keyFile: (process.env.APPLE_SIGNIN_KEY_FILE || '').trim(),
+        // As APNS_AUTH_KEY: a single-line secret store's "\n" become newlines.
+        key: (process.env.APPLE_SIGNIN_KEY || '').replace(/\\n/g, '\n'),
+    },
 };

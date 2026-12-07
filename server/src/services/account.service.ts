@@ -24,6 +24,13 @@
  * account's events now belong to the account it was merged into), unless
  * carrying out a member's request.
  *
+ * An account that signs in with Apple may confirm with Sign in with Apple
+ * instead of an emailed code (its address may be Apple's private relay,
+ * which only forwards mail from senders registered with Apple): a fresh
+ * identity token for the same Apple ID, made for a one-time challenge
+ * (checkAppleConfirmation). Deleting such an account also revokes the app's
+ * access with Apple (appleSignIn.service.ts).
+ *
  * Taking the key (email accounts): BIES shows the key once, after an email
  * code. The member proves they saved it by signing a challenge with it, and
  * BIES deletes its copy. The account keeps its identity and signs in with
@@ -42,6 +49,7 @@ import { config } from '../config';
 import { sendEmail, type OutgoingEmail } from './email.service';
 import type { EmailLang } from './emailCode.service';
 import { exportHostedKey } from './hostedSigner.service';
+import { revokeAppleAccess, sha256Hex, verifyIdentityToken } from './appleSignIn.service';
 import { publishRetraction, signRetraction } from './nostr.service';
 import { cache, cacheKey } from './redis.service';
 import { markVanished, removeFromRelayWhitelist, requestRelayPurge } from './relayWhitelist.service';
@@ -53,28 +61,33 @@ import { forgetMember } from './satlantisMemberships';
 // ─── Confirming with a signature ──────────────────────────────────────────────
 
 export type SignedPurpose = 'delete_account' | 'take_key';
+/** What a challenge confirms: a signature's purposes, and Sign in with Apple's in place of an emailed code. */
+export type ChallengePurpose = SignedPurpose | 'export_key' | 'remote_login';
 
 /** The kind of the event the app signs: the challenge and purpose go in tags. */
 export const CONFIRMATION_KIND = 27235;
 
-const CHALLENGE_TTL_MS: Record<SignedPurpose, number> = {
+const CHALLENGE_TTL_MS: Record<ChallengePurpose, number> = {
     delete_account: 10 * 60 * 1000,
     // Time to save the key somewhere, then bring it back.
     take_key: 30 * 60 * 1000,
+    export_key: 10 * 60 * 1000,
+    remote_login: 10 * 60 * 1000,
 };
 const MAX_CLOCK_SKEW_SECONDS = 10 * 60;
 
 // One live challenge per account and purpose. Kept in memory: the server is a
-// single process, and after a restart the app just asks again.
-const challenges = new Map<string, { challenge: string; expiresAt: number }>();
+// single process, and after a restart the app just asks again. `binding`
+// ties one to a request, as an emailed code's binding does (remote sign-in).
+const challenges = new Map<string, { challenge: string; expiresAt: number; binding?: string }>();
 
-export function issueChallenge(userId: string, purpose: SignedPurpose): string {
+export function issueChallenge(userId: string, purpose: ChallengePurpose, binding?: string): string {
     const now = Date.now();
     for (const [key, entry] of challenges) {
         if (entry.expiresAt <= now) challenges.delete(key);
     }
     const challenge = crypto.randomBytes(32).toString('hex');
-    challenges.set(`${purpose}:${userId}`, { challenge, expiresAt: now + CHALLENGE_TTL_MS[purpose] });
+    challenges.set(`${purpose}:${userId}`, { challenge, expiresAt: now + CHALLENGE_TTL_MS[purpose], binding });
     return challenge;
 }
 
@@ -132,6 +145,37 @@ export async function checkSignedChallenge(
     return 'ok';
 }
 
+export type AppleConfirmation =
+    | { ok: true; clientId: string }
+    | { ok: false; reason: 'challenge_expired' | 'apple_failed' };
+
+/**
+ * Check a confirmation by Sign in with Apple: a fresh identity token for the
+ * account's own Apple ID, made with the live challenge as its nonce (the app
+ * sends Apple its SHA-256). The challenge is used up on success. Returns the
+ * bundle ID the token was made for, which revoking with Apple needs.
+ */
+export async function checkAppleConfirmation(
+    user: { id: string; appleSub: string | null },
+    purpose: ChallengePurpose,
+    identityToken: string,
+    binding?: string,
+): Promise<AppleConfirmation> {
+    const key = `${purpose}:${user.id}`;
+    const stored = challenges.get(key);
+    if (!stored || stored.expiresAt <= Date.now() || stored.binding !== binding) {
+        if (stored && stored.expiresAt <= Date.now()) challenges.delete(key);
+        return { ok: false, reason: 'challenge_expired' };
+    }
+    if (!user.appleSub) return { ok: false, reason: 'apple_failed' };
+    const apple = await verifyIdentityToken(identityToken, sha256Hex(stored.challenge));
+    if (!apple || apple.sub !== user.appleSub) return { ok: false, reason: 'apple_failed' };
+    // A parallel request with the same token may have used it meanwhile.
+    if (challenges.get(key) !== stored) return { ok: false, reason: 'challenge_expired' };
+    challenges.delete(key);
+    return { ok: true, clientId: apple.clientId };
+}
+
 // ─── Deleting an account ──────────────────────────────────────────────────────
 
 // How long the deletion waits for relays: to find the events to retract
@@ -150,6 +194,12 @@ export interface DeletionOptions {
      * empties the trash.
      */
     retract?: boolean;
+    /**
+     * The Sign in with Apple confirmation the member just gave: its bundle ID
+     * and authorization code, swapped for a token to revoke when none was
+     * kept at sign-in.
+     */
+    apple?: { clientId: string; authorizationCode?: string };
 }
 
 export interface DeletionResult {
@@ -158,6 +208,8 @@ export interface DeletionResult {
     /** At least one public relay took a deletion request. */
     retracted: boolean;
     emailed: boolean;
+    /** Sign in with Apple accounts: Apple took the revocation of the app's access. */
+    appleRevoked?: boolean;
 }
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -215,11 +267,14 @@ async function removeGroupIdentity(tx: Prisma.TransactionClient, userId: string,
  */
 export async function deleteAccount(
     userId: string,
-    { lang = 'en', notify = true, retract = true }: DeletionOptions = {},
+    { lang = 'en', notify = true, retract = true, apple }: DeletionOptions = {},
 ): Promise<DeletionResult> {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { email: true, nostrPubkey: true, encryptedPrivkey: true, profile: { select: { id: true, nip05Name: true } } },
+        select: {
+            email: true, nostrPubkey: true, encryptedPrivkey: true, appleSub: true, appleRefreshToken: true,
+            profile: { select: { id: true, nip05Name: true } },
+        },
     });
     if (!user) throw new Error(`No account ${userId}`);
     const pubkey = user.nostrPubkey;
@@ -312,6 +367,14 @@ export async function deleteAccount(
     await revokeUserSessions(userId, 'deleted').catch((err) => console.error('[Account] Closing sockets:', errorText(err)));
     removeFromRelayWhitelist(pubkey);
     forgetMember(pubkey);
+
+    // Signed in with Apple: the app's access ends with Apple too (App Store
+    // guideline 5.1.1(v)). Skipped, with a warning, when not configured.
+    if (user.appleSub) {
+        const sealed = user.appleRefreshToken;
+        const fresh = apple?.authorizationCode ? { clientId: apple.clientId, authorizationCode: apple.authorizationCode } : null;
+        result.appleRevoked = (await withTimeout(revokeAppleAccess({ sealed, fresh }), PREPARE_TIMEOUT_MS).catch(() => null)) === true;
+    }
 
     if (retract) {
         markVanished(pubkey);

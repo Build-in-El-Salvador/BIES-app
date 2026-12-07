@@ -47,6 +47,7 @@ import {
 } from '../services/invite.service';
 import { isReviewAddress, normalizeEmail } from '../services/emailCode.service';
 import { isReviewAccount } from '../services/reviewLogin';
+import { appleSignInEnabled, keepRefreshToken, sha256Hex, verifyIdentityToken, type AppleIdentity } from '../services/appleSignIn.service';
 
 /**
  * Strip encrypted wallet credentials (the Coinos JWT) from a
@@ -76,6 +77,9 @@ export function publicUser(user: any) {
         isAdmin: user.isAdmin,
         hostedKey: !!user.encryptedPrivkey,
         ...(isReviewAccount(user.email) ? { reviewAccount: true } : {}),
+        // Whether an Apple ID signs in to this account (never which one): it
+        // confirms deletion and the like with Apple instead of an email code.
+        appleId: !!user.appleSub,
         ...(user.websiteApplicant ? { websiteApplicant: true } : {}),
         termsAccepted: user.termsVersion === config.termsVersion,
         termsVersion: config.termsVersion,
@@ -101,6 +105,18 @@ export const emailVerifySchema = z.object({
     inviteCode: z.string().max(64).optional(),
     voucherCode: z.string().max(64).optional(),
 }).refine((b) => !!b.code !== !!b.signupTicket, { message: 'The code is 6 digits', path: ['code'] });
+
+export const appleLoginSchema = z.object({
+    identityToken: z.string().min(1).max(8192),
+    authorizationCode: z.string().min(1).max(2048),
+    // The app's random nonce; Apple got its SHA-256.
+    nonce: z.string().min(16).max(256),
+    // Apple gives the name only on the first sign-in, and only to the app.
+    givenName: z.string().max(100).nullish(),
+    familyName: z.string().max(100).nullish(),
+    inviteCode: z.string().max(64).optional(),
+    voucherCode: z.string().max(64).optional(),
+});
 
 export const nostrLoginSchema = z.object({
     pubkey: z.string().min(64).max(64),
@@ -338,15 +354,18 @@ async function finishEmailSignup(
     await completeEmailSignIn(req, res, created.user, created.created, voucherCode);
 }
 
-/** Sign in an account found or just made for a proven address. */
-async function completeEmailSignIn(req: Request, res: Response, user: any, isNewUser: boolean, voucherCode: string | undefined): Promise<void> {
+/**
+ * Why an account BIES holds the key for can't be signed in to by email code
+ * or Sign in with Apple, answered; false if it can.
+ */
+function refusedHostedSignIn(res: Response, user: any): boolean {
     if (user.deletedAt) {
         res.status(403).json({ error: 'This account has been deleted', reason: 'deleted' });
-        return;
+        return true;
     }
     if (user.isBanned) {
         res.status(403).json({ error: 'Your account has been suspended', reason: 'suspended' });
-        return;
+        return true;
     }
     // The member took their key: BIES can't sign for this account any
     // more, so a session from an email code would be one that can't act.
@@ -355,8 +374,14 @@ async function completeEmailSignIn(req: Request, res: Response, user: any, isNew
             error: 'This account signs in with Nostr now. Use "Sign in with Nostr" with your key.',
             reason: 'nostr_account',
         });
-        return;
+        return true;
     }
+    return false;
+}
+
+/** Sign in an account found or just made for a proven address (or Apple ID). */
+async function completeEmailSignIn(req: Request, res: Response, user: any, isNewUser: boolean, voucherCode: string | undefined): Promise<void> {
+    if (refusedHostedSignIn(res, user)) return;
 
     // Relay access, re-granted on every sign-in as Nostr login does, once
     // the member has accepted the terms of use (acceptTerms grants it then).
@@ -377,6 +402,145 @@ async function completeEmailSignIn(req: Request, res: Response, user: any, isNew
     res.locals.auditUserId = user.id;
     const session = await startSession(req, res, user);
     res.status(isNewUser ? 201 : 200).json({ user: publicUser(user), ...session, isNewUser });
+}
+
+// ─── Sign in with Apple (services/appleSignIn.service.ts) ───
+
+/**
+ * A new account for an Apple ID, with a key BIES holds, as email sign-up
+ * makes one. `email` is Apple's verified address (a private relay one when
+ * the member hid theirs), or null. A website applicant's reserved identity
+ * is claimed by its verified, real address, as an email code claims it.
+ */
+async function createAppleUser(apple: AppleIdentity, email: string | null, name: string, inviteCode: unknown) {
+    try {
+        const user = await createAccount(async tx => {
+            const reserved = email && !apple.privateRelay ? await claimReservedIdentity(tx, email) : null;
+            if (reserved) {
+                return tx.user.update({ where: { id: reserved.id }, data: { appleSub: apple.sub }, include: { profile: true } });
+            }
+            const identity = await newHostedIdentity();
+            return tx.user.create({
+                data: {
+                    email, appleSub: apple.sub, ...identity, role: 'MEMBER',
+                    profile: { create: { name, isPublic: hasMembership({ email, nostrPubkey: identity.nostrPubkey }) } },
+                },
+                include: { profile: true },
+            });
+        }, { code: inviteCode, required: await isInviteOnly() });
+        return { user, created: true };
+    } catch (err) {
+        // The same Apple ID signing in twice at the same moment: the other
+        // request made the account.
+        if ((err as { code?: string }).code === 'P2002') {
+            const existing = await prisma.user.findUnique({ where: { appleSub: apple.sub }, include: { profile: true } });
+            if (existing) return { user: existing, created: false };
+        }
+        throw err;
+    }
+}
+
+/**
+ * POST /auth/apple
+ * Sign in with Apple (the iOS app). The identity token must be valid and
+ * fresh, for this app and for the SHA-256 of `nonce`; anything else is a 401
+ * that says nothing more. Then, as email sign-in does:
+ * - the account this Apple ID signed in to before; or
+ * - the first time, the account whose email is Apple's verified, real
+ *   address (proving the mailbox is what email sign-in asks too): the Apple
+ *   ID is linked to it. Apple's private relay addresses never link; or
+ * - a new account with a key BIES holds, its email Apple's verified address
+ *   (relay or not), and the name Apple gave, if any.
+ * The same refusals apply (deleted, suspended, key taken), and the answer is
+ * the email sign-in's: the user, the session, isNewUser.
+ */
+export async function appleLogin(req: Request, res: Response): Promise<void> {
+    try {
+        if (!appleSignInEnabled()) {
+            res.status(503).json({ error: 'Sign in with Apple is not available right now.', reason: 'apple_unavailable' });
+            return;
+        }
+        const body = req.body as z.infer<typeof appleLoginSchema>;
+        const apple = await verifyIdentityToken(body.identityToken, sha256Hex(body.nonce));
+        if (!apple) {
+            res.status(401).json({ error: "Sign in with Apple didn't work. Please try again.", reason: 'apple_failed' });
+            return;
+        }
+        const name = [body.givenName, body.familyName].map((part) => (part ?? '').trim()).filter(Boolean).join(' ').slice(0, 100);
+        // Stored, and matched, only as Apple vouches for it.
+        const email = apple.email && apple.emailVerified ? normalizeEmail(apple.email) : null;
+
+        let user: any = await prisma.user.findUnique({ where: { appleSub: apple.sub }, include: { profile: true } });
+        let isNewUser = false;
+        if (!user && email && !apple.privateRelay) {
+            const existing = await prisma.user.findUnique({ where: { email }, include: { profile: true } });
+            if (existing) {
+                if (refusedHostedSignIn(res, existing)) return;
+                if (existing.appleSub) {
+                    res.status(409).json({
+                        error: 'The BIES account with this email is linked to another Apple ID. Sign in with that Apple ID, or with your email.',
+                        reason: 'apple_other_id',
+                    });
+                    return;
+                }
+                const { count } = await prisma.user.updateMany({ where: { id: existing.id, appleSub: null }, data: { appleSub: apple.sub } });
+                user = count === 1
+                    ? await prisma.user.findUnique({ where: { id: existing.id }, include: { profile: true } })
+                    // Linked to this Apple ID by a request at the same moment.
+                    : await prisma.user.findUnique({ where: { appleSub: apple.sub }, include: { profile: true } });
+                if (!user) throw new Error('Apple ID link lost');
+                if (count === 1) {
+                    if (name && !user.profile?.name?.trim()) {
+                        await prisma.profile.update({ where: { userId: user.id }, data: { name } });
+                        user = await prisma.user.findUnique({ where: { id: user.id }, include: { profile: true } });
+                    }
+                    await prisma.auditLog.create({
+                        data: {
+                            userId: user.id, action: 'AUTH_APPLE_LINKED', resource: `user:${user.id}`,
+                            ipAddress: req.ip || null, userAgent: req.get('user-agent') || null, metadata: '{}',
+                        },
+                    }).catch((err) => console.error('[Audit] Failed to write audit log:', err.message));
+                }
+            }
+        }
+        if (!user) {
+            const refusal = await inviteRefusal(req, body.inviteCode);
+            if (refusal) {
+                refuseNewAccount(res, refusal);
+                return;
+            }
+            // An address another account already has (a relay address used
+            // for email sign-in) stays with that account.
+            const taken = email && await prisma.user.findUnique({ where: { email }, select: { id: true } });
+            let created;
+            try {
+                created = await createAppleUser(apple, taken ? null : email, name, body.inviteCode);
+            } catch (err) {
+                if (!(err instanceof InviteRejected)) throw err;
+                recordInviteFailure(req.ip);
+                refuseNewAccount(res, { reason: 'invite_invalid' });
+                return;
+            }
+            user = created.user;
+            isNewUser = created.created;
+        }
+        if (refusedHostedSignIn(res, user)) return;
+
+        // A refresh token, so deleting the account can revoke it with Apple.
+        // Only when none is kept yet (the code works once); never blocks sign-in.
+        if (!user.appleRefreshToken) {
+            const sealed = await keepRefreshToken(apple.clientId, body.authorizationCode);
+            if (sealed) {
+                await prisma.user.update({ where: { id: user.id }, data: { appleRefreshToken: sealed } })
+                    .catch((err) => console.error('[Apple] Could not keep the refresh token:', err.message));
+            }
+        }
+
+        await completeEmailSignIn(req, res, user, isNewUser, body.voucherCode);
+    } catch (error) {
+        console.error('Sign in with Apple error:', error instanceof Error ? error.message : error);
+        res.status(500).json({ error: 'Sign-in failed' });
+    }
 }
 
 /**

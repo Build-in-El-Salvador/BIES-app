@@ -4,6 +4,8 @@ import { validate } from '../middleware/validate';
 import { authLimiter } from '../middleware/rateLimit';
 import { requireKnownOrigin } from '../services/session.service';
 import {
+    appleLogin,
+    appleLoginSchema,
     startEmailLogin,
     emailStartSchema,
     verifyEmailLogin,
@@ -29,6 +31,8 @@ router.post('/membership-identity', requireKnownOrigin, authenticate, membership
 // clear their session cookie.
 router.post('/email/start', requireKnownOrigin, authLimiter, validate(emailStartSchema), startEmailLogin);
 router.post('/email/verify', requireKnownOrigin, authLimiter, validate(emailVerifySchema), verifyEmailLogin);
+// Sign in with Apple (the iOS app): Apple's identity token for the app's nonce.
+router.post('/apple', requireKnownOrigin, authLimiter, validate(appleLoginSchema), appleLogin);
 router.get('/nostr-challenge', authLimiter, getNostrChallenge);
 router.post('/nostr-login', requireKnownOrigin, authLimiter, nostrLogin);
 
