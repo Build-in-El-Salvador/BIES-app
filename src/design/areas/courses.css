@@ -384,8 +384,13 @@
 
 /* Write a post */
 .lkco-compose .lk-title { margin-bottom: 4px !important; }
-.lkco-compose-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 0; }
-.lkco-compose-tools .picker-anchor { position: relative; }
+.lkco-compose-tools { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 0; }
+/* The emoji and GIF pickers open under the whole tool row, at its width. Their
+   "below" size is a share of the positioned parent, so the row must be that
+   parent, not each button's span (that made them a button wide). */
+.lkco-compose-tools .picker-anchor { position: static; }
+.lkco-compose-tools .emoji-picker.picker-below,
+.lkco-compose-tools .gif-picker.picker-below { left: 0; width: 100%; }
 .lkco-compose-tools .lk-mini-action[aria-pressed='true'] { color: #203d62; background: #e1eafa; }
 .lkco-compose-media { margin: 0 0 10px; }
 .lkco-mentions { margin: -6px 0 10px; }

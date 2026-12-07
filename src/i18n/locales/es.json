@@ -45,8 +45,7 @@
       "viewProfile": "Ver mi perfil",
       "shortcuts": "Tus accesos",
       "edit": "Editar",
-      "done": "Listo",
-      "pin": "Fijar {{page}}"
+      "done": "Listo"
     },
     "notFound": {
       "title": "Página no disponible",
