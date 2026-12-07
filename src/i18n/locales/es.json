@@ -3524,8 +3524,6 @@
     "title": "Mercado",
     "subtitle": "Compra y vende con la comunidad BIES, impulsado por Nostr",
     "searchPlaceholder": "Buscar anuncios, categorias...",
-    "scopeBies": "BIES",
-    "scopeGlobal": "Global",
     "myListings": "Mis anuncios",
     "showSold": "Mostrar vendidos",
     "sold": "Vendido",

@@ -3476,8 +3476,6 @@
     "title": "Marketplace",
     "subtitle": "Buy and sell with the BIES community, powered by Nostr",
     "searchPlaceholder": "Search listings, categories...",
-    "scopeBies": "BIES",
-    "scopeGlobal": "Global",
     "myListings": "My listings",
     "showSold": "Show sold",
     "sold": "Sold",
