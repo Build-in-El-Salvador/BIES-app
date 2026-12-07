@@ -7,7 +7,7 @@ import { nostrService } from '../../services/nostrService';
 import { nostrSigner } from '../../services/nostrSigner';
 import { MARKETPLACE_CATEGORIES } from '../../utils/nip99';
 import { getAssetUrl } from '../../utils/assets';
-import { marketCategoryLabel, priceHidden } from '../../components/marketplace/MarketListingCard';
+import { marketCategoryLabel } from '../../components/marketplace/MarketListingCard';
 import { ticketsOnly } from '../../utils/storeBuild';
 import { findObjectionable } from '../../utils/contentFilter';
 import { objectionableMessage } from '../../components/moderation/objectionable';
@@ -36,19 +36,22 @@ const toAbsoluteUrl = (url) => {
  * the old form could. It's published to Nostr, so Shopstr and other Nostr
  * marketplaces show it too, as the note says.
  *
- * In the store apps the price is in US dollars. A listing priced in bitcoin
- * there keeps its price unless the seller sets one in dollars.
+ * The price is shown in US dollars (the default), bitcoin or sats: a display
+ * currency only, as nothing is paid in the app. A listing priced in another
+ * currency (from another Nostr app) keeps its price unless the seller sets one.
  */
+// The display currencies a seller picks from, US dollars first.
+const CURRENCIES = ['USD', 'BTC', 'SATS'];
+
 export default function MarketEditor({ editMode = false }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const { naddr } = useParams();
-    // The store apps price in US dollars only (utils/storeBuild.js).
+    // The store apps leave out the Shopstr note (utils/storeBuild.js).
     const store = ticketsOnly();
-    const CURRENCIES = store ? ['USD'] : ['SATS', 'USD'];
     const [form, setForm] = useState({ title: '', category: 'other', amount: '', currency: CURRENCIES[0], description: '', phone: '', whatsapp: '', email: '', location: '', website: '', social: '' });
     const [images, setImages] = useState([]);
-    // keptPrice: a price the form can't show (one in bitcoin, in the store apps).
+    // keptPrice: a price the form can't show (in a currency it doesn't offer).
     const [kept, setKept] = useState({ dTag: '', publishedAt: null, status: 'active', categories: [], keptPrice: null });
     const [loading, setLoading] = useState(editMode);
     const [loadError, setLoadError] = useState('');
@@ -69,8 +72,8 @@ export default function MarketEditor({ editMode = false }) {
                 if (!listing) throw new Error(t('marketplace.loadError'));
                 const contact = listing.contact || {};
                 const categories = Array.isArray(listing.categories) ? listing.categories : [];
-                const keptPrice = priceHidden(listing.price) ? listing.price : null;
                 const currency = String(listing.price?.currency || '').toUpperCase();
+                const keptPrice = listing.price && !CURRENCIES.includes(currency) ? listing.price : null;
                 setForm({
                     title: listing.title || '',
                     category: categories.find((c) => MARKETPLACE_CATEGORIES.includes(c)) || 'other',
@@ -131,7 +134,8 @@ export default function MarketEditor({ editMode = false }) {
         const keepPrice = !!kept.keptPrice && !form.amount.trim();
         const problems = {};
         if (!form.title.trim()) problems.title = t('marketplace.titleRequired');
-        else if (!keepPrice && (!form.amount || !Number.isFinite(amount) || amount <= 0)) problems.amount = t('marketplace.priceRequired');
+        // A bitcoin price is a satoshi at least.
+        else if (!keepPrice && (!form.amount || !Number.isFinite(amount) || amount <= 0 || (form.currency === 'BTC' && amount < 1e-8))) problems.amount = t('marketplace.priceRequired');
         setErrors(problems);
         const first = Object.keys(problems)[0];
         if (first) { focus('lkd-' + first); return; }
@@ -199,15 +203,13 @@ export default function MarketEditor({ editMode = false }) {
                     {MARKETPLACE_CATEGORIES.map((c) => <option key={c} value={c}>{marketCategoryLabel(t, c)}</option>)}
                 </select>
             </Field>
-            {!store
-                ? <div className="lkd-price-row">
-                    <Field label={t('lkd.market.price')} type="number" inputMode="decimal" min="0" step="any" required {...fieldProps('amount')} />
-                    <Field label={t('lkd.market.currency')}>
-                        <select {...fieldProps('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c === 'SATS' ? 'sats' : c}</option>)}</select>
-                    </Field>
-                </div>
-                : <Field label={t('lkd.market.priceUsd')} hint={kept.keptPrice ? t('lkd.market.keepPrice') : undefined}
-                    type="number" inputMode="decimal" min="0" step="any" required={!kept.keptPrice} {...fieldProps('amount')} />}
+            <div className="lkd-price-row">
+                <Field label={t('lkd.market.price')} hint={kept.keptPrice ? t('lkd.market.keepPrice') : undefined}
+                    type="number" inputMode="decimal" min="0" step="any" required={!kept.keptPrice} {...fieldProps('amount')} />
+                <Field label={t('lkd.market.currency')}>
+                    <select {...fieldProps('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c === 'SATS' ? 'sats' : c}</option>)}</select>
+                </Field>
+            </div>
             <FieldError id="lkd-amount-error">{errors.amount}</FieldError>
             <Field as="textarea" label={t('lkd.form.description')} maxLength={5000} {...fieldProps('description')} />
 

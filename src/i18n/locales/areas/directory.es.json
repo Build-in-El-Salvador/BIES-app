@@ -282,9 +282,7 @@
             "currency": "Moneda",
             "note": "Tu listado también aparece en Shopstr y otros mercados de Nostr.",
             "noteApp": "Tu listado se publica en Nostr, así que otras apps de Nostr también pueden mostrarlo.",
-            "priceUsd": "Precio en dólares estadounidenses",
-            "keepPrice": "Déjalo vacío para mantener el precio actual.",
-            "priceOnRequest": "Precio a consultar"
+            "keepPrice": "Déjalo vacío para mantener el precio actual."
         },
         "crop": {
             "title": "Portada y miniatura",

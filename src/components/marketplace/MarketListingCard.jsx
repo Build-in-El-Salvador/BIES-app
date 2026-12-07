@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { MapPin, Package } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import InitialAvatar from '../InitialAvatar';
-import { ticketsOnly } from '../../utils/storeBuild';
 
 /**
  * Listings whose images are blurred until revealed on the detail page:
@@ -18,26 +17,17 @@ export const isSensitiveListing = (listing) =>
 export const marketCategoryLabel = (t, slug) =>
     t(`marketplace.categories.${slug}`, String(slug).replace(/-/g, ' ').replace(/(^|\s)\S/g, (m) => m.toUpperCase()));
 
-// Currencies that are bitcoin: sats, millisats, BTC.
-const BITCOIN_CURRENCIES = new Set(['SAT', 'SATS', 'MSAT', 'MSATS', 'BTC', 'XBT', 'BITCOIN']);
-
 /**
- * A price the store apps leave out: one in bitcoin (utils/storeBuild.js).
- * A listing from elsewhere on Nostr with no currency is in sats (NIP-99).
- */
-export const priceHidden = (price) =>
-    ticketsOnly() && !!price && BITCOIN_CURRENCIES.has(String(price.currency || 'SATS').toUpperCase());
-
-/**
- * "21,000 sats" / "$150" (another currency: "150 EUR") price label shared by
- * the marketplace pages. Empty in the store apps for a price in bitcoin.
+ * "21,000 sats" / "0.0021 BTC" / "$150" (another currency: "150 EUR") price
+ * label shared by the marketplace pages. A price is what its seller shows;
+ * nothing is paid in the app.
  */
 export const formatListingPrice = (price) => {
     if (!price || price.amount == null || price.amount === '') return '';
-    if (priceHidden(price)) return '';
     const amt = Number(price.amount);
-    const formatted = Number.isFinite(amt) ? amt.toLocaleString('en-US') : String(price.amount);
     const cur = String(price.currency || '').toUpperCase();
+    // Bitcoin to the satoshi; other currencies as written (3 places at most).
+    const formatted = Number.isFinite(amt) ? amt.toLocaleString('en-US', cur === 'BTC' ? { maximumFractionDigits: 8 } : undefined) : String(price.amount);
     if (!cur) return formatted;
     if (cur === 'USD') return '$' + formatted;
     return cur === 'SATS' ? `${formatted} sats` : `${formatted} ${cur}`;

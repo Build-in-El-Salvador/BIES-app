@@ -23,6 +23,7 @@ import {
     listingNaddr,
     shopstrUrl,
     isBlocked,
+    priceAmountText,
 } from '../../src/utils/nip99.js';
 
 const SELLER_PUBKEY = 'e8b487c079b0f67c695ae6c4c2552a47f38adfa2533cc5926bd2c102942fdcb7';
@@ -343,4 +344,20 @@ test('isBlocked matches pubkey and address blocks, Sets or arrays', () => {
     assert.equal(isBlocked(listing, { pubkeys: [OTHER_PUBKEY], addresses: [`30402:${OTHER_PUBKEY}:x`] }), false);
     assert.equal(isBlocked(listing, null), false);
     assert.equal(isBlocked(null, { pubkeys: [SELLER_PUBKEY] }), false);
+});
+
+test('a price in bitcoin is written to the satoshi, never in e-notation', () => {
+    assert.equal(priceAmountText(0.00021, 'BTC'), '0.00021');
+    assert.equal(priceAmountText(0.00000001, 'BTC'), '0.00000001');
+    assert.equal(priceAmountText(1.5, 'btc'), '1.5');
+    assert.equal(priceAmountText(2, 'BTC'), '2');
+    // Past the satoshi: rounded to it.
+    assert.equal(priceAmountText(0.123456789, 'BTC'), '0.12345679');
+    assert.equal(priceAmountText(21000, 'SATS'), '21000');
+    assert.equal(priceAmountText(150, 'USD'), '150');
+    assert.equal(priceAmountText(1e-7, 'USD'), '0.0000001');
+    const { tags } = buildListingTags({ title: 'Board', price: { amount: 0.00000001, currency: 'BTC' } });
+    assert.deepEqual(tags.find((t) => t[0] === 'price'), ['price', '0.00000001', 'BTC']);
+    const parsed = parseListingEvent({ id: 'x', pubkey: 'a'.repeat(64), kind: 30402, created_at: 1, content: '', tags });
+    assert.deepEqual(parsed.price, { amount: 0.00000001, currency: 'BTC' });
 });
