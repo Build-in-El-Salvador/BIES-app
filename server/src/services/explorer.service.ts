@@ -23,10 +23,10 @@ import {
     type InterviewAnswer, type ProfileAnswer, type Turn,
 } from './buildyClaude';
 import {
-    findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, notifyEnquiry, answerEnquiry, alertWatchers, pingStaff,
+    findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, notifyEnquiry, answerEnquiry, buildyAnswers, alertWatchers, pingStaff,
     senderNames, windowOpen, inTurn, contactKey, WINDOW_MS,
 } from './buildyInbox.service';
-import { sendText, sendTemplate, chatLink, readWebhook, whatsappStatus, voiceTranscript, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
+import { sendText, sendTemplate, chatLink, readWebhook, whatsappStatus, voiceTranscript, startTyping, stopTyping, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 import type { BuildyChat } from '@prisma/client';
 import type { Lang } from './buildyDesk';
 
@@ -128,7 +128,7 @@ async function signUpOnWhatsApp(chat: BuildyChat, inbound: Inbound, details: { n
         waId: inbound.waId ?? chat.waId, waUserId: inbound.waUserId ?? chat.waUserId,
     } });
     const spanish = lang === 'es' && settings.interviewAI && claudeReady();
-    await say(app, signupGreeting(state, settings.callWith, spanish ? 'es' : 'en'), 'buildy', recipient(app, inbound));
+    await say(app, signupGreeting(state, spanish ? 'es' : 'en'), 'buildy', recipient(app, inbound));
     await prisma.auditLog.create({ data: { action: 'EXPLORER_WHATSAPP_SIGNUP', resource: 'explorer:' + app.code } });
     await alertWatchers(app.name, 'interview', '/admin/buildy/explorer/' + app.id);
     return app.id;
@@ -174,7 +174,7 @@ const DELIVERY_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3 }
 export async function handleWebhook(payload: unknown) {
     const { messages, statuses, echoes } = readWebhook(payload);
     const work = [
-        ...messages.map(inbound => inTurn(contactKey(inbound), () => handleInbound(inbound))
+        ...messages.map(inbound => inTurn(contactKey(inbound), () => handleInbound(inbound).finally(() => stopTyping(inbound)))
             .catch(err => console.error('[explorer] inbound failed', inbound.id, (err as Error)?.message))),
         ...echoes.map(echo => inTurn(contactKey(echo), () => handleEcho(echo))
             .catch(err => console.error('[explorer] echo failed', echo.id, (err as Error)?.message))),
@@ -271,7 +271,7 @@ async function handleInbound(inbound: Inbound) {
         // menu on, Buildy answers it until the team has it; otherwise the
         // team answers from the app or the phone.
         if (await prisma.buildyChatMessage.findUnique({ where: { waMessageId: inbound.id } })) return; // a retried webhook
-        const { chat, text, fresh } = await recordEnquiry(inbound);
+        const { chat, text, fresh } = await recordEnquiry(inbound, code ? undefined : (c, isNew) => buildyAnswers(c, isNew, settings));
         if (code) {
             if (settings.notifyAdmins) await notifyEnquiry(chat);
             const key = inbound.waUserId || inbound.waId || inbound.id;
@@ -290,6 +290,8 @@ async function handleInbound(inbound: Inbound) {
     app = await prisma.explorerApplication.update({ where: { id: app.id }, data: {
         lastInboundAt: inbound.at, waUserId: app.waUserId ?? inbound.waUserId, waId: app.waId ?? inbound.waId,
     } });
+    // Buildy is about to answer: "typing…" while it works on it.
+    if (app.status === 'awaiting' || (app.status === 'interview' && !app.withStaff)) startTyping(recipient(app, inbound), inbound.id);
 
     // Decisions made outside the 24-hour window go out now that it's open.
     const held = await prisma.explorerMessage.findMany({ where: { applicationId: app.id, delivery: 'held' }, orderBy: { createdAt: 'asc' } });

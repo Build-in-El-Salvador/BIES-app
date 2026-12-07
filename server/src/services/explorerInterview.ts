@@ -112,7 +112,7 @@ function approve() { state.phase = 'approved'; state.call = 'approve'; state.cal
 
 const callWithName=(callWith='')=>callWith.trim()||'the BIES team';
 function introMessage(first: string, callWith=''): string {
-  return 'Hi '+first+'! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, you’ll get a link right here to book a short call with '+callWithName(callWith)+'.\n\n'+opening;
+  return 'Hi '+first+'! 👋 I’m Buildy, BIES’s AI assistant. I’ll ask a few quick questions so we can get to know you. If Explorer is a fit, you’ll get a link right here to book a short call with '+callWithName(callWith)+'. You can type your answers or send voice messages.\n\n'+opening;
 }
 const chatSpelling: Record<string, string>={im:"i'm",ive:"i've",dont:"don't",cant:"can't",wont:"won't",didnt:"didn't",isnt:"isn't",havent:"haven't",youre:"you're",thats:"that's",whats:"what's"};
 // How people type on WhatsApp: “im movin nxt yr”.
@@ -1169,16 +1169,17 @@ export function greeting(s: InterviewState, callWith = ''): string { return intr
 
 /**
  * Buildy's first interview message to someone who just signed up in the
- * chat: they've already met Buildy, so it goes straight to the questions.
- * Spanish only when Claude runs the interview; the rules interview in English.
+ * chat: they've already met Buildy, so it goes straight to the first
+ * question. Spanish only when Claude runs the interview; the rules
+ * interview in English.
  */
-export function signupGreeting(s: InterviewState, callWith = '', lang: 'en' | 'es' = 'en'): string {
+export function signupGreeting(s: InterviewState, lang: 'en' | 'es' = 'en'): string {
     const first = firstName(s.applicant);
     if (lang === 'es') {
-        return '¡Gracias, ' + first + '! Su solicitud quedó registrada. Ahora unas preguntas rápidas para conocerle. Si Explorer encaja, recibirá aquí mismo un enlace para agendar una llamada corta con ' + (callWith.trim() || 'el equipo de BIES') + '.\n\n'
+        return '¡Gracias, ' + first + '! Su solicitud quedó registrada. Puede escribir sus respuestas o enviarme mensajes de voz.\n\n'
             + 'Cuénteme un poco sobre usted: ¿vive en El Salvador, se está preparando para mudarse aquí, o está construyendo algo aquí?';
     }
-    return 'Thanks, ' + first + '! Your application is in. Now a few quick questions so we can get to know you. If Explorer is a fit, you’ll get a link right here to book a short call with ' + callWithName(callWith) + '.\n\n' + opening;
+    return 'Thanks, ' + first + '! Your application is in. You can type your answers or send me voice messages.\n\n' + opening;
 }
 
 // Asking for a person, or for the team's contact details, ends Buildy's part.

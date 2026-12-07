@@ -10,6 +10,7 @@
 // the team, or staff take it over:
 // by replying from the app or the phone, or with Hand off to staff. Hand back
 // to Buildy returns it. With the menu off, Buildy never answers an enquiry.
+// While Buildy works on an answer, they see "typing…" (whatsappCloud.ts).
 //
 // WhatsApp only takes free-form replies within 24 hours of the person's last
 // message. An enquiry older than that is answered from the phone, where the
@@ -22,7 +23,7 @@ import { getOnlineUserIds, sendToUser } from './websocket.service';
 import { normal } from './explorerInterview';
 import { deskTurn, readDesk, newDesk, storedBody, backReply, listParts, isRoutine, isTap, wantsDesk, hiLine, choiceId, type DeskOptions, type DeskResult, type DeskState, type Lang, type Reply, type TeamTopic } from './buildyDesk';
 import { claudeReady, claudeDeskAnswer, deskReplyText, type DeskAnswer, type Turn } from './buildyClaude';
-import { sendText, sendMenu, sendButtons, voiceTranscript, type Echo, type Inbound, type SendResult } from './whatsappCloud';
+import { sendText, sendMenu, sendButtons, startTyping, voiceTranscript, type Echo, type Inbound, type SendResult } from './whatsappCloud';
 
 export const WINDOW_MS = 23.5 * 60 * 60 * 1000; // a margin inside WhatsApp's 24 hours
 /** At most one "new message" notification per chat in this time. */
@@ -107,9 +108,10 @@ export function notifyEnquiry(chat: BuildyChat) {
 /**
  * A message from someone who isn't an Explorer applicant: into their chat.
  * `text` is what Buildy reads (a voice note's transcript); `fresh` says it
- * starts a new conversation.
+ * starts a new conversation. When `buildyAnswers` says Buildy will answer,
+ * they see "typing…" while it does, from before any wait for a transcript.
  */
-export async function recordEnquiry(inbound: Inbound) {
+export async function recordEnquiry(inbound: Inbound, buildyAnswers?: (chat: BuildyChat, fresh: boolean) => boolean) {
     const found = await findChat(inbound);
     const fresh = !found || Date.now() - found.lastMessageAt.getTime() > NEW_CONVERSATION_MS;
     const chat = found
@@ -118,6 +120,7 @@ export async function recordEnquiry(inbound: Inbound) {
             waUserId: found.waUserId ?? inbound.waUserId, waId: found.waId ?? inbound.waId,
         } })
         : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId, waId: inbound.waId, name: inbound.name, lastInboundAt: inbound.at, lastMessageAt: new Date() } });
+    if (buildyAnswers?.(chat, fresh)) startTyping({ waId: chat.waId, waUserId: chat.waUserId }, inbound.id);
     let text = inbound.text, body = inbound.text || '[' + (inbound.type || 'message') + ']';
     if (inbound.type === 'audio') {
         text = await voiceTranscript(inbound.id);
@@ -163,12 +166,13 @@ const deskOptions = (settings: DeskSettings): DeskOptions => ({
     spanishInterview: Boolean(settings.interviewAI && claudeReady()),
 });
 
-/**
- * Buildy's turn in an enquiry: with the menu on, in a new conversation or one
- * that's still Buildy's. False when the team has the chat.
- */
+/** Buildy answers an enquiry with the menu on, in a new conversation or one that's still Buildy's. */
+export const buildyAnswers = (chat: BuildyChat, fresh: boolean, settings: Pick<DeskSettings, 'enquiryMenu'>) =>
+    settings.enquiryMenu && (fresh || !chat.withStaff);
+
+/** Buildy's turn in an enquiry. False when the team has the chat. */
 export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: string, fresh: boolean, settings: DeskSettings, signUp?: SignUp): Promise<boolean> {
-    if (!settings.enquiryMenu || (!fresh && chat.withStaff)) return false;
+    if (!buildyAnswers(chat, fresh, settings)) return false;
     const prev = fresh ? null : readDesk(chat.desk);
     const number = chat.waId || inbound.waId || '';
     // Typed questions go to Claude when it's on; taps, greetings, thanks and
@@ -176,7 +180,7 @@ export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: st
     // keep the set answers.
     const result = (settings.deskAI && claudeReady() && text.trim() && !isTap(inbound.choice) && !isRoutine(text, !prev) && !wantsDesk(prev, text)
         ? await claudeDesk(chat, prev, settings, number) : null)
-        ?? deskTurn(prev, { text, choice: inbound.choice, name: chat.name, number }, deskOptions(settings));
+        ?? deskTurn(prev, { text, choice: inbound.choice, name: chat.name, number, voice: inbound.type === 'audio' }, deskOptions(settings));
     const lead = result.state.topic && (result.handOff === 'partner' || result.state.step === 'company' || result.state.step === 'idea');
     const updated = await prisma.buildyChat.update({ where: { id: chat.id }, data: {
         desk: JSON.stringify(result.state), withStaff: Boolean(result.handOff), withStaffById: null,
