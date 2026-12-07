@@ -42,9 +42,8 @@ export default function GuestEventDetail({ event, share, copied, restricted, kin
             {host && <span className="lk-meta"><Users strokeWidth={STROKE} aria-hidden="true" />{t('wa.event.hostedBy', { name: host })}</span>}
         </div>
         <div className="lk-actions wa-event-actions">
-            {restricted
-                ? <p className="lk-meta">{t('luma.onlineCheckoutUnavailable')}</p>
-                : <Btn className="wa-event-ticket" icon={Ticket} onClick={() => (embeddable ? setTickets(true) : openExternal(event.ticketUrl))}>{t('luma.tickets')}</Btn>}
+            {/* A paid online event in the store apps: no ticket line at all (App Review 3.1.1). */}
+            {!restricted && <Btn className="wa-event-ticket" icon={Ticket} onClick={() => (embeddable ? setTickets(true) : openExternal(event.ticketUrl))}>{t('luma.tickets')}</Btn>}
             <Btn variant="secondary" className="wa-event-icon" onClick={share} aria-label={t('events.detail.share')} title={t('events.detail.share')}>
                 {copied ? <Check strokeWidth={STROKE} aria-hidden="true" /> : <Share strokeWidth={STROKE} aria-hidden="true" />}</Btn>
         </div>

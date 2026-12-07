@@ -105,7 +105,6 @@
   },
   "luma": {
     "staff": "Staff",
-    "onlineCheckoutUnavailable": "Tickets for this online event aren’t sold in the mobile app.",
     "courseCheckoutUnavailable": "This course requires access. Course purchases are unavailable in the mobile app.",
     "confirmingTicket": "Confirming your ticket…",
     "eventType": "Event type",

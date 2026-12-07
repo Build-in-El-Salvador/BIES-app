@@ -58,7 +58,8 @@ export function EventTickets() {
         <ArtCard to={eventPath(event)} art={eventArt({ photo: event.cardImage || event.thumbnail })} title={event.title}
             meta={[dayLine(event.startDate, lang), timeOf(event.startDate, lang)].join(' · ')} />
         {over ? <Empty icon={CalendarDays} title={t('lke.tickets.closed')}>{t('lke.tickets.closedHint')}</Empty>
-            : restricted ? <p className="lke-checkout-note"><Info strokeWidth={STROKE} aria-hidden="true" />{t('luma.onlineCheckoutUnavailable')}</p>
+            // A paid online event in the store apps: no ticket line at all (App Review 3.1.1).
+            : restricted ? null
                 : <>
                     {embeddable && <details className="lke-live" open>
                         <summary>{t('lke.tickets.live')}</summary>
