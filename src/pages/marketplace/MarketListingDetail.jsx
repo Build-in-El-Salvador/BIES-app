@@ -17,7 +17,6 @@ import {
     marketCategoryLabel,
     formatListingPrice,
     isSensitiveListing,
-    priceHidden,
 } from '../../components/marketplace/MarketListingCard';
 import { openExternal } from '../../utils/openExternal';
 import { ticketsOnly } from '../../utils/storeBuild';
@@ -34,7 +33,7 @@ import { CreditPill, ListingHero, ListingIcons, PhotoMosaic, PlaceHeader } from 
  * Marketplace listing detail page, modeled on directory/ListingDetail.jsx:
  * hero photo (with content-warning blur), title + price, seller row, plain-text
  * description, buyer actions (Shopstr / DM / zap) and seller/admin controls.
- * The store apps have no Shopstr, zaps or bitcoin prices (utils/storeBuild.js).
+ * The store apps have no Shopstr or zaps (utils/storeBuild.js).
  */
 const MarketListingDetail = () => {
     const { naddr } = useParams();
@@ -134,8 +133,7 @@ const MarketListingDetail = () => {
     const sensitive = isSensitiveListing(listing);
     const blurImages = sensitive && !revealed;
     const images = Array.isArray(listing.images) ? listing.images.filter(Boolean) : [];
-    // A price in bitcoin, in the store apps: ask the seller.
-    const priceLabel = formatListingPrice(listing.price) || (priceHidden(listing.price) ? t('lkd.market.priceOnRequest') : '');
+    const priceLabel = formatListingPrice(listing.price);
     const publishedTs = Number(listing.publishedAt || listing.createdAt) || 0;
     const publishedDate = publishedTs ? new Date(publishedTs * 1000).toLocaleDateString() : '';
 
