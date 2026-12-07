@@ -9,6 +9,7 @@ import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { NAV_PAGES_BY_ID, pageEnabled, visibleTabs } from '../config/navPages';
 import { prefetchLists } from '../utils/prefetchLists';
 import useKeyboardOpen from '../hooks/useKeyboardOpen';
+import useSlidingTab from '../hooks/useSlidingTab';
 import { MEMBER_TEST } from '../config/featureFlags';
 import { BottomMist } from '../design/AppChrome';
 
@@ -39,6 +40,11 @@ const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
 
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
 
+  // The highlight slides to the tab you tap instead of jumping there.
+  const navRef = useRef(null);
+  const pillRef = useRef(null);
+  useSlidingTab(navRef, pillRef, location.pathname + '|' + tabs.map((tab) => tab.id).join() + '|' + showMemberTabs);
+
   // Once signed in, the lists behind the bar's tabs are fetched quietly, so
   // the first tap on Businesses, Farms, Opportunities or Members shows its
   // list at once. Members too when it isn't a tab: it's Home's first card.
@@ -59,7 +65,8 @@ const MobileBottomNav = ({ preview = false, guestOnly = false }) => {
     return () => clearTimeout(timer);
   }, [isAuthenticated, guestOnly]);
 
-  return <>{MEMBER_TEST && <BottomMist />}<nav className="mobile-bottom-nav" aria-label={t('customNav.title')}>
+  return <>{MEMBER_TEST && <BottomMist />}<nav ref={navRef} className="mobile-bottom-nav has-pill" aria-label={t('customNav.title')}>
+    <span ref={pillRef} className="mobile-bottom-nav-pill" aria-hidden="true" />
     {tabs.map(tab => {
       const locked = tab.auth && !showMemberTabs;
       const active = !locked && isActive(tab.path);

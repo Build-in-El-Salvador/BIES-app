@@ -101,6 +101,12 @@
         color: #184785;
         box-shadow: 0 1px 3px #15212d20;
     }
+    :root.lk-app .mobile-bottom-nav.has-pill [aria-current='page'] { background: none; box-shadow: none; }
+    :root.lk-app .mobile-bottom-nav-pill {
+        border-radius: 100px;
+        background: #fffdf3d9;
+        box-shadow: 0 1px 3px #15212d20;
+    }
     :root.lk-app .mobile-bottom-nav .app-glyph {
         --color-secondary: #cc713d;
         width: auto;
@@ -119,6 +125,8 @@
     }
     :root.lk-app[data-theme='dark'] .mobile-bottom-nav :is(a, button) { color: #f8fafc; }
     :root.lk-app[data-theme='dark'] .mobile-bottom-nav [aria-current='page'] { background: #00004e; color: #fff; }
+    :root.lk-app[data-theme='dark'] .mobile-bottom-nav.has-pill [aria-current='page'] { background: none; }
+    :root.lk-app[data-theme='dark'] .mobile-bottom-nav-pill { background: #00004e; }
 
     /* F19: the bottom mist (design/AppChrome.jsx) replaces the old strip. */
     :root.lk-app body:has(.mobile-bottom-nav)::after { content: none; }
