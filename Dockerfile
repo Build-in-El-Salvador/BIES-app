@@ -91,7 +91,7 @@ CMD ["/app/docker-entrypoint.sh"]
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 4: Nginx for static frontend + reverse proxy (non-root)
 # ─────────────────────────────────────────────────────────────────────────────
-FROM nginx:1.27-alpine AS nginx
+FROM nginx:1.30-alpine AS nginx
 
 RUN rm /etc/nginx/conf.d/default.conf
 
