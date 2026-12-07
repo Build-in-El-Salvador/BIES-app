@@ -168,7 +168,7 @@ const RichTextEditor = ({ value, onChange, placeholder, minHeight = '120px' }) =
                 }
                 .rte-content {
                     padding: 0.75rem 1rem;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     line-height: 1.5;
                     border-bottom-left-radius: var(--radius-md, 8px);
                     border-bottom-right-radius: var(--radius-md, 8px);
@@ -186,7 +186,7 @@ const RichTextEditor = ({ value, onChange, placeholder, minHeight = '120px' }) =
                     top: 3.5rem; /* Adjust based on toolbar height */
                     left: 1rem;
                     color: var(--color-gray-400);
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                 }
             `}</style>
         </div>

@@ -265,7 +265,7 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false, design = f
                     color: white;
                     border: none;
                     border-radius: 9999px;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 600;
                     text-decoration: none;
                 }
@@ -274,7 +274,7 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false, design = f
                     display: inline-flex;
                     align-items: center;
                     gap: 0.35rem;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-primary, #4338ca);
                     text-decoration: none;
                 }
@@ -296,7 +296,7 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false, design = f
                     border: 1px solid var(--color-gray-300);
                     border-radius: 9999px;
                     padding: 0.4rem 0.9rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-600);
                     cursor: pointer;
                 }
@@ -306,7 +306,7 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false, design = f
                     display: flex;
                     align-items: center;
                     gap: 0.4rem;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                     margin: 0;
                 }
@@ -330,7 +330,7 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false, design = f
                     border: none;
                     border-radius: 9999px;
                     padding: 0.6rem 1.2rem;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     cursor: pointer;
                 }
@@ -340,7 +340,7 @@ const NostrConnectQR = ({ onSuccess, onError, membershipPair = false, design = f
                     background: none;
                     border: none;
                     color: var(--color-gray-500);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     cursor: pointer;
                     padding: 0.25rem 1rem;
                 }

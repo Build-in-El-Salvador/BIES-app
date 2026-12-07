@@ -134,12 +134,12 @@ export default function CoverFramer({ src, frame, aspect, onDone, onCancel, titl
                     background: var(--color-surface, #FFFFFF); border-radius: 20px; box-shadow: 0 25px 50px rgba(15, 23, 42, 0.3);
                 }
                 .cf-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0 20px; }
-                .cf-title { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--color-gray-900); }
+                .cf-title { margin: 0; font-size: 1.13rem; font-weight: 700; color: var(--color-gray-900); }
                 .cf-x {
                     width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer;
                     display: flex; align-items: center; justify-content: center; background: none; color: var(--color-gray-500);
                 }
-                .cf-hint { margin: 4px 20px 12px; font-size: 0.875rem; color: var(--color-gray-500); }
+                .cf-hint { margin: 4px 20px 12px; font-size: 0.97rem; color: var(--color-gray-500); }
                 .cf-area { position: relative; width: 100%; height: 280px; background: #0F172A; overflow: hidden; }
                 .cf-backdrop { position: absolute; overflow: hidden; }
                 .cf-shade { position: absolute; pointer-events: none; }

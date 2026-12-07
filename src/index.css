@@ -337,7 +337,7 @@ textarea {
 }
 
 .text-sm {
-  font-size: 0.875rem;
+  font-size: 0.97rem;
 }
 
 /* Buttons */
@@ -349,7 +349,7 @@ textarea {
   border-radius: var(--radius-full);
   font-family: var(--font-display);
   /* Its own size: a <button>'s default is 11px in WebKit (Safari, the iOS app). */
-  font-size: 1rem;
+  font-size: 1.06rem;
   font-weight: 700;
   transition: all 0.2s;
   cursor: pointer;
@@ -410,7 +410,7 @@ textarea {
 }
 
 .text-xs {
-  font-size: 0.75rem;
+  font-size: 0.84rem;
 }
 
 /* Spacing Utilities */
@@ -514,7 +514,7 @@ textarea {
   background-color: var(--color-gray-50);
   border: 1px solid var(--color-gray-200);
   border-radius: var(--radius-md);
-  font-size: 0.875rem;
+  font-size: 0.97rem;
   color: var(--color-gray-900);
   transition: all 0.2s;
   outline: none;

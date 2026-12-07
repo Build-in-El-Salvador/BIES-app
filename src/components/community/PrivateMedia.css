@@ -4,10 +4,10 @@
 .dm-draft-file .dm-photo {max-width:100%;max-height:86px;object-fit:contain;border-radius:8px;display:block}
 .dm-draft-file small {color:var(--color-gray-600)}
 .dm-draft-file audio {display:block;width:220px;max-width:100%;height:40px}
-.dm-draft-file input {min-height:36px;min-width:0;padding:4px 8px;border:1px solid var(--color-gray-200);border-radius:8px;background:var(--color-surface);color:inherit;font-size:16px}
+.dm-draft-file input {min-height:36px;min-width:0;padding:4px 8px;border:1px solid var(--color-gray-200);border-radius:8px;background:var(--color-surface);color:inherit;font-size:17px}
 .dm-file-title {display:flex;align-items:center;gap:8px;padding:5px 0;text-align:left;font:inherit;font-weight:600}
 .dm-file-title svg {flex:none}
-.dm-recording {flex:1;min-width:0;font-size:.92rem}.dm-media-composer>button {flex:none;min-width:42px;min-height:42px}
+.dm-recording {flex:1;min-width:0;font-size:0.98rem}.dm-media-composer>button {flex:none;min-width:42px;min-height:42px}
 .dm-media-composer>input {min-width:0}.dm-call-trigger {margin-inline-start:auto}
 
 .dm-record-meter {
@@ -34,7 +34,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .dm-record-light { animation: none; } }
 .dm-record-time { color: var(--color-neutral-dark); font: 600 .9rem var(--font-sans); font-variant-numeric: tabular-nums; }
-.dm-live-wave { flex: 1; min-width: 0; overflow: hidden; font-size: .85rem; }
+.dm-live-wave { flex: 1; min-width: 0; overflow: hidden; font-size: 0.94rem; }
 .dm-live-wave svg { display: block; }
 .dm-live-bars { transform: translateX(100%); }
 .dm-record-discard { border: 0; background: transparent; color: var(--color-gray-600); cursor: pointer; }
@@ -60,7 +60,7 @@
 .dm-voice .pilot-avatar { width: 40px; height: 40px; flex-basis: 40px; overflow: hidden; }
 .dm-voice .pilot-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .dm-voice-track { flex: 1; min-width: 0; display: grid; }
-.dm-voice-track small { font-size: .7rem; opacity: .85; white-space: nowrap; }
+.dm-voice-track small { font-size: 0.79rem; opacity: .85; white-space: nowrap; }
 .dm-voice-wave { position: relative; height: 28px; }
 .dm-voice-bars { display: flex; align-items: center; gap: 2px; height: 100%; }
 .dm-voice-bars span { min-width: 1px; flex: 1; border-radius: 3px; background: currentColor; opacity: .32; }

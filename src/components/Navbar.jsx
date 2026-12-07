@@ -144,7 +144,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
         {getPageTitle() && (
           <div className="mobile-page-title" style={{
             position: 'absolute', left: '50%', transform: 'translateX(-50%)',
-            color: 'white', fontWeight: 700, fontSize: '1.05rem', fontFamily: 'var(--font-display)',
+            color: 'white', fontWeight: 700, fontSize: '1.08rem', fontFamily: 'var(--font-display)',
             display: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             pointerEvents: 'none'
           }}>
@@ -305,7 +305,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
               )}
             </div>
           ) : !chatPreview && (
-            <Link to="/login" className="login-btn flex items-center gap-sm" style={{ color: 'white', fontWeight: 600, fontSize: '0.9rem', padding: '6px 16px', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 'var(--radius-full)' }}>
+            <Link to="/login" className="login-btn flex items-center gap-sm" style={{ color: 'white', fontWeight: 600, fontSize: '0.99rem', padding: '6px 16px', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 'var(--radius-full)' }}>
               <LogIn size={16} />
               <span>{t('common.login')}</span>
             </Link>
@@ -346,7 +346,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                       display: 'flex', alignItems: 'center', gap: '12px',
                       padding: '0.9rem 1.5rem',
                       color: active ? 'white' : 'rgba(255,255,255,0.8)',
-                      fontSize: '1rem',
+                      fontSize: '1.06rem',
                       fontWeight: link.to === '/hub' || active ? 700 : 500,
                       textDecoration: 'none',
                       borderLeft: active ? '3px solid var(--color-secondary)' : '3px solid transparent',
@@ -362,17 +362,17 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
                 <div style={{ marginTop: 'auto', borderTop: '1px solid rgba(255,255,255,0.15)', padding: '0.5rem 0', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))' }}>
                   {/* Bottom Section: Feedback, Settings, Log Out */}
                   {menuLinks(['admin', ...MENU_BOTTOM_PAGES.filter(id => !(personalMenu && pins.includes(id)))]).map(item => (
-                    <Link key={item.to} to={item.to} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
+                    <Link key={item.to} to={item.to} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1.06rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
                       <item.Icon size={18} aria-hidden="true" /> {item.label}
                     </Link>
                   ))}
               
                   {isAuthenticated ? (
-                    <button onClick={() => { setIsMenuOpen(false); navigate('/logout'); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: '#ef4444', fontSize: '1rem', fontWeight: 500, background: 'none', border: 'none', borderLeft: '3px solid transparent', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
+                    <button onClick={() => { setIsMenuOpen(false); navigate('/logout'); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: '#ef4444', fontSize: '1.06rem', fontWeight: 500, background: 'none', border: 'none', borderLeft: '3px solid transparent', cursor: 'pointer', fontFamily: 'inherit', width: '100%', textAlign: 'left' }}>
                       <LogOut size={16} /> {t('common.logOut')}
                     </button>
                   ) : (
-                    <Link to="/login" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
+                    <Link to="/login" style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '0.9rem 1.5rem', color: 'rgba(255,255,255,0.8)', fontSize: '1.06rem', fontWeight: 500, textDecoration: 'none', borderLeft: '3px solid transparent' }} onClick={() => setIsMenuOpen(false)}>
                       <LogIn size={16} /> {t('common.logIn')}
                     </Link>
                   )}
@@ -442,7 +442,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           font-family: var(--font-sans);
           font-weight: 400; /* Regular */
           color: white;
-          font-size: 0.95rem;
+          font-size: 1.01rem;
           padding: 0.5rem 0;
           position: relative;
         }
@@ -460,7 +460,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           border: none;
           color: white;
           font-family: var(--font-sans);
-          font-size: 0.95rem;
+          font-size: 1.01rem;
           white-space: nowrap;
           cursor: pointer;
         }
@@ -479,7 +479,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           padding: 0.65rem 0.9rem;
           border-radius: var(--radius-sm);
           color: var(--color-neutral-dark);
-          font-size: 0.9rem;
+          font-size: 0.99rem;
           text-decoration: none;
           white-space: nowrap;
         }
@@ -551,7 +551,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           color: white;
           width: 100%;
           outline: none;
-          font-size: 0.9rem;
+          font-size: 0.99rem;
           font-family: inherit;
         }
         .search-input::placeholder {
@@ -631,7 +631,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           padding: 0.5rem 1rem;
           color: var(--color-gray-400);
           text-transform: uppercase;
-          font-size: 0.7rem;
+          font-size: 0.79rem;
         }
 
         .dropdown-item {
@@ -639,7 +639,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           align-items: center;
           width: 100%;
           padding: 0.75rem 1rem;
-          font-size: 0.9rem;
+          font-size: 0.99rem;
           color: var(--color-neutral-dark);
           border-radius: var(--radius-sm);
           text-align: left;
@@ -750,7 +750,7 @@ const Navbar = ({ chatPreview = false, guestActions }) => {
           gap: 10px;
           padding: 0.9rem 1.5rem;
           color: rgba(255,255,255,0.85);
-          font-size: 1rem;
+          font-size: 1.06rem;
           font-weight: 500;
           text-decoration: none;
           transition: background 0.15s;

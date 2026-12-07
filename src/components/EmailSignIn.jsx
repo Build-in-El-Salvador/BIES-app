@@ -310,7 +310,7 @@ const EmailSignIn = ({ onSuccess, newHere, design = false, onStep }) => {
             <style>{`
                 .email-signin { width: 100%; display: flex; flex-direction: column; gap: 0.75rem; }
                 .email-signin-form { display: flex; flex-direction: column; gap: 0.75rem; width: 100%; }
-                .email-signin-label { font-size: 0.875rem; font-weight: 600; color: var(--color-text, inherit); }
+                .email-signin-label { font-size: 0.97rem; font-weight: 600; color: var(--color-text, inherit); }
                 .email-signin-field {
                     display: flex; align-items: center; gap: 0.5rem; box-sizing: border-box; width: 100%;
                     padding: 0.85rem 1.25rem; border: 1px solid var(--color-gray-200); border-radius: 9999px;
@@ -319,7 +319,7 @@ const EmailSignIn = ({ onSuccess, newHere, design = false, onStep }) => {
                 .email-signin-field:focus-within { border-color: var(--color-primary); }
                 .email-signin-field input {
                     flex: 1; min-width: 0; border: none; outline: none; background: transparent;
-                    font-size: 1rem; color: var(--color-text, inherit);
+                    font-size: 1.06rem; color: var(--color-text, inherit);
                 }
                 .email-signin-code {
                     width: 100%; box-sizing: border-box; text-align: center; font-size: 1.75rem;
@@ -338,26 +338,26 @@ const EmailSignIn = ({ onSuccess, newHere, design = false, onStep }) => {
                 .email-signin-button {
                     display: flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%;
                     padding: 0.85rem 1.5rem; border: none; border-radius: 9999px; cursor: pointer;
-                    background: var(--color-primary); color: #fff; font-size: 1rem; font-weight: 600;
+                    background: var(--color-primary); color: #fff; font-size: 1.06rem; font-weight: 600;
                 }
                 .email-signin-button:disabled { opacity: 0.5; cursor: not-allowed; }
                 .email-signin-actions {
                     display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-                    font-size: 0.875rem; color: var(--color-gray-500);
+                    font-size: 0.97rem; color: var(--color-gray-500);
                 }
                 .email-signin-actions button {
                     background: none; border: none; padding: 0; cursor: pointer;
                     color: var(--color-primary); font-size: inherit; font-weight: 500;
                 }
                 .email-signin-actions button:disabled { color: var(--color-gray-500); cursor: default; }
-                .email-signin-sent { font-size: 0.9rem; color: var(--color-text, inherit); text-align: center; margin: 0; }
+                .email-signin-sent { font-size: 0.99rem; color: var(--color-text, inherit); text-align: center; margin: 0; }
                 .email-signin-hint, .email-signin-legal {
-                    font-size: 0.75rem; line-height: 1.5; color: var(--color-gray-500); text-align: center; margin: 0;
+                    font-size: 0.84rem; line-height: 1.5; color: var(--color-gray-500); text-align: center; margin: 0;
                 }
                 .email-signin-legal a { color: var(--color-primary); }
                 .email-signin-error {
                     display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
-                    padding: 0.75rem 1rem; border-radius: 0.75rem; font-size: 0.875rem;
+                    padding: 0.75rem 1rem; border-radius: 0.75rem; font-size: 0.97rem;
                     background: var(--color-red-tint); color: var(--color-error); border: 1px solid var(--badge-error-bg);
                 }
                 .email-signin-spin { animation: email-signin-spin 1s linear infinite; }

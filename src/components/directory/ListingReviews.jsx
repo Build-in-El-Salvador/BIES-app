@@ -114,7 +114,7 @@ export function TrustPanel({ listing, onRecommend }) {
                     gap: 8px;
                     min-height: 44px;
                     border-radius: var(--radius-full);
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 700;
                     cursor: pointer;
                 }
@@ -160,7 +160,7 @@ export function TrustPanel({ listing, onRecommend }) {
                 }
                 .dir-trust-text { min-width: 0; }
                 .dir-trust-title {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                 }
                 .dir-trust-counts {
@@ -168,7 +168,7 @@ export function TrustPanel({ listing, onRecommend }) {
                     flex-wrap: wrap;
                     gap: 0.25rem 0.9rem;
                     margin-top: 0.2rem;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-600);
                 }
                 .dir-trust-counts span {
@@ -184,7 +184,7 @@ export function TrustPanel({ listing, onRecommend }) {
                     align-items: center;
                     gap: 0.5rem 0.75rem;
                     margin-top: 0.9rem;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-700);
                 }
                 .dir-trust-bar {
@@ -202,13 +202,13 @@ export function TrustPanel({ listing, onRecommend }) {
                 }
                 .dir-trust-note {
                     margin: 0.45rem 0 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-gray-700);
                 }
                 .dir-trust-how {
                     margin: 0.6rem 0 0;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     line-height: 1.5;
                     color: var(--color-gray-500);
                 }
@@ -379,7 +379,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                                     {r.comment && (
                                         <TranslatableText
                                             text={r.comment}
-                                            style={{ marginTop: '0.3rem', fontSize: '0.9rem', lineHeight: 1.55, color: 'var(--color-gray-700)', whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }}
+                                            style={{ marginTop: '0.3rem', fontSize: '0.99rem', lineHeight: 1.55, color: 'var(--color-gray-700)', whiteSpace: 'pre-wrap', overflowWrap: 'break-word' }}
                                         />
                                     )}
                                     {isMine && !(r.comment || '').trim() && (
@@ -420,7 +420,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                 .dir-reviews { margin-top: 1.75rem; }
                 .dir-review-note {
                     margin: 0 0 1rem;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                 }
                 .dir-review-form {
@@ -436,7 +436,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                     align-items: center;
                     gap: 7px;
                     margin-bottom: 0.55rem;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 700;
                 }
                 .dir-review-textarea {
@@ -447,7 +447,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                     border-radius: var(--radius-md);
                     background: var(--color-surface);
                     color: inherit;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-family: inherit;
                     line-height: 1.5;
                     resize: vertical;
@@ -457,14 +457,14 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                 .dir-review-textarea:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 71, 171, 0.1); }
                 .dir-review-count {
                     margin: 0.35rem 0 0;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-error);
                 }
                 .dir-review-count.ok { color: var(--color-gray-500); }
-                .dir-review-nowords { margin: 0.3rem 0 0; font-size: 0.85rem; color: var(--color-gray-500); }
+                .dir-review-nowords { margin: 0.3rem 0 0; font-size: 0.94rem; color: var(--color-gray-500); }
                 .dir-review-error {
                     margin: 0.5rem 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-error);
                 }
                 .dir-review-actions {
@@ -480,7 +480,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                     gap: 6px;
                     padding: 0.5rem 1.1rem;
                     border-radius: 999px;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     font-weight: 600;
                     cursor: pointer;
                 }
@@ -498,7 +498,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                 .dir-review-cancel:disabled { opacity: 0.55; cursor: default; }
                 .dir-review-empty {
                     margin: 0;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: var(--color-gray-500);
                 }
                 .dir-review-list {
@@ -524,7 +524,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 700;
                 }
                 .dir-review-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -535,21 +535,21 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                     align-items: center;
                     gap: 0.3rem 0.5rem;
                 }
-                .dir-review-name { font-size: 0.92rem; font-weight: 600; }
+                .dir-review-name { font-size: 0.98rem; font-weight: 600; }
                 .dir-review-vote {
                     display: inline-flex;
                     align-items: center;
                     gap: 4px;
                     padding: 1px 8px;
                     border-radius: 999px;
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     font-weight: 700;
                 }
                 .dir-review-vote.up { background: var(--color-green-tint); color: var(--badge-success-text, #15803d); }
                 .dir-review-vote.down { background: var(--color-red-tint); color: var(--color-error); }
                 .dir-review-meta {
                     margin-top: 0.1rem;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-gray-500);
                 }
                 .dir-review-own-actions {
@@ -566,7 +566,7 @@ export default function ListingReviews({ listing, user, onChanged, openReport, t
                     border: none;
                     background: none;
                     color: var(--color-primary);
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     cursor: pointer;
                 }

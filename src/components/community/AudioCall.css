@@ -14,7 +14,7 @@
 .call-avatar img, .call-avatar svg { width: 100%; height: 100%; object-fit: cover; }
 .call-sheet .mod-close { position: absolute; inset: 9px 9px auto auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: white; }
 .call-sheet .mod-close:hover { background: rgb(255 255 255 / .12); }
-.call-status { margin: 6px 16px 24px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #d9eaff; text-align: center; font-size: .9rem; }
+.call-status { margin: 6px 16px 24px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #d9eaff; text-align: center; font-size: 0.99rem; }
 .call-time { font-variant-numeric: tabular-nums; }
 .call-status .call-time::before { content: '·'; margin-right: 8px; }
 .call-tray { padding: 15px 18px 18px; color: var(--color-neutral-dark); background: var(--color-surface); }
@@ -29,11 +29,11 @@
 .call-play { margin: -10px 0 14px; background: white; color: #0047ab; }
 .call-done { background: var(--color-blue-tint); color: var(--color-primary); }
 .call-routes { display: grid; gap: 2px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--color-gray-200); }
-.call-routes strong { font-size: .85rem; padding: 3px 9px; }
+.call-routes strong { font-size: 0.94rem; padding: 3px 9px; }
 .call-routes button { display: flex; gap: 10px; align-items: center; padding: 8px 10px; min-height: 44px; border: 0; border-radius: 10px; font: inherit; text-align: left; cursor: pointer; color: inherit; background: transparent; }
 .call-routes button span { flex: 1; overflow-wrap: anywhere; }
 .call-routes button[aria-pressed=true] { color: var(--color-primary); background: var(--color-blue-tint); }
-.call-routes p, .call-error { font-size: .85rem; margin: 5px 9px; }
+.call-routes p, .call-error { font-size: 0.94rem; margin: 5px 9px; }
 body:has(.call-banner) { --call-banner-height: 44px; }
 .call-banner { color: #fff; background: #103568; font: 500 .82rem var(--font-sans); }
 .call-banner-inner { position: relative; display: flex; align-items: center; height: 44px; max-width: 38rem; margin-inline: auto; padding-inline: 8px; }
@@ -41,8 +41,8 @@ body:has(.call-banner) { --call-banner-height: 44px; }
 .call-banner-return svg { flex: none; }
 .call-banner-details { display: grid; min-width: 0; gap: 1px; }
 .call-banner-details > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.call-banner-details strong { font-size: .85rem; line-height: 1.2; }
-.call-banner-details > span { font-size: .71rem; line-height: 1.2; color: #d9eaff; }
+.call-banner-details strong { font-size: 0.94rem; line-height: 1.2; }
+.call-banner-details > span { font-size: 0.8rem; line-height: 1.2; color: #d9eaff; }
 .call-banner .call-control { flex: 0 0 44px; min-width: 0; height: 44px; place-items: center; padding: 0; gap: 0; }
 .call-banner .call-control-label { display: none; }
 .call-banner .call-control-icon { width: 34px; height: 34px; color: #fff; background: rgb(255 255 255 / .13); }

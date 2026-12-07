@@ -488,14 +488,14 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
 
                 .w-card-title {
                     margin: 0;
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     color: var(--color-gray-900);
                 }
 
                 .w-card-sub {
                     margin: 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     line-height: 1.5;
                     color: var(--color-gray-500);
                 }
@@ -531,7 +531,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     border: none;
                     background: none;
                     outline: none;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-family: monospace;
                     color: var(--color-gray-900);
                 }
@@ -539,7 +539,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                 .w-input::placeholder { color: var(--color-gray-400); }
 
                 .w-username-suffix {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-family: monospace;
                     color: var(--color-gray-400);
                     flex-shrink: 0;
@@ -555,7 +555,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     border-radius: var(--radius-md);
                     background: var(--color-secondary);
                     color: white;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     font-weight: 600;
                     cursor: pointer;
                     white-space: nowrap;
@@ -570,7 +570,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
 
                 .w-hint {
                     margin: 0;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-gray-400);
                 }
 
@@ -579,7 +579,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     align-items: center;
                     gap: 0.35rem;
                     margin: 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-error, #EF4444);
                 }
 
@@ -589,7 +589,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     align-items: center;
                     gap: 0.6rem;
                     border-color: var(--color-warning, #f59e0b);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-900);
                 }
 
@@ -631,7 +631,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
 
                 .w-balance-sub {
                     margin: 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-gray-500);
                 }
 
@@ -669,7 +669,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     border: 1.5px solid var(--color-gray-200);
                     border-radius: var(--radius-full);
                     background: var(--color-gray-100);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-family: monospace;
                     color: var(--color-gray-600, var(--color-gray-500));
                     cursor: pointer;
@@ -688,7 +688,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
 
                 .w-address-flash {
                     font-family: inherit;
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     font-weight: 700;
                     color: var(--color-success, #22c55e);
                     flex-shrink: 0;
@@ -696,7 +696,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
 
                 .w-address-note {
                     font-family: inherit;
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     color: var(--color-gray-400);
                     flex-shrink: 0;
                 }
@@ -709,7 +709,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     padding: 0;
                     border: none;
                     background: none;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     font-weight: 600;
                     color: var(--color-gray-400);
                     cursor: pointer;
@@ -732,7 +732,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     padding: 0.9rem 1rem;
                     border: none;
                     border-radius: var(--radius-lg);
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 700;
                     color: white;
                     cursor: pointer;
@@ -740,7 +740,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                 }
 
                 .w-actions.compact { gap: 8px; }
-                .w-actions.compact .w-action-btn { padding: 8px 9px; min-height: 44px; font-size: .93rem; gap: 5px; }
+                .w-actions.compact .w-action-btn { padding: 8px 9px; min-height: 44px; font-size: 0.99rem; gap: 5px; }
                 .w-actions.compact .w-action-scan { flex: 0 0 auto; padding-inline: 12px; color: var(--color-primary); background: var(--color-surface); border: 1px solid var(--color-gray-300); }
                 .w-action-btn:hover { filter: brightness(0.92); }
 
@@ -773,7 +773,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     align-items: center;
                     gap: 0.5rem;
                     padding: 0.4rem 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                 }
 
@@ -789,7 +789,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                     border: 1.5px solid var(--color-gray-300);
                     border-radius: var(--radius-full);
                     background: none;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     font-family: inherit;
                     color: var(--color-primary);
@@ -802,7 +802,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                 .w-tx-empty {
                     margin: 0;
                     padding: 0.75rem 0;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                     text-align: center;
                 }
@@ -848,13 +848,13 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                 }
 
                 .w-tx-amount {
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 700;
                     color: var(--color-gray-900);
                 }
 
                 .w-tx-memo {
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-gray-500);
                     overflow: hidden;
                     text-overflow: ellipsis;
@@ -862,7 +862,7 @@ export function WalletView({ nwcOnly = false, personalOnly = false, wallet, titl
                 }
 
                 .w-tx-time {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-gray-400);
                     flex-shrink: 0;
                 }

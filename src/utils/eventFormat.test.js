@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     dayTile, timeOf, whenShort, fullDay, timeRange, dayKey, monthKey, monthHeading,
     toFormFields, fromFormFields, ticketProvider, hostOf, partnerPath, isFree, bothTicketLinks, needsStoreBilling, dayLine,
+    dayAndTime, venueName,
 } from './eventFormat.js';
 
 // Sat 14 Nov 2026, 7:00 PM in El Salvador = 01:00 UTC on the 15th.
@@ -17,6 +18,18 @@ test('native online checkout distinguishes paid and unknown prices from free RSV
     }
     assert.equal(needsStoreBilling({isOnline: true}, true), false);
     assert.equal(needsStoreBilling({isOnline: true, priceLabel: 'Gratis', ticketUrl: 'https://tickets.example/free'}, true), false);
+});
+
+test("a card's when: the day and the time on one line", () => {
+    assert.equal(dayAndTime(NIGHT, 'en'), 'Sat, Nov 14 · 7:00 PM');
+});
+
+test("a card's where: the venue's name, never the full address", () => {
+    assert.equal(venueName({ locationName: 'Epic Plaza, Nivel 2, Nuevo Cuscatlán, 05011, El Salvador' }), 'Epic Plaza');
+    assert.equal(venueName({ venueListing: { name: 'Escuela Cuscatlán' }, locationName: 'Somewhere else' }), 'Escuela Cuscatlán');
+    assert.equal(venueName({ locationName: 'Nido Cowork', location: 'San Salvador' }), 'Nido Cowork');
+    assert.equal(venueName({ location: 'Santa Tecla, La Libertad' }), 'Santa Tecla');
+    assert.equal(venueName({}), '');
 });
 
 test('times are El Salvador time, whatever the device says', () => {

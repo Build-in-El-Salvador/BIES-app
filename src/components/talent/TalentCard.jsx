@@ -108,7 +108,7 @@ const TalentCard = ({ talent }) => {
                     gap: 3px;
                 }
                 .tal-card-title {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 0;
                     line-height: 1.3;
@@ -116,11 +116,11 @@ const TalentCard = ({ talent }) => {
                 }
                 .tal-card-name {
                     margin: 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-600);
                 }
                 .tal-card-summary {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 500;
                     color: var(--color-primary);
                     margin: 0;
@@ -133,7 +133,7 @@ const TalentCard = ({ talent }) => {
                     display: flex;
                     align-items: center;
                     gap: 6px;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                     min-width: 0;
                 }

@@ -558,7 +558,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     align-items: center;
                     gap: 0.5rem;
                     margin: 0;
-                    font-size: 1.1rem;
+                    font-size: 1.13rem;
                     font-weight: 700;
                 }
 
@@ -612,7 +612,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                 }
 
                 .tp-event-title {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-gray-500);
                     text-align: center;
@@ -638,7 +638,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     border-radius: var(--radius-md);
                     background: linear-gradient(135deg, #f7931a 0%, #e2820b 100%);
                     color: white;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 700;
                     cursor: pointer;
                     transition: opacity 0.15s;
@@ -656,7 +656,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                 }
 
                 .tp-wallet-balance {
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     font-weight: 500;
                     opacity: 0.85;
                 }
@@ -665,7 +665,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                    scope hash, so target it via the scoped .tp-body parent. */
                 .tp-body :global(.tp-topup-link) {
                     align-self: center;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     color: var(--color-primary);
                     text-decoration: none;
@@ -684,7 +684,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     border-radius: var(--radius-md);
                     background: var(--color-surface);
                     color: var(--color-gray-700);
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     font-weight: 600;
                     cursor: pointer;
                     transition: border-color 0.15s;
@@ -698,7 +698,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     align-items: flex-start;
                     gap: 0.35rem;
                     margin: 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-error, #ef4444);
                 }
 
@@ -711,7 +711,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     border-radius: 8px;
                     background: rgba(245, 158, 11, 0.12);
                     color: #b45309;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                 }
 
                 .tp-verify-note svg {
@@ -721,7 +721,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
 
                 .tp-status-text {
                     color: var(--color-gray-600);
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     text-align: center;
                     margin: 0;
                 }
@@ -745,7 +745,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                 }
 
                 .tp-invoice-text {
-                    font-size: 0.68rem;
+                    font-size: 0.77rem;
                     color: var(--color-gray-500);
                     word-break: break-all;
                     display: -webkit-box;
@@ -770,7 +770,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     border-radius: var(--radius-full);
                     background: var(--color-surface);
                     color: var(--color-gray-700);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     cursor: pointer;
                 }
@@ -781,7 +781,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     display: inline-flex;
                     align-items: center;
                     gap: 0.25rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     color: var(--color-primary);
                     text-decoration: none;
@@ -795,7 +795,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     justify-content: center;
                     gap: 0.4rem;
                     margin: 0;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-gray-500);
                 }
 
@@ -820,7 +820,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                 .tp-ticket-id {
                     margin: 0;
                     font-family: monospace;
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     color: var(--color-gray-400);
                     word-break: break-all;
                     text-align: center;
@@ -833,7 +833,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     border-radius: var(--radius-md);
                     background: var(--color-primary);
                     color: white;
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     font-weight: 600;
                     cursor: pointer;
                 }
@@ -844,7 +844,7 @@ const TicketPurchaseModal = ({ open, onClose, event, onPurchased }) => {
                     background: none;
                     border: none;
                     color: var(--color-gray-500);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 500;
                     cursor: pointer;
                 }

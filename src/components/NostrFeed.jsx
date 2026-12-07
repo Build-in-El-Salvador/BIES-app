@@ -84,7 +84,7 @@ const NostrFeed = ({ npub, mode = 'combined' }) => {
                         color: 'var(--feed-text-tertiary)'
                     }}>
                         <NostrIcon size={32} style={{ margin: '0 auto 0.75rem', opacity: 0.4 }} />
-                        <p style={{ fontSize: '0.9rem' }}>{emptyMessage}</p>
+                        <p style={{ fontSize: '0.99rem' }}>{emptyMessage}</p>
                     </div>
                 )}
 

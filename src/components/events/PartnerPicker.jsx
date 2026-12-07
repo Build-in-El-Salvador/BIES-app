@@ -150,17 +150,17 @@ export default function PartnerPicker({ value, onChange, exclude = {} }) {
                 .pp-photo.square { border-radius: 9px; }
                 .pp-photo :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
                 .pp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-                .pp-text b { font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-                .pp-text small { font-size: 0.75rem; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-                .pp-role { flex: none; height: 30px; padding: 0 12px; border-radius: var(--radius-full); border: 0; cursor: pointer; background: rgba(0, 71, 171, 0.08); color: var(--color-primary); font-weight: 700; font-size: 0.8rem; }
+                .pp-text b { font-size: 0.99rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .pp-text small { font-size: 0.84rem; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .pp-role { flex: none; height: 30px; padding: 0 12px; border-radius: var(--radius-full); border: 0; cursor: pointer; background: rgba(0, 71, 171, 0.08); color: var(--color-primary); font-weight: 700; font-size: 0.89rem; }
                 .pp-x { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; background: var(--color-gray-100); color: var(--color-gray-600); display: flex; align-items: center; justify-content: center; }
                 .pp-results :global(.pp-plus) { color: var(--color-primary); flex: none; }
                 .pp-search, .pp-input {
                     width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 12px; border-radius: 12px;
-                    border: 1px solid var(--color-gray-200); background: var(--color-surface); font: inherit; font-size: 0.95rem; color: inherit;
+                    border: 1px solid var(--color-gray-200); background: var(--color-surface); font: inherit; font-size: 1.01rem; color: inherit;
                 }
-                .pp-hint { margin: 0; font-size: 0.8rem; color: var(--color-gray-500); }
-                .pp-link { align-self: flex-start; border: 0; background: none; padding: 4px 0; cursor: pointer; color: var(--color-primary); font-weight: 600; font-size: 0.85rem; }
+                .pp-hint { margin: 0; font-size: 0.89rem; color: var(--color-gray-500); }
+                .pp-link { align-self: flex-start; border: 0; background: none; padding: 4px 0; cursor: pointer; color: var(--color-primary); font-weight: 600; font-size: 0.94rem; }
                 .pp-outside { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px dashed var(--color-gray-300); border-radius: 12px; }
                 .pp-outside-row { display: flex; gap: 8px; align-items: center; }
                 .pp-logo {

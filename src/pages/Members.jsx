@@ -341,7 +341,7 @@ const Members = () => {
                     border: none;
                     padding: 0.5rem 1rem;
                     outline: none;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                 }
                 .search-input:focus { outline: none; }
 
@@ -375,7 +375,7 @@ const Members = () => {
                 .filter-group { margin-bottom: 1.5rem; }
                 .filter-group label {
                     display: block;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 600;
                     margin-bottom: 0.75rem;
                 }
@@ -389,7 +389,7 @@ const Members = () => {
 
                 .checkbox-list label {
                     font-weight: normal;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: var(--color-gray-600);
                     display: flex;
                     align-items: center;
@@ -432,7 +432,7 @@ const Members = () => {
                     left: 50%;
                     transform: translate(-50%, -50%);
                     color: white;
-                    font-size: 11px;
+                    font-size: 12.5px;
                     font-weight: 700;
                 }
 
@@ -493,7 +493,7 @@ const Members = () => {
                     position: absolute;
                     top: 1rem;
                     left: 1rem;
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     font-weight: 600;
                     padding: 4px 8px;
                     border-radius: 4px;
@@ -509,17 +509,17 @@ const Members = () => {
                 .card-title-link { text-decoration: none; color: inherit; }
                 .card-title-link:hover h3 { color: var(--color-primary); }
 
-                h3 { font-size: 1.1rem; margin-bottom: 0.25rem; }
+                h3 { font-size: 1.13rem; margin-bottom: 0.25rem; }
 
                 .member-company {
                     color: var(--color-primary);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     margin-bottom: 0.35rem;
                 }
 
                 .description {
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: var(--color-gray-500);
                     margin-bottom: 0.75rem;
                     line-height: 1.4;
@@ -537,7 +537,7 @@ const Members = () => {
                 }
 
                 .tag {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     padding: 2px 8px;
                     background: var(--color-gray-200);
                     border-radius: 99px;
@@ -576,7 +576,7 @@ const Members = () => {
                     border-radius: 50%;
                     background: var(--color-secondary);
                     color: white;
-                    font-size: 0.65rem;
+                    font-size: 0.74rem;
                     font-weight: 700;
                     display: flex;
                     align-items: center;

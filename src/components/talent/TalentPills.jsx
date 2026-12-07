@@ -31,7 +31,7 @@ const TalentPills = ({ talent }) => {
                     display: inline-flex;
                     align-items: center;
                     gap: 5px;
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     font-weight: 700;
                     padding: 2px 8px;
                     border-radius: var(--radius-full);
@@ -61,7 +61,7 @@ const TalentPills = ({ talent }) => {
                     flex-shrink: 0;
                 }
                 .tal-rate {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-gray-500);
                     overflow-wrap: anywhere;
                 }

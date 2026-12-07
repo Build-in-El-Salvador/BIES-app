@@ -328,14 +328,14 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
 
                 .wallet-status-label {
                     font-weight: 600;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                 }
 
                 .wallet-balance {
                     display: flex;
                     align-items: center;
                     gap: 0.35rem;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-600);
                 }
 
@@ -385,7 +385,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                     border: none;
                     border-radius: 6px;
                     background: transparent;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     color: var(--color-gray-500);
                     cursor: pointer;
@@ -398,7 +398,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                 }
 
                 .wallet-instructions {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                     margin-bottom: 0.75rem;
                     line-height: 1.5;
@@ -416,7 +416,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                     border: 1.5px solid var(--color-gray-200);
                     border-radius: 20px;
                     background: var(--color-surface);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 500;
                     color: var(--color-gray-600);
                     cursor: pointer;
@@ -444,7 +444,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                     margin-bottom: 0.75rem;
                     background: var(--color-gray-100);
                     border-radius: 8px;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-600);
                     line-height: 1.5;
                 }
@@ -475,10 +475,10 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                 }
 
                 .wallet-guide-panel { margin: 0 0 16px; }
-                .wallet-guide-panel summary { cursor: pointer; color: var(--color-primary); font-size: .9rem; font-weight: 650; padding: 8px 0; }
+                .wallet-guide-panel summary { cursor: pointer; color: var(--color-primary); font-size: 0.99rem; font-weight: 650; padding: 8px 0; }
                 .wallet-guide-panel .wallet-picker { margin-top: 6px; }
                 .wallet-input-row.wallet-link-entry { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
-                .wallet-link-entry input { width: 100%; min-height: 46px; font-size: 16px; }
+                .wallet-link-entry input { width: 100%; min-height: 46px; font-size: 17px; }
                 .wallet-link-entry button:last-child { grid-column: 1 / -1; min-height: 44px; border-radius: var(--radius-full); }
 
                 .wallet-progress {
@@ -486,7 +486,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                     align-items: center;
                     gap: 0.4rem;
                     margin-top: 0.6rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                 }
 
@@ -504,7 +504,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                     align-items: flex-start;
                     gap: 0.4rem;
                     margin-top: 0.75rem;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-gray-500);
                     line-height: 1.4;
                 }
@@ -530,7 +530,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                     padding: 0.5rem 0.75rem;
                     border: 1px solid var(--color-gray-300);
                     border-radius: var(--radius-md);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-family: monospace;
                     min-width: 0;
                 }
@@ -545,7 +545,7 @@ const WalletConnect = ({ nwcOnly = false, personalOnly = false }) => {
                     align-items: center;
                     gap: 0.35rem;
                     margin-top: 0.5rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: #ef4444;
                 }
             `}</style>

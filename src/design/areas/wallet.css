@@ -46,7 +46,7 @@
 
 /* A guest's Bitcoin / Tickets sections carry icons (wallet-sections). */
 .wa-sections .lk-seg button { gap: 0; }
-.wa-sections .lk-seg svg { width: 15px; height: 15px; margin-right: 5px; }
+.wa-sections .lk-seg svg { width: 17px; height: 17px; margin-right: 5px; }
 
 /* The guest panels' art: a Lightning card and a ticket. */
 .wa-sample-wallet,
@@ -72,11 +72,11 @@
 .wa-sample-wallet span svg,
 .wa-sample-pass div svg { width: 24px; height: 24px; display: block; }
 .wa-sample-wallet b,
-.wa-sample-pass span { bottom: 12px; font-size: 17px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.2; }
+.wa-sample-pass span { bottom: 12px; font-size: 17.5px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.2; }
 .wa-sample-wallet i { font: italic 82px/1.2 Georgia, serif; position: absolute; right: 2%; top: -5%; opacity: 0.25; }
 .wa-sample-pass { color: #523f60; background: linear-gradient(112deg, #e8ddee, #d2c6e3); border: 1px solid #a99ab551; }
 .wa-sample-pass div { display: flex; align-items: center; gap: 7px; }
-.wa-sample-pass div b { font-size: 14px; }
+.wa-sample-pass div b { font-size: 15.5px; }
 .wa-sample-pass i { position: absolute; inset: 0 16% 0 auto; border-left: 2px dashed #978aa3; }
 .wa-sample-pass i::before,
 .wa-sample-pass i::after { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #f6f4f4; left: -7px; }
@@ -128,7 +128,7 @@
     align-items: center;
     justify-content: space-between;
 }
-.wa-stub svg { width: 18px; height: 18px; }
+.wa-stub svg { width: 20px; height: 20px; }
 :root[data-theme='dark'] :is(.wa-balance, .wa-pass) {
     background: radial-gradient(ellipse at 95% 0%, #1e3a5f, transparent 65%), linear-gradient(115deg, var(--lk-panel), #00004e);
     color: var(--lk-ink);
@@ -146,7 +146,7 @@
 .wa-qr-sample { width: fit-content; padding: 12px; border: 1px dashed #837970; }
 .wa-qr-live svg { display: block; width: min(168px, 50vw); height: auto; border-radius: 6px; background: #fff; }
 .wa-hint {
-    font-size: clamp(11px, min(3vw, 12.9px), 13px);
+    font-size: clamp(12.41px, min(3.38vw, 14.55px), 14.67px);
     color: #68646a;
     margin: 9px 0 12px !important;
     text-align: center;
@@ -157,10 +157,10 @@
     flex-wrap: wrap;
     gap: 6px;
     margin: 10px 0 !important;
-    font-size: 12px;
+    font-size: 13.5px;
     color: #a84132;
 }
-.wa-alert svg { width: 14px; height: 14px; flex: none; }
+.wa-alert svg { width: 16px; height: 16px; flex: none; }
 .wa-alert .lk-textlink { margin-left: auto; padding: 0 4px; }
 .lk-meta .wa-spin { width: 14px; height: 14px; }
 .lk-btn svg:is(.lucide-loader-2, .lucide-loader-circle),
@@ -174,14 +174,14 @@
 .wa-recipient { margin: 12px 0 0; }
 .wa-recipient .lk-row { border-bottom: 1px solid var(--lk-divider); }
 .wa-send-tools { margin: 0 0 4px; }
-.wa-send-tools .lk-btn.lk-mini-action { min-height: 30px; padding: 7px 10px; border-radius: 80px; font-size: 11px; }
+.wa-send-tools .lk-btn.lk-mini-action { min-height: 30px; padding: 7px 10px; border-radius: 80px; font-size: 12.5px; }
 .wa-address { display: grid; gap: 8px; }
-.wa-address .lk-meta { color: var(--lk-ink); font-size: 13px; overflow-wrap: anywhere; }
+.wa-address .lk-meta { color: var(--lk-ink); font-size: 14.5px; overflow-wrap: anywhere; }
 .wa-address .lk-meta > span,
-.wa-address code { min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.wa-address code { min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
 .wa-address .lk-mini-action { justify-self: start; min-height: 30px; }
-.lk-page .wa-address p { margin: 0; font-size: 12px; color: var(--lk-muted); }
-.lk-page .wa-address p strong { color: var(--lk-ink); font-size: 14px; }
+.lk-page .wa-address p { margin: 0; font-size: 13.5px; color: var(--lk-muted); }
+.lk-page .wa-address p strong { color: var(--lk-ink); font-size: 15.5px; }
 
 /* Scan: the camera in the study's dashed frame. */
 .wa-scan-view.scan-view {
@@ -200,12 +200,12 @@
 
 /* Connected wallet: WalletConnect's form in the kit's look. */
 .wa-connect .wallet-setup { display: grid; gap: 10px; }
-.wa-connect .wallet-guide-panel { border: 1px solid var(--lk-rule); border-radius: 13px; padding: 10px 12px; background: #fcfaf7; font-size: 13px; }
+.wa-connect .wallet-guide-panel { border: 1px solid var(--lk-rule); border-radius: 13px; padding: 10px 12px; background: #fcfaf7; font-size: 14.5px; }
 .wa-connect .wallet-guide-panel summary { font-weight: 650; cursor: pointer; }
 .wa-connect .wallet-input { box-sizing: border-box; min-height: 41px; border: 1px solid var(--lk-field-border); border-radius: 10px; padding: 10px; font: 400 14px/1.35 var(--lk-font); background: var(--lk-field-bg); color: var(--lk-ink); }
-.wa-connect .btn { min-height: 40px; border-radius: 12px; font-size: 13px; font-weight: 650; }
+.wa-connect .btn { min-height: 40px; border-radius: 12px; font-size: 14.5px; font-weight: 650; }
 .wa-connect .wallet-budget-note,
-.wa-connect .wallet-instructions { font-size: 12px; color: var(--lk-muted); margin: 0; }
+.wa-connect .wallet-instructions { font-size: 13.5px; color: var(--lk-muted); margin: 0; }
 
 /* ---------- State pages, membership and member access ---------- */
 
@@ -214,8 +214,8 @@
 .wa-page > .lk-over .lk-tileicon { margin: 2px 0 0; }
 .lk-page .wa-state-box p,
 .set-page .wa-state-box p { margin: 0; }
-.wa-box-title { font-size: 15px !important; font-weight: 700; margin: 0 0 6px !important; letter-spacing: -0.03em; }
-.wa-list { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; color: var(--lk-ink); }
+.wa-box-title { font-size: 16px !important; font-weight: 700; margin: 0 0 6px !important; letter-spacing: -0.03em; }
+.wa-list { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 14.5px; color: var(--lk-ink); }
 .wa-warm {
     display: flex;
     gap: 8px;
@@ -225,14 +225,14 @@
     border-radius: 13px;
     background: #fcf0dc;
     color: #7e5928;
-    font-size: 13px;
+    font-size: 14.5px;
     line-height: 1.45;
 }
-.wa-warm svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.wa-warm svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
 :root[data-theme='dark'] .wa-warm { background: #422006; color: #fde68a; }
 .lk-page .wa-note { display: block; margin: 12px 0 0; }
-.wa-membership small { display: block; margin-top: 4px; font-size: 12px; }
-.lk-page .wa-membership p { margin: 0; font-size: 14px; }
+.wa-membership small { display: block; margin-top: 4px; font-size: 13.5px; }
+.lk-page .wa-membership p { margin: 0; font-size: 15.5px; }
 .wa-membership .wa-pass-title { margin: 15px 0 8px; }
 .wa-access-panel {
     display: flex;
@@ -245,9 +245,9 @@
     margin: 12px 0;
 }
 .wa-access-panel .lk-tileicon { flex-shrink: 0; }
-.lk-page .wa-access-panel h2 { font-size: 16px; margin: 2px 0 4px; font-weight: 700; }
+.lk-page .wa-access-panel h2 { font-size: 17px; margin: 2px 0 4px; font-weight: 700; }
 .lk-page .wa-access-panel p,
-.lk-page .wa-access-copy { font-size: 13px; line-height: 1.5; }
+.lk-page .wa-access-copy { font-size: 14.5px; line-height: 1.5; }
 .lk-page .wa-access-copy { margin: 0 0 4px; max-width: none; }
 :root[data-theme='dark'] .wa-access-panel { background: var(--lk-panel); }
 .wa-check { margin: 4px 0 0; }
@@ -284,7 +284,7 @@
     gap: 10px;
     align-items: center;
     color: #756e70;
-    font-size: 12px;
+    font-size: 13.5px;
     margin: 12px 0;
 }
 .wa-auth-divider::before,
@@ -306,12 +306,12 @@
     font: inherit;
     cursor: pointer;
 }
-.wa-login-choice > svg:first-child { color: #605565; width: 18px; height: 18px; flex: none; }
+.wa-login-choice > svg:first-child { color: #605565; width: 20px; height: 20px; flex: none; }
 .wa-login-choice span { flex: 1; min-width: 0; }
 .wa-login-choice strong,
 .wa-login-choice small { display: block; }
-.wa-login-choice strong { font-size: clamp(13px, min(3.4vw, 14.62px), 15px); font-weight: 650; letter-spacing: -0.02em; }
-.wa-login-choice small { font-size: clamp(11px, min(2.8vw, 12.04px), 13px); color: #686168; }
+.wa-login-choice strong { font-size: clamp(14.47px, min(3.78vw, 16.27px), 16.7px); font-weight: 650; letter-spacing: -0.02em; }
+.wa-login-choice small { font-size: clamp(12.5px, min(3.18vw, 13.68px), 14.77px); color: #686168; }
 .wa-login-choice .wa-choice-arrow { width: 14px; height: 14px; color: #827982; flex: none; }
 .wa-auth-link {
     box-sizing: border-box;
@@ -330,11 +330,11 @@
     text-decoration: none;
     cursor: pointer;
 }
-.wa-auth-link svg { width: 16px; height: 16px; }
+.wa-auth-link svg { width: 18px; height: 18px; }
 .wa-auth-link:disabled { color: var(--lk-muted); cursor: default; }
 .lk-page .wa-legal,
 .lk-page .wa-access-hint {
-    font-size: clamp(11px, min(3vw, 12.9px), 13px);
+    font-size: clamp(12.41px, min(3.38vw, 14.55px), 14.67px);
     color: #68646a;
     margin: 9px 0 12px;
     line-height: 1.45;
@@ -354,7 +354,7 @@
 .wa-auth-request small { color: #706971; }
 .wa-backup-card summary,
 .wa-auth-more summary { font-weight: 600; cursor: pointer; min-height: 24px; }
-.wa-backup-card code { display: block; font-size: 12px; margin: 9px 0; overflow-wrap: anywhere; user-select: all; }
+.wa-backup-card code { display: block; font-size: 13.5px; margin: 9px 0; overflow-wrap: anywhere; user-select: all; }
 .wa-key-check { display: flex; align-items: center; gap: 8px; margin: 13px 0; font-size: 1em; }
 .wa-key-check input { width: 18px; height: 18px; margin: 0; accent-color: #6d577e; flex: none; }
 .wa-auth-request { display: flex; align-items: center; gap: 12px; }
@@ -365,9 +365,9 @@
 .wa-auth-more .lk-groupbox { margin-bottom: 0; }
 .wa-pair-code { text-align: center; background: #f5f4f6; }
 .wa-pair-code svg { width: min(40vw, 160px); height: auto; display: block; margin: 0 auto 10px; border-radius: 10px; }
-.lk-page .wa-pair-code p { font-size: 13px; color: #625a67; margin: 0; }
+.lk-page .wa-pair-code p { font-size: 14.5px; color: #625a67; margin: 0; }
 .wa-pair .ncq-uri-field { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.wa-pair .ncq-visible-uri { box-sizing: border-box; width: 100%; font-size: 12px; padding: 8px; border: 1px solid var(--lk-field-border); border-radius: 10px; }
+.wa-pair .ncq-visible-uri { box-sizing: border-box; width: 100%; font-size: 13.5px; padding: 8px; border: 1px solid var(--lk-field-border); border-radius: 10px; }
 .wa-pair-status { justify-content: center; margin: 6px 0 !important; }
 :root[data-theme='dark'] :is(.wa-backup-card, .wa-auth-request, .wa-pair-code, .wa-auth-more, .wa-login-choice) { background: var(--lk-panel); border-color: var(--lk-rule); }
 :root[data-theme='dark'] :is(.wa-auth-link, .wa-legal a) { color: var(--lk-blue); }
@@ -420,7 +420,7 @@
     gap: 5px;
     min-height: 44px;
     color: var(--lk-muted);
-    font-size: 12px;
+    font-size: 13.5px;
     text-decoration: underline;
 }
-.wa-event-attribution svg { width: 12px; height: 12px; }
+.wa-event-attribution svg { width: 14px; height: 14px; }

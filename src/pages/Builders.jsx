@@ -189,7 +189,7 @@ const Builders = () => {
                     border: none;
                     outline: none;
                     width: 100%;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                 }
 
                 .filters {
@@ -218,7 +218,7 @@ const Builders = () => {
                 .card-link { display: block; text-decoration: none; color: inherit; height: 100%; }
 
                 .tag {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     padding: 2px 10px;
                     background: var(--color-gray-100);
                     border-radius: 99px;

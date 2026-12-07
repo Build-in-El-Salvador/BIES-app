@@ -169,7 +169,7 @@ const VideoEmbed = ({ url, caption }) => {
                         border: '1px solid var(--color-gray-200)',
                         borderRadius: 'var(--radius-md)',
                         color: 'var(--color-primary)',
-                        fontSize: '0.9rem',
+                        fontSize: '0.99rem',
                         fontWeight: 600,
                         textDecoration: 'none',
                         wordBreak: 'break-all',
@@ -182,7 +182,7 @@ const VideoEmbed = ({ url, caption }) => {
             {caption && (
                 <figcaption style={{
                     margin: '0.5rem 0 0',
-                    fontSize: '0.85rem',
+                    fontSize: '0.94rem',
                     color: 'var(--color-gray-500)',
                 }}>
                     {caption}

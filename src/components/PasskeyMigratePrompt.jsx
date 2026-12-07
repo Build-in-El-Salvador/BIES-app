@@ -237,7 +237,7 @@ const PasskeyMigratePrompt = ({ onClose, onMigrated }) => {
                 }
 
                 .psp-desc {
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                     text-align: center;
                     margin: 0 0 1.25rem;
@@ -255,7 +255,7 @@ const PasskeyMigratePrompt = ({ onClose, onMigrated }) => {
                     color: white;
                     border: none;
                     border-radius: 9999px;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 600;
                     cursor: pointer;
                     font-family: var(--font-sans, 'Inter', sans-serif);
@@ -268,7 +268,7 @@ const PasskeyMigratePrompt = ({ onClose, onMigrated }) => {
                     background: none;
                     border: none;
                     color: var(--color-gray-500);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     cursor: pointer;
                     padding: 0.5rem 1rem;
                     font-family: var(--font-sans, 'Inter', sans-serif);
@@ -284,7 +284,7 @@ const PasskeyMigratePrompt = ({ onClose, onMigrated }) => {
                 }
 
                 .psp-status {
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                     text-align: center;
                     margin: 0;
@@ -296,7 +296,7 @@ const PasskeyMigratePrompt = ({ onClose, onMigrated }) => {
                 }
 
                 .psp-hint {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-400);
                 }
 
@@ -312,7 +312,7 @@ const PasskeyMigratePrompt = ({ onClose, onMigrated }) => {
                 }
 
                 .psp-error {
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     color: var(--color-error, #ef4444);
                     text-align: center;
                     margin: 0 0 1rem;
@@ -322,7 +322,7 @@ const PasskeyMigratePrompt = ({ onClose, onMigrated }) => {
                     display: flex;
                     align-items: flex-start;
                     gap: 0.5rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-600);
                     background: var(--color-gray-100, #f3f4f6);
                     padding: 0.75rem;

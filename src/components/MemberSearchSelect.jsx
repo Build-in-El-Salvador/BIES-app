@@ -175,7 +175,7 @@ const MemberSearchSelect = ({ value = [], onChange, placeholder, taken = {}, inl
                     background: var(--color-blue-tint);
                     border: 1px solid #bfdbfe;
                     border-radius: 99px;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: #1d4ed8;
                 }
 
@@ -228,7 +228,7 @@ const MemberSearchSelect = ({ value = [], onChange, placeholder, taken = {}, inl
                     border: 1px solid var(--color-gray-300);
                     border-radius: var(--radius-md);
                     font: inherit;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     color: inherit;
                     background: var(--color-surface);
                     outline: none;
@@ -288,7 +288,7 @@ const MemberSearchSelect = ({ value = [], onChange, placeholder, taken = {}, inl
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 700;
                     color: var(--color-gray-500);
                 }
@@ -301,11 +301,11 @@ const MemberSearchSelect = ({ value = [], onChange, placeholder, taken = {}, inl
                     gap: 1px;
                     min-width: 0;
                 }
-                .result-name { font-size: 0.92rem; font-weight: 600; color: var(--color-gray-900); }
-                .result-company { font-size: 0.8rem; color: var(--color-gray-500); }
+                .result-name { font-size: 0.98rem; font-weight: 600; color: var(--color-gray-900); }
+                .result-company { font-size: 0.89rem; color: var(--color-gray-500); }
 
-                .result-added { font-size: 0.75rem; color: #16a34a; font-weight: 600; }
-                .result-taken { font-size: 0.75rem; color: var(--color-gray-500); font-weight: 600; }
+                .result-added { font-size: 0.84rem; color: #16a34a; font-weight: 600; }
+                .result-taken { font-size: 0.84rem; color: var(--color-gray-500); font-weight: 600; }
                 .result-add-icon { color: var(--color-secondary); flex-shrink: 0; }
             `}</style>
         </div>

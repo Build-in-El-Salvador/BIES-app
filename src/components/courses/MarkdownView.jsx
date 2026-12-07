@@ -24,7 +24,7 @@ const MarkdownView = ({ markdown, className }) => {
             />
             <style jsx>{`
                 .md-view {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     line-height: 1.8;
                     color: var(--color-gray-700);
                     word-wrap: break-word;
@@ -53,7 +53,7 @@ const MarkdownView = ({ markdown, className }) => {
                 .md-view h4,
                 .md-view h5,
                 .md-view h6 {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 1.25rem 0 0.6rem;
                     color: var(--color-gray-900);
@@ -108,7 +108,7 @@ const MarkdownView = ({ markdown, className }) => {
                     background: none;
                     padding: 0;
                     border-radius: 0;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                 }
                 .md-view hr {
                     border: none;
@@ -119,7 +119,7 @@ const MarkdownView = ({ markdown, className }) => {
                     width: 100%;
                     border-collapse: collapse;
                     margin: 1.5rem 0;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     display: block;
                     overflow-x: auto;
                 }

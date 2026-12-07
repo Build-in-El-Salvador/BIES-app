@@ -29,7 +29,7 @@
 
 .lk-page .st-note {
     margin: 8px 2px 14px;
-    font-size: 12px;
+    font-size: 13.5px;
     line-height: 1.45;
     color: var(--lk-muted);
 }
@@ -39,12 +39,12 @@
     flex-wrap: wrap;
     gap: 6px;
     margin: 10px 0;
-    font-size: 12px;
+    font-size: 13.5px;
     line-height: 1.4;
     align-items: flex-start;
     color: #a84132;
 }
-.st-error svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.st-error svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .st-error > span { flex: 1 1 12em; min-width: 0; }
 .st-error .lk-textlink { margin-left: auto; padding: 0 4px; color: inherit; }
 :root[data-theme='dark'] .lk-page .st-error { color: #fca5a5; }
@@ -64,10 +64,10 @@
     border-radius: 12px;
     background: #fcf0dc;
     color: #7e5928;
-    font-size: 12px;
+    font-size: 13.5px;
     line-height: 1.4;
 }
-.st-notice > svg { width: 15px; height: 15px; flex: none; }
+.st-notice > svg { width: 17px; height: 17px; flex: none; }
 .st-notice > span { flex: 1 1 12em; min-width: 0; }
 .st-notice .lk-textlink { color: inherit; text-decoration: underline; padding: 0; min-height: 0; }
 :root[data-theme='dark'] .st-notice { background: #422006; color: #fde68a; }
@@ -89,13 +89,13 @@
     font: inherit;
 }
 .st-tag-button:disabled { cursor: default; opacity: 0.6; }
-.st-tag-button .lk-tag { font-size: 10px; }
+.st-tag-button .lk-tag { font-size: 11.5px; }
 .st-spin { width: 11px; height: 11px; }
 @media (prefers-reduced-motion: no-preference) {
     .st-spin { animation: st-spin 1s linear infinite; }
 }
 @keyframes st-spin { to { transform: rotate(360deg); } }
-.st-npub { font-family: Menlo, Consolas, monospace; font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.st-npub { font-family: Menlo, Consolas, monospace; font-size: 13.5px; font-weight: 500; letter-spacing: 0; }
 
 /* ---------- Customize navigation (design-css.css 347-381) ---------- */
 
@@ -122,9 +122,9 @@
     justify-content: space-between;
     gap: 8px;
 }
-.st-tray-head { padding: 0 6px 5px; font-size: 12px; }
-.st-tray-head span { font-size: 10px; color: var(--lk-muted); }
-.lk-page .st-editor-section h2 { font-size: 16px; }
+.st-tray-head { padding: 0 6px 5px; font-size: 13.5px; }
+.st-tray-head span { font-size: 11.5px; color: var(--lk-muted); }
+.lk-page .st-editor-section h2 { font-size: 17px; }
 .st-editor-section .lk-textlink { min-height: 44px; margin: -13px 0; }
 .st-edit-slots {
     display: grid;
@@ -175,9 +175,9 @@
     border-radius: 10px;
     box-sizing: border-box;
 }
-.st-empty-tile svg { width: 16px; height: 16px; }
+.st-empty-tile svg { width: 18px; height: 18px; }
 .st-tile-label {
-    font-size: clamp(10px, min(2.85vw, 12.25px), 12px);
+    font-size: clamp(11.35px, min(3.23vw, 13.9px), 13.62px);
     line-height: 1.15;
     font-weight: 600;
     color: #514d4e;
@@ -211,7 +211,7 @@
     border-radius: 14px;
     box-shadow: 0 5px 16px #31272b12;
 }
-.st-edit-footer .lk-btn { font-size: 12px; min-height: 36px; }
+.st-edit-footer .lk-btn { font-size: 13.5px; min-height: 36px; }
 .st-drag-ghost {
     position: fixed;
     left: 0;
@@ -236,7 +236,7 @@
 .st-toggle small {
     display: block;
     margin-top: 2px;
-    font-size: 11.5px;
+    font-size: 13px;
     line-height: 1.35;
     color: var(--lk-muted);
 }
@@ -246,8 +246,8 @@
 .st-state-tile .lk-tileicon { margin: 2px 0 0; }
 .lk-page .st-state-box p { margin: 7px 0; }
 .st-state-box .lk-tag { margin: 0; }
-.lk-page .st-muted { color: var(--lk-muted); font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
-.lk-page .st-over { font-size: 11px; font-weight: 650; color: var(--lk-muted); margin: 0 0 6px; }
+.lk-page .st-muted { color: var(--lk-muted); font-size: 13.5px; line-height: 1.45; margin: 8px 0 0; }
+.lk-page .st-over { font-size: 12.5px; font-weight: 650; color: var(--lk-muted); margin: 0 0 6px; }
 .st-qr { display: grid; place-items: center; padding: 12px 0; }
 .st-qr svg { background: #fff; padding: 12px; border-radius: 12px; border: 1px solid var(--lk-border); box-sizing: content-box; }
 
@@ -261,7 +261,7 @@
     overflow-wrap: anywhere;
     margin-top: 2px;
 }
-.st-address svg { width: 17px; height: 17px; flex: none; color: var(--lk-tone-sky); }
+.st-address svg { width: 19px; height: 19px; flex: none; color: var(--lk-tone-sky); }
 .st-address-box form { margin: 10px 0 0; }
 .st-name-field {
     display: flex;
@@ -273,10 +273,10 @@
     border-radius: 10px;
     background: var(--lk-field-bg);
     color: var(--lk-muted);
-    font-size: 13px;
+    font-size: 14.5px;
 }
 .st-name-field:focus-within { outline: 3px solid var(--lk-focus); outline-offset: 2px; }
-.st-name-field svg { width: 15px; height: 15px; flex: none; }
+.st-name-field svg { width: 17px; height: 17px; flex: none; }
 .st-name-field input {
     flex: 1;
     min-width: 0;
@@ -288,13 +288,13 @@
     color: var(--lk-ink);
 }
 .st-name-field span { white-space: nowrap; }
-.lk-page .st-hint { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 12px; color: var(--lk-muted); }
-.st-hint svg { width: 13px; height: 13px; flex: none; }
+.lk-page .st-hint { display: flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 13.5px; color: var(--lk-muted); }
+.st-hint svg { width: 15px; height: 15px; flex: none; }
 .lk-page .st-hint.st-bad { color: #a84132; }
 .lk-page .st-hint.st-good { color: #375d44; }
 .st-address-box .lk-actions { margin: 10px 0 0; }
 .st-preview .lk-btn.lk-block { margin-top: 12px; }
-.st-details { margin: 10px 0 0; font-size: 12px; }
+.st-details { margin: 10px 0 0; font-size: 13.5px; }
 .st-details summary { cursor: pointer; font-weight: 650; color: var(--lk-see-all); min-height: 32px; display: flex; align-items: center; }
 .st-details[open] summary { margin-bottom: 6px; }
 .st-card { border: 1px solid var(--lk-border); border-radius: 13px; overflow: hidden; background: var(--lk-panel); }
@@ -313,24 +313,24 @@
 }
 .st-card-photo img { width: 100%; height: 100%; object-fit: cover; }
 .st-card-photo svg { width: 22px; height: 22px; }
-.st-card-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--lk-muted); }
-.st-card-name { font-size: 14px; font-weight: 650; color: var(--lk-ink); overflow-wrap: anywhere; }
+.st-card-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; color: var(--lk-muted); }
+.st-card-name { font-size: 15.5px; font-weight: 650; color: var(--lk-ink); overflow-wrap: anywhere; }
 .st-card-line { overflow-wrap: anywhere; }
 .st-card-about { margin-top: 4px; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 
 /* ---------- Your Nostr key (the study's views.key) ---------- */
 
 .st-key-box { padding: 13px; }
-.st-key-box .lk-meta { font-size: 13px; color: var(--lk-ink); gap: 8px; align-items: flex-start; }
+.st-key-box .lk-meta { font-size: 14.5px; color: var(--lk-ink); gap: 8px; align-items: flex-start; }
 .st-key-box .lk-meta svg { margin-top: 2px; color: var(--lk-muted); }
 .st-key-value { font: 500 12px/1.45 Menlo, Consolas, monospace; overflow-wrap: anywhere; color: #a84132; }
 .lk-page .st-passkey p { margin: 0 0 8px; }
 .st-passkey .lk-actions { margin: 8px 0 0; }
-.st-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; }
+.st-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; font-size: 14.5px; }
 
 /* ---------- Emailed codes and account steps ---------- */
 
-.lk-page .st-step { margin: 12px 0 0; font-size: 13px; line-height: 1.5; }
+.lk-page .st-step { margin: 12px 0 0; font-size: 14.5px; line-height: 1.5; }
 .st-code .lk-field { margin-top: 10px; }
 .lk-field input.st-code-input {
     text-align: center;
@@ -356,7 +356,7 @@
 
 /* ---------- Send feedback ---------- */
 
-.lk-page .st-field-error { margin: -6px 0 10px; font-size: 12px; color: #a84132; }
+.lk-page .st-field-error { margin: -6px 0 10px; font-size: 13.5px; color: #a84132; }
 .lk-page .st-count { text-align: right; margin: -6px 0 6px; }
 .st-shot-add {
     display: flex;
@@ -371,7 +371,7 @@
     font: 500 13px/1.3 var(--lk-font);
     cursor: pointer;
 }
-.st-shot-add svg { width: 16px; height: 16px; }
+.st-shot-add svg { width: 18px; height: 18px; }
 .st-shot { position: relative; justify-self: start; }
 .st-shot img { display: block; max-width: 100%; max-height: 220px; border-radius: 10px; border: 1px solid var(--lk-border); }
 .st-shot-remove {
@@ -388,7 +388,7 @@
     color: #fff;
     cursor: pointer;
 }
-.st-shot-remove svg { width: 15px; height: 15px; }
+.st-shot-remove svg { width: 17px; height: 17px; }
 .st-feedback .lk-btn.lk-block + .st-note { margin-top: 10px; }
 
 /* ---------- Welcome, Join BIES, membership pending, profile set-up ---------- */
@@ -420,11 +420,11 @@
     margin: 12px 0;
 }
 .st-access-panel .lk-tileicon { flex-shrink: 0; }
-.lk-page .st-access-panel h2 { font-size: 16px; margin: 2px 0 4px; }
+.lk-page .st-access-panel h2 { font-size: 17px; margin: 2px 0 4px; }
 .lk-page .st-access-panel p,
-.lk-page .st-access-copy { font-size: 13px; line-height: 1.5; }
+.lk-page .st-access-copy { font-size: 14.5px; line-height: 1.5; }
 .lk-page .st-access-copy { max-width: none; }
-.st-join .lk-btn svg:last-child:not(:first-child) { width: 13px; height: 13px; }
+.st-join .lk-btn svg:last-child:not(:first-child) { width: 15px; height: 15px; }
 :root[data-theme='dark'] .st-access-panel { background: var(--lk-panel); }
 
 /* ---------- Edit pinned shortcuts (rows on the page, design-css.css 204-210) ---------- */

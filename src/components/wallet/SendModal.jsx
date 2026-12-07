@@ -553,7 +553,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
 
                 .sm-title {
                     margin: 0;
-                    font-size: 1.1rem;
+                    font-size: 1.13rem;
                     font-weight: 700;
                     color: var(--color-gray-900);
                 }
@@ -585,7 +585,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                 }
 
                 .sm-label {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     color: var(--color-gray-500);
                     text-transform: uppercase;
@@ -597,7 +597,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                     padding: 0.6rem 0.75rem;
                     border: 1.5px solid var(--color-gray-300);
                     border-radius: var(--radius-md);
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     font-family: monospace;
                     background: var(--color-surface);
                     color: var(--color-gray-900);
@@ -623,7 +623,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                     border: 1.5px dashed var(--color-gray-300);
                     border-radius: var(--radius-md);
                     background: none;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     font-family: inherit;
                     color: var(--color-primary);
@@ -637,7 +637,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                     align-items: center;
                     gap: 0.35rem;
                     margin: 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-gray-900);
                 }
@@ -649,7 +649,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                     align-items: flex-start;
                     gap: 0.35rem;
                     margin: 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     line-height: 1.4;
                     color: var(--color-error, #EF4444);
                 }
@@ -661,7 +661,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                     align-items: center;
                     gap: 0.35rem;
                     margin: 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-warning, #f59e0b);
                 }
 
@@ -676,7 +676,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                     border-radius: var(--radius-md);
                     background: var(--color-secondary);
                     color: white;
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     font-weight: 600;
                     cursor: pointer;
                     transition: background 0.15s;
@@ -695,7 +695,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                     border: 1.5px solid var(--color-gray-300);
                     border-radius: var(--radius-md);
                     background: var(--color-surface);
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     font-weight: 600;
                     font-family: inherit;
                     color: var(--color-gray-600, var(--color-gray-500));
@@ -729,7 +729,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
                 }
 
                 .sm-confirm-label {
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     font-weight: 600;
                     text-transform: uppercase;
                     letter-spacing: 0.04em;
@@ -740,7 +740,7 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
 
                 .sm-confirm-dest {
                     font-family: monospace;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     word-break: break-all;
                 }
 
@@ -771,18 +771,18 @@ const SendModal = ({ open, onClose, onPaid, wallet, initialInput = '', contactsO
 
                 .sm-result-title {
                     margin: 0;
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     color: var(--color-gray-900);
                 }
 
                 .sm-result-sub {
                     margin: 0;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: var(--color-gray-500);
                     word-break: break-all;
                 }
 
-                .sm-result-dest { font-family: monospace; font-size: 0.82rem; }
+                .sm-result-dest { font-family: monospace; font-size: 0.91rem; }
 
                 @media (max-width: 768px) {
                     .sm-overlay {

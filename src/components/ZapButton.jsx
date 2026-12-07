@@ -69,7 +69,7 @@ const ZapButton = ({ recipients = [], eventId, size = 'md', variant = 'default',
 
                 .zap-btn-md {
                     padding: 0.5rem 1rem;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     height: 38px;
                 }
 
@@ -90,7 +90,7 @@ const ZapButton = ({ recipients = [], eventId, size = 'md', variant = 'default',
 
                 .zap-btn-sm {
                     padding: 0.35rem 0.5rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     height: 36px;
                     min-width: 36px;
                     justify-content: center;

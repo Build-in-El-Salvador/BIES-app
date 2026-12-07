@@ -2036,7 +2036,7 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                         {mentionAnchor?.field === 'compose' && (mentionResults.length > 0 || mentionLoading) && (
                             <div className="primal-mention-dropdown">
                                 {mentionLoading && mentionResults.length === 0 && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', color: 'var(--feed-text-tertiary)', fontSize: 13 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', color: 'var(--feed-text-tertiary)', fontSize: 14.5 }}>
                                         <Loader2 size={12} className="spin" /> {t('feed.searching', 'Searching...')}
                                     </div>
                                 )}
@@ -2249,7 +2249,7 @@ const Feed = ({ author = null, showCompose = true, emptyText, onPosts } = {}) =>
                                             {isReplying && mentionAnchor?.field === 'reply' && (mentionResults.length > 0 || mentionLoading) && (
                                                 <div className="primal-mention-dropdown" style={{ marginLeft: 0 }}>
                                                     {mentionLoading && mentionResults.length === 0 && (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', color: 'var(--feed-text-tertiary)', fontSize: 13 }}>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', color: 'var(--feed-text-tertiary)', fontSize: 14.5 }}>
                                                             <Loader2 size={12} className="spin" /> {t('feed.searching', 'Searching...')}
                                                         </div>
                                                     )}

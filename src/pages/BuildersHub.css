@@ -10,7 +10,7 @@
 .hub-views button, .hub-arrange { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--color-gray-600); cursor: pointer; }
 .hub-views button { min-width: 37px; min-height: 33px; border-radius: 20px; }
 .hub-views [aria-pressed=true] { background: var(--color-primary); color: white; }
-.hub-arrange { gap: 5px; padding: 0 13px; min-height: 40px; color: var(--color-primary); border: 1px solid var(--color-gray-200); border-radius: 22px; font-family: inherit; font-weight: 650; font-size: .81rem; background: var(--color-surface); }
+.hub-arrange { gap: 5px; padding: 0 13px; min-height: 40px; color: var(--color-primary); border: 1px solid var(--color-gray-200); border-radius: 22px; font-family: inherit; font-weight: 650; font-size: 0.9rem; background: var(--color-surface); }
 .hub-surface { position: relative; display: grid; align-items: stretch; }
 .hub-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 11px 4px; padding: 0; }
 .hub-list { grid-template-columns: minmax(0,1fr); }
@@ -26,7 +26,7 @@
 .hub-grid-tile:active .app-glyph { transform: scale(.94); }
 .hub-icon { display: inline-flex; position: relative; flex: none; }
 .hub-pin { display: grid; place-items: center; background: var(--color-surface); border: 1px solid var(--color-gray-200); border-radius: 50%; color: var(--color-primary); width: 16px; height: 16px; position: absolute; right: -4px; bottom: -3px; }
-.hub-name { font-size: .77rem; font-weight: 650; line-height: 1.22; overflow-wrap: anywhere; }
+.hub-name { font-size: 0.86rem; font-weight: 650; line-height: 1.22; overflow-wrap: anywhere; }
 .hub-card-grip { display: grid; place-items: center; width: 34px; height: 34px; color: var(--color-gray-500); }
 .is-editing .hub-tile { cursor: grab; }
 .is-editing .home-card:active { transform: none; }
@@ -49,7 +49,7 @@
 @keyframes hub-appear { from { opacity: .55; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 @media (min-width: 640px) { .hub-grid { grid-template-columns: repeat(6,minmax(0,1fr)); } }
 @media (max-width: 768px) {
-    .hub-grid .long-name { font-size: .7rem; }
+    .hub-grid .long-name { font-size: 0.79rem; }
 }
 @media (max-width: 340px) { .hub-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (prefers-reduced-motion: reduce) { .hub-sheet { animation: none; } .is-dragging .hub-tile { transition: none; } .hub-tile:active .app-glyph { transform: none; } }

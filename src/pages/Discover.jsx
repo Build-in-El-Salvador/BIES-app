@@ -10,7 +10,7 @@ import { joinPages, listOf, membersKey, membersPageSize, membersWithNetwork, mor
 import { prefetchDetail } from '../utils/detailCache';
 import { profilePage } from '../utils/detailPages';
 import { getAssetUrl } from '../utils/assets';
-import { dayLine } from '../utils/eventFormat';
+import { dayAndTime, venueName } from '../utils/eventFormat';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { myFollowingIds } from '../utils/myFollowing';
@@ -189,7 +189,8 @@ const Discover = () => {
           pic={spotlight.cardImage || spotlight.thumbnail ? getAssetUrl(spotlight.cardImage || spotlight.thumbnail) : ''}
           label={t(spotlight.isOfficial ? 'lk.discovery.officialEvent' : 'lk.discovery.communityHighlight')}
           title={spotlight.title}
-          meta={[dayLine(spotlight.startDate, i18n.language), spotlight.locationName || spotlight.location].filter(Boolean).join(' · ')}
+          meta={spotlight.startDate ? dayAndTime(spotlight.startDate, i18n.language) : ''}
+          place={spotlight.isOnline ? t('events.card.online') : venueName(spotlight)}
           reason={spotlight.isOfficial ? t('lk.discovery.hostedByBies') : spotlight.goingCount > 0 ? t('lk.discovery.going', { count: spotlight.goingCount }) : ''} />
       </section>}
 

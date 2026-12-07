@@ -122,7 +122,7 @@ const GamificationToast = () => {
                 .gt-root :global(.gt-text) {
                     flex: 1;
                     margin: 0;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     line-height: 1.4;
                     font-weight: 500;
                     min-width: 0;

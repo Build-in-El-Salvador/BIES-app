@@ -64,7 +64,7 @@ const TagInput = ({ tags, onChange, placeholder, id }) => {
                 .tag-chip {
                     display: inline-flex; align-items: center; gap: 4px;
                     padding: 3px 8px 3px 10px; background: var(--color-orange-tint); border: 1px solid #fed7aa;
-                    border-radius: 99px; font-size: 0.82rem; font-weight: 600; color: var(--color-secondary-dark);
+                    border-radius: 99px; font-size: 0.91rem; font-weight: 600; color: var(--color-secondary-dark);
                 }
                 .tag-chip-remove {
                     display: flex; align-items: center; justify-content: center;
@@ -74,7 +74,7 @@ const TagInput = ({ tags, onChange, placeholder, id }) => {
                 }
                 .tag-chip-remove:hover { background: #fb923c; color: white; }
                 .tag-chip-input {
-                    border: none; background: transparent; outline: none; font: inherit; font-size: 0.95rem;
+                    border: none; background: transparent; outline: none; font: inherit; font-size: 1.01rem;
                     color: inherit; min-width: 120px; flex: 1;
                     padding: 4px 0;
                 }

@@ -197,7 +197,7 @@ const AmberCallback = ({ onPaired }) => {
 
                 .ac-text {
                     margin: 0;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     color: var(--color-gray-600);
                     line-height: 1.5;
                 }
@@ -212,7 +212,7 @@ const AmberCallback = ({ onPaired }) => {
                     color: white;
                     border: none;
                     border-radius: 9999px;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 600;
                     cursor: pointer;
                     text-decoration: none;

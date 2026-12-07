@@ -114,7 +114,7 @@ const OpportunityCard = ({ opportunity }) => {
                     gap: 3px;
                 }
                 .opp-card-title {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 2px 0 0;
                     line-height: 1.3;
@@ -122,11 +122,11 @@ const OpportunityCard = ({ opportunity }) => {
                 }
                 .opp-card-name {
                     margin: 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-600);
                 }
                 .opp-card-summary {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-primary);
                     margin: 0;
@@ -139,7 +139,7 @@ const OpportunityCard = ({ opportunity }) => {
                     display: flex;
                     align-items: center;
                     gap: 6px;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                     min-width: 0;
                 }

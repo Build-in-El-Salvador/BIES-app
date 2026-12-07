@@ -41,6 +41,21 @@ export function dayLine(date, lang) {
     return new Intl.DateTimeFormat(localeOf(lang), { timeZone: EVENT_TIME_ZONE, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(date));
 }
 
+/** "Wed, Dec 16 · 6:00 PM": a card's one line of when. */
+export function dayAndTime(date, lang) {
+    return `${dayLine(date, lang)} · ${timeOf(date, lang)}`;
+}
+
+/**
+ * Where an event is, as a card says it: the venue's name, not its address.
+ * A calendar import carries the whole address in one line, so it's cut at
+ * the first comma ("Epic Plaza, Nivel 2, Nuevo Cuscatlán…" is "Epic Plaza").
+ */
+export function venueName(event) {
+    const name = event.venueListing?.name || event.locationName || event.location || '';
+    return name.split(',')[0].trim();
+}
+
 /** "Saturday 14 November". */
 export function fullDay(date, lang) {
     const p = parts(date, lang, { weekday: 'long', day: 'numeric', month: 'long' });

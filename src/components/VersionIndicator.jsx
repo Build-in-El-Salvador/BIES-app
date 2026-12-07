@@ -99,7 +99,7 @@ const VersionIndicator = () => {
                     right: 10px;
                     z-index: 10;
                     pointer-events: none;
-                    font-size: 10px;
+                    font-size: 11.5px;
                     font-family: 'SF Mono', 'Fira Code', 'Fira Mono', monospace;
                     opacity: 0.5;
                     transition: opacity 0.2s;

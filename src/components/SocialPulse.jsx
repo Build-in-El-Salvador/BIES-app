@@ -166,11 +166,11 @@ const SocialPulse = () => {
 
                 .verified-badge {
                     color: var(--color-primary);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                 }
 
                 .tweet-content {
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     line-height: 1.5;
                     margin-bottom: 1rem;
                     color: var(--color-neutral-dark);
@@ -183,7 +183,7 @@ const SocialPulse = () => {
                     border-top: 1px solid var(--color-gray-100);
                     padding-top: 1rem;
                     color: var(--color-gray-500);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                 }
 
                 .action-item {

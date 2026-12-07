@@ -124,7 +124,7 @@ const Join = () => {
                 }
 
                 .join-page :global(.join-tagline) {
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     color: var(--color-gray-500);
                     margin: 0;
                     max-width: 380px;
@@ -164,14 +164,14 @@ const Join = () => {
                 }
 
                 .join-page :global(.join-benefit-title) {
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 700;
                     margin: 0 0 0.2rem;
                     color: var(--color-text, inherit);
                 }
 
                 .join-page :global(.join-benefit-text) {
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-gray-500);
                     margin: 0;
                     line-height: 1.5;
@@ -190,7 +190,7 @@ const Join = () => {
                     padding: clamp(0.75rem, 2vh, 1rem) 1.5rem;
                     background: var(--color-primary);
                     color: white;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 600;
                     text-decoration: none;
                     text-align: center;
@@ -200,7 +200,7 @@ const Join = () => {
                 .join-page :global(.join-cta:hover) { opacity: 0.9; }
 
                 .join-page :global(.join-alt) {
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                     margin: 0;
                 }

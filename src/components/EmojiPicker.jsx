@@ -93,7 +93,7 @@ const EmojiPicker = ({ onSelect, onClose, below = false }) => {
                     background: transparent;
                     border-radius: 6px;
                     cursor: pointer;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     transition: background 0.15s;
                 }
                 .emoji-tab:hover { background: #f3f4f6; }

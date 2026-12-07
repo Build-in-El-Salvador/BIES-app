@@ -132,7 +132,7 @@ const ModeSelectionModal = () => {
         }
 
         .subtext {
-          font-size: 1rem;
+          font-size: 1.06rem;
           opacity: 0.7;
           max-width: 300px;
           line-height: 1.6;
@@ -143,7 +143,7 @@ const ModeSelectionModal = () => {
           border: 2px solid rgba(255,255,255,0.3);
           color: white;
           padding: 1rem 2rem;
-          font-size: 1.1rem;
+          font-size: 1.13rem;
           border-radius: var(--radius-full);
           background: transparent;
           transition: all 0.2s;
@@ -184,17 +184,17 @@ const ModeSelectionModal = () => {
             margin-bottom: 0.5rem;
           }
           .tagline {
-            font-size: 0.95rem;
+            font-size: 1.01rem;
             margin-bottom: 0.5rem;
           }
           .subtext {
-            font-size: 0.85rem;
+            font-size: 0.94rem;
             margin-bottom: 1.5rem;
             line-height: 1.4;
           }
           .btn-outline-light {
             padding: 0.75rem 1.5rem;
-            font-size: 0.95rem;
+            font-size: 1.01rem;
           }
         }
       `}</style>

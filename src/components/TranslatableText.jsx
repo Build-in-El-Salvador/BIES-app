@@ -171,7 +171,7 @@ const ttStyles = `
         background: rgba(0, 82, 204, 0.03);
         border: 1px solid var(--color-gray-200);
         border-radius: 8px;
-        font-size: 0.9rem;
+        font-size: 0.99rem;
         line-height: 1.6;
         color: var(--color-gray-700);
     }
@@ -187,7 +187,7 @@ const ttStyles = `
     .tt-error {
         display: block;
         margin-top: 4px;
-        font-size: 0.7rem;
+        font-size: 0.79rem;
         color: var(--color-error, #ef4444);
     }
 `;

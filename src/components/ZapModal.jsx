@@ -357,7 +357,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                                 </>
                             )}
                             {fixedAmount > 0 && (
-                                <div className="zap-label" style={{ textAlign: 'center', fontSize: '1.05rem', color: '#f7931a', textTransform: 'none', letterSpacing: 0 }}>
+                                <div className="zap-label" style={{ textAlign: 'center', fontSize: '1.08rem', color: '#f7931a', textTransform: 'none', letterSpacing: 0 }}>
                                     ⚡ {fixedAmount.toLocaleString()} sats
                                 </div>
                             )}
@@ -532,7 +532,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     align-items: center;
                     gap: 0.5rem;
                     font-weight: 700;
-                    font-size: 1.1rem;
+                    font-size: 1.13rem;
                     font-family: var(--font-display, 'PP Formula Narrow', sans-serif);
                     margin: 0;
                 }
@@ -571,13 +571,13 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
 
                 .zap-status-text {
                     color: var(--color-gray-600);
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     text-align: center;
                     margin: 0;
                 }
 
                 .zap-label {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     color: var(--color-gray-500);
                     text-transform: uppercase;
@@ -614,7 +614,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     font-weight: 700;
                     color: var(--color-gray-600);
                     flex-shrink: 0;
@@ -623,7 +623,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                 .zap-recipient-avatar.lg {
                     width: 48px;
                     height: 48px;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                 }
 
                 .zap-recipient-avatar img {
@@ -634,12 +634,12 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
 
                 .zap-recipient-name {
                     flex: 1;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 500;
                 }
 
                 .zap-recipient-share {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: #f7931a;
                     font-weight: 600;
                 }
@@ -653,7 +653,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                 }
 
                 .zap-recipient-label {
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 600;
                     color: var(--color-gray-900);
                 }
@@ -671,7 +671,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     border: 1.5px solid var(--color-gray-200);
                     border-radius: 20px;
                     background: var(--color-surface);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 500;
                     cursor: pointer;
                     color: var(--color-gray-600);
@@ -696,7 +696,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     padding: 0.6rem 0.75rem;
                     border: 1.5px solid var(--color-gray-200);
                     border-radius: 8px;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     font-family: var(--font-sans, 'Inter', sans-serif);
                     outline: none;
                     box-sizing: border-box;
@@ -733,7 +733,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     color: white;
                     border: none;
                     border-radius: 10px;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 600;
                     cursor: pointer;
                     font-family: var(--font-sans, 'Inter', sans-serif);
@@ -745,7 +745,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
 
                 .zap-wallet-hint {
                     text-align: center;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: #22c55e;
                     margin-top: 0.35rem;
                 }
@@ -779,7 +779,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                 }
 
                 .zap-invoice-text {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-gray-600);
                 }
 
@@ -791,7 +791,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     border: 1.5px solid var(--color-gray-200);
                     border-radius: 8px;
                     background: var(--color-surface);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     cursor: pointer;
                     color: var(--color-gray-600);
                     font-family: var(--font-sans, 'Inter', sans-serif);
@@ -812,7 +812,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     color: white;
                     border-radius: 8px;
                     text-decoration: none;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     transition: background 0.15s;
                 }
@@ -832,7 +832,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     display: flex;
                     align-items: center;
                     gap: 0.4rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                     padding: 0.3rem 0;
                 }
@@ -857,7 +857,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                 }
 
                 .zap-success-text {
-                    font-size: 1.1rem;
+                    font-size: 1.13rem;
                     font-weight: 700;
                     color: var(--color-gray-900);
                 }
@@ -867,7 +867,7 @@ const ZapModal = ({ recipients = [], eventId, aTag, fixedAmount, onPaid, onClose
                     border: 1.5px solid var(--color-gray-200);
                     border-radius: 8px;
                     background: var(--color-surface);
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     cursor: pointer;
                     color: var(--color-gray-600);
                     font-family: var(--font-sans, 'Inter', sans-serif);

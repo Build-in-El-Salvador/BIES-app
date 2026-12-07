@@ -136,7 +136,7 @@ select:not([multiple]):not([size]):not(.set-select) {
 .luma-category-grid strong {
     display: block;
     margin: 5px 1px 0;
-    font-size: 0.86rem;
+    font-size: 0.95rem;
     letter-spacing: -0.03em;
     line-height: 1.2;
 }
@@ -384,6 +384,32 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
         background: var(--luma-paper);
         box-shadow: var(--luma-shadow);
     }
+    /* The highlight slides between tabs (hooks/useSlidingTab.js): one pill
+       behind the tabs takes the current tab's look. */
+    .mobile-bottom-nav :is(a, button) {
+        position: relative;
+        z-index: 1;
+        transition: color 0.25s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .mobile-bottom-nav.has-pill [aria-current='page'] {
+        background: none;
+        box-shadow: none;
+    }
+    .mobile-bottom-nav-pill {
+        position: absolute;
+        top: 0;
+        left: 0;
+        z-index: 0;
+        opacity: 0;
+        border-radius: 32px;
+        background: var(--luma-paper);
+        box-shadow: var(--luma-shadow);
+        pointer-events: none;
+    }
+    .mobile-bottom-nav-pill.is-sliding {
+        transition: transform 0.38s cubic-bezier(0.3, 1.3, 0.5, 1), width 0.38s ease, opacity 0.2s ease;
+    }
     .mobile-bottom-nav span:last-child {
         max-width: 100%;
         white-space: nowrap;
@@ -408,6 +434,9 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
 @media (prefers-reduced-motion: reduce) {
     body .mobile-drawer {
         animation: none;
+    }
+    .mobile-bottom-nav-pill.is-sliding {
+        transition: opacity 0.2s ease;
     }
 }
 .event-page .ev-bar:has(.luma-ticket-actions) {
@@ -454,7 +483,7 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
     align-items: center;
     gap: 5px;
     color: var(--luma-muted);
-    font-size: 0.85rem;
+    font-size: 0.94rem;
     margin: 16px auto;
 }
 .luma-ticket-frame {
@@ -523,7 +552,7 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
 }
 .luma-chat-day time {
     padding: 4px 10px;
-    font-size: 0.73rem;
+    font-size: 0.82rem;
     background: var(--luma-wash);
     color: var(--luma-muted);
     border-radius: 12px;
@@ -730,7 +759,7 @@ body .primal-note-footer .primal-action-btn {
 .luma-verified {
     color: var(--luma-nav);
     font-weight: 650;
-    font-size: 0.88rem;
+    font-size: 0.97rem;
 }
 
 .luma-more {
@@ -769,7 +798,7 @@ body .primal-note-footer .primal-action-btn {
 .staff-stats a, .staff-tools a, .staff-queues a {
     display: flex; gap: 7px; min-width: 0; padding: 14px 12px;
     color: var(--luma-ink); background: var(--luma-wash); text-decoration: none;
-    font-size: .88rem; font-weight: 600; align-items: flex-start;
+    font-size: 0.97rem; font-weight: 600; align-items: flex-start;
 }
 .staff-stats a, .staff-tools a { flex-direction: column; border-radius: 14px; }
 .staff-stats b { font-size: 1.65rem; line-height: 1.15; }
@@ -790,7 +819,7 @@ body .primal-note-footer .primal-action-btn {
 .luma-people .builders-layout-list { gap: 0; }
 .luma-people .builder-card-list { border: 0; border-bottom: 1px solid var(--luma-rule); padding: 11px 2px; border-radius: 0; gap: 12px; }
 .luma-people .builder-avatar-wrap-list { width: 44px; height: 44px; }
-.luma-people .builder-card-list h3 { font-size: 1rem; }
+.luma-people .builder-card-list h3 { font-size: 1.06rem; }
 body .bies-search-field { border-radius: 14px; background: var(--luma-wash); border-color: transparent; }
 .md-view .md-segment { background: var(--luma-wash); padding: 4px; border-radius: 13px; }
 .md-view .md-segment button { border: 0; border-radius: 10px; color: var(--luma-muted); }

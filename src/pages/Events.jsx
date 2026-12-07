@@ -276,18 +276,18 @@ const Events = () => {
                 }
                 .ev-add-menu :global(a) {
                     display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--radius-md);
-                    font-size: 0.95rem; font-weight: 600; color: var(--color-gray-900); text-decoration: none;
+                    font-size: 1.01rem; font-weight: 600; color: var(--color-gray-900); text-decoration: none;
                 }
                 .ev-add-menu :global(a:hover) { background: var(--color-gray-100); }
                 .ev-add-menu :global(svg) { color: var(--color-primary); }
-                .ev-sec-hint { margin: -4px 0 10px; font-size: 0.85rem; color: var(--color-gray-500); }
-                .ev-notice { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-orange-tint); color: var(--color-orange-text); font-size: 0.875rem; }
+                .ev-sec-hint { margin: -4px 0 10px; font-size: 0.94rem; color: var(--color-gray-500); }
+                .ev-notice { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-orange-tint); color: var(--color-orange-text); font-size: 0.97rem; }
                 .ev-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
                 .ev-chips::-webkit-scrollbar { display: none; }
                 .ev-chip {
                     flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
                     padding: 6px 14px; border-radius: var(--radius-full); border: 1px solid var(--color-gray-200);
-                    background: var(--color-surface); color: var(--color-gray-700); font-size: 0.85rem; font-weight: 500; cursor: pointer; white-space: nowrap;
+                    background: var(--color-surface); color: var(--color-gray-700); font-size: 0.94rem; font-weight: 500; cursor: pointer; white-space: nowrap;
                 }
                 .ev-chip.on { background: var(--color-primary); border-color: var(--color-primary); color: white; }
                 .ev-chip.back { color: var(--color-primary); font-weight: 600; }
@@ -297,14 +297,14 @@ const Events = () => {
                 }
                 .ev-sec-h img { width: 22px; height: 22px; }
                 .ev-sec-h :global(svg) { color: var(--color-primary); }
-                .ev-sec-h span { font-family: var(--font-sans); font-size: 0.85rem; font-weight: 500; color: var(--color-gray-500); }
+                .ev-sec-h span { font-family: var(--font-sans); font-size: 0.94rem; font-weight: 500; color: var(--color-gray-500); }
                 .ev-spot-row {
                     display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
                     margin: 0 calc(-1 * var(--spacing-md)); padding: 0 var(--spacing-md) 4px;
                 }
                 .ev-spot-row::-webkit-scrollbar { display: none; }
                 .ev-month { margin-bottom: 10px; }
-                .ev-month-h { margin: 4px 0 8px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-gray-500); }
+                .ev-month-h { margin: 4px 0 8px; font-size: 0.84rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-gray-500); }
                 .ev-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
                 .ev-state, .ev-empty { text-align: center; padding: 3rem 1rem; color: var(--color-gray-500); }
                 .ev-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px dashed var(--color-gray-300); border-radius: var(--radius-lg); background: var(--color-surface); }
@@ -317,7 +317,7 @@ const Events = () => {
                 .ev-state :global(.ev-spin) { animation: spin 1s linear infinite; }
                 .ev-past {
                     align-self: center; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;
-                    border: 0; background: none; color: var(--color-primary); font-size: 0.9rem; font-weight: 600; cursor: pointer; padding: 8px;
+                    border: 0; background: none; color: var(--color-primary); font-size: 0.99rem; font-weight: 600; cursor: pointer; padding: 8px;
                 }
                 @media (min-width: 768px) {
                     .ev-spot-row { overflow: visible; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; }
@@ -376,10 +376,10 @@ function SpotlightCard({ event, lang, going, onGoing }) {
                 .ev-spot-tag { position: absolute; left: 14px; top: 14px; z-index: 1; }
                 .ev-spot-body { position: relative; padding: 16px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
                 .ev-spot-body :global(button) { pointer-events: auto; }
-                .ev-spot-when { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #FFD3BA; }
+                .ev-spot-when { font-size: 0.87rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #FFD3BA; }
                 .ev-spot-body :global(.ev-repeat) { margin-top: -4px; }
                 .ev-spot-title { margin: 0; font-family: var(--font-display); font-size: 1.9rem; line-height: 1.05; color: #FFFFFF; text-wrap: balance; overflow-wrap: anywhere; }
-                .ev-spot-where { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: rgba(255, 255, 255, 0.85); min-width: 0; }
+                .ev-spot-where { display: flex; align-items: center; gap: 6px; font-size: 0.94rem; color: rgba(255, 255, 255, 0.85); min-width: 0; }
                 .ev-spot-where span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                 .ev-spot-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
                 .ev-spot-foot.two { flex-direction: column; align-items: stretch; }

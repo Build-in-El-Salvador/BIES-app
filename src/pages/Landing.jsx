@@ -122,7 +122,7 @@ const Landing = () => {
           background: rgba(255, 255, 255, 0.2);
           backdrop-filter: blur(4px);
           border-radius: var(--radius-full);
-          font-size: 0.875rem;
+          font-size: 0.97rem;
           font-weight: 600;
           color: white;
           margin-bottom: 1.5rem;
@@ -188,7 +188,7 @@ const Landing = () => {
         .float-1 { top: 20%; right: 15%; animation: float 6s ease-in-out infinite; }
         .float-2 { top: 60%; right: 25%; animation: float 8s ease-in-out infinite reverse; }
 
-        .stat-card .label { display: block; font-size: 0.875rem; color: var(--color-gray-500); margin-bottom: 0.5rem; }
+        .stat-card .label { display: block; font-size: 0.97rem; color: var(--color-gray-500); margin-bottom: 0.5rem; }
         .stat-card .value { font-size: 2rem; font-weight: 700; }
 
         @keyframes float {
@@ -223,7 +223,7 @@ const Landing = () => {
         .icon-box.dark { background: rgba(10, 25, 47, 0.1); color: var(--color-neutral-dark); }
 
         .feature-card h3 { font-size: 1.25rem; margin-bottom: 0.75rem; color: var(--color-neutral-dark); }
-        .feature-card p { color: var(--color-gray-500); font-size: 0.95rem; }
+        .feature-card p { color: var(--color-gray-500); font-size: 1.01rem; }
 
         @media (max-width: 768px) {
           .hero-visual { display: none; }

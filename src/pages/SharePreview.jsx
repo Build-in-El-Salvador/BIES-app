@@ -237,11 +237,11 @@ export default function SharePreview({ section }) {
                 }
                 .sp-cover { position: relative; }
                 .sp-cover-tag { position: absolute; left: 12px; bottom: 12px; }
-                .sp-hosts { margin: 0 0 12px; font-size: 0.92rem; line-height: 1.45; color: var(--color-gray-600); }
+                .sp-hosts { margin: 0 0 12px; font-size: 0.98rem; line-height: 1.45; color: var(--color-gray-600); }
                 .sp-tickets {
                     width: 100%; min-height: 50px; border: none; border-radius: 999px; cursor: pointer;
                     display: flex; align-items: center; justify-content: center; gap: 8px;
-                    background: var(--color-secondary); color: #fff; font: inherit; font-size: 1.02rem; font-weight: 700;
+                    background: var(--color-secondary); color: #fff; font: inherit; font-size: 1.08rem; font-weight: 700;
                 }
                 .sp-tickets + .sp-btc { margin-top: 10px; }
                 .sp-btc { background: #fff; color: #1A1A1A; border: 1.5px solid #F7931A; }
@@ -252,35 +252,35 @@ export default function SharePreview({ section }) {
                     border-radius: 0 0 var(--radius-lg) var(--radius-lg); padding: 18px 18px 20px;
                 }
                 .sp-missing { border-top: 1px solid var(--color-gray-200); border-radius: var(--radius-lg); text-align: center; padding: 32px 20px; }
-                .sp-kicker { margin: 0 0 4px; font-size: 0.85rem; font-weight: 600; color: var(--color-primary); }
+                .sp-kicker { margin: 0 0 4px; font-size: 0.94rem; font-weight: 600; color: var(--color-primary); }
                 .sp-title { margin: 0 0 12px; font-size: 1.5rem; line-height: 1.25; font-weight: 700; }
                 .sp-facts { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-                .sp-facts li { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; color: var(--color-gray-700); }
+                .sp-facts li { display: flex; align-items: center; gap: 10px; font-size: 1.01rem; color: var(--color-gray-700); }
                 .sp-facts li :global(svg) { flex-shrink: 0; color: var(--color-gray-500); }
                 .sp-trust { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
                 .sp-price { font-weight: 700; color: var(--color-gray-700); }
                 .sp-good, .sp-good :global(svg) { color: var(--color-success-text) !important; }
                 .sp-closed, .sp-closed :global(svg) { color: var(--color-error) !important; }
-                .sp-about { margin: 0 0 16px; font-size: 0.98rem; line-height: 1.5; color: var(--color-gray-800); white-space: pre-line; }
+                .sp-about { margin: 0 0 16px; font-size: 1.04rem; line-height: 1.5; color: var(--color-gray-800); white-space: pre-line; }
                 .sp-locked { background: var(--color-gray-50); border: 1px dashed var(--color-gray-300); border-radius: var(--radius-md, 10px); padding: 12px 14px; margin-bottom: 16px; }
-                .sp-locked-title { margin: 0 0 8px; font-size: 0.85rem; font-weight: 700; color: var(--color-gray-600); }
+                .sp-locked-title { margin: 0 0 8px; font-size: 0.94rem; font-weight: 700; color: var(--color-gray-600); }
                 .sp-locked ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
-                .sp-locked li { display: flex; align-items: center; gap: 8px; font-size: 0.92rem; color: var(--color-gray-700); }
+                .sp-locked li { display: flex; align-items: center; gap: 8px; font-size: 0.98rem; color: var(--color-gray-700); }
                 .sp-locked li :global(svg) { flex-shrink: 0; color: var(--color-gray-400); }
                 .sp-cta {
                     width: 100%; min-height: 48px; border: none; border-radius: 999px; cursor: pointer;
-                    background: var(--color-primary-nav, var(--color-primary)); color: #fff; font: inherit; font-size: 1.02rem; font-weight: 700;
+                    background: var(--color-primary-nav, var(--color-primary)); color: #fff; font: inherit; font-size: 1.08rem; font-weight: 700;
                 }
                 :global([data-theme="dark"]) .sp-cta { box-shadow: 0 0 0 1px rgba(100, 149, 237, 0.35); }
                 .sp-cta.outline {
                     display: flex; align-items: center; justify-content: center; gap: 8px;
                     background: var(--color-surface); color: var(--color-primary); border: 1.5px solid var(--color-primary);
                 }
-                .sp-note { margin: 10px 0 0; text-align: center; font-size: 0.85rem; color: var(--color-gray-500); }
+                .sp-note { margin: 10px 0 0; text-align: center; font-size: 0.94rem; color: var(--color-gray-500); }
                 .sp-muted { color: var(--color-gray-500); }
                 .sp-missing .sp-muted { margin: 0 0 20px; }
                 .sp-loading { text-align: center; padding: 48px 0; }
-                .sp-about-bies { margin: 20px 4px 0; font-size: 0.85rem; line-height: 1.5; color: var(--color-gray-500); text-align: center; }
+                .sp-about-bies { margin: 20px 4px 0; font-size: 0.94rem; line-height: 1.5; color: var(--color-gray-500); text-align: center; }
             `}</style>
         </div>
     );
