@@ -1,4 +1,5 @@
-/* One photo, its banner and thumbnail crops (PhotoCrops.jsx). */
+/* One photo, its banner and thumbnail crops, in the form (PhotoCrops.jsx). */
+.pc { margin-top: 4px; }
 .pc-tabs { margin: 0 0 10px; }
 .pc-tabs button {
     display: inline-flex;
@@ -77,4 +78,3 @@
 .pc-zoom { display: flex; align-items: center; gap: 12px; margin: 14px 2px 2px; color: var(--lk-muted); }
 .pc-zoom svg { width: 20px; height: 20px; flex: none; }
 .pc-zoom input { flex: 1; min-width: 0; accent-color: var(--lk-key); }
-.pc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }

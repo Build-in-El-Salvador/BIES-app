@@ -295,7 +295,13 @@
             "hintThumbnail": "The square in lists. Drag the outline to move it, or a corner to resize it.",
             "size": "Size",
             "outline": "{{label}} outline. Arrow keys move it; plus and minus resize it.",
-            "adjust": "Adjust banner and thumbnail"
+            "displayPhoto": "Display photo",
+            "displayHint": "The photo your listing is known by: the banner at the top of its page and the thumbnail in lists.",
+            "add": "Add a display photo",
+            "change": "Change photo",
+            "remove": "Remove display photo",
+            "useAsDisplay": "Use as display photo",
+            "uploading": "Uploading…"
         }
     },
     "talent": {

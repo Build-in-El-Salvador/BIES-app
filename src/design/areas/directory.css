@@ -465,13 +465,32 @@ div.lkd-hero { cursor: default; }
     cursor: pointer;
 }
 .lkd-extras-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Under the photos: the cover's banner and thumbnail (components/PhotoCrops.jsx). */
-.lkd-crop-link {
+/* The display photo field: an empty tile to add one, then its crops (components/PhotoCrops.jsx). */
+.lkd-cover-add {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    aspect-ratio: 18 / 7;
+    margin-top: 6px;
+    border: 1.5px dashed var(--lk-field-border);
+    border-radius: 17px;
+    background: var(--lk-field-bg);
+    color: var(--lk-muted);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lkd-cover-add svg { width: 26px; height: 26px; }
+.lkd-cover-add:disabled { cursor: default; opacity: 0.6; }
+.lkd-cover-remove {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     min-height: 44px;
-    margin-top: 2px;
     padding: 0 2px;
     border: 0;
     background: none;
@@ -481,8 +500,8 @@ div.lkd-hero { cursor: default; }
     color: #534659;
     cursor: pointer;
 }
-.lkd-crop-link svg { width: 17px; height: 17px; }
-:root[data-theme='dark'] .lkd-crop-link { color: var(--lk-tone-fig); }
+.lkd-cover-remove svg { width: 17px; height: 17px; }
+:root[data-theme='dark'] .lkd-cover-remove { color: var(--lk-tone-fig); }
 .lkd-extras-thumbs button > span {
     position: absolute;
     bottom: 4px;

@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ZoomIn, ZoomOut } from 'lucide-react';
-import { BottomSheet } from '../design/sheets';
-import { Btn, STROKE } from '../design/kit';
+import { STROKE } from '../design/kit';
 import { getAssetUrl } from '../utils/assets';
 import {
     MAX_CROP_ZOOM, cropStyle, dragCorner, formatFrame, largestCrop, moveCrop, parseFrame, resizeCrop, startCrop,
@@ -14,23 +13,23 @@ const PAD = 22;
 const CORNERS = ['nw', 'ne', 'sw', 'se'];
 
 /**
- * One photo, several crops of it: a listing's cover is both the banner on its
- * page and the square in lists. A toggle picks which outline shows over the
- * whole photo; drag inside it (or anywhere on the photo) to move it, drag a
- * corner or pinch to resize it, or use the size slider. Each outline keeps its
- * shape and stays inside the photo. The toggle's buttons show each crop as it
- * will look. The photo itself is kept whole.
+ * One photo, several crops of it, in the form itself: a listing's display
+ * photo is both the banner on its page and the square in lists. A toggle
+ * picks which outline shows over the whole photo; drag inside it (or anywhere
+ * on the photo) to move it, drag a corner or pinch to resize it, or use the
+ * size slider. Each outline keeps its shape and stays inside the photo. The
+ * toggle's buttons show each crop as it will look. The photo is kept whole.
  *
  * @param {string} src - the photo (absolute, or /uploads/...)
  * @param {Array<{ key: string, label: string, hint: string, aspect: number, frame?: string, radius?: number, focusY?: number }>} crops
  *   - aspect: the crop's width / height on the page (utils/coverFrame.js COVER_ASPECT);
  *     frame: its stored "x,y,w,h"; radius: the page's corner rounding as a share of
  *     the crop's width; focusY: where an unframed photo is cropped, % down
- * @param {string} title
- * @param {(frames: Record<string, string>) => void} onDone - each crop's frame, by key
- * @param {() => void} onClose
+ * @param {string} label - names the toggle for screen readers
+ * @param {(frames: Record<string, string>) => void} onChange - each crop's frame, by key,
+ *   once a move or resize ends (not on every frame of a drag)
  */
-export default function PhotoCrops({ src, crops, title, onDone, onClose }) {
+export default function PhotoCrops({ src, crops, label, onChange }) {
     const { t } = useTranslation();
     const url = getAssetUrl(src);
     const areaRef = useRef(null);
@@ -81,6 +80,10 @@ export default function PhotoCrops({ src, crops, title, onDone, onClose }) {
     const radius = px ? (crop.radius || 0) * px.width : 0;
 
     const set = (next) => setRects((r) => ({ ...r, [active]: next }));
+    // What the form keeps: every crop, as stored.
+    const report = (all = rectsRef.current) => {
+        if (all) onChange(Object.fromEntries(crops.map((c) => [c.key, formatFrame(all[c.key])])));
+    };
     const toPhoto = (x, y) => {
         const r = photoRef.current.getBoundingClientRect();
         return { x: ((x - r.left) / r.width) * 100, y: ((y - r.top) / r.height) * 100 };
@@ -122,11 +125,19 @@ export default function PhotoCrops({ src, crops, title, onDone, onClose }) {
         }
     };
     const up = (e) => {
-        pointers.current.delete(e.pointerId);
+        if (!pointers.current.delete(e.pointerId)) return;
         // One finger left after a pinch carries on moving.
         const left = [...pointers.current.values()];
         if (left.length === 1) startMove(left[0].x, left[0].y);
-        else if (!left.length) gesture.current = null;
+        else if (!left.length) {
+            if (gesture.current) report();
+            gesture.current = null;
+        }
+    };
+    const change = (next) => {
+        const all = { ...rectsRef.current, [active]: next };
+        setRects(all);
+        report(all);
     };
 
     const max = natural ? largestCrop(crop.aspect, natural) : null;
@@ -135,15 +146,15 @@ export default function PhotoCrops({ src, crops, title, onDone, onClose }) {
         if (!current) return;
         const step = e.shiftKey ? 5 : 1;
         const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-        if (moves[e.key]) set(moveCrop(current, ...moves[e.key]));
-        else if (e.key === '+' || e.key === '=') set(resizeCrop(current, current.w * 1.05, crop.aspect, natural));
-        else if (e.key === '-' || e.key === '_') set(resizeCrop(current, current.w / 1.05, crop.aspect, natural));
+        if (moves[e.key]) change(moveCrop(current, ...moves[e.key]));
+        else if (e.key === '+' || e.key === '=') change(resizeCrop(current, current.w * 1.05, crop.aspect, natural));
+        else if (e.key === '-' || e.key === '_') change(resizeCrop(current, current.w / 1.05, crop.aspect, natural));
         else return;
         e.preventDefault();
     };
 
-    return <BottomSheet title={title} onClose={onClose} className="pc-sheet">
-        <div className="lk-seg pc-tabs" role="group" aria-label={title}>
+    return <div className="pc">
+        <div className="lk-seg pc-tabs" role="group" aria-label={label}>
             {crops.map((c) => <button type="button" key={c.key} aria-pressed={active === c.key} onClick={() => setActive(c.key)}>
                 <span className="pc-mini" style={{ width: Math.round(22 * c.aspect), borderRadius: Math.max(3, (c.radius || 0) * 22 * c.aspect) }} aria-hidden="true">
                     {rects && <img src={url} alt="" style={cropStyle(rects[c.key])} />}
@@ -169,12 +180,8 @@ export default function PhotoCrops({ src, crops, title, onDone, onClose }) {
         <label className="pc-zoom">
             <ZoomOut strokeWidth={STROKE} aria-hidden="true" />
             <input type="range" min={1} max={MAX_CROP_ZOOM} step="any" value={zoom} disabled={!current} aria-label={t('lkd.crop.size')}
-                onChange={(e) => set(resizeCrop(current, max.w / Number(e.target.value), crop.aspect, natural))} />
+                onChange={(e) => change(resizeCrop(current, max.w / Number(e.target.value), crop.aspect, natural))} />
             <ZoomIn strokeWidth={STROKE} aria-hidden="true" />
         </label>
-        <div className="pc-actions">
-            <Btn variant="secondary" onClick={onClose}>{t('coverPhoto.cancel')}</Btn>
-            <Btn disabled={!rects} onClick={() => onDone(Object.fromEntries(crops.map((c) => [c.key, formatFrame(rects[c.key])])))}>{t('coverPhoto.done')}</Btn>
-        </div>
-    </BottomSheet>;
+    </div>;
 }

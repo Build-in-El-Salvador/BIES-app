@@ -27,7 +27,7 @@ import { MemberAvatar } from './listingParts';
 import { getProduceIcon, PRODUCE_ICON_KEYS } from './produceIcons';
 import '../../design/areas/directory.css';
 
-const MAX_PHOTOS = 11; // the cover and up to 10 more (server: photo + photos[10])
+const MAX_PHOTOS = 10; // besides the display photo (server: photo + photos[10])
 const VENUES = ['restaurant', 'cafe', 'bar'];
 const ACTION_FIELDS = ['phone', 'whatsapp', 'email', 'location', 'mapUrl', 'website', 'instagram'];
 const GROUP_OF = { phone: 'contact', whatsapp: 'contact', email: 'contact', location: 'location', mapUrl: 'location', website: 'links', instagram: 'links' };
@@ -83,11 +83,13 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
         listingType: dining ? '' : 'service',
         ...(fromEvent ? { name: fromEvent.name || '', mapUrl: fromEvent.mapUrl || '' } : {}),
     }));
-    const [photos, setPhotos] = useState(() => (fromEvent?.photo ? [fromEvent.photo] : []));
+    // The display photo (the listing's `photo`): its banner (`coverFrame`) and
+    // its square in lists (`thumbFrame`) are cropped in the form (PhotoCrops).
+    const [cover, setCover] = useState(fromEvent?.photo || '');
     const [coverFrame, setCoverFrame] = useState(fromEvent?.coverFrame || '');
-    // The cover's square in lists; both are chosen in PhotoCrops (`cropping`).
     const [thumbFrame, setThumbFrame] = useState('');
-    const [cropping, setCropping] = useState(false);
+    const coverInput = useRef(null);
+    const [photos, setPhotos] = useState([]); // the gallery, besides it
     // How the member who adds it is connected to it: 'owner' ("I am the
     // owner"), 'staff' ("I work there", in More details) or 'customer'.
     const [connection, setConnection] = useState('customer');
@@ -156,8 +158,8 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
                 location: found.location || '', mapUrl: found.mapUrl || '',
                 website: found.website || '', instagram: found.instagram || '',
             });
-            const gallery = (found.photos || []).filter(Boolean);
-            setPhotos(found.photo ? [found.photo, ...gallery.filter((p) => p !== found.photo)] : gallery);
+            setCover(found.photo || '');
+            setPhotos((found.photos || []).filter((p) => p && p !== found.photo));
             setCoverFrame(found.photo ? found.coverFrame || '' : '');
             setThumbFrame(found.photo ? found.thumbFrame || '' : '');
             setConnection(connectionOf(found));
@@ -189,30 +191,41 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     const addPhotos = async (files) => {
         setBusy('photos');
         setSubmitError('');
-        // The first photo is the cover: once it's up, its banner and thumbnail are chosen.
-        const firstCover = !photos.length;
-        let added = false;
         try {
             for (const file of files) {
                 const result = await uploadApi.media(file);
                 setPhotos((list) => (list.length < MAX_PHOTOS ? [...list, result.url] : list));
-                added = true;
             }
         } catch (err) {
             setSubmitError(err.message || t('lkd.form.uploadFailed'));
         } finally {
             setBusy('');
-            if (firstCover && added) setCropping(true);
         }
     };
-    const changePhotos = (list) => {
-        if (list[0] !== photos[0]) {
-            setCoverFrame('');
-            setThumbFrame('');
-            // Another photo made the cover (not the cover taken off): choose its crops.
-            if (list[0] && list.length === photos.length) setCropping(true);
+    // A new display photo starts as the page and lists show an uncropped one.
+    const setDisplay = (url) => {
+        setCover(url);
+        setCoverFrame('');
+        setThumbFrame('');
+    };
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setBusy('cover');
+        setSubmitError('');
+        try {
+            setDisplay((await uploadApi.media(file)).url);
+        } catch (err) {
+            setSubmitError(err.message || t('lkd.form.uploadFailed'));
+        } finally {
+            setBusy('');
         }
-        setPhotos(list);
+    };
+    // A gallery photo made the display photo: the old one goes to the gallery.
+    const useAsCover = (i) => {
+        setPhotos((list) => [...(cover ? [cover] : []), ...list.filter((_, j) => j !== i)].slice(0, MAX_PHOTOS));
+        setDisplay(photos[i]);
     };
     // The logo: picked, cropped round (as events hosted as the listing show it), uploaded.
     const pickLogo = (e) => {
@@ -257,10 +270,10 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
             location: form.location.trim(), mapUrl: form.mapUrl.trim(),
             website: website && !/^https?:\/\//i.test(website) ? `https://${website}` : website,
             instagram: form.instagram.trim(),
-            photo: photos[0] || '',
-            coverFrame: photos[0] ? coverFrame : '',
-            thumbFrame: photos[0] ? thumbFrame : '',
-            photos: photos.slice(1),
+            photo: cover,
+            coverFrame: cover ? coverFrame : '',
+            thumbFrame: cover ? thumbFrame : '',
+            photos,
             logo,
             hours: extra.hours.trim(),
             languages: listOf(extra.languages, 20, 20),
@@ -454,6 +467,27 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     return <div className="lk-page lkd-form">
         <h1 className="lk-title">{title}</h1>
         <form className="lkd-editor" onSubmit={submit} noValidate>
+            {/* First: the photo the listing is known by, cropped for its page and for lists. */}
+            <ExtrasField title={t('lkd.crop.displayPhoto')} note={t('lkd.crop.displayHint')} empty={!cover}
+                action={cover ? { label: t('lkd.crop.change'), icon: ImagePlus, busy: busy === 'cover', disabled: busyNow, onClick: () => coverInput.current?.click() } : null}>
+                <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} />
+                {cover
+                    ? <>
+                        <PhotoCrops src={cover} label={t('lkd.crop.title')}
+                            crops={[
+                                // As the page shows them: the banner 17px round on a 351px-wide phone, the thumbnail 10px on 70px.
+                                { key: 'banner', label: t('lkd.crop.banner'), hint: t('lkd.crop.hintBanner'), aspect: COVER_ASPECT.listingBanner, frame: coverFrame, radius: 17 / 351, focusY: 46 },
+                                { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lkd.crop.hintThumbnail'), aspect: COVER_ASPECT.thumb, frame: thumbFrame, radius: 10 / 70 },
+                            ]}
+                            onChange={(frames) => { setCoverFrame(frames.banner); setThumbFrame(frames.thumb); }} />
+                        <button type="button" className="lkd-cover-remove" onClick={() => setDisplay('')} disabled={busyNow}>
+                            <Trash2 strokeWidth={STROKE} aria-hidden="true" />{t('lkd.crop.remove')}</button>
+                    </>
+                    : <button type="button" className="lkd-cover-add" onClick={() => coverInput.current?.click()} disabled={busyNow}>
+                        <ImagePlus strokeWidth={STROKE} aria-hidden="true" />
+                        <span>{busy === 'cover' ? t('lkd.crop.uploading') : t('lkd.crop.add')}</span>
+                    </button>}
+            </ExtrasField>
             <Field label={nameLabel} name="name" maxLength={120} autoComplete="off" required {...fieldProps('name')} />
             <FieldError id="lkd-name-error">{errors.name}</FieldError>
 
@@ -510,15 +544,7 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
             {teamSheet && listing && <TeamSheet listing={listing} user={user} onClose={() => setTeamSheet(false)}
                 onChanged={() => directoryApi.get(id).then((r) => setListing(r?.data || r)).catch(() => {})} />}
 
-            <PhotosField photos={photos} max={MAX_PHOTOS} busy={busy === 'photos'} onAdd={addPhotos} onChange={changePhotos}
-                coverFrame={thumbFrame} onCrop={() => setCropping(true)} />
-            {cropping && photos[0] && <PhotoCrops src={photos[0]} title={t('lkd.crop.title')} onClose={() => setCropping(false)}
-                crops={[
-                    // As the page shows them: the banner 17px round on a 351px-wide phone, the thumbnail 10px on 70px.
-                    { key: 'banner', label: t('lkd.crop.banner'), hint: t('lkd.crop.hintBanner'), aspect: COVER_ASPECT.listingBanner, frame: coverFrame, radius: 17 / 351, focusY: 46 },
-                    { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lkd.crop.hintThumbnail'), aspect: COVER_ASPECT.thumb, frame: thumbFrame, radius: 10 / 70 },
-                ]}
-                onDone={(frames) => { setCoverFrame(frames.banner); setThumbFrame(frames.thumb); setCropping(false); }} />}
+            <PhotosField photos={photos} max={MAX_PHOTOS} busy={busy === 'photos'} onAdd={addPhotos} onChange={setPhotos} onCover={useAsCover} />
 
             {submitError && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{submitError}</p>}
             <Btn type="submit" block disabled={busyNow}>{busy === 'saving' ? t('lkd.form.saving') : t(editMode ? 'lkd.form.saveChanges' : 'lkd.form.save')}</Btn>

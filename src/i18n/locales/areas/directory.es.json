@@ -295,7 +295,13 @@
             "hintThumbnail": "El cuadrado de las listas. Arrastra el recuadro para moverlo, o una esquina para cambiar su tamaño.",
             "size": "Tamaño",
             "outline": "Recuadro de {{label}}. Las flechas lo mueven; más y menos cambian su tamaño.",
-            "adjust": "Ajustar portada y miniatura"
+            "displayPhoto": "Foto principal",
+            "displayHint": "La foto que identifica tu listado: la portada arriba de su página y la miniatura en las listas.",
+            "add": "Añadir foto principal",
+            "change": "Cambiar foto",
+            "remove": "Quitar foto principal",
+            "useAsDisplay": "Usar como foto principal",
+            "uploading": "Subiendo…"
         }
     },
     "talent": {
