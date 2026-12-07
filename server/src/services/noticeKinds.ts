@@ -26,8 +26,10 @@ const FEATURE_OF: Record<string, FeatureSlug> = {
 // Retired with bounties and vouchers (1 Dec 2026): older ones stay stored, unseen.
 const RETIRED = new Set(['BOUNTY_SUBMISSION', 'BOUNTY_AWARDED', 'BOUNTY_PAID', 'BOUNTY_REFUNDED', 'BOUNTY_CANCELLED', 'VOUCHER_REDEEMED']);
 
-// Pitch decks and investment interest in projects: the store app leaves them out.
-const STORE_LEFT_OUT = new Set(['INVESTMENT_INTEREST', 'INVESTMENT_STATUS', 'WATCHLIST_ADD', 'DECK_REQUEST', 'DECK_APPROVED', 'DECK_DENIED', 'PROJECT_VIEW', 'PROJECT_UPDATE']);
+// Pitch decks and investment interest in projects, and zaps (no sats in the
+// store app, even with Zaps on): the store app leaves them out.
+const STORE_LEFT_OUT = new Set(['INVESTMENT_INTEREST', 'INVESTMENT_STATUS', 'WATCHLIST_ADD', 'DECK_REQUEST', 'DECK_APPROVED', 'DECK_DENIED', 'PROJECT_VIEW', 'PROJECT_UPDATE',
+    'ZAP_RECEIVED']);
 
 // The app's sections, and the feature each needs. A page under several needs them all.
 const SECTIONS: [string, FeatureSlug][] = [

@@ -266,7 +266,7 @@ export async function deliverNotification(notification: Notification) {
 
     // Parallel native push (APNs) for iOS devices. Additive and independent
     // of web push — no-ops when APNs is not configured. Not what the store
-    // app leaves out (pitch decks).
+    // app leaves out (pitch decks, zaps).
     if (isApnsEnabled() && noticeShown(notification, flags, true, memberTestServer())) {
         const badge = await unreadNotificationCount(userId);
         sendApnsToUser(userId, {
