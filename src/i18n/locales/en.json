@@ -4225,6 +4225,8 @@
     "deniedPhone": "Notifications for BIES are turned off in iPhone Settings.",
     "deniedBrowser": "This browser is blocking notifications from BIES. Allow them in the browser's site settings.",
     "openPhoneSettings": "Open iPhone Settings",
+    "deniedAndroid": "Notifications for BIES are turned off in your phone's settings.",
+    "openAndroidSettings": "Open notification settings",
     "notifyMe": "Notify me about",
     "likes": "Likes",
     "likesDesc": "On your posts and comments",

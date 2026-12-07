@@ -89,6 +89,22 @@ function tappedLinkPath(url) {
     return appPathFromUrl(url, publicUrl(''));
 }
 
+/**
+ * Android shows a notification by its channel: only a channel of high
+ * importance pops up on screen. BIES's (the one the server names,
+ * fcm.service.ts, and the app's manifest defaults to) is made here before
+ * registering; making it again changes nothing.
+ */
+const ANDROID_CHANNEL = { id: 'bies_alerts', name: 'BIES', description: 'Messages, events and other BIES alerts', importance: 4, sound: 'default', vibration: true };
+async function ensureAndroidChannel(push) {
+    if (getPlatform() !== 'android' || !push.createChannel) return;
+    try {
+        await push.createChannel(ANDROID_CHANNEL);
+    } catch (err) {
+        console.warn('[Push] Could not make the Android channel:', err);
+    }
+}
+
 /** The runtime PushNotifications plugin, or null on web / older shells. */
 function getPlugin() {
     return (typeof window !== 'undefined' && window.Capacitor?.Plugins?.PushNotifications) || null;
@@ -168,6 +184,7 @@ export async function initNativePush() {
             status = await push.requestPermissions();
         }
         if (status?.receive === 'granted') {
+            await ensureAndroidChannel(push);
             await push.register();
         }
     } catch (err) {
@@ -206,7 +223,10 @@ export async function registerNativePushIfAllowed() {
     try {
         await bindListeners(push);
         const { receive } = await push.checkPermissions();
-        if (receive === 'granted') await push.register();
+        if (receive === 'granted') {
+            await ensureAndroidChannel(push);
+            await push.register();
+        }
     } catch (err) {
         console.warn('[Push] Native registration failed:', err);
     }
@@ -239,10 +259,18 @@ export async function enableNativePush() {
 }
 
 /**
- * Open BIES's page in iPhone Settings, where notifications that were turned
- * off can be allowed again. The WebView hands the app-settings: URL to iOS.
+ * Open where this phone's notifications for BIES can be allowed again: BIES's
+ * page in iPhone Settings (the WebView hands the app-settings: URL to iOS), or
+ * BIES's notification settings on Android (NotificationSettingsPlugin.java).
  */
 export function openNativeAppSettings() {
+    if (getPlatform() === 'android') {
+        const cap = window.Capacitor;
+        if (!cap?.isPluginAvailable?.('NotificationSettings')) return;
+        const plugin = cap.Plugins?.NotificationSettings || cap.registerPlugin?.('NotificationSettings');
+        Promise.resolve(plugin?.open?.()).catch(() => {});
+        return;
+    }
     window.location.href = 'app-settings:';
 }
 

@@ -12,6 +12,11 @@
 #
 # Needs the upload key in ~/.bies-android (android/make-upload-key.sh makes it).
 # Its password is read by Gradle from there and never printed.
+#
+# Push notifications need Firebase's app file, kept beside the key as
+# ~/.bies-android/google-services.json (out of the public repo). With it, the
+# build copies it into android/app and turns push on; without it, the build
+# goes ahead with push off, as before.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
@@ -34,6 +39,23 @@ if [[ ! -f "$ROOT/.env.native" && ! -f "$ROOT/.env.native.local" ]]; then
     echo "error: .env.native is missing: the app would call /api on https://localhost." >&2
     echo "Copy .env.native.example and set the production URLs." >&2
     exit 1
+fi
+
+# --- push notifications (Firebase) ------------------------------------------
+
+FIREBASE="$HOME/.bies-android/google-services.json"
+if [[ -f "$FIREBASE" ]]; then
+    if ! grep -q '"package_name": *"com.bies.app"' "$FIREBASE"; then
+        echo "error: $FIREBASE isn't for com.bies.app (Firebase → Add app → Android → com.bies.app)." >&2
+        exit 1
+    fi
+    cp "$FIREBASE" "$ANDROID/app/google-services.json"
+    export VITE_ANDROID_PUSH=1
+    echo "==> push notifications on (Firebase app file from ~/.bies-android)"
+else
+    rm -f "$ANDROID/app/google-services.json"
+    unset VITE_ANDROID_PUSH
+    echo "warning: no $FIREBASE, so this build has no push notifications" >&2
 fi
 
 # --- web bundle -------------------------------------------------------------
