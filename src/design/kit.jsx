@@ -183,9 +183,10 @@ export function FeatureCard({ pic, over, title, to, onClick, state }) {
 
 /**
  * An event highlight. `official`: the light card with "Official BIES event";
- * otherwise the dark photo card of a community highlight.
+ * otherwise the dark photo card of a community highlight. `meta` is when,
+ * `place` where (a venue's name), `reason` who's behind it.
  */
-export function EventPick({ official, pic, label, title, meta, reason, to, onClick, state }) {
+export function EventPick({ official, pic, label, title, meta, place, reason, to, onClick, state }) {
     const Icon = official ? BadgeCheck : TrendingUp;
     return <Action className={cx('lk-event-pick', official ? 'lk-official-pick' : 'lk-feature lk-community-pick')} to={to} onClick={onClick} state={state}>
         {pic && <img src={pic} alt="" loading="lazy" />}
@@ -193,6 +194,7 @@ export function EventPick({ official, pic, label, title, meta, reason, to, onCli
             {label && <span className="lk-pick-label"><Icon strokeWidth={STROKE} aria-hidden="true" />{label}</span>}
             <strong>{title}</strong>
             {meta && <small>{meta}</small>}
+            {place && <small>{place}</small>}
             {reason && <small>{reason}</small>}
         </span>
     </Action>;

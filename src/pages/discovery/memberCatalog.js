@@ -2,7 +2,7 @@ import { directoryApi, eventsApi, projectsApi, talentApi, watchlistApi, discover
 import { coverOf } from '../../components/talent/talentOptions';
 import { typesShown } from '../../components/opportunities/opportunityOptions';
 import { isNativePlatform } from '../../utils/platform';
-import { dayKey } from '../../utils/eventFormat';
+import { dayKey, venueName } from '../../utils/eventFormat';
 
 export const directoryCategories = ['business', 'food', 'farm', 'talent', 'opportunity'];
 const directoryPaths = { business: 'trusted', farm: 'farms', talent: 'talents', opportunity: 'opportunities' };
@@ -77,6 +77,8 @@ export function eventItem(row) {
         kind: 'event',
         title,
         place,
+        venue: venueName(row),
+        isOnline: !!row.isOnline,
         photo: row.cardImage || row.thumbnail,
         detail: row.hostListing?.name || row.host?.profile?.name,
         tags: [row.category || (row.isOnline ? 'ONLINE' : 'COMMUNITY')],

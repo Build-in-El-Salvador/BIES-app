@@ -25,7 +25,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { cachedList, rememberList } from '../../utils/listCache';
-import { whenShort, timeOf, dayLine, hostOf, EVENT_TIME_ZONE } from '../../utils/eventFormat';
+import { whenShort, timeOf, dayLine, dayAndTime, venueName, hostOf, EVENT_TIME_ZONE } from '../../utils/eventFormat';
 import { getAssetUrl } from '../../utils/assets';
 import { eventsApi } from '../../services/api';
 import Avatar from '../../components/Avatar';
@@ -482,7 +482,6 @@ export default function MemberDiscovery({ events = false }) {
         if (!e) return null;
         const official = !!(e.isOfficial ?? e.featured);
         const date = e.startDate || e.date;
-        const place = e.locationName || e.location || e.place;
         const going = e.goingCount ?? e.count ?? 0;
         const host = e.host || e.hostListing ? hostOf(e) : null;
         return <section className="lk-event-spotlights" aria-label={t('lk.discovery.eventHighlights')}>
@@ -491,7 +490,8 @@ export default function MemberDiscovery({ events = false }) {
                 pic={(e.cardImage || e.thumbnail || e.photo) ? getAssetUrl(e.cardImage || e.thumbnail || e.photo) : ''}
                 label={t(official ? 'lk.discovery.officialEvent' : 'lk.discovery.communityHighlight')}
                 title={e.title}
-                meta={[dayLine(date, lang), place].filter(Boolean).join(' · ')}
+                meta={date ? dayAndTime(date, lang) : ''}
+                place={e.isOnline ? t('events.card.online') : e.venue ?? venueName(e)}
                 reason={official ? t(host && !host.isOfficial ? 'lk.discovery.coHostedByBies' : 'lk.discovery.hostedByBies')
                     : going > 0 ? t('lk.discovery.going', { count: going }) : ''} />
         </section>;
