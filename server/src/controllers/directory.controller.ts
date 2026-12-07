@@ -56,6 +56,8 @@ export const createDirectoryListingSchema = z.object({
     about: z.string().max(5000).optional(),
     photo: z.string().max(500).optional().or(z.literal('')),
     coverFrame: coverFrameSchema.optional(),
+    // The cover's square in lists, chosen with the banner (src/components/PhotoCrops.jsx).
+    thumbFrame: coverFrameSchema.optional(),
     logo: z.string().max(500).optional().or(z.literal('')),
     photos: z.array(z.string().max(500)).max(10).optional(),
     location: z.string().max(200).optional(),
@@ -95,7 +97,7 @@ export const endorseSchema = z.object({
 // memberUserId only by staff: a linked member's key signs the listing's Nostr
 // event, so members can't link someone else (STAFF_FIELDS).
 const ALLOWED_FIELDS = [
-    'type', 'name', 'category', 'hours', 'isOwnBusiness', 'addedAs', 'about', 'photo', 'coverFrame', 'logo', 'photos', 'location',
+    'type', 'name', 'category', 'hours', 'isOwnBusiness', 'addedAs', 'about', 'photo', 'coverFrame', 'thumbFrame', 'logo', 'photos', 'location',
     'phone', 'whatsapp', 'email', 'website', 'instagram', 'languages',
     'btcAccepted', 'products', 'practices', 'skills', 'bestFor',
     'pricing', 'comment', 'mapUrl',
@@ -667,7 +669,7 @@ export async function updateListing(req: Request, res: Response): Promise<void> 
             res.status(404).json({ error: 'Feature disabled' });
             return;
         }
-        frameNewCover(data, 'photo', existing.photo);
+        frameNewCover(data, 'photo', existing.photo, ['coverFrame', 'thumbFrame']);
 
         // A recommendation becomes the business's own page through a claim or
         // a hand-over (or staff), not by its recommender saying so: running it

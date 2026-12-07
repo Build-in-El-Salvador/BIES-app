@@ -44,6 +44,8 @@ function listing(row, kind) {
         kind,
         title,
         photo,
+        // A listing's cover as its square in lists (src/components/PhotoCrops.jsx).
+        thumbFrame: kind === 'listing' && row.photo ? row.thumbFrame || '' : '',
         detail,
         place: row.location || '',
         tags,

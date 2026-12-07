@@ -286,6 +286,16 @@
             "priceUsd": "Price in US dollars",
             "keepPrice": "Leave it empty to keep the current price.",
             "priceOnRequest": "Price on request"
+        },
+        "crop": {
+            "title": "Banner and thumbnail",
+            "banner": "Banner",
+            "thumbnail": "Thumbnail",
+            "hintBanner": "The banner at the top of its page. Drag the outline to move it, or a corner to resize it.",
+            "hintThumbnail": "The square in lists. Drag the outline to move it, or a corner to resize it.",
+            "size": "Size",
+            "outline": "{{label}} outline. Arrow keys move it; plus and minus resize it.",
+            "adjust": "Adjust banner and thumbnail"
         }
     },
     "talent": {

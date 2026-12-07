@@ -22,6 +22,10 @@ export const COVER_ASPECT = {
     banner: 5 / 2,
     // A BIES event's highlight card on Events, as phones show it (4:3 on wide screens).
     card: 4 / 5,
+    // A listing's banner on its page in the app (design/areas/directory.css
+    // .lkd-hero: a phone's width, min(35vw, 150.5px) tall), and its square in lists.
+    listingBanner: 18 / 7,
+    thumb: 1,
 };
 
 /** The highlight card's shade, which its words sit on (Events.jsx; shown when positioning it too). */
@@ -129,5 +133,94 @@ export function cropFromFrame(frame, media, outline) {
             x: (media.width * zoom - outline.width) / 2 - (frame.x / 100) * media.width * zoom,
             y: (media.height * zoom - outline.height) / 2 - (frame.y / 100) * media.height * zoom,
         },
+    };
+}
+
+// ─── Crops inside the photo (components/PhotoCrops.jsx) ───────────────────────
+// One photo, several outlines (a listing's banner and its thumbnail), each
+// moved and resized over the whole photo and kept inside it. Frames are in %
+// of the photo, as above; `aspect` is the outline's width / height in pixels,
+// `natural` the photo's own size.
+
+/** How far in a crop can go: this many times smaller than the largest. */
+export const MAX_CROP_ZOOM = 5;
+
+/** The largest crop of this shape inside the photo: { w, h } in %. */
+export function largestCrop(aspect, natural) {
+    const width = Math.min(natural.width, natural.height * aspect);
+    return { w: (width / natural.width) * 100, h: (width / aspect / natural.height) * 100 };
+}
+
+/** A crop `w` % wide, of this shape, centred on (cx, cy) % and kept inside the photo. */
+function cropAt(cx, cy, w, aspect, natural) {
+    const max = largestCrop(aspect, natural);
+    const width = clamp(w, max.w / MAX_CROP_ZOOM, max.w);
+    const height = (width / max.w) * max.h;
+    return {
+        x: clamp(cx - width / 2, 0, 100 - width),
+        y: clamp(cy - height / 2, 0, 100 - height),
+        w: width,
+        h: height,
+    };
+}
+
+/**
+ * Where an outline starts: its stored frame made to fit (the largest crop of
+ * its shape inside it, inside the photo: one saved zoomed out past the
+ * photo's edges comes back in), or without one the largest crop, centred
+ * across and `focusY` % of the way down, as CSS object-position puts it (the
+ * page's own crop of an unframed photo: the listing banner's is 46%).
+ */
+export function startCrop(frame, aspect, natural, focusY = 50) {
+    const max = largestCrop(aspect, natural);
+    if (!frame) return { x: (100 - max.w) / 2, y: (clamp(focusY, 0, 100) / 100) * (100 - max.h), w: max.w, h: max.h };
+    const width = Math.min(frame.w, ((frame.h / 100) * natural.height * aspect / natural.width) * 100);
+    return cropAt(frame.x + frame.w / 2, frame.y + frame.h / 2, width, aspect, natural);
+}
+
+/** The crop moved by (dx, dy) %, kept inside the photo. */
+export function moveCrop(crop, dx, dy) {
+    return { ...crop, x: clamp(crop.x + dx, 0, 100 - crop.w), y: clamp(crop.y + dy, 0, 100 - crop.h) };
+}
+
+/** The crop at `w` % wide around its centre (between the largest and MAX_CROP_ZOOM times smaller). */
+export function resizeCrop(crop, w, aspect, natural) {
+    return cropAt(crop.x + crop.w / 2, crop.y + crop.h / 2, w, aspect, natural);
+}
+
+/**
+ * The crop resized by dragging one corner (`corner`: 'nw' | 'ne' | 'sw' | 'se')
+ * to (px, py) % of the photo: the opposite corner stays put, and the shape
+ * holds, so the corner follows whichever way the finger went further.
+ */
+export function dragCorner(crop, corner, px, py, aspect, natural) {
+    const west = corner.includes('w');
+    const north = corner.includes('n');
+    const ax = west ? crop.x + crop.w : crop.x; // the corner that stays
+    const ay = north ? crop.y + crop.h : crop.y;
+    const max = largestCrop(aspect, natural);
+    // As wide as the finger asks, across or (in the crop's shape) down.
+    const wanted = Math.max(Math.abs(ax - px), (Math.abs(ay - py) / max.h) * max.w);
+    // No wider than the photo leaves beyond the corner that stays, either way.
+    const room = Math.min(west ? ax : 100 - ax, ((north ? ay : 100 - ay) / max.h) * max.w);
+    const w = clamp(wanted, Math.min(max.w / MAX_CROP_ZOOM, room), Math.min(room, max.w));
+    const h = (w / max.w) * max.h;
+    return { x: west ? ax - w : ax, y: north ? ay - h : ay, w, h };
+}
+
+/**
+ * Styles for an <img> in a box of the frame's own shape (overflow hidden,
+ * position relative) that show exactly the frame: no measuring, so a list
+ * of photos stays cheap. A box of another shape would stretch it.
+ */
+export function cropStyle(frame) {
+    const pct = (n) => `${round(n)}%`;
+    return {
+        position: 'absolute',
+        maxWidth: 'none',
+        width: pct(10000 / frame.w),
+        height: pct(10000 / frame.h),
+        left: pct((-100 * frame.x) / frame.w),
+        top: pct((-100 * frame.y) / frame.h),
     };
 }

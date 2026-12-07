@@ -4,11 +4,12 @@
 // Styles: design/areas/directory.css (and the kit's .lk-disclosure).
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AtSign, ChevronRight, ImagePlus, Loader2, Navigation, Pencil, Phone, Plus, Star, Trash2, UserPlus, X } from 'lucide-react';
+import { AtSign, ChevronRight, Crop, ImagePlus, Loader2, Navigation, Pencil, Phone, Plus, Star, Trash2, UserPlus, X } from 'lucide-react';
 import { profilesApi } from '../../services/api';
 import { Btn, Field, GroupBox, Row, SearchField, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { getAssetUrl } from '../../utils/assets';
+import { cropStyle, parseFrame } from '../../utils/coverFrame';
 import { isPlaceholderName } from '../../utils/profileComplete';
 import { MemberAvatar } from './listingParts';
 
@@ -72,13 +73,17 @@ export function ExtrasField({ title, action, note, empty = true, children }) {
 
 /**
  * Photos: "Add photos" picks several; each thumbnail opens a sheet to make
- * it the cover (the first, the listing's hero) or take it off.
+ * it the cover (the first, the listing's hero) or take it off. With `onCrop`
+ * (a directory listing), the cover's banner and thumbnail can be adjusted
+ * (components/PhotoCrops.jsx), and its tile shows that thumbnail
+ * (`coverFrame`, its square).
  */
-export function PhotosField({ photos, max, busy, onAdd, onChange, note }) {
+export function PhotosField({ photos, max, busy, onAdd, onChange, note, onCrop, coverFrame }) {
     const { t } = useTranslation();
     const input = useRef(null);
     const [editing, setEditing] = useState(-1);
     const full = photos.length >= max;
+    const coverCrop = onCrop && parseFrame(coverFrame);
     const move = (i) => onChange([photos[i], ...photos.filter((_, j) => j !== i)]);
     return <ExtrasField title={t('lkd.form.photos')} note={note || t('lkd.form.photosHint')} empty={!photos.length}
         action={{ label: t('lkd.form.addPhotos'), icon: ImagePlus, busy, disabled: busy || full, onClick: () => input.current?.click() }}>
@@ -89,13 +94,16 @@ export function PhotosField({ photos, max, busy, onAdd, onChange, note }) {
         }} />
         {photos.length > 0 && <div className="lkd-extras-thumbs">{photos.map((src, i) =>
             <button key={src} type="button" onClick={() => setEditing(i)} aria-label={t('lkd.form.editPhoto', { n: i + 1 })}>
-                <img src={getAssetUrl(src)} alt="" />
+                <img src={getAssetUrl(src)} alt="" style={i === 0 && coverCrop ? { ...cropStyle(coverCrop), objectFit: 'fill' } : undefined} />
                 {i === 0 && <span className="lkd-cover-mark" aria-hidden="true"><Star strokeWidth={STROKE} /></span>}
                 <span aria-hidden="true"><Pencil strokeWidth={STROKE} /></span>
             </button>)}</div>}
+        {onCrop && photos.length > 0 && <button type="button" className="lkd-crop-link" onClick={onCrop}>
+            <Crop strokeWidth={STROKE} aria-hidden="true" />{t('lkd.crop.adjust')}</button>}
         {editing >= 0 && photos[editing] && <BottomSheet title={t('lkd.form.photo', { n: editing + 1 })} onClose={() => setEditing(-1)}>
             <div className="lkd-photo-preview"><img src={getAssetUrl(photos[editing])} alt="" /></div>
             <GroupBox>
+                {editing === 0 && onCrop && <Row icon={Crop} tone="sky" title={t('lkd.crop.adjust')} onClick={() => { setEditing(-1); onCrop(); }} />}
                 {editing > 0 && <Row icon={Star} tone="gold" title={t('lkd.form.makeCover')} onClick={() => { move(editing); setEditing(-1); }} />}
                 <Row icon={Trash2} tone="rose" title={t('lkd.form.removePhoto')} onClick={() => { onChange(photos.filter((_, j) => j !== editing)); setEditing(-1); }} />
             </GroupBox>

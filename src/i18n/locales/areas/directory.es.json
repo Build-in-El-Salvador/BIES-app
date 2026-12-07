@@ -286,6 +286,16 @@
             "priceUsd": "Precio en dólares estadounidenses",
             "keepPrice": "Déjalo vacío para mantener el precio actual.",
             "priceOnRequest": "Precio a consultar"
+        },
+        "crop": {
+            "title": "Portada y miniatura",
+            "banner": "Portada",
+            "thumbnail": "Miniatura",
+            "hintBanner": "La portada arriba de su página. Arrastra el recuadro para moverlo, o una esquina para cambiar su tamaño.",
+            "hintThumbnail": "El cuadrado de las listas. Arrastra el recuadro para moverlo, o una esquina para cambiar su tamaño.",
+            "size": "Tamaño",
+            "outline": "Recuadro de {{label}}. Las flechas lo mueven; más y menos cambian su tamaño.",
+            "adjust": "Ajustar portada y miniatura"
         }
     },
     "talent": {

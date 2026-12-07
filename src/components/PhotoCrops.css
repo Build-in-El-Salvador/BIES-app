@@ -1,0 +1,80 @@
+/* One photo, its banner and thumbnail crops (PhotoCrops.jsx). */
+.pc-tabs { margin: 0 0 10px; }
+.pc-tabs button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 7px 6px;
+}
+/* Each crop as it will look, live. */
+.pc-mini {
+    position: relative;
+    display: block;
+    flex: none;
+    height: 22px;
+    overflow: hidden;
+    background: var(--lk-wash);
+    box-shadow: 0 0 0 1px #00000014;
+}
+.pc-mini img { display: block; }
+.pc-hint { margin: 0 0 12px; color: var(--lk-muted); font-size: 14.5px; line-height: 1.4; }
+
+.pc-area {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #10131f;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.pc-photo { position: absolute; overflow: hidden; }
+.pc-photo img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    display: block;
+    pointer-events: none;
+    -webkit-user-drag: none;
+}
+/* Everything outside the outline, dimmed. */
+.pc-dim { position: absolute; box-shadow: 0 0 0 4000px rgb(8 12 30 / 0.62); pointer-events: none; }
+
+.pc-rect {
+    position: absolute;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3), inset 0 0 0 1px rgb(0 0 0 / 0.2);
+    cursor: move;
+    outline: none;
+}
+.pc-rect:focus-visible { box-shadow: 0 0 0 3px #7fb1ff, inset 0 0 0 1px rgb(0 0 0 / 0.2); }
+/* A corner: 44px to touch, a white bracket on the outline's corner. */
+.pc-handle { position: absolute; width: 44px; height: 44px; touch-action: none; }
+.pc-handle::before {
+    content: '';
+    position: absolute;
+    width: max(16px, calc(var(--pc-r, 0px) + 8px));
+    height: max(16px, calc(var(--pc-r, 0px) + 8px));
+    border: 0 solid #fff;
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.45));
+}
+.pc-handle[data-corner='nw'] { left: -22px; top: -22px; cursor: nwse-resize; }
+.pc-handle[data-corner='ne'] { right: -22px; top: -22px; cursor: nesw-resize; }
+.pc-handle[data-corner='sw'] { left: -22px; bottom: -22px; cursor: nesw-resize; }
+.pc-handle[data-corner='se'] { right: -22px; bottom: -22px; cursor: nwse-resize; }
+.pc-handle[data-corner='nw']::before { left: 19px; top: 19px; border-left-width: 4px; border-top-width: 4px; border-top-left-radius: calc(var(--pc-r, 0px) + 3px); }
+.pc-handle[data-corner='ne']::before { right: 19px; top: 19px; border-right-width: 4px; border-top-width: 4px; border-top-right-radius: calc(var(--pc-r, 0px) + 3px); }
+.pc-handle[data-corner='sw']::before { left: 19px; bottom: 19px; border-left-width: 4px; border-bottom-width: 4px; border-bottom-left-radius: calc(var(--pc-r, 0px) + 3px); }
+.pc-handle[data-corner='se']::before { right: 19px; bottom: 19px; border-right-width: 4px; border-bottom-width: 4px; border-bottom-right-radius: calc(var(--pc-r, 0px) + 3px); }
+
+.pc-zoom { display: flex; align-items: center; gap: 12px; margin: 14px 2px 2px; color: var(--lk-muted); }
+.pc-zoom svg { width: 20px; height: 20px; flex: none; }
+.pc-zoom input { flex: 1; min-width: 0; accent-color: var(--lk-key); }
+.pc-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }

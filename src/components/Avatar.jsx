@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getAssetUrl } from '../utils/assets';
 import { thumbnailUrl } from '../utils/thumbnail';
+import { cropStyle, parseFrame } from '../utils/coverFrame';
 
 /**
  * A member's (or listing's) photo for lists and grids.
@@ -20,14 +21,25 @@ import { thumbnailUrl } from '../utils/thumbnail';
  * @param {React.ReactNode} fallback - shown when there's no photo or it fails
  * @param {string} [position] - CSS object-position: a cover's chosen part
  *   (utils/coverFrame.js focusOf) where the box crops the photo
+ * @param {string} [frame] - the part of the photo to show exactly, "x,y,w,h"
+ *   (a listing's thumbnail): only for a box of the same shape, which it fills
  */
-export default function Avatar({ src, alt = '', size, className, fallback = null, position }) {
+// Fills its box and clips the photo to it, rounded as the box is.
+const FRAMED = { position: 'relative', display: 'block', width: '100%', height: '100%', overflow: 'hidden', borderRadius: 'inherit' };
+
+export default function Avatar({ src, alt = '', size, className, fallback = null, position, frame }) {
     const thumb = thumbnailUrl(src);
     // 0: the small copy (when there is one), 1: the photo, 2: the fallback.
     const [stage, setStage] = useState(thumb ? 0 : 1);
     useEffect(() => { setStage(thumbnailUrl(src) ? 0 : 1); }, [src]);
 
     if (!src || stage === 2) return fallback;
+    // The small copy keeps the photo's shape, so the same % pick the same part.
+    const crop = parseFrame(frame);
+    if (crop) return <span className="lk-framed" style={FRAMED}>
+        <img key={stage} src={getAssetUrl(stage === 0 ? thumb : src)} alt={alt} className={className} loading="lazy" decoding="async"
+            onError={() => setStage((s) => s + 1)} style={{ ...cropStyle(crop), borderRadius: 0, objectFit: 'fill' }} />
+    </span>;
     return (
         <img
             key={stage}

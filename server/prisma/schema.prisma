@@ -1321,6 +1321,7 @@ model DirectoryListing {
   about     String @default("")
   photo     String @default("")            // hero + card thumbnail
   coverFrame String @default("") @map("cover_frame") // how the cover shows on its page: "x,y,w,h" in % of the photo (utils/coverFrame.js)
+  thumbFrame String @default("") @map("thumb_frame") // the same photo's square in lists, "x,y,w,h" as coverFrame; empty: centred
   logo      String @default("")            // circular overlay logo
   photos    String @default("[]")
   location  String @default("")

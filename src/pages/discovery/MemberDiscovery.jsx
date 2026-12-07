@@ -35,6 +35,7 @@ import { BottomSheet, TopSheet } from '../../design/sheets';
 import { useRegisterBack } from '../../design/chrome';
 import { directoryCategories, eventItem, getSocial, loadCatalog, mark, normalize } from './memberCatalog';
 import { categoryLabel } from '../../components/directory/categories';
+import { focusOf, parseFrame } from '../../utils/coverFrame';
 import './MemberDiscovery.css';
 import '../../design/areas/directory.css';
 
@@ -416,9 +417,12 @@ export default function MemberDiscovery({ events = false }) {
         if (x.kind === 'opportunity' && x.type) return t('opportunities.types.' + x.type, { defaultValue: kindOf(x) });
         return kindOf(x);
     }
+    // A listing's chosen square exactly in a square box; the places grid's
+    // strip (md-art) keeps the square's middle in view.
     const art = (x, cls) => (
         <span className={'lk-art ' + cls}>
-            <Avatar src={x.photo} fallback={<ImageIcon size={18} strokeWidth={STROKE} aria-hidden="true" />} />
+            <Avatar src={x.photo} frame={cls === 'md-art' ? '' : x.thumbFrame} position={cls === 'md-art' && x.thumbFrame ? focusOf(parseFrame(x.thumbFrame)) : undefined}
+                fallback={<ImageIcon size={18} strokeWidth={STROKE} aria-hidden="true" />} />
         </span>
     );
     const people = (x) => x.people || meta(x).people || [];
