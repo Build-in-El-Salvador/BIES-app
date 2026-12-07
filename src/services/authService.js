@@ -454,6 +454,30 @@ export const authService = {
     },
 
     /**
+     * Sign in with Apple (the iOS app): Apple's sheet, then a session, as the
+     * email code gives one. The first sign-in creates the account, with a key
+     * BIES holds. Null when the member closes the sheet.
+     */
+    loginWithApple: async () => {
+        const { askApple, newNonce } = await import('./appleSignIn.js');
+        const nonce = newNonce();
+        const answer = await askApple(nonce);
+        if (!answer) return null;
+        const session = await authApi.appleSignIn({
+            identityToken: answer.identityToken,
+            authorizationCode: answer.authorizationCode,
+            nonce,
+            ...(answer.givenName ? { givenName: answer.givenName } : {}),
+            ...(answer.familyName ? { familyName: answer.familyName } : {}),
+        });
+        const { user, isNewUser } = session;
+        authService.setSession(session);
+        authService.setCachedUser(user);
+        if (user.hostedKey) nostrSigner.setHostedMode(user.nostrPubkey);
+        return { user, isNewUser };
+    },
+
+    /**
      * A new account while sign-up is invite-only, after the email code was
      * right but no invite code that works came with it.
      */

@@ -1,0 +1,37 @@
+/* Sign in with Apple (AppleSignInButton.jsx): Apple's button, black on a
+   light page and white on a dark one, full width, at least as large as the
+   sign-in choices around it (Apple's Human Interface Guidelines). */
+.apple-signin { margin: 0 0 8px; }
+.apple-signin-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    min-height: 50px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 13px;
+    background: #000;
+    color: #fff;
+    font: 600 17px/1.2 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+}
+.apple-signin-button svg { width: 18px; height: 18px; flex: none; margin-top: -3px; }
+.apple-signin-button:disabled { opacity: 0.6; cursor: default; }
+:root[data-theme='dark'] .apple-signin-button { background: #fff; color: #000; }
+@media (prefers-reduced-motion: no-preference) {
+    .apple-signin-button .apple-signin-spin { animation: apple-signin-spin 1s linear infinite; }
+}
+@keyframes apple-signin-spin { to { transform: rotate(360deg); } }
+.apple-signin-error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    font-size: 13.5px;
+    color: #a84132;
+}
+.apple-signin-error svg { width: 16px; height: 16px; flex: none; }

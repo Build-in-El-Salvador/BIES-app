@@ -383,6 +383,23 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
         }
     };
 
+    /**
+     * Sign in with Apple (the iOS app). Creates the account the first time,
+     * as email sign-in does. { success: false, cancelled: true } when the
+     * member closed Apple's sheet; errors carry the server's `reason`.
+     */
+    const loginWithApple = async () => {
+        try {
+            const result = await authService.loginWithApple();
+            if (!result) return { success: false, cancelled: true };
+            setUser(result.user);
+            initWebSocket(result.user);
+            return { success: true, ...result };
+        } catch (error) {
+            return { success: false, ...(error.data || {}), error: error.message };
+        }
+    };
+
     const loginWithNsec = async (nsec, options) => {
         try {
             const user = await authService.loginWithNsec(nsec, options);
@@ -518,6 +535,7 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
             loginWithPasskey,
             requestEmailCode,
             loginWithEmailCode,
+            loginWithApple,
             signUpWithInvite,
             logout,
             updateRole,

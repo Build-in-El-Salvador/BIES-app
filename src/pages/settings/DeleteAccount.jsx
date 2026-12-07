@@ -10,6 +10,7 @@ import { accountApi } from '../../services/api';
 import { nostrSigner } from '../../services/nostrSigner';
 import { endSession, getAccessToken } from '../../services/session';
 import { confirmationTemplate } from '../../services/accountKey';
+import { confirmWithApple, confirmsWithApple } from '../../services/appleSignIn';
 import CodeField, { isCompleteCode, useCountdown } from '../../components/account/CodeField';
 import { accountErrorMessage } from '../../components/account/accountErrors';
 import { Btn, GroupBox, PageTitle, Row, TileIcon } from '../../design/kit';
@@ -19,7 +20,8 @@ import { takeKeyOffered } from './keyPath';
 /**
  * Settings → Delete account (the design study's deleteAccount): what goes,
  * as the study's rows, then a review (the checkbox), then it confirms it is the owner
- * (an emailed code for email accounts, a signature for Nostr accounts), then
+ * (an emailed code for email accounts, a signature for Nostr accounts, Sign
+ * in with Apple for Apple accounts in the iOS app), then
  * deletes the account for good (server/src/services/account.service.ts).
  *
  * Not behind ProtectedRoute: the session ends while the deletion runs, and
@@ -40,7 +42,7 @@ const DeleteAccount = () => {
     const { flags } = useFeatureFlags();
     const [step, setStep] = useState('intro'); // intro | review | confirm | deleting | done | unknown
     const [understood, setUnderstood] = useState(false);
-    const [method, setMethod] = useState(null); // 'email' | 'nostr'
+    const [method, setMethod] = useState(null); // 'email' | 'nostr' | 'apple'
     const [email, setEmail] = useState('');
     const [challenge, setChallenge] = useState('');
     const [code, setCode] = useState('');
@@ -67,6 +69,8 @@ const DeleteAccount = () => {
 
     const returnPage = MEMBER_TEST && !hasCommunityAccess(user) ? '/events' : '/settings';
     const hosted = !!user?.hostedKey;
+    // Its email may be Apple's private relay, which may never deliver a code.
+    const byApple = confirmsWithApple(user);
 
     const fail = (err) => {
         setError(accountErrorMessage(t, err));
@@ -80,14 +84,14 @@ const DeleteAccount = () => {
         setBusy(true);
         setError('');
         try {
-            const res = await accountApi.startDeletion(lang);
+            const res = await accountApi.startDeletion(lang, byApple);
             setMethod(res.method);
             if (res.method === 'email') {
                 setEmail(res.email);
                 setCode('');
                 setResendIn(res.resendAfterSeconds || 60);
             } else {
-                setChallenge(res.challenge);
+                setChallenge(res.method === 'apple' ? res.nonce : res.challenge);
             }
             setStep('confirm');
         } catch (err) {
@@ -107,6 +111,20 @@ const DeleteAccount = () => {
         let proof;
         if (method === 'email') {
             proof = { code };
+        } else if (method === 'apple') {
+            let apple = null;
+            try {
+                apple = await confirmWithApple(challenge);
+            } catch (err) {
+                fail(err);
+            }
+            // Closed Apple's sheet, or it failed: still on this step.
+            if (!apple) {
+                busyRef.current = false;
+                setBusy(false);
+                return;
+            }
+            proof = { apple };
         } else {
             let signedEvent = null;
             try {
@@ -211,7 +229,7 @@ const DeleteAccount = () => {
                 </label>
                 {errorBox}
                 <Btn block variant="danger" icon={busy ? Loader2 : Trash2} disabled={!understood || busy} onClick={start}>
-                    {busy && hosted ? t('account.code.sending') : t('account.delete.continue')}</Btn>
+                    {busy && hosted && !byApple ? t('account.code.sending') : t('account.delete.continue')}</Btn>
                 <Btn block variant="secondary" to={returnPage}>{t('account.delete.cancel')}</Btn>
             </>}
 
@@ -221,10 +239,11 @@ const DeleteAccount = () => {
                         <p className="st-step">{t('account.delete.emailStep')}</p>
                         <CodeField id="delete-account-code" email={email} value={code} onChange={setCode} onResend={start} resendIn={resendIn} busy={busy} />
                     </>
-                    : <p className="st-step">{t('account.delete.nostrStep')}</p>}
+                    : <p className="st-step">{t(method === 'apple' ? 'account.delete.appleStep' : 'account.delete.nostrStep')}</p>}
                 {errorBox}
                 <Btn block variant="danger" icon={busy ? Loader2 : Trash2} disabled={busy || (method === 'email' && !isCompleteCode(code))} onClick={confirm}>
-                    {deleting ? t('account.delete.deleting') : method === 'email' ? t('account.delete.confirmButton') : t('account.delete.signButton')}</Btn>
+                    {deleting ? t('account.delete.deleting') : method === 'email' ? t('account.delete.confirmButton')
+                        : method === 'apple' ? t('account.delete.appleButton') : t('account.delete.signButton')}</Btn>
                 {!deleting && <Btn block variant="secondary" to={returnPage}>{t('account.delete.cancel')}</Btn>}
             </>}
         </div>

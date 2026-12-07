@@ -9,6 +9,7 @@ import { COINOS_SIGNUP_WALLET, MEMBER_TEST } from '../config/featureFlags';
 import JoinBies from './onboarding/JoinBies';
 import { walletApi, profilesApi } from '../services/api';
 import EmailSignIn from '../components/EmailSignIn';
+import AppleSignInButton from '../components/AppleSignInButton';
 import { saveKey, savedKeyAvailable } from '../services/savedKey';
 import { copyText } from '../utils/clipboard';
 
@@ -169,6 +170,7 @@ const KeySignup = () => {
                         <p className="text-gray-500 mb-6">{t('emailSignIn.joinSubtext')}</p>
                         <EmailSignIn onSuccess={() => navigate('/directory')} />
                         <div className="signup-divider"><span>{t('common.or')}</span></div>
+                        <AppleSignInButton onSuccess={() => navigate('/directory')} />
                         <button type="button" className="btn-outline w-full py-3 rounded-full mb-4" onClick={() => navigate('/login/private')}>{t('privateAccount.continue')}</button>
                         <p className="text-gray-500 text-sm mb-4">{t('emailSignIn.ownKeyIntro')}</p>
                         <button onClick={generateKeys} className="btn-outline w-full py-3 rounded-full">

@@ -7,6 +7,7 @@ import ModerationSheet from './moderation/ModerationSheet';
 import { parseRemoteLogin, createRemoteLogin } from '../services/remoteLogin';
 import { nostrSigner } from '../services/nostrSigner';
 import { signerApi } from '../services/api';
+import { confirmWithApple, confirmsWithApple } from '../services/appleSignIn';
 
 export default function RemoteLoginSheet({ user, onClose }) {
     const { t, i18n } = useTranslation();
@@ -23,6 +24,9 @@ export default function RemoteLoginSheet({ user, onClose }) {
     const [codeSent,setCodeSent] = useState(false);
     const method = nostrSigner.storedMethod;
     const hosted = !!user.hostedKey && (!method || method === 'hosted');
+    // An Apple account in the iOS app confirms with Apple, not an emailed code
+    // (its email may be Apple's private relay). Off if the server emails one anyway.
+    const [byApple,setByApple] = useState(() => hosted && confirmsWithApple(user));
     const owner = user.nostrPubkey;
 
     useEffect(() => () => { active.current?.close(); active.current = null; }, []);
@@ -76,7 +80,17 @@ export default function RemoteLoginSheet({ user, onClose }) {
         if (!session || locked.current) return;
         locked.current = true; setBusy(true); setError('');
         try {
-            await session.approve(template => hosted ? signerApi.signRemoteLogin(template,code) : nostrSigner.signEvent(template));
+            let proof = { code };
+            if (hosted && byApple) {
+                const lang = i18n.language.startsWith('es') ? 'es' : 'en';
+                const start = await signerApi.startRemoteLogin(getEventHash(request.template), lang, true);
+                if (start.method !== 'apple') { setByApple(false); setCodeSent(true); return; }
+                const apple = await confirmWithApple(start.nonce);
+                // Closed Apple's sheet: still reviewing.
+                if (!apple || active.current !== session) return;
+                proof = { apple };
+            }
+            await session.approve(template => hosted ? signerApi.signRemoteLogin(template,proof) : nostrSigner.signEvent(template));
             if (active.current === session) { setRequest(null); setCode(''); setStep('done'); }
         } catch (err) {
             if (active.current === session) setError(err?.message || label('signError'));
@@ -108,7 +122,7 @@ export default function RemoteLoginSheet({ user, onClose }) {
             </div>}
             {step === 'pair' && <>
                 <p>{label('pairHint')}</p>
-                {hosted && <p>{label('hostedHint')}</p>}
+                {hosted && <p>{label(byApple ? 'appleHint' : 'hostedHint')}</p>}
                 <button className="mod-button primary" disabled={busy} onClick={connect}>{busy && <Loader2 size={16} className="mod-spin"/>}{label('connect')}</button>
             </>}
             {['waiting','identified'].includes(step) && <p role="status">{label(step)}</p>}
@@ -119,12 +133,12 @@ export default function RemoteLoginSheet({ user, onClose }) {
                 {request.template.kind === 27236 && Object.keys(JSON.parse(request.template.content)).length > 0 &&
                     <details><summary>{label('profile')}</summary><code>{request.template.content}</code></details>}
                 {request.target.payload && <small>{label('payload')} <code>{request.target.payload}</code></small>}
-                {hosted && !codeSent && <button type="button" className="mod-button secondary" onClick={sendCode} disabled={busy}>{label('sendCode')}</button>}
-                {hosted && codeSent && <label>{label('code')}<input autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
+                {hosted && !byApple && !codeSent && <button type="button" className="mod-button secondary" onClick={sendCode} disabled={busy}>{label('sendCode')}</button>}
+                {hosted && !byApple && codeSent && <label>{label('code')}<input autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}"
                     maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></label>}
                 <div className="mod-actions">
                     <button type="button" className="mod-button secondary" onClick={close}>{label('decline')}</button>
-                    <button className="mod-button primary" disabled={busy || (hosted && (!codeSent || code.length !== 6))}>{label('approve')}</button>
+                    <button className="mod-button primary" disabled={busy || (hosted && !byApple && (!codeSent || code.length !== 6))}>{label('approve')}</button>
                 </div>
             </form>}
             {['done','expired','offline','disconnected'].includes(step) && <>

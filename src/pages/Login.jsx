@@ -21,6 +21,7 @@ import logoIcon from '../assets/logo-icon.svg';
 import highlands from '../assets/guest-highlands.webp';
 import NostrConnectQR from '../components/NostrConnectQR';
 import EmailSignIn from '../components/EmailSignIn';
+import AppleSignInButton from '../components/AppleSignInButton';
 import { readKeyInput, unlockBackup } from '../services/accountKey';
 import { declineSave, getSavedKey, rememberSaved, saveKey, savedKeyAvailable, shouldOfferToSave } from '../services/savedKey';
 import BackButton from '../components/BackButton';
@@ -437,6 +438,8 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                 />
 
                 <div className="divider"><span>{t('common.or')}</span></div>
+                {/* The iOS app only: nothing elsewhere. */}
+                <AppleSignInButton onSuccess={handleResult} />
                 <div className="quick-login-buttons">
                 <button type="button" onClick={() => navigate('/login/private', { state: { from } })}
                     className="w-full btn-nostr flex items-center justify-center gap-3 py-3 rounded-full">
@@ -1140,6 +1143,8 @@ function GuestSignIn(p) {
         <EmailSignIn design onSuccess={p.handleResult} onStep={setEmailStep} />
         {emailStep === 'email' && <>
             <div className="wa-auth-divider"><span>{t('common.or')}</span></div>
+            {/* The iOS app only: nothing elsewhere. */}
+            <AppleSignInButton onSuccess={p.handleResult} />
             <div className="wa-auth-options">
                 <button type="button" className="wa-login-choice" onClick={() => p.navigate('/login/private', { state: { from: p.from } })}>
                     <Lock strokeWidth={STROKE} aria-hidden="true" /><span><strong>{t('privateAccount.continue')}</strong><small>{t('wa.login.privateNote')}</small></span>

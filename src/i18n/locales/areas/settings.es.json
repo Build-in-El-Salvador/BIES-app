@@ -51,6 +51,7 @@
             "title": "Su clave Nostr",
             "lede": "Respaldo de la cuenta",
             "revealNote": "BIES le envía primero un código por correo, para que solo usted pueda verla.",
+            "revealNoteApple": "Primero confirme con Iniciar sesión con Apple, para que solo usted pueda verla.",
             "next": "Después"
         },
         "keys": {

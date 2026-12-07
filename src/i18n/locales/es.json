@@ -688,6 +688,14 @@
     "saveButton": "Guardar en el gestor de contraseñas",
     "saved": "Guardada en tu gestor de contraseñas"
   },
+  "appleSignIn": {
+    "button": "Iniciar sesión con Apple",
+    "errors": {
+      "failed": "No se pudo iniciar sesión con Apple. Intente de nuevo.",
+      "otherId": "La cuenta de BIES con este correo inicia sesión con otro ID de Apple. Use ese ID de Apple o inicie sesión con su correo.",
+      "unavailable": "Iniciar sesión con Apple no está disponible en este momento. Inicie sesión con su correo."
+    }
+  },
   "emailSignIn": {
     "emailLabel": "Correo electrónico",
     "emailPlaceholder": "usted@ejemplo.com",
@@ -3958,6 +3966,7 @@
       "codeUsedUp": "Ese código no es correcto, y ya venció. Pida uno nuevo.",
       "codeExpired": "Este código venció. Pida uno nuevo.",
       "challengeExpired": "Pasó demasiado tiempo. Empiece de nuevo.",
+      "appleFailed": "Iniciar sesión con Apple no lo confirmó. Use el ID de Apple con el que inicia sesión e intente de nuevo.",
       "badSignature": "Esa firma no lo confirmó. Intente de nuevo.",
       "signerFailed": "Su firmador no firmó. Intente de nuevo, o primero vuelva a iniciar sesión.",
       "notHosted": "BIES no guarda ninguna clave para esta cuenta: usted ya tiene la suya.",
@@ -3982,6 +3991,8 @@
       "cancel": "Cancelar",
       "emailStep": "Para confirmar que es usted, ingrese el código que le enviamos por correo.",
       "nostrStep": "Para confirmar que es usted, firme con su clave de Nostr.",
+      "appleStep": "Para confirmar que es usted, vuelva a iniciar sesión con Apple.",
+      "appleButton": "Confirmar con Apple y eliminar",
       "signButton": "Firmar y eliminar mi cuenta",
       "confirmButton": "Eliminar mi cuenta",
       "deleting": "Eliminando su cuenta…",
@@ -4008,6 +4019,7 @@
       "backups": "Nuestros respaldos todavía contienen la clave cifrada hasta que vencen, en un plazo de 90 días.",
       "start": "Enviarme un código",
       "codeStep": "Ingrese el código que le enviamos para ver su clave.",
+      "appleStart": "Confirmar con Apple",
       "showKey": "Ver mi clave",
       "keyTitle": "Su clave secreta",
       "keyWarning": "Cualquiera que tenga esta clave puede actuar como usted en Nostr. No la comparta nunca, ni la pegue en un sitio en el que no confíe.",
@@ -4373,6 +4385,7 @@
     "connection": "Detalles de la conexión",
     "pairHint": "Esta aplicación recibirá tu clave pública de Nostr. Después podrás revisar su solicitud de inicio de sesión.",
     "hostedHint": "BIES te enviará un código por correo para confirmar la firma.",
+    "appleHint": "Confirmarás la firma con Iniciar sesión con Apple.",
     "connect": "Conectar",
     "waiting": "Esperando la solicitud de firma de la aplicación. Mantén esta pantalla abierta.",
     "reviewHint": "Aprueba solo si solicitaste este inicio de sesión y reconoces el destino.",

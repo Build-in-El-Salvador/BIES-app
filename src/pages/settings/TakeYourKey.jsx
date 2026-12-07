@@ -25,6 +25,7 @@ import {
 import { isNativePlatform } from '../../utils/platform';
 import { confirmDeviceOwner } from '../../services/deviceAuth';
 import { getSavedKey, saveKey, savedKeyAvailable } from '../../services/savedKey';
+import { confirmWithApple, confirmsWithApple } from '../../services/appleSignIn';
 import CodeField, { isCompleteCode, useCountdown } from '../../components/account/CodeField';
 import { accountErrorMessage } from '../../components/account/accountErrors';
 
@@ -39,7 +40,8 @@ const MASK = '••••  ••••  ••••  ••••';
 /**
  * Settings → Your Nostr key (the design study's yourKey), for email
  * accounts: the key masked in a box, and Reveal, which emails a code first. BIES shows the key once,
- * after an emailed code. The member saves it, proves it by bringing it back
+ * after an emailed code (or, for an Apple account in the iOS app, a Sign in
+ * with Apple in its place). The member saves it, proves it by bringing it back
  * (pasted, or from the backup file, or through a browser extension that now
  * holds it), and BIES deletes its copy. This device then signs with the
  * member's own key; the account's other sessions end
@@ -51,6 +53,8 @@ const TakeYourKey = ({ back = "/settings" }) => {
     const navigate = useNavigate();
     const lang = i18n.language?.startsWith('es') ? 'es' : 'en';
     const native = isNativePlatform();
+    // Its email may be Apple's private relay, which may never deliver a code.
+    const byApple = confirmsWithApple(user);
 
     const [step, setStep] = useState('intro'); // intro | code | key | verify | finishing | done
     const [email, setEmail] = useState('');
@@ -136,28 +140,42 @@ const TakeYourKey = ({ back = "/settings" }) => {
 
     const sendCode = async () => {
         if (!begin()) return;
+        let appleNonce = null;
         try {
-            const res = await accountApi.startKeyExport(lang);
+            const res = await accountApi.startKeyExport(lang, byApple);
             if (!aliveRef.current) return;
-            setEmail(res.email);
-            setCode('');
-            setResendIn(res.resendAfterSeconds || 60);
-            setStep('code');
+            if (res.method === 'apple') {
+                appleNonce = res.nonce;
+            } else {
+                setEmail(res.email);
+                setCode('');
+                setResendIn(res.resendAfterSeconds || 60);
+                setStep('code');
+            }
         } catch (err) {
             fail(err);
         } finally {
             end();
         }
+        // Sign in with Apple stands for the code: no code step.
+        if (appleNonce) await showKey(appleNonce);
     };
 
-    const showKey = async () => {
+    const showKey = async (appleNonce) => {
         // In the phone app, only for the phone's owner: Face ID or the passcode.
         const owner = await confirmDeviceOwner({ reason: t('account.key.deviceReason'), cancelTitle: t('common.cancel') });
         if (owner === 'no-lock') { setError(t('account.key.deviceNoLock')); return; }
         if (owner !== 'ok') return;
         if (!begin()) return;
         try {
-            const res = await accountApi.exportKey(code);
+            let proof = { code };
+            if (appleNonce) {
+                const apple = await confirmWithApple(appleNonce);
+                // Closed Apple's sheet: nothing changes.
+                if (!apple || !aliveRef.current) return;
+                proof = { apple };
+            }
+            const res = await accountApi.exportKey(proof);
             if (!aliveRef.current) return;
             const secretKey = hexToBytes(res.secretKey);
             if (!keyMatches(secretKey, user.nostrPubkey)) {
@@ -370,8 +388,8 @@ const TakeYourKey = ({ back = "/settings" }) => {
                 <p className="wa-warm"><AlertTriangle strokeWidth={STROKE} aria-hidden="true" /><span>{t('account.key.noRecovery')}</span></p>
                 <p className="lk-meta">{t('account.key.backups')}</p>
                 {errorBox}
-                <Btn block icon={busy ? Loader2 : Mail} disabled={busy} onClick={sendCode}>
-                    {busy ? t('account.code.sending') : t('account.key.start')}</Btn>
+                <Btn block icon={busy ? Loader2 : byApple ? Lock : Mail} disabled={busy} onClick={sendCode}>
+                    {byApple ? t('account.key.appleStart') : busy ? t('account.code.sending') : t('account.key.start')}</Btn>
             </div>
         );
     }
@@ -393,8 +411,8 @@ const TakeYourKey = ({ back = "/settings" }) => {
                 {masked}
                 {errorBox}
                 <Btn block variant="secondary" icon={busy ? Loader2 : Eye} disabled={busy} onClick={sendCode}>
-                    {busy ? t('account.code.sending') : t('st.keys.reveal')}</Btn>
-                <Note>{t('st.key.revealNote')}</Note>
+                    {busy && !byApple ? t('account.code.sending') : t('st.keys.reveal')}</Btn>
+                <Note>{t(byApple ? 'st.key.revealNoteApple' : 'st.key.revealNote')}</Note>
                 <SectionHead title={t('account.key.transferHeading')} />
                 <div className="lk-box">
                     <p>{t('account.key.backupIntro')}</p>
@@ -413,7 +431,7 @@ const TakeYourKey = ({ back = "/settings" }) => {
                 <p className="st-step">{t('account.key.codeStep')}</p>
                 <CodeField id="take-key-code" email={email} value={code} onChange={setCode} onResend={sendCode} resendIn={resendIn} busy={busy} />
                 {errorBox}
-                <Btn block icon={busy ? Loader2 : Eye} disabled={busy || !isCompleteCode(code)} onClick={showKey}>{t('account.key.showKey')}</Btn>
+                <Btn block icon={busy ? Loader2 : Eye} disabled={busy || !isCompleteCode(code)} onClick={() => showKey()}>{t('account.key.showKey')}</Btn>
             </>}
 
             {step === 'key' && <>

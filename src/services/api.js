@@ -37,7 +37,7 @@ const loadNativeHttp = () => (nativeHttp ??= import('./nativeHttp.js'));
 
 // Sign-in endpoints answer 401 for a wrong code or signature, which says
 // nothing about the session this device already has.
-const isSignInPath = (path) => /^\/auth\/(email\/|nostr-|refresh|logout)/.test(path);
+const isSignInPath = (path) => /^\/auth\/(email\/|nostr-|apple$|refresh|logout)/.test(path);
 
 // What a caller sees when a refresh couldn't reach the server: try again
 // later, not "signed out".
@@ -219,6 +219,13 @@ export const authApi = {
         post('/auth/email/verify', withVoucherCode({ email, signupTicket, inviteCode }))
             .then(signedIn),
 
+    // Sign in with Apple (the iOS app): Apple's identity token and code, the
+    // raw nonce, and the name Apple gives the first time. The first sign-in
+    // creates the account, with a key BIES holds, as email sign-in does.
+    appleSignIn: (body) =>
+        post('/auth/apple', withInviteCode(withVoucherCode(body)))
+            .then(signedIn),
+
     nostrChallenge: (pubkey) =>
         get('/auth/nostr-challenge', { pubkey }),
 
@@ -241,17 +248,23 @@ export const authApi = {
 
 // ─── Account: delete it, or take its key ─────────────────────────────────────
 
+// `apple`: this account confirms with Sign in with Apple, on this device
+// (services/appleSignIn.js confirmsWithApple). The answer is then
+// { method: 'apple', nonce } instead of an emailed code.
+const withApple = (body, apple) => (apple ? { ...body, apple: true } : body);
+
 export const accountApi = {
     // Email accounts get a code ({ method: 'email', email }), Nostr accounts
     // a challenge to sign ({ method: 'nostr', challenge }).
-    startDeletion: (lang) => post('/account/delete/start', { lang }),
-    // { code } or { signedEvent }; the account is gone when this resolves.
+    startDeletion: (lang, apple) => post('/account/delete/start', withApple({ lang }, apple)),
+    // { code }, { signedEvent } or { apple }; the account is gone when this resolves.
     confirmDeletion: (proof, lang) => post('/account/delete', { ...proof, lang }),
 
     // Take your key (email accounts): a code, then the key and a challenge,
     // then the challenge signed with the saved key.
-    startKeyExport: (lang) => post('/account/key/start', { lang }),
-    exportKey: (code) => post('/account/key/export', { code }),
+    startKeyExport: (lang, apple) => post('/account/key/start', withApple({ lang }, apple)),
+    // { code } or { apple }.
+    exportKey: (proof) => post('/account/key/export', proof),
     releaseKey: (signedEvent, lang) => post('/account/key/release', { signedEvent, lang }),
 
     // Accept the terms of use; resolves to { user }.
@@ -269,8 +282,9 @@ export const moderationApi = {
 };
 
 export const signerApi = {
-    startRemoteLogin: (eventId, lang) => post('/account/remote-login/start', {eventId,lang}),
-    signRemoteLogin: (event, code) => post('/account/remote-login/sign', {event,code}).then(data => data.event),
+    startRemoteLogin: (eventId, lang, apple) => post('/account/remote-login/start', withApple({eventId,lang}, apple)),
+    // { code } or { apple }.
+    signRemoteLogin: (event, proof) => post('/account/remote-login/sign', {event,...proof}).then(data => data.event),
     sign: (event) => post('/signer/sign', { event }).then((data) => data.event),
     // hide: kinds to leave out, e.g. [22242, 24242]
     log: (limit, hide = [], before = null) => get('/signer/log', { limit, ...(hide.length ? { hide: hide.join(',') } : {}), ...(before ? { before } : {}) }),

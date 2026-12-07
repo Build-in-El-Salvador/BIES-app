@@ -51,6 +51,7 @@
             "title": "Your Nostr key",
             "lede": "Account backup",
             "revealNote": "BIES emails you a code first, so only you can see it.",
+            "revealNoteApple": "You confirm with Sign in with Apple first, so only you can see it.",
             "next": "Then"
         },
         "keys": {

@@ -18,6 +18,8 @@ export function accountErrorMessage(t, err) {
             return t('account.errors.challengeExpired');
         case 'bad_signature':
             return t('account.errors.badSignature');
+        case 'apple_failed':
+            return t('account.errors.appleFailed');
         case 'not_hosted':
             return t('account.errors.notHosted');
         case 'review_account':
