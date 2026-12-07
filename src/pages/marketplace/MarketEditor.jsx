@@ -36,8 +36,9 @@ const toAbsoluteUrl = (url) => {
  * the old form could. It's published to Nostr, so Shopstr and other Nostr
  * marketplaces show it too, as the note says.
  *
- * In the store apps the price is in US dollars. A listing priced in bitcoin
- * there keeps its price unless the seller sets one in dollars.
+ * The price is in US dollars, bitcoin or sats; in the store apps in US dollars
+ * only, and a listing priced in bitcoin there keeps its price unless the
+ * seller sets one in dollars.
  */
 export default function MarketEditor({ editMode = false }) {
     const { t } = useTranslation();
@@ -45,7 +46,7 @@ export default function MarketEditor({ editMode = false }) {
     const { naddr } = useParams();
     // The store apps price in US dollars only (utils/storeBuild.js).
     const store = ticketsOnly();
-    const CURRENCIES = store ? ['USD'] : ['SATS', 'USD'];
+    const CURRENCIES = store ? ['USD'] : ['USD', 'BTC', 'SATS'];
     const [form, setForm] = useState({ title: '', category: 'other', amount: '', currency: CURRENCIES[0], description: '', phone: '', whatsapp: '', email: '', location: '', website: '', social: '' });
     const [images, setImages] = useState([]);
     // keptPrice: a price the form can't show (one in bitcoin, in the store apps).
@@ -131,7 +132,8 @@ export default function MarketEditor({ editMode = false }) {
         const keepPrice = !!kept.keptPrice && !form.amount.trim();
         const problems = {};
         if (!form.title.trim()) problems.title = t('marketplace.titleRequired');
-        else if (!keepPrice && (!form.amount || !Number.isFinite(amount) || amount <= 0)) problems.amount = t('marketplace.priceRequired');
+        // A bitcoin price is a satoshi at least.
+        else if (!keepPrice && (!form.amount || !Number.isFinite(amount) || amount <= 0 || (form.currency === 'BTC' && amount < 1e-8))) problems.amount = t('marketplace.priceRequired');
         setErrors(problems);
         const first = Object.keys(problems)[0];
         if (first) { focus('lkd-' + first); return; }

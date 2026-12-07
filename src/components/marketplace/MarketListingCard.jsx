@@ -29,15 +29,17 @@ export const priceHidden = (price) =>
     ticketsOnly() && !!price && BITCOIN_CURRENCIES.has(String(price.currency || 'SATS').toUpperCase());
 
 /**
- * "21,000 sats" / "$150" (another currency: "150 EUR") price label shared by
- * the marketplace pages. Empty in the store apps for a price in bitcoin.
+ * "21,000 sats" / "0.0021 BTC" / "$150" (another currency: "150 EUR") price
+ * label shared by the marketplace pages. Empty in the store apps for a price
+ * in bitcoin.
  */
 export const formatListingPrice = (price) => {
     if (!price || price.amount == null || price.amount === '') return '';
     if (priceHidden(price)) return '';
     const amt = Number(price.amount);
-    const formatted = Number.isFinite(amt) ? amt.toLocaleString('en-US') : String(price.amount);
     const cur = String(price.currency || '').toUpperCase();
+    // Bitcoin to the satoshi; other currencies as written (3 places at most).
+    const formatted = Number.isFinite(amt) ? amt.toLocaleString('en-US', cur === 'BTC' ? { maximumFractionDigits: 8 } : undefined) : String(price.amount);
     if (!cur) return formatted;
     if (cur === 'USD') return '$' + formatted;
     return cur === 'SATS' ? `${formatted} sats` : `${formatted} ${cur}`;

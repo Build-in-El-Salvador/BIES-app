@@ -62,6 +62,17 @@ function newDTag() {
  * @param {number|string} [options.publishedAt] - original published_at (preserved on edits)
  * @returns {{ tags: string[][], content: string, dTag: string }}
  */
+/**
+ * A price's amount as its tag carries it: plain digits, never "1e-8", and
+ * bitcoin to the satoshi (8 decimal places at most).
+ */
+export function priceAmountText(amount, currency) {
+    const n = Number(amount);
+    if (!Number.isFinite(n)) return String(amount ?? 0);
+    const tiny = n !== 0 && Math.abs(n) < 1e-6;
+    return String(currency).toUpperCase() === 'BTC' || tiny ? n.toFixed(8).replace(/\.?0+$/, '') || '0' : String(n);
+}
+
 export function buildListingTags(form, { dTag, publishedAt } = {}) {
     const d = dTag || newDTag();
     const description = form.description || '';
@@ -77,7 +88,7 @@ export function buildListingTags(form, { dTag, publishedAt } = {}) {
         ['published_at', publishedAt != null && publishedAt !== ''
             ? String(publishedAt)
             : String(Math.floor(Date.now() / 1000))],
-        ['price', String(amount), currency],
+        ['price', priceAmountText(amount, currency), currency],
     ];
 
     for (const image of form.images || []) {
