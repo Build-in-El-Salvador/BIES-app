@@ -136,7 +136,7 @@ select:not([multiple]):not([size]):not(.set-select) {
 .luma-category-grid strong {
     display: block;
     margin: 5px 1px 0;
-    font-size: 0.86rem;
+    font-size: 0.95rem;
     letter-spacing: -0.03em;
     line-height: 1.2;
 }
@@ -454,7 +454,7 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
     align-items: center;
     gap: 5px;
     color: var(--luma-muted);
-    font-size: 0.85rem;
+    font-size: 0.94rem;
     margin: 16px auto;
 }
 .luma-ticket-frame {
@@ -523,7 +523,7 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
 }
 .luma-chat-day time {
     padding: 4px 10px;
-    font-size: 0.73rem;
+    font-size: 0.82rem;
     background: var(--luma-wash);
     color: var(--luma-muted);
     border-radius: 12px;
@@ -730,7 +730,7 @@ body .primal-note-footer .primal-action-btn {
 .luma-verified {
     color: var(--luma-nav);
     font-weight: 650;
-    font-size: 0.88rem;
+    font-size: 0.97rem;
 }
 
 .luma-more {
@@ -769,7 +769,7 @@ body .primal-note-footer .primal-action-btn {
 .staff-stats a, .staff-tools a, .staff-queues a {
     display: flex; gap: 7px; min-width: 0; padding: 14px 12px;
     color: var(--luma-ink); background: var(--luma-wash); text-decoration: none;
-    font-size: .88rem; font-weight: 600; align-items: flex-start;
+    font-size: 0.97rem; font-weight: 600; align-items: flex-start;
 }
 .staff-stats a, .staff-tools a { flex-direction: column; border-radius: 14px; }
 .staff-stats b { font-size: 1.65rem; line-height: 1.15; }
@@ -790,7 +790,7 @@ body .primal-note-footer .primal-action-btn {
 .luma-people .builders-layout-list { gap: 0; }
 .luma-people .builder-card-list { border: 0; border-bottom: 1px solid var(--luma-rule); padding: 11px 2px; border-radius: 0; gap: 12px; }
 .luma-people .builder-avatar-wrap-list { width: 44px; height: 44px; }
-.luma-people .builder-card-list h3 { font-size: 1rem; }
+.luma-people .builder-card-list h3 { font-size: 1.06rem; }
 body .bies-search-field { border-radius: 14px; background: var(--luma-wash); border-color: transparent; }
 .md-view .md-segment { background: var(--luma-wash); padding: 4px; border-radius: 13px; }
 .md-view .md-segment button { border: 0; border-radius: 10px; color: var(--luma-muted); }

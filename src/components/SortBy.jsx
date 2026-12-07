@@ -16,7 +16,7 @@ export default function SortBy({ id, value, options, onChange }) {
             <style jsx>{`
                 .sort-by-label {
                     display: block;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 600;
                     margin-bottom: 0.5rem;
                 }
@@ -27,7 +27,7 @@ export default function SortBy({ id, value, options, onChange }) {
                     border: 1px solid var(--color-gray-300);
                     background: var(--color-surface);
                     color: inherit;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     appearance: auto;
                     cursor: pointer;
                 }

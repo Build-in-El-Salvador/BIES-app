@@ -22,7 +22,7 @@ export default function InvitePill({ by }) {
                     align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
                     height: 24px; padding: 0 10px 0 2px; box-sizing: border-box; border-radius: var(--radius-full);
                     background: var(--color-orange-tint); color: var(--color-orange-text); border: 1px solid rgba(255, 91, 0, 0.3);
-                    font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+                    font-size: 13.5px; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
                 }
                 .ip-face {
                     width: 18px; height: 18px; border-radius: 50%; overflow: hidden; flex: none;

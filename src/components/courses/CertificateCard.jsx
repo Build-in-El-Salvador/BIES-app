@@ -85,7 +85,7 @@ const CertificateCard = ({ courseTitle, coverImage, issuedAt, certificateEventId
                 }
                 .cert-eyebrow {
                     display: inline-block;
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     font-weight: 700;
                     text-transform: uppercase;
                     letter-spacing: 0.06em;
@@ -94,7 +94,7 @@ const CertificateCard = ({ courseTitle, coverImage, issuedAt, certificateEventId
                 }
                 .cert-title {
                     margin: 0 0 0.35rem;
-                    font-size: 1.1rem;
+                    font-size: 1.13rem;
                     font-weight: 700;
                     line-height: 1.3;
                     color: var(--color-gray-900);
@@ -102,7 +102,7 @@ const CertificateCard = ({ courseTitle, coverImage, issuedAt, certificateEventId
                 }
                 .cert-issued {
                     margin: 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                 }
                 .cert-nip {
@@ -113,7 +113,7 @@ const CertificateCard = ({ courseTitle, coverImage, issuedAt, certificateEventId
                     background: var(--color-gray-100);
                     color: var(--color-gray-400);
                     font-family: var(--font-mono);
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     white-space: nowrap;
                 }
             `}</style>

@@ -1045,7 +1045,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 }
                 .dir-form-subtitle {
                     color: var(--color-gray-500);
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     margin: 0;
                 }
 
@@ -1058,7 +1058,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     color: var(--color-error, #B91C1C);
                     border-radius: var(--radius-md);
                     margin-bottom: 1.25rem;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                 }
 
                 .dir-connection {
@@ -1073,7 +1073,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     padding: 0.8rem 0.9rem;
                     border: 1px solid var(--color-gray-200);
                     border-radius: 12px;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 500;
                     cursor: pointer;
                     color: var(--color-gray-700);
@@ -1138,7 +1138,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     justify-content: center;
                     gap: 4px;
                     color: var(--color-gray-500);
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     font-weight: 600;
                     text-align: center;
                     padding: 0.25rem;
@@ -1154,7 +1154,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 }
 
                 .dir-card-heading {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 0 0 1.25rem;
                     padding-bottom: 0.75rem;
@@ -1201,7 +1201,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     height: 34px;
                     padding: 0 12px;
                     font-weight: 600;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     border: none;
                     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
                     white-space: nowrap;
@@ -1239,7 +1239,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 }
 
                 .dir-logo-hint {
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     color: var(--color-gray-500);
                 }
@@ -1271,7 +1271,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
 
                 .dir-label {
                     display: block;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-gray-700);
                     margin-bottom: 0.4rem;
@@ -1285,7 +1285,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     color: inherit;
                     border-radius: var(--radius-md);
                     outline: none;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-family: inherit;
                     transition: border-color 0.2s, box-shadow 0.2s;
                     box-sizing: border-box;
@@ -1305,14 +1305,14 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 }
                 .dir-matches-title {
                     margin: 0 0 0.4rem;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 700;
                     color: var(--color-primary);
                 }
                 .dir-matches:focus { outline: none; }
                 .dir-matches-hint {
                     margin: 0 0 0.5rem;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-gray-700);
                 }
                 .dir-matches :global(.dir-match) {
@@ -1343,13 +1343,13 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     background: var(--color-gray-100);
                 }
                 .dir-matches :global(.dir-match-photo img) { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
-                .dir-matches :global(.dir-match-name) { grid-column: 2; font-weight: 600; font-size: 0.9rem; }
+                .dir-matches :global(.dir-match-name) { grid-column: 2; font-weight: 600; font-size: 0.99rem; }
                 .dir-matches :global(.dir-match-type) { font-weight: 500; color: var(--color-gray-500); }
-                .dir-matches :global(.dir-match-place) { grid-column: 2; font-size: 0.78rem; color: var(--color-gray-500); }
+                .dir-matches :global(.dir-match-place) { grid-column: 2; font-size: 0.87rem; color: var(--color-gray-500); }
                 .dir-matches :global(.dir-match-cta) {
                     grid-column: 3;
                     grid-row: 1 / span 2;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 700;
                     color: var(--color-primary);
                     white-space: nowrap;
@@ -1362,7 +1362,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     border-radius: var(--radius-sm);
                     background: transparent;
                     color: var(--color-gray-700);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     cursor: pointer;
                 }
@@ -1385,12 +1385,12 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     display: inline-flex;
                     align-items: center;
                     gap: 8px;
-                    font-size: 0.98rem;
+                    font-size: 1.04rem;
                     font-weight: 700;
                     color: var(--color-primary);
                 }
                 .dir-more-hint {
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-gray-500);
                     padding-left: 26px;
                 }
@@ -1412,7 +1412,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 }
                 .dir-field-error {
                     margin: 0.4rem 0 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     color: #b91c1c;
                 }
@@ -1420,13 +1420,13 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     position: absolute;
                     right: 4px;
                     bottom: -18px;
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     color: var(--color-gray-400);
                 }
 
                 .dir-field-hint {
                     margin: 0.4rem 0 0;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     line-height: 1.45;
                     color: var(--color-gray-500);
                 }
@@ -1435,7 +1435,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     display: flex;
                     align-items: center;
                     gap: 0.5rem;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 600;
                     color: var(--color-gray-700);
                     cursor: pointer;
@@ -1471,7 +1471,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     width: 130px;
                     flex-shrink: 0;
                     padding: 0.6rem 0.5rem;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                 }
 
                 .dir-row-remove {
@@ -1498,7 +1498,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     background: none;
                     color: var(--color-primary);
                     font-weight: 600;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     cursor: pointer;
                     margin-top: 0.25rem;
                     transition: all 0.15s;
@@ -1518,7 +1518,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     border: 1px solid var(--color-gray-300);
                     background: var(--color-surface);
                     color: var(--color-gray-700);
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     font-weight: 600;
                     cursor: pointer;
                 }
@@ -1553,7 +1553,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 }
                 :global(.lk-app) .dir-form-subtitle {
                     max-width: 38ch;
-                    font-size: clamp(12px, min(3.65vw, 15.7px), 15px);
+                    font-size: clamp(13.26px, min(4.03vw, 17.35px), 16.58px);
                     line-height: 1.43;
                     color: var(--lk-muted);
                 }
@@ -1577,7 +1577,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 :global(.lk-app) .dir-form-group { margin: 12px 0; }
                 :global(.lk-app) .dir-label {
                     margin-bottom: 5px;
-                    font-size: 12px;
+                    font-size: 13.5px;
                     font-weight: 600;
                     color: var(--lk-field-label);
                 }
@@ -1595,7 +1595,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 :global(.lk-app) textarea.dir-input { min-height: 76px; }
                 /* One chevron: luma.css draws it, so not the native one too. */
                 :global(.lk-app) select.dir-input { appearance: none; -webkit-appearance: none; }
-                :global(.lk-app) .dir-field-hint { font-size: 12px; color: var(--lk-muted); }
+                :global(.lk-app) .dir-field-hint { font-size: 13.5px; color: var(--lk-muted); }
                 :global(.lk-app) .dir-connection { gap: 6px; }
                 :global(.lk-app) .dir-connection-option {
                     min-height: 43px;
@@ -1604,7 +1604,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     border-radius: 13px;
                     background: #fcfaf7;
                     color: var(--lk-ink);
-                    font-size: 13px;
+                    font-size: 14.5px;
                     font-weight: 600;
                 }
                 :global(.lk-app) .dir-connection-option.active { border-color: #9bacbd; background: #eef3f8; color: var(--lk-ink); }
@@ -1617,8 +1617,8 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     border-radius: 13px;
                     background: #fcfaf7;
                 }
-                :global(.lk-app) .dir-more-title { font-size: 13px; font-weight: 650; color: var(--lk-ink); }
-                :global(.lk-app) .dir-more-hint { font-size: 11px; color: var(--lk-muted); }
+                :global(.lk-app) .dir-more-title { font-size: 14.5px; font-weight: 650; color: var(--lk-ink); }
+                :global(.lk-app) .dir-more-hint { font-size: 12.5px; color: var(--lk-muted); }
                 :global(.lk-app) .dir-chip.active { background: #333131; border-color: #333131; color: #fff; }
                 :global(.lk-app) .dir-form-actions { flex-direction: column-reverse; gap: 0; margin-top: 0; }
                 :global(.lk-app[data-theme='dark']) :is(.dir-connection-option, .dir-more-toggle) { background: var(--lk-panel); border-color: var(--lk-rule); }

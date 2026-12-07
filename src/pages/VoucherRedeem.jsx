@@ -390,14 +390,14 @@ const VoucherRedeem = () => {
                 }
 
                 .vr-page :global(.vr-subtext) {
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                     text-align: center;
                     margin: 0;
                 }
 
                 .vr-page :global(.vr-voucher-label) {
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 600;
                     color: var(--color-primary);
                     text-align: center;
@@ -409,7 +409,7 @@ const VoucherRedeem = () => {
                     align-items: center;
                     justify-content: center;
                     gap: 0.3rem;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: var(--color-gray-700);
                     margin: 0;
                 }
@@ -420,14 +420,14 @@ const VoucherRedeem = () => {
                 }
 
                 .vr-page :global(.vr-member-note) {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-gray-400);
                     text-align: center;
                     margin: 0;
                 }
 
                 .vr-page :global(.vr-label) {
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     font-weight: 500;
                     color: var(--color-gray-700);
                     margin-top: 0.25rem;
@@ -439,7 +439,7 @@ const VoucherRedeem = () => {
                     padding: 0.75rem 1rem;
                     border: 1px solid var(--color-gray-200);
                     border-radius: 9999px;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     font-family: monospace;
                     background: var(--color-surface);
                     color: var(--color-text, inherit);
@@ -451,7 +451,7 @@ const VoucherRedeem = () => {
                 }
 
                 .vr-page :global(.vr-input-error) {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-error);
                     margin: 0;
                 }
@@ -467,7 +467,7 @@ const VoucherRedeem = () => {
                     border: 1px solid var(--color-gray-300);
                     border-radius: 9999px;
                     color: var(--color-gray-600);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 500;
                     cursor: pointer;
                     transition: all 0.2s;
@@ -492,7 +492,7 @@ const VoucherRedeem = () => {
                     color: white;
                     border: none;
                     border-radius: 9999px;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 600;
                     cursor: pointer;
                     transition: opacity 0.2s;
@@ -511,7 +511,7 @@ const VoucherRedeem = () => {
                     color: var(--color-error);
                     padding: 0.75rem 1rem;
                     border-radius: 0.75rem;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     width: 100%;
                     border: 1px solid var(--badge-error-bg);
                 }
@@ -521,7 +521,7 @@ const VoucherRedeem = () => {
                 }
 
                 .vr-page :global(.vr-block-text) {
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     color: var(--color-gray-600);
                     margin: 0;
                     max-width: 320px;
@@ -544,7 +544,7 @@ const VoucherRedeem = () => {
                 }
 
                 .vr-page :global(.vr-relay-label) {
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     font-weight: 700;
                     text-transform: uppercase;
                     letter-spacing: 0.05em;
@@ -561,7 +561,7 @@ const VoucherRedeem = () => {
 
                 .vr-page :global(.vr-relay-url) {
                     font-family: monospace;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-text, inherit);
                     overflow: hidden;
                     text-overflow: ellipsis;
@@ -578,7 +578,7 @@ const VoucherRedeem = () => {
                     border: 1px solid var(--color-gray-300);
                     border-radius: 9999px;
                     padding: 0.4rem 0.9rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-600);
                     cursor: pointer;
                     flex-shrink: 0;
@@ -589,7 +589,7 @@ const VoucherRedeem = () => {
                 }
 
                 .vr-page :global(.vr-instructions) {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                     line-height: 1.5;
                     background: var(--color-blue-tint);
@@ -623,7 +623,7 @@ const VoucherRedeem = () => {
                     color: white;
                     border-radius: 9999px;
                     padding: 0.4rem 1rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     text-decoration: none;
                 }
@@ -633,7 +633,7 @@ const VoucherRedeem = () => {
                     display: flex;
                     align-items: center;
                     gap: 0.4rem;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                     margin: 0;
                 }

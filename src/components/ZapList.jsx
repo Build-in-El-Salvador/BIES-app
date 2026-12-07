@@ -93,7 +93,7 @@ const ZapList = ({ projectId, pubkey, limit = 5 }) => {
                     gap: 0.5rem;
                     padding: 1rem 1.25rem;
                     font-weight: 600;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     border-bottom: 1px solid var(--color-gray-100, #f3f4f6);
                 }
                 .zap-list-items {
@@ -132,11 +132,11 @@ const ZapList = ({ projectId, pubkey, limit = 5 }) => {
                 }
                 .zap-list-name {
                     font-weight: 600;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-800, #1f2937);
                 }
                 .zap-list-comment {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500, #6b7280);
                     white-space: nowrap;
                     overflow: hidden;
@@ -149,12 +149,12 @@ const ZapList = ({ projectId, pubkey, limit = 5 }) => {
                 .zap-list-amount {
                     display: block;
                     font-weight: 700;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: #f7931a;
                 }
                 .zap-list-time {
                     display: block;
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-gray-400, #9ca3af);
                 }
             `}</style>

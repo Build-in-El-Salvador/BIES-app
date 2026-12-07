@@ -286,7 +286,7 @@ export const LightboxProvider = ({ children }) => {
                     {gallery.length > 1 && (
                         <div style={{
                             position: 'absolute', bottom: '1.5rem', left: '50%', transform: 'translateX(-50%)',
-                            color: 'rgba(255,255,255,0.7)', fontSize: '0.85rem', fontWeight: 600, zIndex: 10,
+                            color: 'rgba(255,255,255,0.7)', fontSize: '0.94rem', fontWeight: 600, zIndex: 10,
                         }}>
                             {index + 1} / {gallery.length}
                         </div>

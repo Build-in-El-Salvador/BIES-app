@@ -28,7 +28,7 @@ export function BiesTag({ className = '' }) {
                     display: inline-flex; align-items: center; gap: 5px;
                     height: 26px; padding: 0 10px 0 4px; border-radius: var(--radius-full);
                     background: rgba(255, 255, 255, 0.95); color: var(--color-primary);
-                    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em;
+                    font-size: 0.84rem; font-weight: 700; letter-spacing: 0.02em;
                 }
                 .ev-bies-tag img { width: 18px; height: 18px; }
             `}</style>
@@ -52,7 +52,7 @@ export function RepeatLine({ event, className = '' }) {
             {changed ? <Pencil size={13} aria-hidden="true" /> : <Repeat size={13} aria-hidden="true" />}
             <span className="ev-repeat-text">{changed ? t('events.dates.changedForDate') : label}</span>
             <style jsx>{`
-                .ev-repeat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 0.8rem; font-weight: 600; line-height: 1.3; color: var(--ev-repeat-color, var(--color-primary)); }
+                .ev-repeat { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 0.89rem; font-weight: 600; line-height: 1.3; color: var(--ev-repeat-color, var(--color-primary)); }
                 .ev-repeat.changed { color: var(--ev-changed-color, var(--color-orange-text)); }
                 .ev-repeat :global(svg) { flex-shrink: 0; }
                 .ev-repeat-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -87,7 +87,7 @@ function Face({ image, name, round = true }) {
                 .ev-face.square { border-radius: 7px; }
                 .ev-face:first-child { margin-left: 0; }
                 .ev-face :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
-                .ev-face-initial { font-size: 0.65rem; font-weight: 700; color: var(--color-primary); }
+                .ev-face-initial { font-size: 0.74rem; font-weight: 700; color: var(--color-primary); }
             `}</style>
         </span>
     );
@@ -124,7 +124,7 @@ export function WhoLine({ event, className = '' }) {
             <span className="ev-pile">{faces.map((f, i) => <Face key={i} {...f} />)}</span>
             <span className="ev-who-text">{text}</span>
             <style jsx>{`
-                .ev-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.8rem; line-height: 1.3; color: var(--ev-who-color, var(--color-gray-500)); }
+                .ev-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.89rem; line-height: 1.3; color: var(--ev-who-color, var(--color-gray-500)); }
                 .ev-pile { display: flex; flex-shrink: 0; }
                 .ev-who-text { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
             `}</style>
@@ -150,8 +150,8 @@ export function PriceLine({ event, className = '', note = '' }) {
             <small>{note || where}</small>
             <style jsx>{`
                 .ev-price { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-                .ev-price b { font-size: 0.9rem; font-weight: 700; color: var(--ev-price-color, var(--color-gray-900)); }
-                .ev-price small { font-size: 0.75rem; color: var(--ev-price-sub, var(--color-gray-500)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .ev-price b { font-size: 0.99rem; font-weight: 700; color: var(--ev-price-color, var(--color-gray-900)); }
+                .ev-price small { font-size: 0.84rem; color: var(--ev-price-sub, var(--color-gray-500)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
             `}</style>
         </span>
     );
@@ -207,11 +207,11 @@ export function TicketButton({ event, going, onGoing, busy = false, size = 'md' 
                     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
                     height: 38px; padding: 0 16px; border-radius: var(--radius-full); border: 0; cursor: pointer;
                     background: var(--color-secondary); color: #FFFFFF;
-                    font-size: 0.875rem; font-weight: 700; white-space: nowrap;
+                    font-size: 0.97rem; font-weight: 700; white-space: nowrap;
                 }
                 .ev-tix:hover { background: var(--color-secondary-dark); }
                 .ev-tix :global(svg) { flex-shrink: 0; }
-                .ev-tix.lg { height: 48px; padding: 0 22px; font-size: 0.95rem; }
+                .ev-tix.lg { height: 48px; padding: 0 22px; font-size: 1.01rem; }
                 .ev-tix.btc { background: #FFFFFF; color: #1A1A1A; border: 1.5px solid #F7931A; }
                 .ev-tix.btc:hover { background: #FFF6EB; }
                 .ev-tix.btc :global(svg) { color: #F7931A; }

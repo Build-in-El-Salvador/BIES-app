@@ -746,7 +746,7 @@ const FormStyles = () => (
         }
         .opportunity-form-page .of-subtitle {
             color: var(--color-gray-500);
-            font-size: 0.95rem;
+            font-size: 1.01rem;
             line-height: 1.5;
             margin: 0.25rem 0 0;
         }
@@ -762,7 +762,7 @@ const FormStyles = () => (
             padding: 0;
             color: var(--color-primary);
             font-weight: 600;
-            font-size: 0.88rem;
+            font-size: 0.97rem;
             cursor: pointer;
         }
         .opportunity-form-page .of-types {
@@ -807,10 +807,10 @@ const FormStyles = () => (
         }
         .opportunity-form-page .of-type-name {
             font-weight: 700;
-            font-size: 1rem;
+            font-size: 1.06rem;
         }
         .opportunity-form-page .of-type-hint {
-            font-size: 0.85rem;
+            font-size: 0.94rem;
             color: var(--color-gray-500);
             line-height: 1.4;
         }
@@ -827,7 +827,7 @@ const FormStyles = () => (
             color: var(--color-error, #B91C1C);
             border-radius: var(--radius-md);
             margin-bottom: 1.25rem;
-            font-size: 0.9rem;
+            font-size: 0.99rem;
         }
         .opportunity-form-page .of-card {
             background: var(--color-surface);
@@ -838,7 +838,7 @@ const FormStyles = () => (
             margin-bottom: 1.25rem;
         }
         .opportunity-form-page .of-card-heading {
-            font-size: 1.05rem;
+            font-size: 1.08rem;
             font-weight: 700;
             margin: 0 0 1.25rem;
             padding-bottom: 0.75rem;
@@ -856,7 +856,7 @@ const FormStyles = () => (
         }
         .opportunity-form-page .of-label {
             display: block;
-            font-size: 0.85rem;
+            font-size: 0.94rem;
             font-weight: 600;
             color: var(--color-gray-700);
             margin-bottom: 0.4rem;
@@ -869,7 +869,7 @@ const FormStyles = () => (
             color: inherit;
             border-radius: var(--radius-md);
             outline: none;
-            font-size: 0.95rem;
+            font-size: 1.01rem;
             font-family: inherit;
             transition: border-color 0.2s, box-shadow 0.2s;
             box-sizing: border-box;
@@ -897,13 +897,13 @@ const FormStyles = () => (
         }
         .opportunity-form-page .of-hint {
             margin: 0.4rem 0 0;
-            font-size: 0.78rem;
+            font-size: 0.87rem;
             line-height: 1.45;
             color: var(--color-gray-500);
         }
         .opportunity-form-page .of-field-error {
             margin: 0.4rem 0 0;
-            font-size: 0.82rem;
+            font-size: 0.91rem;
             font-weight: 600;
             color: #b91c1c;
         }
@@ -918,7 +918,7 @@ const FormStyles = () => (
             border: 1px solid var(--color-gray-300);
             background: var(--color-surface);
             color: var(--color-gray-700);
-            font-size: 0.88rem;
+            font-size: 0.97rem;
             font-weight: 600;
             cursor: pointer;
         }
@@ -932,7 +932,7 @@ const FormStyles = () => (
             display: flex;
             align-items: center;
             gap: 0.5rem;
-            font-size: 0.92rem;
+            font-size: 0.98rem;
             font-weight: 600;
             color: var(--color-gray-700);
             cursor: pointer;
@@ -966,7 +966,7 @@ const FormStyles = () => (
             border: 1px dashed var(--color-gray-300);
             color: var(--color-gray-700);
             font-weight: 600;
-            font-size: 0.88rem;
+            font-size: 0.97rem;
             cursor: pointer;
             max-width: 100%;
             overflow: hidden;
@@ -974,7 +974,7 @@ const FormStyles = () => (
             white-space: nowrap;
         }
         .opportunity-form-page .of-deck-on {
-            font-size: 0.82rem;
+            font-size: 0.91rem;
             font-weight: 700;
             color: var(--color-success-text, #047857);
         }
@@ -1021,7 +1021,7 @@ const FormStyles = () => (
             background: var(--color-surface);
             color: var(--color-gray-900);
             font-weight: 600;
-            font-size: 0.8rem;
+            font-size: 0.89rem;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
             cursor: pointer;
         }
@@ -1056,7 +1056,7 @@ const FormStyles = () => (
             border-radius: 999px;
             background: var(--color-primary);
             color: white;
-            font-size: 0.7rem;
+            font-size: 0.79rem;
             font-weight: 700;
         }
         .opportunity-form-page .of-photo-remove,
@@ -1089,7 +1089,7 @@ const FormStyles = () => (
             justify-content: center;
             gap: 4px;
             color: var(--color-gray-500);
-            font-size: 0.78rem;
+            font-size: 0.87rem;
             font-weight: 600;
             text-align: center;
             padding: 0.25rem;

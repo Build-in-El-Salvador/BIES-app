@@ -1,12 +1,12 @@
 .wallet-contact-picker { display: grid; gap: 12px; }
-.wallet-contact-picker p { margin: 0; font-size: .88rem; color: var(--color-gray-600); }
+.wallet-contact-picker p { margin: 0; font-size: 0.97rem; color: var(--color-gray-600); }
 .wallet-contact-search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); }
-.wallet-contact-search input { min-width: 0; flex: 1; padding: 10px 0; border: 0; background: transparent; font-size: 1rem; color: inherit; }
+.wallet-contact-search input { min-width: 0; flex: 1; padding: 10px 0; border: 0; background: transparent; font-size: 1.06rem; color: inherit; }
 .wallet-contact-list { list-style: none; margin: 0; padding: 0; max-height: 40dvh; overflow: auto; }
 .wallet-contact-list button, .wallet-contact-selected { display: flex; width: 100%; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--color-gray-200); border-radius: var(--radius-md); background: var(--color-gray-50); color: var(--color-gray-900); text-align: left; }
 .wallet-contact-list li + li { margin-top: 6px; }
 .wallet-contact-avatar { width: 36px; height: 36px; flex: 0 0 auto; }
 .wallet-contact-avatar img, .wallet-contact-avatar svg { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
 .wallet-contact-identity { display: grid; flex: 1; min-width: 0; gap: 2px; overflow-wrap: anywhere; }
-.wallet-contact-identity small { color: var(--color-gray-600); font-size: .76rem; }
+.wallet-contact-identity small { color: var(--color-gray-600); font-size: 0.85rem; }
 .wallet-contact-selected > button { flex: 0 0 auto; min-height: 40px; }

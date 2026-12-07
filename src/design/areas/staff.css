@@ -19,7 +19,7 @@
     border: 1px solid #e9e3df;
     border-radius: 12px;
     padding: 10px 6px;
-    font-size: 11px;
+    font-size: 12.5px;
     line-height: 1.45;
     color: #736b68;
     text-decoration: none;
@@ -46,7 +46,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* Feature controls: a page's tile, its name and its switch (the study's .release-row, design-css.css 873-879). */
 .lks-release { gap: 10px; cursor: pointer; }
-.lks-release > span:not(.lk-app-tile) { flex: 1; min-width: 0; font-weight: 550; font-size: 13px; line-height: 1.3; }
+.lks-release > span:not(.lk-app-tile) { flex: 1; min-width: 0; font-weight: 550; font-size: 14.5px; line-height: 1.3; }
 .lks-release .lk-app-tile { width: 32px; height: 32px; border-radius: 10px; }
 .lks-release .lk-app-tile .app-glyph { --glyph-size: 20px; }
 .lks-release .lk-app-tile > svg { width: 20px; height: 20px; }
@@ -57,7 +57,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lk-page .lks-note,
 .lk-sheet .lks-note {
     margin: 8px 0 12px;
-    font-size: 12px;
+    font-size: 13.5px;
     line-height: 1.45;
     color: var(--lk-muted);
 }
@@ -68,11 +68,11 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     flex-wrap: wrap;
     gap: 6px;
     margin: 10px 0 !important;
-    font-size: 12px;
+    font-size: 13.5px;
     line-height: 1.4;
     color: #a84132;
 }
-.lks-error svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.lks-error svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .lks-error > span { flex: 1 1 12em; min-width: 0; }
 .lks-error .lk-textlink { margin-left: auto; padding: 0 4px; color: inherit; }
 :root[data-theme='dark'] .lks-error { color: #fca5a5; }
@@ -80,23 +80,23 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* ---------- Sheets: a record's details ---------- */
 
-.lks-point { margin: 0 0 8px; align-items: flex-start; font-size: 13px; }
+.lks-point { margin: 0 0 8px; align-items: flex-start; font-size: 14.5px; }
 .lks-point svg { margin-top: 2px; flex: none; }
 .lks-point > span { min-width: 0; overflow-wrap: anywhere; }
 .lks-part { margin: 14px 0 0; }
 .lks-part h3 {
-    font-size: 15px !important;
+    font-size: 16px !important;
     font-weight: 700;
     letter-spacing: -0.03em;
     margin: 0 0 4px !important;
 }
-.lks-part p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lks-part p { margin: 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 .lks-part pre {
     margin: 0;
     padding: 10px;
     border-radius: 10px;
     background: var(--lk-wash);
-    font-size: 11px;
+    font-size: 12.5px;
     line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -117,12 +117,12 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* What a report is about, at the top of its sheet (the study's subject card). */
 .lks-sheet .lks-subject { padding: 0 0 8px; border-bottom: 0; }
-.lks-sheet > p { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.lks-sheet > p { margin: 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .lks-sheet .lk-section-head { margin: 14px 0 5px; }
-.lks-sheet .lk-section-head h2 { font-size: 16px !important; }
+.lks-sheet .lk-section-head h2 { font-size: 17px !important; }
 .lks-quote { white-space: pre-wrap; }
 .lks-post p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.lks-post ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; overflow-wrap: anywhere; }
+.lks-post ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; overflow-wrap: anywhere; }
 
 /* A long title (a feedback message) keeps to two lines in its list. */
 .lks-clamp .lk-rowtext strong {
@@ -132,7 +132,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     overflow: hidden;
     overflow-wrap: anywhere;
 }
-.lks-message { margin: 10px 0 !important; font-size: 14px !important; }
+.lks-message { margin: 10px 0 !important; font-size: 15.5px !important; }
 .lks-shot {
     display: block;
     width: 100%;
@@ -155,7 +155,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* A member's points in their sheet, and their badges. */
 .lks-stats-sheet { margin: 4px 0 6px; }
-.lks-badge { gap: 4px; font-size: 11px; }
+.lks-badge { gap: 4px; font-size: 12.5px; }
 .lks-badge img { width: 16px; height: 16px; }
 .lks-badge small { color: var(--lk-muted); }
 .lks-badge button {
@@ -170,16 +170,16 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     color: inherit;
     cursor: pointer;
 }
-.lks-badge button svg { width: 12px; height: 12px; }
+.lks-badge button svg { width: 14px; height: 14px; }
 
 /* A member at the top of their sheet. */
 .lks-person { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
 .lks-person .lk-avatar { width: 48px; height: 48px; }
-.lks-person .lk-rowtext strong { font-size: 16px; }
+.lks-person .lk-rowtext strong { font-size: 17px; }
 .lks-person .lk-rowtext small { overflow-wrap: anywhere; }
-.lks-facts { display: grid; gap: 4px; margin: 10px 0 0; font-size: 12px; color: var(--lk-muted); }
+.lks-facts { display: grid; gap: 4px; margin: 10px 0 0; font-size: 13.5px; color: var(--lk-muted); }
 .lks-facts > span { overflow-wrap: anywhere; }
-.lks-box { margin: 12px 0 0 !important; font-size: 13px; }
+.lks-box { margin: 12px 0 0 !important; font-size: 14.5px; }
 .lks-box .membership-details { display: grid; gap: 2px; }
 .lks-box .membership-details strong { font-weight: 650; }
 
@@ -204,7 +204,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .lks-form .lk-textlink { margin-top: 4px; }
 .lks-toggle { margin-top: 6px; border-bottom: 0; }
-.lks-toggle label { flex: 1; font-weight: 550; font-size: 13px; cursor: pointer; }
+.lks-toggle label { flex: 1; font-weight: 550; font-size: 14.5px; cursor: pointer; }
 .lks-where { margin-top: 14px; }
 
 /* ---------- Buildy → Explorer applications (the Explorer walkthrough's Buildy admin) ---------- */
@@ -241,8 +241,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     border-radius: 14px;
     background: #fff7f2;
 }
-.lks-callout strong { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 650; }
-.lks-callout p { font-size: 13px; line-height: 1.45; color: #5f4a40; overflow-wrap: anywhere; }
+.lks-callout strong { display: block; margin-bottom: 2px; font-size: 14.5px; font-weight: 650; }
+.lks-callout p { font-size: 14.5px; line-height: 1.45; color: #5f4a40; overflow-wrap: anywhere; }
 :root[data-theme='dark'] .lks-callout { background: #3a261c; border-color: #7a4a30; }
 :root[data-theme='dark'] .lks-callout p { color: #f3d9c9; }
 
@@ -258,12 +258,12 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     margin: 4px 0 6px;
     padding: 12px 14px;
     border-radius: 14px;
-    font-size: 13px;
+    font-size: 14.5px;
     line-height: 1.45;
 }
-.lks-decided > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.lks-decided > svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
 .lks-decided > div { min-width: 0; }
-.lks-decided strong { display: block; font-size: 14px; font-weight: 650; }
+.lks-decided strong { display: block; font-size: 15.5px; font-weight: 650; }
 .lks-decided small { display: block; opacity: 0.8; }
 .lks-decided p { margin: 6px 0 0 !important; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lks-decided .lks-delivery { font-weight: 600; }
@@ -277,19 +277,19 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-kv { margin: 0 0 4px; }
 .lks-kv > div { padding: 10px 0; border-bottom: 1px solid var(--lk-divider); }
 .lks-kv > div:last-child { border-bottom: 0; }
-.lks-kv dt { font-size: 12px; color: var(--lk-muted); }
-.lks-kv dd { margin: 1px 0 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.lks-kv dt { font-size: 13.5px; color: var(--lk-muted); }
+.lks-kv dd { margin: 1px 0 0; font-size: 15.5px; font-weight: 500; overflow-wrap: anywhere; }
 @media (min-width: 560px) {
     .lks-kv > div { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 12px; }
-    .lks-kv dt { font-size: 13px; }
+    .lks-kv dt { font-size: 14.5px; }
     .lks-kv dd { margin: 0; }
 }
 
 /* The WhatsApp conversation: the applicant on the right, Buildy and the team on the left. */
 .lks-intro { padding: 12px; display: grid; gap: 10px; }
-.lks-intro-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #e7f6dd; color: var(--lk-ink, #272526); border-radius: 14px 14px 14px 5px; padding: 10px 12px; font-size: 14px; line-height: 1.45; }
+.lks-intro-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #e7f6dd; color: var(--lk-ink, #272526); border-radius: 14px 14px 14px 5px; padding: 10px 12px; font-size: 15.5px; line-height: 1.45; }
 .lks-intro-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.lks-intro-foot small { color: var(--lk-muted, #686566); font-size: 12.5px; }
+.lks-intro-foot small { color: var(--lk-muted, #686566); font-size: 14px; }
 .lks-intro-foot .lk-btn { flex: none; }
 .lks-thread {
     list-style: none;
@@ -308,10 +308,10 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-msg-applicant > div { border-radius: 16px 16px 5px 16px; background: #e9f1ff; }
 .lks-msg-team { padding-left: 34px; }
 .lks-msg-team > div { background: #e3f1e8; }
-.lks-msg-who { display: flex; flex-wrap: wrap; gap: 0 6px; margin-bottom: 1px; font-size: 11px; font-weight: 650; color: var(--lk-muted); }
+.lks-msg-who { display: flex; flex-wrap: wrap; gap: 0 6px; margin-bottom: 1px; font-size: 12.5px; font-weight: 650; color: var(--lk-muted); }
 .lks-msg-who time { font-weight: 450; }
-.lks-msg p { font-size: 14px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
-.lks-msg-delivery { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #80500a; }
+.lks-msg p { font-size: 15.5px; line-height: 1.42; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lks-msg-delivery { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: #80500a; }
 .lks-msg-delivery.lks-failed { color: #a84132; }
 :root[data-theme='dark'] .lks-msg > div { background: var(--lk-wash); }
 :root[data-theme='dark'] .lks-msg-applicant > div { background: #1e3a5f; }
@@ -321,14 +321,14 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* The decision sheet's preview of the WhatsApp message. */
 .lks-preview { margin: 12px 0 0; }
-.lks-preview > span { font-size: 12px; font-weight: 600; color: var(--lk-muted); }
+.lks-preview > span { font-size: 13.5px; font-weight: 600; color: var(--lk-muted); }
 .lks-preview p {
     margin: 4px 0 0 !important;
     padding: 9px 12px;
     border-radius: 14px 14px 14px 5px;
     background: #e7f6dd;
     color: #1f2a1c;
-    font-size: 13px;
+    font-size: 14.5px;
     line-height: 1.45;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -337,7 +337,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* WhatsApp settings: a label with a line about it, then its switch or status. */
 .lks-explorer-setting { gap: 12px; }
-.lks-explorer-setting .lk-rowtext strong { font-size: 14px; letter-spacing: -0.02em; }
+.lks-explorer-setting .lk-rowtext strong { font-size: 15.5px; letter-spacing: -0.02em; }
 .lks-explorer-setting label.lk-rowtext { cursor: pointer; }
 .lks-explorer-setting .lk-tag { flex: none; }
 
@@ -353,16 +353,16 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-profile-head .lk-meta { margin: 0; }
 .lks-profile-score { flex: none; display: flex; align-items: baseline; gap: 2px; }
 .lks-profile-score strong { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
-.lks-profile-score span { font-size: 14px; color: var(--lk-muted); }
+.lks-profile-score span { font-size: 15.5px; color: var(--lk-muted); }
 .lks-profile-signals { list-style: none; margin: 0; padding: 0; }
-.lks-profile-signals li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--lk-divider); font-size: 13.5px; line-height: 1.4; }
+.lks-profile-signals li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--lk-divider); font-size: 15px; line-height: 1.4; }
 .lks-profile-signals li span { min-width: 0; overflow-wrap: anywhere; }
 .lks-profile-signals li b { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
 .lks-profile-signals .lks-gap span, .lks-profile-signals .lks-gap b { color: var(--lk-muted); }
 .lks-profile-signals .lks-down b { color: var(--lk-danger); }
 .lks-callnotes { padding: 12px 14px; display: grid; gap: 12px; }
-.lks-callnotes h3 { margin: 0 0 4px; font-size: 13px; font-weight: 650; }
-.lks-callnotes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; line-height: 1.45; }
+.lks-callnotes h3 { margin: 0 0 4px; font-size: 14.5px; font-weight: 650; }
+.lks-callnotes ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 15.5px; line-height: 1.45; }
 .lks-callnotes li { overflow-wrap: anywhere; }
 
 /* Buildy's call on an application, and its score against the team (Buildy's calls). */
@@ -371,8 +371,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-call-head img { width: 32px; height: 32px; border-radius: 50%; flex: none; }
 .lks-call-head > div { flex: 1; min-width: 0; }
 .lks-call-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.lks-call-title strong { font-size: 14px; font-weight: 650; }
-.lks-call-head p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--lk-muted); overflow-wrap: anywhere; }
+.lks-call-title strong { font-size: 15.5px; font-weight: 650; }
+.lks-call-head p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--lk-muted); overflow-wrap: anywhere; }
 .lks-call form { display: grid; gap: 8px; }
 .lks-call form .lk-btn { justify-self: start; }
 .lks-score { padding: 14px; display: grid; gap: 12px; margin-bottom: 8px; }
@@ -380,7 +380,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-score-top .lk-tag { flex: none; white-space: nowrap; }
 .lks-score-big { min-width: 0; }
 .lks-score-big strong { display: block; font-size: 48px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
-.lks-score-big span { display: block; margin-top: 2px; font-size: 13px; color: var(--lk-muted); }
+.lks-score-big span { display: block; margin-top: 2px; font-size: 14.5px; color: var(--lk-muted); }
 .lks-meter { position: relative; height: 8px; border-radius: 99px; background: var(--lk-wash-sky); --lks-series: #2f6fd6; }
 :root[data-theme='dark'] .lks-meter { --lks-series: #5b9cf6; }
 .lks-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--lks-series); }
@@ -396,35 +396,35 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; border-radius: 8px; }
 .lks-chart svg:focus-visible { outline: 2px solid var(--lks-series); outline-offset: 4px; }
 .lks-chart-grid line { stroke: var(--lk-rule); stroke-width: 1; }
-.lks-chart-grid text, .lks-chart-axis { fill: var(--lk-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.lks-chart-grid text, .lks-chart-axis { fill: var(--lk-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .lks-chart-target { stroke: var(--lk-ink); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.7; }
-.lks-chart-label { fill: var(--lk-ink); font-size: 10.5px; font-weight: 600; }
+.lks-chart-label { fill: var(--lk-ink); font-size: 12px; font-weight: 600; }
 .lks-chart-line { fill: none; stroke: var(--lks-series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .lks-chart-dot { fill: var(--lks-series); stroke: var(--lk-panel); stroke-width: 2; }
-.lks-chart-end { fill: var(--lk-ink); font-size: 11px; font-weight: 650; }
+.lks-chart-end { fill: var(--lk-ink); font-size: 12.5px; font-weight: 650; }
 .lks-chart-cross { stroke: var(--lk-muted); stroke-width: 1; }
 .lks-chart-tip {
     position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 1;
     display: grid; gap: 1px; padding: 7px 9px; border-radius: 10px; min-width: 9.5em; max-width: 14em;
     background: var(--lk-panel); color: var(--lk-ink); border: 1px solid var(--lk-rule); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-    font-size: 12px; line-height: 1.35;
+    font-size: 13.5px; line-height: 1.35;
 }
 .lks-chart-tip.is-left { transform: translateX(calc(-100% - 8px)); }
-.lks-chart-tip strong { font-size: 15px; }
+.lks-chart-tip strong { font-size: 16px; }
 .lks-chart-tip span { color: var(--lk-muted); }
 /* The decision log: the chart's table view. */
 .lks-table-wrap { overflow-x: auto; margin: 0 0 6px; border: 1px solid var(--lk-rule); border-radius: 14px; background: var(--lk-panel); }
-.lks-log { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lks-log { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .lks-log th, .lks-log td { padding: 9px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--lk-rule); overflow-wrap: normal; word-break: normal; }
 .lks-log td:nth-child(4) { white-space: nowrap; }
 .lks-log tbody tr:last-child > * { border-bottom: 0; }
-.lks-log thead th { font-size: 12px; font-weight: 600; color: var(--lk-muted); white-space: nowrap; }
+.lks-log thead th { font-size: 13.5px; font-weight: 600; color: var(--lk-muted); white-space: nowrap; }
 .lks-log tbody th { font-weight: 600; }
 .lks-log tbody th a { color: inherit; }
-.lks-log small { display: block; font-size: 11.5px; font-weight: 400; color: var(--lk-muted); }
+.lks-log small { display: block; font-size: 13px; font-weight: 400; color: var(--lk-muted); }
 .lks-log .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lks-log tr.is-different td:nth-child(4) { font-weight: 600; }
-.lks-more-link { border: 0; background: none; padding: 6px 2px; font: inherit; font-size: 13px; font-weight: 600; color: var(--lk-ink); text-decoration: underline; cursor: pointer; }
+.lks-more-link { border: 0; background: none; padding: 6px 2px; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--lk-ink); text-decoration: underline; cursor: pointer; }
 :root[data-theme='dark'] .lks-profile-signals .lks-down b { color: #f19b8c; }
 
 /* Replying on WhatsApp from the app, and who is handling a chat (Buildy or staff). */
@@ -435,8 +435,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* A sponsorship or media enquiry: what Buildy asked them, in the callout's warm note. */
 .lks-lead dl { display: grid; gap: 6px; margin: 6px 0 8px; }
-.lks-lead dt { font-size: 12px; color: #8a6a5a; }
-.lks-lead dd { margin: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.lks-lead dt { font-size: 13.5px; color: #8a6a5a; }
+.lks-lead dd { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
 :root[data-theme='dark'] .lks-lead dt { color: #d9b8a5; }
 :root[data-theme='dark'] .lks-lead dd { color: #f3d9c9; }
 /* An enquiry that became an Explorer application. */

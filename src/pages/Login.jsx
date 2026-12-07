@@ -585,7 +585,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                             autoCapitalize="none"
                             autoCorrect="off"
                             spellCheck={false}
-                            style={{ fontFamily: 'Menlo, Consolas, monospace', fontSize: '0.8rem', padding: '0.75rem 1rem', borderRadius: '1rem', resize: 'vertical' }}
+                            style={{ fontFamily: 'Menlo, Consolas, monospace', fontSize: '0.89rem', padding: '0.75rem 1rem', borderRadius: '1rem', resize: 'vertical' }}
                         />
                         <div className="key-input-wrapper">
                             <Key size={16} className="key-input-icon" />
@@ -828,7 +828,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                 }
                 .welcome-logo { margin: 0 0 0.5rem; }
                 .welcome-logo + .login-heading { margin: 0 0 0.65rem; }
-                .membership-signin-note { margin: 0 0 0.85rem; text-align: center; color: var(--color-gray-500); font-size: 0.875rem; line-height: 1.4; }
+                .membership-signin-note { margin: 0 0 0.85rem; text-align: center; color: var(--color-gray-500); font-size: 0.97rem; line-height: 1.4; }
                 .quick-login-buttons .btn-nostr { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
                 .login-heading {
                     font-size: clamp(1.25rem, 3vh, 1.5rem);
@@ -837,17 +837,17 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     color: var(--color-text, inherit);
                 }
                 .login-subtext {
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                 }
                 .login-hint {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-gray-500);
                 }
                 .login-label {
                     display: block;
                     margin-bottom: 4px;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     color: var(--color-gray-500);
                 }
                 /* The back button (BackButton) at the card's top left. */
@@ -871,7 +871,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                 .btn-login {
                     background: var(--color-primary);
                     color: white;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 600;
                     transition: all 0.2s;
                     border: none;
@@ -884,7 +884,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                 .btn-nostr {
                     background: transparent;
                     color: var(--color-text, inherit);
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 600;
                     border: 1px solid var(--color-gray-200);
                     cursor: pointer;
@@ -900,7 +900,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     padding: clamp(0.75rem, 2vh, 1rem) 1.5rem;
                     background: var(--color-primary);
                     color: white;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 600;
                     text-decoration: none;
                     text-align: center;
@@ -925,7 +925,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     gap: 1rem;
                     margin: 0.75rem 0;
                     color: var(--color-gray-500);
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                 }
                 .divider::before,
                 .divider::after {
@@ -951,7 +951,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     border-radius: 9999px;
                     background: transparent;
                     color: var(--color-gray-500);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 500;
                     cursor: pointer;
                     transition: all 0.2s;
@@ -997,7 +997,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     min-width: 0;
                     border: none;
                     outline: none;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     background: transparent;
                     color: var(--color-text, inherit);
                 }
@@ -1010,7 +1010,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     padding: 0.75rem;
                     border: 1px solid var(--color-gray-200);
                     border-radius: 1rem;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-family: monospace;
                     outline: none;
                     resize: none;
@@ -1026,7 +1026,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     text-align: center;
                 }
                 .extension-link {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-primary);
                     text-decoration: none;
                     font-weight: 500;
@@ -1042,7 +1042,7 @@ const Login = ({ nostr = false, onPaired, guest = false }) => {
                     color: var(--color-error);
                     padding: 0.75rem 1rem;
                     border-radius: 0.75rem;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     width: 100%;
                     margin-bottom: 1rem;
                     border: 1px solid var(--badge-error-bg);

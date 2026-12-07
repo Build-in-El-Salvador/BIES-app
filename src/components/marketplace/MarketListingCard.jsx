@@ -148,7 +148,7 @@ const MarketListingCard = ({ listing }) => {
                     left: 8px;
                     background: rgba(0, 0, 0, 0.65);
                     color: white;
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     font-weight: 700;
                     text-transform: uppercase;
                     letter-spacing: 0.03em;
@@ -163,7 +163,7 @@ const MarketListingCard = ({ listing }) => {
                     min-width: 0;
                 }
                 .mk-card-title {
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-weight: 700;
                     margin: 0;
                     line-height: 1.3;
@@ -176,7 +176,7 @@ const MarketListingCard = ({ listing }) => {
                     align-self: flex-start;
                     background: var(--color-blue-tint);
                     color: var(--color-primary);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 700;
                     padding: 2px 10px;
                     border-radius: var(--radius-full);
@@ -186,7 +186,7 @@ const MarketListingCard = ({ listing }) => {
                     display: flex;
                     align-items: center;
                     gap: 5px;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-gray-500);
                     min-width: 0;
                 }

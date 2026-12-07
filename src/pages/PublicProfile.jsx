@@ -269,7 +269,7 @@ const PublicProfile = ({ type }) => {
                 nostrProfile={nostrProfile}
                 isOwn={isOwn}
                 showBack
-                bio={profile.bio ? <TranslatableText text={profile.bio} style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.5, color: 'var(--color-gray-800)', whiteSpace: 'pre-line' }} /> : null}
+                bio={profile.bio ? <TranslatableText text={profile.bio} style={{ margin: 0, fontSize: '1.04rem', lineHeight: 1.5, color: 'var(--color-gray-800)', whiteSpace: 'pre-line' }} /> : null}
                 actions={actions}
             >
                 {showLightning && !!(profile.lightningAddress || profile.bolt12Offer) && (
@@ -287,13 +287,13 @@ const PublicProfile = ({ type }) => {
                                     background: 'linear-gradient(135deg, rgba(247,147,26,0.08), rgba(247,147,26,0.15))',
                                     border: '1px solid rgba(247,147,26,0.25)',
                                     borderRadius: '999px', padding: '0.35rem 0.85rem', cursor: 'pointer',
-                                    fontSize: '0.85rem', color: 'var(--color-gray-700)',
+                                    fontSize: '0.94rem', color: 'var(--color-gray-700)',
                                     transition: 'all 0.2s',
                                 }}
                                 title="Click to copy Lightning Address"
                             >
                                 <Zap size={14} style={{ color: '#f7931a', flexShrink: 0 }} />
-                                <span style={{ color: 'var(--color-gray-500)', fontWeight: 600, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Lightning Address</span>
+                                <span style={{ color: 'var(--color-gray-500)', fontWeight: 600, fontSize: '0.84rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Lightning Address</span>
                                 <span style={{ fontFamily: 'monospace' }}>{profile.lightningAddress}</span>
                                 {lnAddrCopied ? <Check size={14} style={{ color: '#15803d' }} /> : <Copy size={14} style={{ color: 'var(--color-gray-400)' }} />}
                             </button>
@@ -312,13 +312,13 @@ const PublicProfile = ({ type }) => {
                                     background: 'linear-gradient(135deg, rgba(139,92,246,0.08), rgba(139,92,246,0.15))',
                                     border: '1px solid rgba(139,92,246,0.25)',
                                     borderRadius: '999px', padding: '0.35rem 0.85rem', cursor: 'pointer',
-                                    fontSize: '0.85rem', color: 'var(--color-gray-700)',
+                                    fontSize: '0.94rem', color: 'var(--color-gray-700)',
                                     transition: 'all 0.2s',
                                 }}
                                 title="Click to copy Bolt12 Offer"
                             >
                                 <Zap size={14} style={{ color: '#8b5cf6', flexShrink: 0 }} />
-                                <span style={{ color: 'var(--color-gray-500)', fontWeight: 600, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Bolt12</span>
+                                <span style={{ color: 'var(--color-gray-500)', fontWeight: 600, fontSize: '0.84rem', textTransform: 'uppercase', letterSpacing: '0.03em' }}>Bolt12</span>
                                 <span style={{ fontFamily: 'monospace', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{profile.bolt12Offer}</span>
                                 {bolt12Copied ? <Check size={14} style={{ color: '#15803d' }} /> : <Copy size={14} style={{ color: 'var(--color-gray-400)' }} />}
                             </button>

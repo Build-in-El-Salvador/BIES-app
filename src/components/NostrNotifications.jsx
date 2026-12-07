@@ -405,7 +405,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                                 <div className="nostr-notif-empty">
                                     <Bell size={24} style={{ opacity: 0.3, marginBottom: '8px' }} />
                                     <p>No notifications yet</p>
-                                    <p style={{ fontSize: '0.75rem', opacity: 0.6 }}>
+                                    <p style={{ fontSize: '0.84rem', opacity: 0.6 }}>
                                         Likes, reposts, and replies to your posts will appear here
                                     </p>
                                 </div>
@@ -491,7 +491,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                     right: 2px;
                     background: #ef4444;
                     color: white;
-                    font-size: 10px;
+                    font-size: 11.5px;
                     min-width: 16px;
                     height: 16px;
                     border-radius: 8px;
@@ -539,7 +539,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                     padding: 0.5rem 0.75rem;
                     color: var(--color-gray-400, #9ca3af);
                     text-transform: uppercase;
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     font-weight: 600;
                     letter-spacing: 0.03em;
                 }
@@ -548,7 +548,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                     background: none;
                     border: none;
                     color: var(--color-primary, #1a2b6b);
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     font-weight: 600;
                     cursor: pointer;
                     padding: 2px 6px;
@@ -569,7 +569,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                     padding: 1.25rem 0.75rem;
                     text-align: center;
                     color: var(--color-gray-400, #9ca3af);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                 }
                 .nostr-notif-empty p { margin: 0; }
 
@@ -641,7 +641,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                     min-width: 0;
                 }
                 .nostr-notif-item-body p {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     line-height: 1.3;
                     margin: 0;
                 }
@@ -651,7 +651,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
 
                 .nostr-notif-item-preview {
                     color: var(--color-gray-400, #9ca3af);
-                    font-size: 0.72rem !important;
+                    font-size: 0.81rem !important;
                     margin-top: 1px !important;
                     white-space: nowrap;
                     overflow: hidden;
@@ -659,7 +659,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                 }
 
                 .nostr-notif-item-time {
-                    font-size: 0.68rem;
+                    font-size: 0.77rem;
                     color: var(--color-gray-400, #9ca3af);
                     margin-top: 1px;
                     display: block;

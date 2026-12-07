@@ -42,11 +42,11 @@ export default function EventRow({ event, lang }) {
                     width: 56px; height: 56px; flex: none; box-sizing: border-box; display: flex; flex-direction: column;
                     border-radius: 12px; border: 1px solid var(--color-gray-200); overflow: hidden; text-align: center; background: var(--color-surface);
                 }
-                .ev-cal span { display: block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #FFFFFF; background: var(--color-secondary); padding: 2px 0; }
+                .ev-cal span { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #FFFFFF; background: var(--color-secondary); padding: 2px 0; }
                 .ev-cal b { flex: 1; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 1.6rem; line-height: 1; color: var(--color-gray-900); }
                 .ev-row-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
                 .ev-row-title { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.1; color: var(--color-gray-900); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-                .ev-row-line { font-size: 0.8rem; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .ev-row-line { font-size: 0.89rem; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                 .ev-row-proposed { font-weight: 600; color: var(--color-orange-text); }
                 .ev-row-photo { width: 56px; height: 56px; border-radius: 12px; overflow: hidden; flex: none; background: var(--color-gray-100); }
                 .ev-row-photo :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }

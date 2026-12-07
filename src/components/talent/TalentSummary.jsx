@@ -95,7 +95,7 @@ const TalentSummary = ({ talent, isOwn }) => {
                     border: 1px solid var(--color-gray-300);
                     color: var(--color-gray-700);
                     text-decoration: none;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                 }
                 .ts-meta {
@@ -104,7 +104,7 @@ const TalentSummary = ({ talent, isOwn }) => {
                     align-items: center;
                     flex-wrap: wrap;
                     gap: 4px;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: var(--color-gray-600);
                 }
                 .ts-place {
@@ -126,12 +126,12 @@ const TalentSummary = ({ talent, isOwn }) => {
                     border-radius: var(--radius-full);
                     background: var(--color-blue-tint);
                     color: var(--color-primary);
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                 }
                 .ts-about {
                     margin: 0;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     line-height: 1.55;
                     color: var(--color-gray-800);
                     white-space: pre-line;
@@ -143,7 +143,7 @@ const TalentSummary = ({ talent, isOwn }) => {
                 .ts-sub {
                     margin: 6px 0 2px;
                     font-family: var(--font-sans);
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 700;
                     color: var(--color-gray-900);
                 }
@@ -155,7 +155,7 @@ const TalentSummary = ({ talent, isOwn }) => {
                     padding: 4px 0;
                     color: var(--color-primary);
                     font-weight: 600;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     text-decoration: none;
                 }
             `}</style>

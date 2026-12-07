@@ -370,7 +370,7 @@ const KeySignup = () => {
                     display: flex; align-items: center; justify-content: center; gap: 0.4rem; flex-wrap: wrap;
                     background: var(--color-green-tint); color: var(--color-success-text);
                     border: 1px solid #BBF7D0; border-radius: 0.75rem; padding: 0.55rem 0.75rem;
-                    font-size: 0.85rem; font-weight: 600; margin-bottom: 1.25rem;
+                    font-size: 0.94rem; font-weight: 600; margin-bottom: 1.25rem;
                 }
                 .signup-invite code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-weight: 700; letter-spacing: 0.04em; }
                 .signup-divider {
@@ -380,7 +380,7 @@ const KeySignup = () => {
                     gap: 1rem;
                     margin: 1.25rem 0 1rem;
                     color: var(--color-gray-500);
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                 }
                 .signup-divider::before,
                 .signup-divider::after {
@@ -404,7 +404,7 @@ const KeySignup = () => {
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: bold;
                 }
                 .step.active {
@@ -432,7 +432,7 @@ const KeySignup = () => {
                 .btn-outline {
                     border: 1px solid var(--color-gray-300);
                     color: var(--color-gray-600);
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     border-radius: 1rem;
                     background: transparent;
                     transition: all 0.2s;
@@ -444,25 +444,25 @@ const KeySignup = () => {
                 .su-step { width: 100%; display: flex; flex-direction: column; }
                 .su-title { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin: 0 0 0.4rem; font-size: 1.4rem; font-weight: 700; text-align: center; color: var(--color-gray-900); }
                 .su-title-warn { color: #b91c1c; }
-                .su-sub { margin: 0 0 1.25rem; text-align: center; font-size: 0.92rem; line-height: 1.5; color: var(--color-gray-500); }
+                .su-sub { margin: 0 0 1.25rem; text-align: center; font-size: 0.98rem; line-height: 1.5; color: var(--color-gray-500); }
                 .su-keys { display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem; }
                 .su-key {
                     display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 0.85rem; border-radius: var(--radius-md);
                     background: var(--color-gray-100); border: 1px solid var(--color-gray-200); min-width: 0;
                 }
                 .su-key-secret { background: var(--color-red-tint); border-color: #fecaca; color: #b91c1c; }
-                .su-key-label { flex: none; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-gray-500); }
+                .su-key-label { flex: none; font-size: 0.81rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-gray-500); }
                 .su-key-secret .su-key-label { color: #b91c1c; }
-                .su-key-value { flex: 1; min-width: 0; text-align: center; font-family: var(--font-mono, monospace); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .su-key-value { flex: 1; min-width: 0; text-align: center; font-family: var(--font-mono, monospace); font-size: 0.94rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
                 .su-copy {
                     flex: none; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 0; padding: 0.3rem 0.5rem;
-                    border: none; background: none; color: var(--color-primary); font-size: 0.82rem; font-weight: 700; cursor: pointer;
+                    border: none; background: none; color: var(--color-primary); font-size: 0.91rem; font-weight: 700; cursor: pointer;
                 }
                 .su-key-secret .su-copy { color: inherit; }
                 .su-seed { border: 1px solid var(--color-gray-200); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1rem; background: var(--color-surface); }
                 .su-seed-toggle {
                     width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 1rem;
-                    border: none; background: none; color: var(--color-gray-900); font-size: 0.92rem; font-weight: 700; cursor: pointer;
+                    border: none; background: none; color: var(--color-gray-900); font-size: 0.98rem; font-weight: 700; cursor: pointer;
                 }
                 .su-seed-toggle > span:first-child { display: inline-flex; align-items: center; gap: 0.5rem; }
                 .su-seed-toggle > span:first-child :global(svg) { color: #b91c1c; }
@@ -470,24 +470,24 @@ const KeySignup = () => {
                 .su-chevron { display: inline-flex; padding: 4px; border-radius: 50%; background: var(--color-gray-100); color: var(--color-gray-500); }
                 .su-seed-body { padding: 1rem; }
                 .su-seed-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
-                .su-seed-label { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #b91c1c; }
+                .su-seed-label { font-size: 0.84rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #b91c1c; }
                 .su-words {
                     list-style: none; margin: 0; padding: 0.9rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem;
                     background: var(--color-red-tint); border: 1px solid #fecaca; border-radius: var(--radius-md);
-                    font-family: var(--font-mono, monospace); font-size: 0.9rem; font-weight: 500; color: #b91c1c;
+                    font-family: var(--font-mono, monospace); font-size: 0.99rem; font-weight: 500; color: #b91c1c;
                 }
                 .su-words li { white-space: nowrap; }
-                .su-word-n { color: #f87171; font-size: 0.75rem; }
+                .su-word-n { color: #f87171; font-size: 0.84rem; }
                 /* Phones: two columns, so a word stays beside its number */
                 @media (max-width: 440px) { .su-words { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
                 .su-backup { border-top: 1px solid var(--color-gray-200); padding-top: 0.9rem; margin-bottom: 0.9rem; display: flex; flex-direction: column; gap: 0.5rem; }
-                .su-backup-title { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--color-gray-700); }
+                .su-backup-title { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--color-gray-700); }
                 .su-group { margin-bottom: 1.1rem; min-width: 0; }
                 .su-mt { margin: 0.6rem 0 0; }
-                .su-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 0.4rem; }
+                .su-label { display: block; font-size: 0.94rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 0.4rem; }
                 .su-input {
                     width: 100%; box-sizing: border-box; padding: 0.65rem 0.9rem; border: 1px solid var(--color-gray-300); border-radius: var(--radius-md);
-                    background: var(--color-surface); color: inherit; font: inherit; font-size: 0.95rem; outline: none;
+                    background: var(--color-surface); color: inherit; font: inherit; font-size: 1.01rem; outline: none;
                     transition: border-color 0.2s, box-shadow 0.2s;
                 }
                 .su-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 71, 171, 0.1); }
@@ -496,19 +496,19 @@ const KeySignup = () => {
                 .su-icon-input { position: relative; flex: 1; min-width: 0; }
                 .su-icon-input > :global(svg) { position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--color-gray-400); pointer-events: none; }
                 .su-icon-input .su-input { padding-left: 2.3rem; }
-                .su-hint { margin: 0.35rem 0 0; font-size: 0.8rem; line-height: 1.45; color: var(--color-gray-500); }
+                .su-hint { margin: 0.35rem 0 0; font-size: 0.89rem; line-height: 1.45; color: var(--color-gray-500); }
                 .su-center { text-align: center; }
-                .su-field-error { margin: 0.35rem 0 0; font-size: 0.82rem; font-weight: 600; color: #b91c1c; }
+                .su-field-error { margin: 0.35rem 0 0; font-size: 0.91rem; font-weight: 600; color: #b91c1c; }
                 .su-error {
                     display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: var(--radius-md);
-                    background: var(--color-red-tint); color: var(--color-error, #B91C1C); font-size: 0.9rem;
+                    background: var(--color-red-tint); color: var(--color-error, #B91C1C); font-size: 0.99rem;
                 }
                 .su-wallet { margin-bottom: 1.1rem; padding: 0.85rem; border: 1px solid var(--color-gray-200); border-radius: var(--radius-md); background: var(--color-surface); }
-                .su-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; font-weight: 600; color: var(--color-gray-700); cursor: pointer; }
+                .su-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.98rem; font-weight: 600; color: var(--color-gray-700); cursor: pointer; }
                 .su-check input { width: 18px; height: 18px; margin: 0; accent-color: #f7931a; flex: none; }
                 .su-btn {
                     width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 46px; padding: 0 1.25rem;
-                    border-radius: var(--radius-full); font-size: 0.98rem; font-weight: 700; cursor: pointer;
+                    border-radius: var(--radius-full); font-size: 1.04rem; font-weight: 700; cursor: pointer;
                 }
                 .su-btn:disabled { opacity: 0.55; cursor: default; }
                 .su-btn-primary { border: none; background: var(--color-primary); color: white; }

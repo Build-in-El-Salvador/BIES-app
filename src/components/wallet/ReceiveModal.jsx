@@ -455,7 +455,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
 
                 .rm-title {
                     margin: 0;
-                    font-size: 1.1rem;
+                    font-size: 1.13rem;
                     font-weight: 700;
                     color: var(--color-gray-900);
                 }
@@ -487,7 +487,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                 }
 
                 .rm-label {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     color: var(--color-gray-500);
                     text-transform: uppercase;
@@ -499,7 +499,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     padding: 0.6rem 0.75rem;
                     border: 1.5px solid var(--color-gray-300);
                     border-radius: var(--radius-md);
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-family: inherit;
                     background: var(--color-surface);
                     color: var(--color-gray-900);
@@ -516,7 +516,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     align-items: center;
                     gap: 0.35rem;
                     margin: 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     color: var(--color-error, #EF4444);
                 }
 
@@ -531,7 +531,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     border-radius: var(--radius-md);
                     background: var(--color-secondary);
                     color: white;
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     font-weight: 600;
                     cursor: pointer;
                     transition: background 0.15s;
@@ -562,11 +562,11 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                 .rm-recap {
                     margin: 0;
                     text-align: center;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     color: var(--color-gray-900);
                 }
 
-                .rm-recap-memo { color: var(--color-gray-500); font-size: 0.85rem; }
+                .rm-recap-memo { color: var(--color-gray-500); font-size: 0.94rem; }
 
                 .rm-invoice-row {
                     display: flex;
@@ -580,7 +580,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     padding: 0.5rem 0.6rem;
                     background: var(--color-gray-100);
                     border-radius: var(--radius-md);
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     color: var(--color-gray-600, var(--color-gray-500));
                     overflow: hidden;
                     text-overflow: ellipsis;
@@ -595,7 +595,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     border: 1.5px solid var(--color-gray-300);
                     border-radius: var(--radius-md);
                     background: var(--color-surface);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     color: var(--color-gray-600, var(--color-gray-500));
                     cursor: pointer;
@@ -611,7 +611,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     justify-content: center;
                     gap: 0.4rem;
                     margin: 0;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                 }
 
@@ -630,13 +630,13 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
 
                 .rm-result-title {
                     margin: 0;
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     color: var(--color-gray-900);
                 }
 
                 .rm-result-sub {
                     margin: 0;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: var(--color-gray-500);
                 }
 
@@ -654,7 +654,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     background: var(--color-gray-200);
                 }
                 .rm-divider span {
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     font-weight: 600;
                     text-transform: uppercase;
                     letter-spacing: 0.04em;
@@ -671,7 +671,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
                     border: 1.5px solid var(--color-gray-200);
                     border-radius: var(--radius-full);
                     background: var(--color-gray-100);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-family: monospace;
                     color: var(--color-gray-600, var(--color-gray-500));
                     cursor: pointer;
@@ -690,7 +690,7 @@ const ReceiveModal = ({ open, onClose, onPaid, wallet, page = false }) => {
 
                 .rm-address-hint {
                     margin: 0;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     text-align: center;
                     color: var(--color-gray-400);
                 }

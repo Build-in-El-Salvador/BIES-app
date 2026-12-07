@@ -142,7 +142,7 @@ const ArticleDetail = () => {
 
                 .category-label {
                     display: inline-block;
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     font-weight: 700;
                     text-transform: uppercase;
                     letter-spacing: 0.05em;
@@ -170,12 +170,12 @@ const ArticleDetail = () => {
                     display: flex;
                     align-items: center;
                     gap: 0.4rem;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     color: #64748b;
                 }
 
                 .article-body {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     line-height: 1.8;
                     color: #334155;
                 }
@@ -206,7 +206,7 @@ const ArticleDetail = () => {
                     background: var(--color-gray-100);
                     color: var(--color-gray-600);
                     border-radius: 99px;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 500;
                 }
 

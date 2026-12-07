@@ -124,14 +124,14 @@ export default function ImageCropModal({ imageSrc, aspect = 1, shape = 'rect', o
                 }}>
                     <button onClick={onCancel} style={{
                         padding: '0.625rem 1.5rem', borderRadius: 8, border: '1px solid #d1d5db',
-                        background: 'white', fontWeight: 600, cursor: 'pointer', fontSize: '0.875rem',
+                        background: 'white', fontWeight: 600, cursor: 'pointer', fontSize: '0.97rem',
                     }}>
                         Cancel
                     </button>
                     <button onClick={handleConfirm} style={{
                         padding: '0.625rem 1.5rem', borderRadius: 8, border: 'none',
                         background: 'var(--color-primary, #0052cc)', color: 'white',
-                        fontWeight: 600, cursor: 'pointer', fontSize: '0.875rem',
+                        fontWeight: 600, cursor: 'pointer', fontSize: '0.97rem',
                         display: 'flex', alignItems: 'center', gap: '0.5rem',
                     }}>
                         <Check size={16} /> Apply

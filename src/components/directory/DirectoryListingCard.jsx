@@ -154,7 +154,7 @@ const DirectoryListingCard = ({ listing, type = 'FARM' }) => {
                     gap: 4px;
                 }
                 .dir-card-name {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 0;
                     white-space: nowrap;
@@ -162,7 +162,7 @@ const DirectoryListingCard = ({ listing, type = 'FARM' }) => {
                     text-overflow: ellipsis;
                 }
                 .dir-card-summary {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 500;
                     color: var(--color-primary);
                     margin: 0;
@@ -175,7 +175,7 @@ const DirectoryListingCard = ({ listing, type = 'FARM' }) => {
                     display: flex;
                     align-items: center;
                     gap: 6px;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                     min-width: 0;
                 }
@@ -197,7 +197,7 @@ const DirectoryListingCard = ({ listing, type = 'FARM' }) => {
                     gap: 4px;
                     background: var(--color-blue-tint);
                     color: var(--color-primary);
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     font-weight: 700;
                     padding: 2px 8px;
                     border-radius: var(--radius-full);
@@ -211,7 +211,7 @@ const DirectoryListingCard = ({ listing, type = 'FARM' }) => {
                     flex-shrink: 0;
                 }
                 .dir-card-pricing {
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     color: var(--color-gray-500);
                 }
             `}</style>

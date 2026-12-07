@@ -78,7 +78,7 @@ const FollowIconButton = ({ targetUserId, isFollowing: initiallyFollowing, onTog
                     padding: 0 12px;
                     gap: 6px;
                     border-radius: 22px;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 700;
                     white-space: nowrap;
                     border: 1px solid var(--color-gray-200);

@@ -231,7 +231,7 @@ const NostrGifPicker = ({ onSelect, onClose, dropDown = false, below = false }) 
                 }
                 .gif-picker-title {
                     font-weight: 600;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-900, #1f2937);
                 }
                 .gif-picker-close {
@@ -267,7 +267,7 @@ const NostrGifPicker = ({ onSelect, onClose, dropDown = false, below = false }) 
                     border: none;
                     outline: none;
                     background: transparent;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-900, #1f2937);
                     font-family: inherit;
                 }
@@ -289,7 +289,7 @@ const NostrGifPicker = ({ onSelect, onClose, dropDown = false, below = false }) 
                 .gif-upload-btn:hover { background: #f3f4f6; color: #4b5563; border-color: #d1d5db; }
                 .gif-error {
                     color: #ef4444;
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     padding: 0 0.75rem 0.25rem;
                 }
                 .gif-grid {
@@ -310,7 +310,7 @@ const NostrGifPicker = ({ onSelect, onClose, dropDown = false, below = false }) 
                     gap: 0.5rem;
                     padding: 2rem 1rem;
                     color: #9ca3af;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     text-align: center;
                 }
                 .gif-item {
@@ -366,7 +366,7 @@ const NostrGifPicker = ({ onSelect, onClose, dropDown = false, below = false }) 
                     border: 1px solid #e5e7eb;
                     border-radius: 8px;
                     padding: 0.4rem 0.6rem;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-family: inherit;
                     outline: none;
                     background: var(--color-surface, white);
@@ -395,7 +395,7 @@ const NostrGifPicker = ({ onSelect, onClose, dropDown = false, below = false }) 
                     border-radius: 8px;
                     background: transparent;
                     color: #6b7280;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     cursor: pointer;
                 }
@@ -409,7 +409,7 @@ const NostrGifPicker = ({ onSelect, onClose, dropDown = false, below = false }) 
                     border-radius: 8px;
                     background: #7c3aed;
                     color: white;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     cursor: pointer;
                     transition: opacity 0.15s;

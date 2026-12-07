@@ -403,7 +403,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                     color: var(--color-error, #B91C1C);
                     border-radius: var(--radius-md);
                     margin-bottom: 1.25rem;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                 }
 
                 .mk-form-card {
@@ -415,7 +415,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                     margin-bottom: 1.25rem;
                 }
                 .mk-card-heading {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 0 0 1.25rem;
                     padding-bottom: 0.75rem;
@@ -480,7 +480,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                 }
                 .mk-label {
                     display: block;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-gray-700);
                     margin-bottom: 0.4rem;
@@ -493,7 +493,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                     color: inherit;
                     border-radius: var(--radius-md);
                     outline: none;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-family: inherit;
                     transition: border-color 0.2s, box-shadow 0.2s;
                     box-sizing: border-box;
@@ -516,7 +516,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                     color: var(--color-gray-600);
                     padding: 0.35rem 0.85rem;
                     border-radius: var(--radius-full);
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     cursor: pointer;
                     transition: all 0.15s;
@@ -536,7 +536,7 @@ const CreateMarketListing = ({ editMode = false }) => {
                     align-items: center;
                     gap: 0.5rem;
                     margin: 0 0 1.25rem;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                 }
 

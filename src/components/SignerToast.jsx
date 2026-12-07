@@ -145,7 +145,7 @@ const SignerToast = () => {
 
                 .st-root :global(.st-text) {
                     margin: 0 0 4px;
-                    font-size: 0.875rem;
+                    font-size: 0.97rem;
                     line-height: 1.4;
                     font-weight: 500;
                 }
@@ -154,7 +154,7 @@ const SignerToast = () => {
                     display: inline-flex;
                     align-items: center;
                     gap: 4px;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 600;
                     color: var(--color-primary, #4338ca);
                     text-decoration: none;

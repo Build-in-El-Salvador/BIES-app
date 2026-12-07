@@ -118,14 +118,14 @@ const PushPermissionPrompt = ({ onClose }) => {
                 }
 
                 .ppp-title {
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 600;
                     color: var(--color-text, inherit);
                     line-height: 1.2;
                 }
 
                 .ppp-desc {
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     color: var(--color-gray-500);
                     margin-top: 0.2rem;
                     line-height: 1.35;
@@ -144,7 +144,7 @@ const PushPermissionPrompt = ({ onClose }) => {
                     border: none;
                     border-radius: 9999px;
                     padding: 0.5rem 0.95rem;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     cursor: pointer;
                     font-family: inherit;

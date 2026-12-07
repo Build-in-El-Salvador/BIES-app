@@ -45,11 +45,11 @@ export default function ListingEvents({ listing, titleStyle }) {
                 .dir-events { margin-top: 1.75rem; display: flex; flex-direction: column; gap: 10px; }
                 .dir-events :global(h2) { margin-bottom: 0; }
                 ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-                .dir-events-note { margin: 0; font-size: 0.82rem; color: var(--color-gray-500); }
+                .dir-events-note { margin: 0; font-size: 0.91rem; color: var(--color-gray-500); }
                 .dir-events :global(.dir-events-plan) {
                     align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px;
                     border-radius: var(--radius-full); border: 1.5px solid var(--color-primary); color: var(--color-primary);
-                    font-weight: 700; font-size: 0.9rem; text-decoration: none; background: var(--color-surface);
+                    font-weight: 700; font-size: 0.99rem; text-decoration: none; background: var(--color-surface);
                 }
             `}</style>
         </section>

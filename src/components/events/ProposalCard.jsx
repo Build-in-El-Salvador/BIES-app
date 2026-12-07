@@ -72,31 +72,31 @@ export default function ProposalCard({ event, lang, going, onGoing, busy = false
                     width: 56px; height: 56px; flex: none; box-sizing: border-box; display: flex; flex-direction: column;
                     border-radius: 12px; border: 1.5px dashed var(--color-secondary); overflow: hidden; text-align: center; background: var(--color-orange-tint);
                 }
-                .pc-cal span { display: block; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-orange-text); padding: 3px 0 0; }
+                .pc-cal span { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--color-orange-text); padding: 3px 0 0; }
                 .pc-cal b { flex: 1; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 1.5rem; line-height: 1; color: var(--color-gray-900); }
                 .pc-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
                 .pc-text :global(.ip) { margin-bottom: 3px; }
                 .pc-title { font-family: var(--font-display); font-size: 1.2rem; line-height: 1.1; color: var(--color-gray-900); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-                .pc-line { font-size: 0.8rem; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .pc-line { font-size: 0.89rem; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                 .pc-place { display: flex; align-items: center; gap: 4px; }
                 .pc-photo { width: 56px; height: 56px; border-radius: 12px; overflow: hidden; flex: none; background: var(--color-gray-100); }
                 .pc-photo :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
                 .pc-track { height: 6px; border-radius: 999px; background: var(--color-gray-100); overflow: hidden; }
                 .pc-track span { display: block; height: 100%; border-radius: 999px; background: var(--color-secondary); }
                 .pc-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-                .pc-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.82rem; color: var(--color-gray-500); }
+                .pc-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 0.91rem; color: var(--color-gray-500); }
                 .pc-who b { color: var(--color-gray-900); }
                 .pc-count { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                 .pc-face { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; flex: none; background: var(--color-gray-100); display: inline-flex; align-items: center; justify-content: center; }
                 .pc-face :global(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
-                .pc-initial { font-size: 0.7rem; font-weight: 700; color: var(--color-primary); }
+                .pc-initial { font-size: 0.79rem; font-weight: 700; color: var(--color-primary); }
                 .pc-in {
                     position: relative; z-index: 2; flex: none; display: inline-flex; align-items: center; gap: 6px;
                     height: 38px; padding: 0 18px; border-radius: var(--radius-full); border: 1.5px solid var(--color-primary); cursor: pointer;
-                    background: var(--color-primary); color: #FFFFFF; font-size: 0.875rem; font-weight: 700;
+                    background: var(--color-primary); color: #FFFFFF; font-size: 0.97rem; font-weight: 700;
                 }
                 .pc-in.on { background: var(--color-surface); color: var(--color-primary); }
-                .pc-mine { flex: none; font-size: 0.82rem; font-weight: 700; color: var(--color-gray-500); padding: 0 4px; }
+                .pc-mine { flex: none; font-size: 0.91rem; font-weight: 700; color: var(--color-gray-500); padding: 0 4px; }
                 .pc-in:disabled { opacity: 0.7; cursor: default; }
             `}</style>
         </article>

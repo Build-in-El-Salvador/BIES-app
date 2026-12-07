@@ -756,7 +756,7 @@ const TalentForm = ({ editMode = false }) => {
                 }
                 .tf-subtitle {
                     color: var(--color-gray-500);
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     line-height: 1.5;
                     margin: 0;
                 }
@@ -769,7 +769,7 @@ const TalentForm = ({ editMode = false }) => {
                     color: var(--color-error, #B91C1C);
                     border-radius: var(--radius-md);
                     margin-bottom: 1.25rem;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                 }
                 .tf-card {
                     background: var(--color-surface);
@@ -780,7 +780,7 @@ const TalentForm = ({ editMode = false }) => {
                     margin-bottom: 1.25rem;
                 }
                 .tf-card-heading {
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 0 0 1.25rem;
                     padding-bottom: 0.75rem;
@@ -801,7 +801,7 @@ const TalentForm = ({ editMode = false }) => {
                 }
                 .tf-label {
                     display: block;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-gray-700);
                     margin-bottom: 0.4rem;
@@ -814,7 +814,7 @@ const TalentForm = ({ editMode = false }) => {
                     color: inherit;
                     border-radius: var(--radius-md);
                     outline: none;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     font-family: inherit;
                     transition: border-color 0.2s, box-shadow 0.2s;
                     box-sizing: border-box;
@@ -827,13 +827,13 @@ const TalentForm = ({ editMode = false }) => {
                 select.tf-input { appearance: auto; cursor: pointer; }
                 .tf-hint {
                     margin: 0.4rem 0 0;
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     line-height: 1.45;
                     color: var(--color-gray-500);
                 }
                 .talent-form-page :global(.tf-field-error) {
                     margin: 0.4rem 0 0;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                     font-weight: 600;
                     color: #b91c1c;
                 }
@@ -872,11 +872,11 @@ const TalentForm = ({ editMode = false }) => {
                     pointer-events: none;
                 }
                 .tf-worktype-name {
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     font-weight: 700;
                 }
                 .tf-worktype-hint {
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     line-height: 1.35;
                     color: var(--color-gray-500);
                 }
@@ -885,7 +885,7 @@ const TalentForm = ({ editMode = false }) => {
                     display: flex;
                     align-items: center;
                     gap: 0.5rem;
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     font-weight: 600;
                     color: var(--color-gray-700);
                     cursor: pointer;
@@ -918,7 +918,7 @@ const TalentForm = ({ editMode = false }) => {
                     margin-bottom: 0.75rem;
                 }
                 .tf-work-name {
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     font-weight: 700;
                     color: var(--color-gray-800);
                 }
@@ -1010,7 +1010,7 @@ const TalentForm = ({ editMode = false }) => {
                     gap: 4px;
                     color: var(--color-gray-500);
                     background: var(--color-surface);
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     font-weight: 600;
                     text-align: center;
                     padding: 0.25rem;
@@ -1026,7 +1026,7 @@ const TalentForm = ({ editMode = false }) => {
                     background: none;
                     color: var(--color-primary);
                     font-weight: 600;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     cursor: pointer;
                 }
                 .tf-add-btn:hover { border-color: var(--color-primary); background: var(--color-blue-tint); }
@@ -1069,7 +1069,7 @@ const TalentForm = ({ editMode = false }) => {
                     height: 34px;
                     padding: 0 12px;
                     font-weight: 600;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     border: none;
                     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
                     white-space: nowrap;
@@ -1111,7 +1111,7 @@ const TalentForm = ({ editMode = false }) => {
                     background: none;
                     color: var(--color-error, #b91c1c);
                     font-weight: 600;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     cursor: pointer;
                 }
                 .tf-delete-confirm {

@@ -106,7 +106,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--feed-text-tertiary);
   background: none;
@@ -153,7 +153,7 @@
 }
 
 .nostr-profile-feed-title {
-  font-size: 1.1rem;
+  font-size: 1.13rem;
   font-weight: 700;
   font-family: var(--font-display, inherit);
   color: var(--feed-text-primary);
@@ -161,7 +161,7 @@
 }
 
 .nostr-profile-feed-badge {
-  font-size: 0.7rem;
+  font-size: 0.79rem;
   font-family: monospace;
   background: var(--color-gray-100);
   color: var(--feed-text-secondary);
@@ -235,7 +235,7 @@
   gap: 8px;
   padding: 8px 14px;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 600;
   background: var(--feed-card-bg, rgba(255,255,255,0.04));
   color: var(--feed-text-primary);
@@ -283,7 +283,7 @@
   width: 100%;
   padding: 10px 12px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 500;
   background: none;
   border: none;
@@ -341,7 +341,7 @@
   border-radius: 16px;
   outline: none;
   resize: vertical;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 22px;
   font-family: inherit;
   color: var(--feed-text-primary);
@@ -454,7 +454,7 @@
 }
 
 .primal-compose-btn .gif-label {
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--feed-accent);
 }
@@ -465,7 +465,7 @@
   gap: 5px;
   padding: 6px 12px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 600;
   border: 1px solid var(--feed-divider);
   background: none;
@@ -492,7 +492,7 @@
   gap: 6px;
   padding: 8px 18px;
   border-radius: 999px;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 700;
   border: none;
   background: var(--feed-accent);
@@ -510,7 +510,7 @@
 
 .primal-compose-error {
   color: var(--color-error, #ef4444);
-  font-size: 13px;
+  font-size: 14.5px;
   padding: 4px 0 0 54px;
 }
 
@@ -535,7 +535,7 @@
   .primal-compose-input {
     min-height: 56px;
     padding: 10px 14px;
-    font-size: 14px;
+    font-size: 15.5px;
   }
   .primal-compose-bottom {
     margin-left: 46px;
@@ -564,13 +564,13 @@
     right: 8px;
   }
   .primal-author-name {
-    font-size: 14px;
+    font-size: 15.5px;
   }
   .primal-author-nip05 {
     display: none;
   }
   .primal-note-message {
-    font-size: 14px;
+    font-size: 15.5px;
     line-height: 20px;
   }
 }
@@ -582,11 +582,11 @@
   }
   .primal-compose-post-btn {
     padding: 7px 14px;
-    font-size: 13px;
+    font-size: 14.5px;
   }
   .primal-compose-relay-toggle {
     padding: 5px 10px;
-    font-size: 12px;
+    font-size: 13.5px;
   }
   .primal-compose-media-preview {
     padding-left: 0;
@@ -641,13 +641,13 @@
 }
 
 .primal-mention-name {
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 600;
   color: var(--feed-text-primary);
 }
 
 .primal-mention-nip05 {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--feed-text-tertiary);
 }
 
@@ -730,7 +730,7 @@
   width: 100%;
   border: none;
   background: none;
-  font-size: 14px;
+  font-size: 15.5px;
   color: var(--feed-text-primary);
   cursor: pointer;
   transition: background 0.1s;
@@ -752,7 +752,7 @@
   padding-bottom: 6px;
   padding-left: 50px;
   color: var(--feed-text-tertiary);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 400;
   line-height: 16px;
 }
@@ -807,7 +807,7 @@
 
 .primal-author-name {
   flex-shrink: 1;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 20px;
   color: var(--feed-text-primary);
@@ -823,7 +823,7 @@
 
 .primal-author-nip05 {
   flex-shrink: 1;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 400;
   line-height: 18px;
   color: var(--feed-text-tertiary);
@@ -838,7 +838,7 @@
   align-items: center;
   gap: 3px;
   min-width: fit-content;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 400;
   line-height: 18px;
   color: var(--feed-text-tertiary);
@@ -846,7 +846,7 @@
 }
 
 .primal-author-dot {
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 14px;
   color: var(--feed-text-tertiary);
 }
@@ -855,7 +855,7 @@
 .primal-note-message {
   color: var(--feed-text-primary);
   word-break: break-word;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 22px;
   margin-top: 4px;
@@ -924,7 +924,7 @@
   border: none;
   background: none;
   color: var(--feed-text-tertiary);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 400;
   line-height: 16px;
   cursor: pointer;
@@ -987,7 +987,7 @@
   width: 100%;
   border: none;
   background: none;
-  font-size: 14px;
+  font-size: 15.5px;
   color: var(--feed-text-primary);
   cursor: pointer;
   transition: background 0.1s;
@@ -1011,7 +1011,7 @@
   color: var(--feed-text);
   padding: 8px 20px;
   border-radius: 8px;
-  font-size: 0.85rem;
+  font-size: 0.94rem;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
   z-index: 10100; /* above the phone's bottom bar (MobileBottomNav, 10000) */
   animation: toast-in 0.2s ease-out;
@@ -1192,18 +1192,18 @@
 }
 
 .primal-embedded-name {
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--feed-text-primary);
 }
 
 .primal-embedded-time {
-  font-size: 13px;
+  font-size: 14.5px;
   color: var(--feed-text-tertiary);
 }
 
 .primal-embedded-content {
-  font-size: 14px;
+  font-size: 15.5px;
   line-height: 20px;
   color: var(--feed-text-secondary);
   display: -webkit-box;
@@ -1244,7 +1244,7 @@
   border: none;
   outline: none;
   resize: none;
-  font-size: 14px;
+  font-size: 15.5px;
   line-height: 20px;
   font-family: inherit;
   color: var(--feed-text-primary);
@@ -1320,18 +1320,18 @@
 }
 
 .primal-comment-name {
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--feed-text-primary);
 }
 
 .primal-comment-time {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--feed-text-tertiary);
 }
 
 .primal-comment-text {
-  font-size: 14px;
+  font-size: 15.5px;
   line-height: 20px;
   color: var(--feed-text-primary);
   word-break: break-word;
@@ -1361,7 +1361,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--feed-text-tertiary);
   border: none;
   background: none;
@@ -1383,13 +1383,13 @@
   gap: 6px;
   padding: 12px 0;
   color: var(--feed-text-tertiary);
-  font-size: 13px;
+  font-size: 14.5px;
 }
 
 .primal-comment-empty {
   padding: 12px 0;
   color: var(--feed-text-tertiary);
-  font-size: 13px;
+  font-size: 14.5px;
   text-align: center;
 }
 
@@ -1400,7 +1400,7 @@
   border: none;
   background: none;
   color: var(--feed-accent);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
   text-align: center;
@@ -1439,7 +1439,7 @@
 
 .primal-feed-empty p {
   color: var(--feed-text-tertiary);
-  font-size: 14px;
+  font-size: 15.5px;
   margin: 0;
 }
 
@@ -1452,7 +1452,7 @@
   border: none;
   background: var(--feed-accent);
   color: #fff;
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 600;
   cursor: pointer;
   margin-top: 8px;
@@ -1508,7 +1508,7 @@
   border: none;
   background: none;
   color: var(--feed-accent);
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -1532,7 +1532,7 @@
   border: none;
   background: none;
   color: var(--feed-accent);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 500;
   cursor: pointer;
   margin-bottom: 4px;

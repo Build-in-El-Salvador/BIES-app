@@ -201,7 +201,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                     display: flex;
                     align-items: center;
                     gap: 8px;
-                    font-size: 1.05rem;
+                    font-size: 1.08rem;
                     font-weight: 700;
                     margin: 0 0 0.5rem;
                 }
@@ -211,7 +211,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                     gap: 6px;
                     margin: 0 0 0.85rem;
                     color: var(--color-gray-600);
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     line-height: 1.5;
                 }
                 .deck-waiting {
@@ -234,7 +234,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                     background: var(--color-surface);
                     color: var(--color-gray-700);
                     font-weight: 600;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     cursor: pointer;
                 }
                 .deck-panel :global(.deck-btn.primary) {
@@ -244,7 +244,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                 }
                 .deck-panel :global(.deck-btn.small) {
                     padding: 0.35rem 0.8rem;
-                    font-size: 0.82rem;
+                    font-size: 0.91rem;
                 }
                 .deck-panel :global(.deck-btn:disabled) {
                     opacity: 0.6;
@@ -256,7 +256,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                     gap: 0.5rem;
                 }
                 .deck-label {
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                     color: var(--color-gray-700);
                 }
@@ -267,7 +267,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                     border: 1px solid var(--color-gray-300);
                     border-radius: var(--radius-md);
                     font: inherit;
-                    font-size: 0.92rem;
+                    font-size: 0.98rem;
                     resize: vertical;
                     background: var(--color-surface);
                     color: inherit;
@@ -298,7 +298,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                 }
                 .deck-request-note {
                     margin: 2px 0 0;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                     overflow-wrap: anywhere;
                 }
@@ -308,7 +308,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                     flex-shrink: 0;
                 }
                 .deck-request-status {
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     font-weight: 700;
                     flex-shrink: 0;
                 }
@@ -317,7 +317,7 @@ const DeckPanel = ({ opportunity, ownerName }) => {
                 .deck-problem {
                     margin: 0.75rem 0 0;
                     color: #b91c1c;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     font-weight: 600;
                 }
             `}</style>

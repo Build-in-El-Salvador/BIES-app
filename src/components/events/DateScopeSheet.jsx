@@ -64,17 +64,17 @@ export default function DateScopeSheet({ title, date, onPick, onClose }) {
                 .ds-sheet { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 8px; outline: none; }
                 .ds-group { background: var(--color-surface); border-radius: 16px; overflow: hidden; }
                 .ds-head { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 16px 12px; border-bottom: 1px solid var(--color-gray-200); text-align: center; }
-                .ds-title { font-size: 0.9rem; font-weight: 700; color: var(--color-gray-900); overflow-wrap: anywhere; }
-                .ds-question { font-size: 0.85rem; color: var(--color-gray-500); }
+                .ds-title { font-size: 0.99rem; font-weight: 700; color: var(--color-gray-900); overflow-wrap: anywhere; }
+                .ds-question { font-size: 0.94rem; color: var(--color-gray-500); }
                 .ds-row {
                     display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 16px; box-sizing: border-box;
                     border: 0; border-bottom: 1px solid var(--color-gray-200); background: none; cursor: pointer;
-                    font: inherit; font-size: 1rem; font-weight: 500; color: var(--color-gray-900); text-align: left;
+                    font: inherit; font-size: 1.06rem; font-weight: 500; color: var(--color-gray-900); text-align: left;
                 }
                 .ds-row:last-child { border-bottom: 0; }
                 .ds-row :global(svg) { color: var(--color-primary); flex: none; }
                 .ds-cancel {
-                    min-height: 52px; border: 0; cursor: pointer; font: inherit; font-size: 1rem; font-weight: 700; color: var(--color-primary);
+                    min-height: 52px; border: 0; cursor: pointer; font: inherit; font-size: 1.06rem; font-weight: 700; color: var(--color-primary);
                 }
             `}</style>
         </div>,

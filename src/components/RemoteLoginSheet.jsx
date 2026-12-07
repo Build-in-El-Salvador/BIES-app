@@ -137,11 +137,11 @@ export default function RemoteLoginSheet({ user, onClose }) {
             .remote-login, .remote-login form, .remote-login label { display:grid; gap:12px; }
             .remote-login p { margin:0; }
             .remote-login label { gap:6px; }
-            .remote-login input { box-sizing:border-box; width:100%; min-width:0; padding:.7rem; border:1px solid var(--color-gray-300); border-radius:8px; font-size:16px; }
+            .remote-login input { box-sizing:border-box; width:100%; min-width:0; padding:.7rem; border:1px solid var(--color-gray-300); border-radius:8px; font-size:17px; }
             .remote-app { display:grid; gap:3px; }
             .remote-app strong { font-size:1.15rem; }
             .remote-app span, .remote-app code { display:block; color:var(--color-gray-600); overflow-wrap:anywhere; }
-            .remote-app details { margin-top:4px; font-size:.85rem; }
+            .remote-app details { margin-top:4px; font-size:0.94rem; }
             .remote-target, .remote-login code { overflow-wrap:anywhere; }
         `}</style>
     </ModerationSheet>;

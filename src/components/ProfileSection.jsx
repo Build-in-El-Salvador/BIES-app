@@ -41,7 +41,7 @@ const ProfileSection = ({ section, isSidebar }) => {
                     text={section.body || section.content || ''}
                     isHtml={true}
                     className="rich-text-content"
-                    style={{ color: 'var(--color-gray-600, #4b5563)', fontSize: '0.95rem', lineHeight: 1.75 }}
+                    style={{ color: 'var(--color-gray-600, #4b5563)', fontSize: '1.01rem', lineHeight: 1.75 }}
                 />
             ) : (
                 <>
@@ -57,18 +57,18 @@ const ProfileSection = ({ section, isSidebar }) => {
                         {section.graphType === 'BAR' ? (
                             <BarChart data={section.dataPoints} margin={{ top: 10, right: 20, left: 10, bottom: 20 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-gray-200, #e5e7eb)" />
-                                <XAxis dataKey="label" tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 12 }} axisLine={false} tickLine={false}>
+                                <XAxis dataKey="label" tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 13.5 }} axisLine={false} tickLine={false}>
                                     {section.xAxisLabel && <Label value={section.xAxisLabel} offset={-10} position="insideBottom" fill="var(--color-gray-600, #4b5563)" fontSize={12} fontWeight={600} />}
                                 </XAxis>
-                                <YAxis tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                                <YAxis tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 13.5 }} axisLine={false} tickLine={false} />
                                 <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }} />
                                 <Bar dataKey="value" fill="var(--color-primary, #0052cc)" radius={[4, 4, 0, 0]} />
                             </BarChart>
                         ) : section.graphType === 'LINE' ? (
                             <LineChart data={section.dataPoints} margin={{ top: 10, right: 20, left: 10, bottom: 20 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-gray-200, #e5e7eb)" />
-                                <XAxis dataKey="label" tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 12 }} axisLine={false} tickLine={false} />
-                                <YAxis tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 12 }} axisLine={false} tickLine={false} />
+                                <XAxis dataKey="label" tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 13.5 }} axisLine={false} tickLine={false} />
+                                <YAxis tick={{ fill: 'var(--color-gray-500, #6b7280)', fontSize: 13.5 }} axisLine={false} tickLine={false} />
                                 <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }} />
                                 <Line type="monotone" dataKey="value" stroke="var(--color-primary, #0052cc)" strokeWidth={3} dot={{ fill: 'var(--color-primary, #0052cc)', r: 4 }} />
                             </LineChart>

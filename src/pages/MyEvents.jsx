@@ -27,7 +27,7 @@ const VisibilityBadge = ({ visibility }) => {
         <span style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
             padding: '2px 8px', borderRadius: 99,
-            fontSize: '0.72rem', fontWeight: 700,
+            fontSize: '0.81rem', fontWeight: 700,
             color: cfg.color, background: cfg.bg,
         }}>
             {cfg.icon} {cfg.label}
@@ -56,7 +56,7 @@ const TicketStatusBadge = ({ status, checkedInAt }) => {
         <span style={{
             display: 'inline-flex', alignItems: 'center', gap: 4,
             padding: '2px 8px', borderRadius: 99,
-            fontSize: '0.72rem', fontWeight: 700,
+            fontSize: '0.81rem', fontWeight: 700,
             color: cfg.color, background: cfg.bg,
         }}>
             {checkedInAt && <Check size={10} />} {cfg.label}
@@ -516,10 +516,10 @@ const MyEvents = () => {
                                                 {event.title}
                                             </Link>
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-600)', fontSize: '0.88rem' }}>
+                                        <td style={{ color: 'var(--color-gray-600)', fontSize: '0.97rem' }}>
                                             {categoryLabel(event.category)}
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem', whiteSpace: 'nowrap' }}>
                                             {formatDate(event.startDate)}
                                             {event.repeat && <div><RepeatLine event={event} /></div>}
                                         </td>
@@ -542,16 +542,16 @@ const MyEvents = () => {
                                                 )}
                                             </div>
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem' }}>
                                             {event.attendeeCount || 0}
                                             {event.maxAttendees ? ` / ${event.maxAttendees}` : ''}
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem' }}>
                                             {event.priceSats > 0
                                                 ? `${event.ticketsSold || 0}${event.ticketCapacity ? ` / ${event.ticketCapacity}` : ''}`
                                                 : '—'}
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem', whiteSpace: 'nowrap' }}>
                                             {event.priceSats > 0
                                                 ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><Zap size={12} style={{ color: '#f7931a' }} /> {(event.revenueSats || 0).toLocaleString()} sats</span>
                                                 : '—'}
@@ -577,12 +577,12 @@ const MyEvents = () => {
             {invitedOnly.length > 0 && (
                 <div className="card-container" style={{ marginTop: '2rem' }}>
                     <div className="toolbar">
-                        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <h3 style={{ margin: 0, fontSize: '1.01rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <Mail size={16} /> Events Invited To
                             <span style={{
                                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                                 minWidth: 22, height: 22, borderRadius: 99,
-                                fontSize: '0.72rem', fontWeight: 700,
+                                fontSize: '0.81rem', fontWeight: 700,
                                 background: 'var(--badge-info-bg, #dbeafe)', color: 'var(--badge-info-text, #1d4ed8)',
                                 padding: '0 6px',
                             }}>
@@ -610,10 +610,10 @@ const MyEvents = () => {
                                                 {event.title}
                                             </Link>
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-600)', fontSize: '0.88rem' }}>
+                                        <td style={{ color: 'var(--color-gray-600)', fontSize: '0.97rem' }}>
                                             {event.host?.profile?.name || 'Unknown'}
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem', whiteSpace: 'nowrap' }}>
                                             {formatDate(event.startDate)}
                                             {event.repeat && <div><RepeatLine event={event} /></div>}
                                         </td>
@@ -621,14 +621,14 @@ const MyEvents = () => {
                                             <span style={{
                                                 display: 'inline-flex', alignItems: 'center', gap: 4,
                                                 padding: '2px 8px', borderRadius: 99,
-                                                fontSize: '0.72rem', fontWeight: 700,
+                                                fontSize: '0.81rem', fontWeight: 700,
                                                 color: 'var(--badge-info-text, #1d4ed8)',
                                                 background: 'var(--badge-info-bg, #dbeafe)',
                                             }}>
                                                 RSVP Pending
                                             </span>
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem' }}>
                                             {event.attendeeCount || 0}
                                             {event.maxAttendees ? ` / ${event.maxAttendees}` : ''}
                                         </td>
@@ -651,7 +651,7 @@ const MyEvents = () => {
             {attendingOnly.length > 0 && (
                 <div className="card-container" style={{ marginTop: '2rem' }}>
                     <div className="toolbar">
-                        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700 }}>Events I'm Attending</h3>
+                        <h3 style={{ margin: 0, fontSize: '1.01rem', fontWeight: 700 }}>Events I'm Attending</h3>
                     </div>
                     <div className="table-wrapper">
                         <table className="events-table">
@@ -673,10 +673,10 @@ const MyEvents = () => {
                                                 {event.title}
                                             </Link>
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-600)', fontSize: '0.88rem' }}>
+                                        <td style={{ color: 'var(--color-gray-600)', fontSize: '0.97rem' }}>
                                             {event.host?.profile?.name || 'Unknown'}
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem', whiteSpace: 'nowrap' }}>
                                             {formatDate(event.startDate)}
                                             {event.repeat && <div><RepeatLine event={event} /></div>}
                                         </td>
@@ -686,7 +686,7 @@ const MyEvents = () => {
                                                 <span data-testid="attending-called-off" style={{
                                                     display: 'inline-flex', alignItems: 'center', gap: 4,
                                                     padding: '2px 8px', borderRadius: 99,
-                                                    fontSize: '0.72rem', fontWeight: 700,
+                                                    fontSize: '0.81rem', fontWeight: 700,
                                                     color: 'var(--badge-error-text)', background: 'var(--badge-error-bg)',
                                                 }}>
                                                     Called off
@@ -695,7 +695,7 @@ const MyEvents = () => {
                                                 <span style={{
                                                     display: 'inline-flex', alignItems: 'center', gap: 4,
                                                     padding: '2px 8px', borderRadius: 99,
-                                                    fontSize: '0.72rem', fontWeight: 700,
+                                                    fontSize: '0.81rem', fontWeight: 700,
                                                     color: event.rsvpStatus === 'GOING' ? 'var(--badge-success-text)' : event.rsvpStatus === 'INVITED' ? 'var(--badge-info-text)' : 'var(--badge-warning-text)',
                                                     background: event.rsvpStatus === 'GOING' ? 'var(--badge-success-bg)' : event.rsvpStatus === 'INVITED' ? 'var(--badge-info-bg)' : 'var(--badge-warning-bg)',
                                                 }}>
@@ -703,7 +703,7 @@ const MyEvents = () => {
                                                 </span>
                                             )}
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem' }}>
                                             {event.attendeeCount || 0}
                                             {event.maxAttendees ? ` / ${event.maxAttendees}` : ''}
                                         </td>
@@ -726,7 +726,7 @@ const MyEvents = () => {
             {myTicketsList.length > 0 && (
                 <div className="card-container" style={{ marginTop: '2rem' }}>
                     <div className="toolbar">
-                        <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <h3 style={{ margin: 0, fontSize: '1.01rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <Ticket size={16} style={{ color: '#f7931a' }} /> My Tickets
                         </h3>
                     </div>
@@ -749,10 +749,10 @@ const MyEvents = () => {
                                                 {ticket.event?.title || 'Event'}
                                             </Link>
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem', whiteSpace: 'nowrap' }}>
                                             {formatDate(ticket.event?.startDate)}
                                         </td>
-                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>
+                                        <td style={{ color: 'var(--color-gray-500)', fontSize: '0.97rem', whiteSpace: 'nowrap' }}>
                                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}><Zap size={12} style={{ color: '#f7931a' }} /> {(ticket.amountSats || 0).toLocaleString()} sats</span>
                                         </td>
                                         <td>
@@ -807,7 +807,7 @@ const MyEvents = () => {
                 .tab {
                     padding: 0.5rem 1rem;
                     border-radius: var(--radius-md);
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     font-weight: 500;
                     color: var(--color-gray-500);
                     cursor: pointer;
@@ -850,7 +850,7 @@ const MyEvents = () => {
                 .search-input {
                     padding: 0.5rem 0;
                     border: none;
-                    font-size: 0.9rem;
+                    font-size: 0.99rem;
                     width: 180px;
                     outline: none;
                     background: transparent;
@@ -888,14 +888,14 @@ const MyEvents = () => {
                     text-align: left;
                     padding: 1rem;
                     background: var(--color-gray-50);
-                    font-size: 0.75rem;
+                    font-size: 0.84rem;
                     text-transform: uppercase;
                     color: var(--color-gray-500);
                     font-weight: 600;
                     white-space: nowrap;
                 }
 
-                .events-table td { padding: 1rem; border-bottom: 1px solid var(--color-gray-100); font-size: 0.9rem; vertical-align: middle; white-space: nowrap; }
+                .events-table td { padding: 1rem; border-bottom: 1px solid var(--color-gray-100); font-size: 0.99rem; vertical-align: middle; white-space: nowrap; }
                 .events-table tr:last-child td { border-bottom: none; }
 
                 .badge-sm {
@@ -904,7 +904,7 @@ const MyEvents = () => {
                     gap: 3px;
                     padding: 2px 7px;
                     border-radius: 99px;
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     font-weight: 700;
                     white-space: nowrap;
                 }
@@ -950,7 +950,7 @@ const MyEvents = () => {
                 }
                 .ctx-submenu-header {
                     padding: 0.4rem 0.85rem;
-                    font-size: 0.72rem;
+                    font-size: 0.81rem;
                     font-weight: 700;
                     text-transform: uppercase;
                     color: var(--color-gray-400);
@@ -962,7 +962,7 @@ const MyEvents = () => {
                     gap: 0.6rem;
                     width: 100%;
                     padding: 0.5rem 0.85rem;
-                    font-size: 0.84rem;
+                    font-size: 0.93rem;
                     font-weight: 500;
                     color: var(--color-gray-600);
                     background: none;
@@ -1017,7 +1017,7 @@ const MyEvents = () => {
                     align-items: center;
                     gap: 0.5rem;
                     margin: 0;
-                    font-size: 1rem;
+                    font-size: 1.06rem;
                     font-weight: 700;
                     min-width: 0;
                     overflow: hidden;
@@ -1040,7 +1040,7 @@ const MyEvents = () => {
                     gap: 1rem;
                     padding: 0.75rem 1.25rem;
                     border-bottom: 1px solid var(--color-gray-100);
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                     flex-shrink: 0;
                 }
@@ -1055,7 +1055,7 @@ const MyEvents = () => {
                     justify-content: center;
                     padding: 2rem;
                     color: var(--color-gray-500);
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                 }
                 .tkm-row {
                     display: flex;
@@ -1076,19 +1076,19 @@ const MyEvents = () => {
                     align-items: center;
                     justify-content: center;
                     font-weight: 600;
-                    font-size: 0.85rem;
+                    font-size: 0.94rem;
                     color: var(--color-gray-500);
                 }
                 .tkm-avatar img { width: 100%; height: 100%; object-fit: cover; }
                 .tkm-row-info { flex: 1; min-width: 0; }
                 .tkm-buyer-name {
                     font-weight: 600;
-                    font-size: 0.88rem;
+                    font-size: 0.97rem;
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
                 }
-                .tkm-row-meta { font-size: 0.75rem; color: var(--color-gray-500); }
+                .tkm-row-meta { font-size: 0.84rem; color: var(--color-gray-500); }
                 .tkm-checkin-btn {
                     display: inline-flex;
                     align-items: center;
@@ -1098,7 +1098,7 @@ const MyEvents = () => {
                     border: 1px solid var(--color-gray-300);
                     background: var(--color-surface);
                     color: var(--color-primary);
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     font-weight: 600;
                     cursor: pointer;
                     white-space: nowrap;
@@ -1116,7 +1116,7 @@ const MyEvents = () => {
                     border: 1px solid var(--color-gray-300);
                     background: var(--color-surface);
                     color: var(--color-primary);
-                    font-size: 0.78rem;
+                    font-size: 0.87rem;
                     font-weight: 600;
                     cursor: pointer;
                     white-space: nowrap;
@@ -1134,7 +1134,7 @@ const MyEvents = () => {
                 .tkm-qr-event {
                     margin: 0;
                     font-weight: 700;
-                    font-size: 0.95rem;
+                    font-size: 1.01rem;
                     color: var(--color-gray-900);
                 }
                 .tkm-qr-wrap {
@@ -1147,13 +1147,13 @@ const MyEvents = () => {
                 .tkm-qr-id {
                     margin: 0;
                     font-family: monospace;
-                    font-size: 0.7rem;
+                    font-size: 0.79rem;
                     color: var(--color-gray-400);
                     word-break: break-all;
                 }
                 .tkm-qr-hint {
                     margin: 0;
-                    font-size: 0.8rem;
+                    font-size: 0.89rem;
                     color: var(--color-gray-500);
                 }
             `}</style>

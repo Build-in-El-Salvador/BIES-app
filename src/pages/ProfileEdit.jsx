@@ -927,12 +927,12 @@ const FormStyles = () => (
         .profile-form-page .pf-title { flex: 1; font-size: 1.6rem; font-weight: 700; color: var(--color-gray-900); }
         .profile-form-page .pf-head-save {
             flex: none; min-height: 0; height: 36px; padding: 0 18px; border: none; border-radius: var(--radius-full);
-            background: var(--color-primary); color: white; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+            background: var(--color-primary); color: white; font-weight: 700; font-size: 0.99rem; cursor: pointer;
         }
         .profile-form-page .pf-head-save:disabled { opacity: 0.6; cursor: default; }
         .profile-form-page .pf-error-banner {
             display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; margin-bottom: 1.25rem;
-            background: var(--color-red-tint); color: var(--color-error, #B91C1C); border-radius: var(--radius-md); font-size: 0.9rem;
+            background: var(--color-red-tint); color: var(--color-error, #B91C1C); border-radius: var(--radius-md); font-size: 0.99rem;
         }
         .profile-form-page .pf-card {
             background: var(--color-surface); border: 1px solid var(--color-gray-200); border-radius: var(--radius-lg);
@@ -944,12 +944,12 @@ const FormStyles = () => (
         .profile-form-page .pf-group { margin-bottom: 1.1rem; position: relative; min-width: 0; }
         .profile-form-page .pf-group:last-child, .profile-form-page .pf-last { margin-bottom: 0; }
         .profile-form-page .pf-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
-        .profile-form-page .pf-label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 0.4rem; }
+        .profile-form-page .pf-label { display: block; font-size: 0.94rem; font-weight: 600; color: var(--color-gray-700); margin-bottom: 0.4rem; }
         .profile-form-page .pf-label-note { font-weight: 500; color: var(--color-gray-500); }
-        .profile-form-page .pf-label-sm { display: block; font-size: 0.78rem; font-weight: 600; color: var(--color-gray-500); margin-bottom: 0.3rem; }
+        .profile-form-page .pf-label-sm { display: block; font-size: 0.87rem; font-weight: 600; color: var(--color-gray-500); margin-bottom: 0.3rem; }
         .profile-form-page .pf-input {
             width: 100%; padding: 0.65rem 0.9rem; border: 1px solid var(--color-gray-300); background: var(--color-surface); color: inherit;
-            border-radius: var(--radius-md); outline: none; font-size: 0.95rem; font-family: inherit; box-sizing: border-box;
+            border-radius: var(--radius-md); outline: none; font-size: 1.01rem; font-family: inherit; box-sizing: border-box;
             transition: border-color 0.2s, box-shadow 0.2s;
         }
         .profile-form-page .pf-input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.1); }
@@ -957,9 +957,9 @@ const FormStyles = () => (
         .profile-form-page textarea.pf-input { resize: vertical; line-height: 1.45; }
         .profile-form-page select.pf-input { appearance: auto; cursor: pointer; }
         .profile-form-page .pf-mt { margin-top: 0.5rem; }
-        .profile-form-page .pf-hint { margin: 0.4rem 0 0; font-size: 0.78rem; line-height: 1.45; color: var(--color-gray-500); }
+        .profile-form-page .pf-hint { margin: 0.4rem 0 0; font-size: 0.87rem; line-height: 1.45; color: var(--color-gray-500); }
         .profile-form-page .pf-hint-top { margin: 0 0 0.9rem; }
-        .profile-form-page .pf-field-error { margin: 0.4rem 0 0; font-size: 0.82rem; font-weight: 600; color: #b91c1c; }
+        .profile-form-page .pf-field-error { margin: 0.4rem 0 0; font-size: 0.91rem; font-weight: 600; color: #b91c1c; }
         .profile-form-page .pf-icon-input { position: relative; }
         .profile-form-page .pf-icon-input > svg { position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--color-gray-400); pointer-events: none; }
         .profile-form-page .pf-icon-input .pf-input { padding-left: 2.4rem; }
@@ -974,13 +974,13 @@ const FormStyles = () => (
         }
         .profile-form-page .pf-ring b {
             width: 38px; height: 38px; border-radius: 50%; background: var(--color-surface); color: var(--color-primary);
-            display: flex; align-items: center; justify-content: center; font-size: 0.75rem;
+            display: flex; align-items: center; justify-content: center; font-size: 0.84rem;
         }
-        .profile-form-page .pf-strength p { margin: 0; font-size: 0.92rem; line-height: 1.4; min-width: 0; }
+        .profile-form-page .pf-strength p { margin: 0; font-size: 0.98rem; line-height: 1.4; min-width: 0; }
         .profile-form-page .pf-strength strong { display: block; color: var(--color-gray-900); }
         .profile-form-page .pf-next {
             display: inline; min-height: 0; padding: 0; border: none; background: none; text-align: left; font: inherit;
-            color: var(--color-gray-500); font-size: 0.85rem; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-gray-300);
+            color: var(--color-gray-500); font-size: 0.94rem; cursor: pointer; text-decoration: underline; text-decoration-color: var(--color-gray-300);
         }
 
         /* Photo and cover */
@@ -988,12 +988,12 @@ const FormStyles = () => (
         .profile-form-page .pf-cover { position: relative; height: 150px; background: linear-gradient(135deg, #0047AB, #0a192f); overflow: hidden; }
         .profile-form-page .pf-cover-busy {
             position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
-            background: rgba(0, 0, 0, 0.45); color: white; font-weight: 600; font-size: 0.85rem;
+            background: rgba(0, 0, 0, 0.45); color: white; font-weight: 600; font-size: 0.94rem;
         }
         .profile-form-page .pf-cover-tools { position: absolute; top: 0.75rem; left: 0.75rem; z-index: 3; display: flex; gap: 0.4rem; }
         .profile-form-page .pf-cover-btn {
             position: relative; display: inline-flex; align-items: center; gap: 0.4rem; height: 34px; min-height: 0; padding: 0 12px;
-            border: none; border-radius: var(--radius-md); background: #ffffff; color: #0f172a; font-weight: 600; font-size: 0.82rem;
+            border: none; border-radius: var(--radius-md); background: #ffffff; color: #0f172a; font-weight: 600; font-size: 0.91rem;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); cursor: pointer;
         }
         .profile-form-page .pf-avatar-row { position: relative; height: 56px; }
@@ -1016,7 +1016,7 @@ const FormStyles = () => (
         /* What you do: one box per role, the role over the company */
         .profile-form-page .pf-roles-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 0.4rem; }
         .profile-form-page .pf-roles-head .pf-label { margin: 0; }
-        .profile-form-page .pf-roles-head small { font-size: 0.78rem; color: var(--color-gray-500); }
+        .profile-form-page .pf-roles-head small { font-size: 0.87rem; color: var(--color-gray-500); }
         .profile-form-page .pf-pair {
             position: relative; border: 1px solid var(--color-gray-300); border-radius: var(--radius-md); background: var(--color-surface);
             margin-bottom: 0.5rem; transition: border-color 0.2s, box-shadow 0.2s;
@@ -1024,7 +1024,7 @@ const FormStyles = () => (
         .profile-form-page .pf-pair:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.1); }
         .profile-form-page .pf-pair textarea {
             display: block; width: 100%; margin: 0; border: 0; background: transparent; resize: none; overflow: hidden; outline: none;
-            font: inherit; font-size: 0.95rem; line-height: 1.35; color: inherit; padding: 0.65rem 0.9rem; box-sizing: border-box;
+            font: inherit; font-size: 1.01rem; line-height: 1.35; color: inherit; padding: 0.65rem 0.9rem; box-sizing: border-box;
         }
         .profile-form-page .pf-pair textarea::placeholder { font-weight: 400; }
         .profile-form-page .pf-pair .pf-pair-role { font-weight: 600; }
@@ -1033,7 +1033,7 @@ const FormStyles = () => (
         .profile-form-page .pf-pair-x { position: absolute; top: 6px; right: 6px; z-index: 1; }
         .profile-form-page .pf-add-link {
             display: inline-flex; align-items: center; gap: 0.35rem; min-height: 0; padding: 0.35rem 0; border: none; background: none;
-            color: var(--color-primary); font-weight: 700; font-size: 0.9rem; cursor: pointer;
+            color: var(--color-primary); font-weight: 700; font-size: 0.99rem; cursor: pointer;
         }
 
         /* Sections with a switch */
@@ -1047,7 +1047,7 @@ const FormStyles = () => (
         .profile-form-page .tone-gray { background: var(--color-gray-100); color: var(--color-gray-600); }
         .profile-form-page .pf-section-text { flex: 1; min-width: 0; }
         .profile-form-page .pf-section-title { font-size: 1.15rem; font-weight: 700; margin: 0; line-height: 1.15; }
-        .profile-form-page .pf-section-sub { display: block; margin-top: 2px; font-size: 0.8rem; line-height: 1.35; color: var(--color-gray-500); }
+        .profile-form-page .pf-section-sub { display: block; margin-top: 2px; font-size: 0.89rem; line-height: 1.35; color: var(--color-gray-500); }
         .profile-form-page .pf-section-body { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--color-gray-200); }
         .profile-form-page .pf-off-hint { margin: -0.5rem 0.25rem 1.25rem; }
 
@@ -1063,7 +1063,7 @@ const FormStyles = () => (
         .profile-form-page .pf-dashed {
             width: 100%; display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.7rem;
             border: 1.5px dashed var(--color-gray-300); border-radius: var(--radius-md); background: none;
-            color: var(--color-gray-600); font-weight: 600; font-size: 0.9rem; cursor: pointer;
+            color: var(--color-gray-600); font-weight: 600; font-size: 0.99rem; cursor: pointer;
         }
 
         .profile-form-page .pf-projects { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -1075,9 +1075,9 @@ const FormStyles = () => (
             width: 34px; height: 34px; border-radius: 8px; object-fit: cover; flex: none; background: var(--color-gray-100);
             display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--color-gray-500);
         }
-        .profile-form-page .pf-project-name { flex: 1; min-width: 0; font-weight: 600; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .profile-form-page .pf-project-name { flex: 1; min-width: 0; font-weight: 600; font-size: 0.99rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .profile-form-page .pf-project-role { font-weight: 500; color: var(--color-gray-500); }
-        .profile-form-page .pf-project-added { font-size: 0.8rem; font-weight: 700; color: var(--color-primary); }
+        .profile-form-page .pf-project-added { font-size: 0.89rem; font-weight: 700; color: var(--color-primary); }
         .profile-form-page .pf-search { position: relative; }
         .profile-form-page .pf-dropdown {
             position: absolute; z-index: 20; left: 0; right: 0; margin-top: 0.35rem; max-height: 220px; overflow-y: auto;
@@ -1085,25 +1085,25 @@ const FormStyles = () => (
         }
         .profile-form-page .pf-dropdown-item {
             width: 100%; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.8rem; border: none; background: none;
-            text-align: left; color: inherit; font-size: 0.9rem; cursor: pointer;
+            text-align: left; color: inherit; font-size: 0.99rem; cursor: pointer;
         }
         .profile-form-page .pf-dropdown-item img { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; }
-        .profile-form-page .pf-dropdown-empty { padding: 0.9rem; text-align: center; color: var(--color-gray-500); font-size: 0.85rem; }
+        .profile-form-page .pf-dropdown-empty { padding: 0.9rem; text-align: center; color: var(--color-gray-500); font-size: 0.94rem; }
 
         .profile-form-page .pf-chips { display: flex; flex-wrap: wrap; gap: 8px; }
         .profile-form-page .pf-chip-btn {
             display: inline-flex; align-items: center; gap: 0.3rem; flex: none; min-height: 0; padding: 0.45rem 0.9rem;
             border-radius: var(--radius-full); border: 1px solid var(--color-gray-300); background: var(--color-surface);
-            color: var(--color-gray-700); font-size: 0.88rem; font-weight: 600; cursor: pointer;
+            color: var(--color-gray-700); font-size: 0.97rem; font-weight: 600; cursor: pointer;
         }
         .profile-form-page .pf-custom.dragging { opacity: 0.5; }
         .profile-form-page .pf-custom-head { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.6rem; }
         .profile-form-page .pf-grip { color: var(--color-gray-400); cursor: grab; flex: none; display: inline-flex; padding: 4px 2px; }
-        .profile-form-page .pf-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; font-weight: 600; color: var(--color-gray-700); }
-        .profile-form-page .pf-confirm button { min-height: 0; height: 30px; padding: 0 12px; border-radius: var(--radius-full); font-size: 0.82rem; font-weight: 700; cursor: pointer; }
+        .profile-form-page .pf-confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 0.91rem; font-weight: 600; color: var(--color-gray-700); }
+        .profile-form-page .pf-confirm button { min-height: 0; height: 30px; padding: 0 12px; border-radius: var(--radius-full); font-size: 0.91rem; font-weight: 700; cursor: pointer; }
         .profile-form-page .pf-confirm-keep { border: 1px solid var(--color-gray-300); background: var(--color-surface); color: var(--color-gray-700); }
         .profile-form-page .pf-confirm-remove { border: none; background: #b91c1c; color: white; }
-        .profile-form-page .pf-custom-type { flex: 1; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-gray-500); }
+        .profile-form-page .pf-custom-type { flex: 1; font-size: 0.84rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-gray-500); }
         .profile-form-page .pf-icon-btn {
             width: 32px; height: 32px; min-height: 0; padding: 0; border: none; border-radius: 50%; background: none;
             color: var(--color-gray-500); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
@@ -1116,7 +1116,7 @@ const FormStyles = () => (
         .profile-form-page .pf-photo-x { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border: none; background: rgba(0, 0, 0, 0.6); color: white; cursor: pointer; }
         .profile-form-page .pf-photo-add {
             border: 1.5px dashed var(--color-gray-300); display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 4px; color: var(--color-gray-500); font-size: 0.78rem; font-weight: 600; text-align: center; padding: 0.25rem;
+            gap: 4px; color: var(--color-gray-500); font-size: 0.87rem; font-weight: 600; text-align: center; padding: 0.25rem;
         }
         .profile-form-page .pf-chart { display: flex; flex-direction: column; gap: 0.5rem; }
         .profile-form-page .pf-point { display: grid; grid-template-columns: minmax(0, 1fr) 90px 28px; gap: 0.5rem; align-items: center; }
