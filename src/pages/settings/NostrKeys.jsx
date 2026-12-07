@@ -12,6 +12,7 @@ import { copyText } from '../../utils/clipboard';
 import BackButton from '../../components/BackButton';
 import { Btn, PageTitle, SectionHead, STROKE } from '../../design/kit';
 import { ErrorLine, Note, Notice } from './SettingsKit';
+import { takeKeyOffered } from './keyPath';
 
 const MASK = '••••  ••••  ••••  ••••';
 
@@ -184,7 +185,7 @@ const NostrKeys = ({ back = "/settings/nostr", title, intro }) => {
             <PageTitle title={title || t('st.key.title')} lede={title ? undefined : t('st.key.lede')} />
             {intro}
             {!npub ? <div className="lk-box"><p>{t('settings.noNostrKey')}</p></div> : keyHeldElsewhere ? <Notice>{keyHeldElsewhere}</Notice>
-                : loginMethod === 'hosted' ? <Notice action={<Btn variant="secondary" to="/settings/your-key">{t('account.takeKeyButton')}</Btn>}>
+                : loginMethod === 'hosted' ? <Notice action={takeKeyOffered(user) && <Btn variant="secondary" to="/settings/your-key">{t('account.takeKeyButton')}</Btn>}>
                     {t('account.hostedBanner')}</Notice>
                 : <>
                     {revealed && <Notice>{t('st.keys.neverShare')}</Notice>}

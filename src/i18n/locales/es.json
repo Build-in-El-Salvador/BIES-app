@@ -3963,7 +3963,7 @@
       "notHosted": "BIES no guarda ninguna clave para esta cuenta: usted ya tiene la suya.",
       "generic": "Algo salió mal. Intente de nuevo.",
       "wrongSigner": "Su firmador usa una clave de Nostr distinta a la de esta cuenta. Vuelva a iniciar sesión con la clave de esta cuenta e intente de nuevo.",
-      "reviewAccount": "Llevarse la clave no está disponible en la cuenta de demostración de App Review."
+      "reviewAccount": "Llevarse la clave no está disponible en esta cuenta."
     },
     "delete": {
       "title": "Eliminar su cuenta",

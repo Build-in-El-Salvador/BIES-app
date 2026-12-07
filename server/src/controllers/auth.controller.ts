@@ -46,6 +46,7 @@ import {
     takeInviteTry,
 } from '../services/invite.service';
 import { isReviewAddress, normalizeEmail } from '../services/emailCode.service';
+import { isReviewAccount } from '../services/reviewLogin';
 
 /**
  * Strip encrypted wallet credentials (the Coinos JWT) from a
@@ -62,7 +63,8 @@ function sanitizeProfile(profile: any): any {
  * `hostedKey` says whether BIES holds this account's Nostr key. The key
  * itself never leaves the server. `termsAccepted` is false until the member
  * accepts the current terms of use, `termsVersion`, which is what
- * POST /api/account/terms takes.
+ * POST /api/account/terms takes. `reviewAccount` marks App Review's demo
+ * account, which keeps its key: the app doesn't offer Take your key there.
  */
 export function publicUser(user: any) {
     return {
@@ -73,6 +75,7 @@ export function publicUser(user: any) {
         role: user.role,
         isAdmin: user.isAdmin,
         hostedKey: !!user.encryptedPrivkey,
+        ...(isReviewAccount(user.email) ? { reviewAccount: true } : {}),
         ...(user.websiteApplicant ? { websiteApplicant: true } : {}),
         termsAccepted: user.termsVersion === config.termsVersion,
         termsVersion: config.termsVersion,

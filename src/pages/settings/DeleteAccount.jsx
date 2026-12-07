@@ -14,6 +14,7 @@ import CodeField, { isCompleteCode, useCountdown } from '../../components/accoun
 import { accountErrorMessage } from '../../components/account/accountErrors';
 import { Btn, GroupBox, PageTitle, Row, TileIcon } from '../../design/kit';
 import { ErrorLine, Notice } from './SettingsKit';
+import { takeKeyOffered } from './keyPath';
 
 /**
  * Settings → Delete account (the design study's deleteAccount): what goes,
@@ -202,7 +203,7 @@ const DeleteAccount = () => {
                     {hosted ? <p>{t('account.delete.goesKeyHosted')}</p> : <p>{t('account.delete.keepIdentityNostr')}</p>}
                     <p className="st-muted">{t('account.delete.backups')}</p>
                 </div>
-                {hosted && <Notice action={<Btn variant="secondary" to="/settings/your-key">{t('account.delete.takeKeyFirstLink')}</Btn>}>
+                {hosted && takeKeyOffered(user) && <Notice action={<Btn variant="secondary" to="/settings/your-key">{t('account.delete.takeKeyFirstLink')}</Btn>}>
                     {t('account.delete.takeKeyFirst')}</Notice>}
                 <label className="lk-check-field st-check">
                     <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} data-testid="delete-understand" />

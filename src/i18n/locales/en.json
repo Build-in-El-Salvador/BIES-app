@@ -3887,7 +3887,7 @@
       "notHosted": "BIES holds no key for this account: you already hold your own.",
       "generic": "Something went wrong. Try again.",
       "wrongSigner": "Your signer is using a different Nostr key from this account's. Sign in again with this account's key, then try again.",
-      "reviewAccount": "Taking the key isn't available on the App Review demo account."
+      "reviewAccount": "Taking the key isn't available on this account."
     },
     "delete": {
       "title": "Delete your account",
