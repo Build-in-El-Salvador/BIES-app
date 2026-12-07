@@ -35,8 +35,7 @@ describe('What the server makes of Claude’s answers', () => {
 
     it('starts the sign-up, or the questions for the team, with Buildy’s own messages', () => {
         const join = fromClaude(newDesk(), answer({ reply: 'Great!', action: 'join', language: 'es' }), 'Ana', { ...link, callWith: 'Michael Ruiz', spanishInterview: true, number: '50370000000' });
-        expect(join).toMatchObject({ handOff: '', state: { step: 'joinOffer', lang: 'es' }, replies: [{ kind: 'buttons', lang: 'es' }] });
-        expect(join.replies[0]!.body).toMatch(/^Explorer es nuestra membresía gratuita/);
+        expect(join).toMatchObject({ handOff: '', state: { step: 'joinName', lang: 'es' }, replies: [{ kind: 'text', lang: 'es', body: '¡Vamos a inscribirle! ¿Cuál es su nombre completo?' }] });
         const first = fromClaude(null, answer({ reply: 'Sure.', action: 'talk_to_team' }), 'Ana', link);
         expect(first).toMatchObject({ handOff: '', state: { step: 'teamTopic' }, replies: [{ kind: 'list' }] });
         expect(first.replies[0]!.body).toMatch(/^Hi Ana! 👋 I’m Buildy/);

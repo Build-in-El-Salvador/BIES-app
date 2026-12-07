@@ -3,15 +3,19 @@
 // interview engine it's pure: a state and a message in, replies out.
 //
 // A new conversation gets a greeting and WhatsApp's tappable menu. Every
-// answer carries the menu too, so going back to it is one tap. The topics:
-// - What is BIES and Events: a short answer taken from the website.
-// - Join BIES: sign up for Explorer right here (name, email, number), then
-//   the server starts the Explorer interview in the same chat.
-// - Ask a question: they type it (Claude answers when it's on).
-// - Sponsor an event and Media & advertising: two quick questions, then the
-//   link to book a call with the team.
-// - Talk to the team: they pick a topic and write what they need, and the
-//   chat goes to the team.
+// answer carries the menu too, so going back to it is one tap. The menu:
+// - Join BIES: sign up right here. Buildy asks their name, then their email
+//   (their number is the one they're writing from), and the server starts
+//   the Explorer interview in the same chat.
+// - Ask a question: they type it or send a voice note (Claude answers when
+//   it's on).
+// - Español / English.
+// Typed messages reach more than the menu shows: what BIES is and its
+// events get a short answer from the website; sponsors and media get two
+// quick questions, then the link to book a call; asking for a person gets
+// a topic to pick and a line to write, and the chat goes to the team. Taps
+// on rows earlier menus had (What is BIES?, Events, Sponsor an event, Media
+// & advertising, Talk to the team) still work.
 // A photo or file mid-conversation, or two messages in a row Buildy can't
 // place, also go to the team. It answers in Spanish when that's what they
 // write in, and the menu can switch.
@@ -57,6 +61,8 @@ export interface DeskInput {
     number?: string;
     /** The language to answer in, when something else (Claude) has read it. */
     lang?: Lang;
+    /** A voice note: `text` is its transcript, '' when there's none. */
+    voice?: boolean;
 }
 export interface DeskOptions {
     partnerLink: string; partnerWith: string;
@@ -81,6 +87,8 @@ export const TEAM_TOPICS: TeamTopic[] = ['membership', 'events', 'sponsor', 'med
 /** Menu rows and buttons carry these ids, so a tap is never mistaken for anything else. */
 export const choiceId = (choice: Choice) => 'desk.' + choice;
 const teamTopicId = (topic: TeamTopic) => 'desk.team.' + topic;
+// Buttons from the sign-up as it was until December 2026 (Sign me up, then
+// "is this your number?"): still tappable in older chats.
 const SIGN_UP = 'desk.signup.yes', NOT_NOW = 'desk.signup.no', SAME_NUMBER = 'desk.number.yes', OTHER_NUMBER = 'desk.number.other';
 
 type Tap = { kind: 'choice'; choice: Choice } | { kind: 'teamTopic'; topic: TeamTopic } | { kind: 'signup'; yes: boolean } | { kind: 'number'; same: boolean };
@@ -102,7 +110,7 @@ const site = 'https://buildinelsalvador.com';
 const COPY = {
     en: {
         hi: (first: string) => (first ? 'Hi ' + first + '! 👋' : 'Hi! 👋') + ' I’m Buildy, BIES’s AI assistant.',
-        greet: 'How can we help? Tap Menu to pick a topic, or type your question.',
+        greet: 'How can we help? Tap Menu, or type your question. You can also send me a voice message.',
         again: 'What else can I help with? Tap Menu to pick a topic.',
         back: 'Buildy here again! Anything else I can help with? Tap Menu to pick a topic.',
         missed: 'Sorry, I didn’t quite catch that. Tap Menu to pick a topic, or type your question another way.',
@@ -112,16 +120,16 @@ const COPY = {
         thanks: 'You’re welcome! Message us here any time.',
         about: 'BIES (Build in El Salvador) is a network for entrepreneurs and builders in El Salvador. We connect members with the right people, resources and capital so they can take action from day one, through events, workshops, a member chat and the BIES app.\n\nMore about us: ' + site + '/about',
         events: 'We host networking nights, roundtables, workshops and other meetups. See what’s coming up and get tickets here: ' + site + '/events',
-        ask: 'Sure! Type your question, and I’ll answer it here.',
-        joinOffer: (callWith: string, _englishOnly: boolean) => 'Explorer is our free membership, and you can sign up right here. I’ll ask for your name, email and number, then a few quick questions about you. If it’s a fit, you’ll get a link to book a short call with ' + callWith + '.'
-            + '\n\nPaid plans and prices: ' + site + '/memberships'
-            + '\n\nBy tapping Sign me up, you agree to the BIES Membership Terms (' + site + '/membership-terms) and to WhatsApp messages from BIES about your application. Privacy notice: ' + site + '/privacy',
-        joinName: 'Great! What’s your full name?',
+        ask: 'Sure! Type your question, or send me a voice message, and I’ll answer it here.',
+        badVoice: 'Sorry, I couldn’t make out that voice message. Could you type it, or record it again?',
+        joinName: 'Let’s get you signed up! What’s your full name?',
+        consent: (_englishOnly: boolean) => 'By sending it, you agree to the BIES Membership Terms (' + site + '/membership-terms) and to WhatsApp messages from BIES about your application. Privacy notice: ' + site + '/privacy',
         badName: 'Could you send me your full name?',
-        joinEmail: (first: string) => 'Thanks' + (first ? ', ' + first : '') + '! What’s your email address?',
+        joinEmail: (first: string) => 'Thanks' + (first ? ', ' + first : '') + '! And what’s your email address?',
         badEmail: 'That doesn’t look like an email address. Could you send it again? For example: ana@example.com',
         numberCheck: (shown: string) => 'And is ' + shown + ' the best number to reach you?',
         askNumber: 'What number should we use? Please include the country code, for example +503 7000 0000.',
+        lastNumber: 'And what’s the best number to reach you? Please include the country code, for example +503 7000 0000.',
         badNumber: 'That doesn’t look like a phone number. Please send it with the country code, for example +503 7000 0000.',
         notNow: 'No problem! Anything else I can help with? Tap Menu to pick a topic.',
         teamAsk: 'Sure! What would you like to talk to the team about? Tap Choose a topic.',
@@ -133,16 +141,11 @@ const COPY = {
         passPartner: (first: string) => 'Thanks' + (first ? ', ' + first : '') + '! I’ve passed this to the team, and someone will reply here soon.',
         teamDefault: 'the BIES team',
         button: 'Menu', section: 'Topics',
-        signUp: 'Sign me up', notNowButton: 'Not now', yes: 'Yes', otherNumber: 'Another number',
+        yes: 'Yes', otherNumber: 'Another number',
         teamButton: 'Choose a topic', teamSection: 'Talk to the team',
         rows: {
-            about: ['What is BIES?', 'Who we are and who it’s for'],
-            join: ['Join BIES', 'Sign up for Explorer, our free membership'],
-            events: ['Events', 'What’s coming up, and tickets'],
-            ask: ['Ask a question', 'Type any question for Buildy'],
-            sponsor: ['Sponsor an event', 'Partner with BIES on an event'],
-            media: ['Media & advertising', 'Coverage and promotion with BIES'],
-            team: ['Talk to the team', 'Pick a topic and tell us what you need'],
+            join: ['Join BIES', 'Sign up right here in the chat'],
+            ask: ['Ask a question', 'Type it, or send a voice message'],
             lang: ['Español', 'Ver el menú en español'],
         },
         teamRows: {
@@ -155,7 +158,7 @@ const COPY = {
     },
     es: {
         hi: (first: string) => (first ? '¡Hola, ' + first + '! 👋' : '¡Hola! 👋') + ' Soy Buildy, el asistente de IA de BIES.',
-        greet: '¿En qué le podemos ayudar? Toque Menú para elegir un tema, o escriba su pregunta.',
+        greet: '¿En qué le podemos ayudar? Toque Menú, o escriba su pregunta. También puede enviarme un mensaje de voz.',
         again: '¿En qué más le puedo ayudar? Toque Menú para elegir un tema.',
         back: '¡Aquí Buildy de nuevo! ¿Le puedo ayudar en algo más? Toque Menú para elegir un tema.',
         missed: 'Disculpe, no le entendí bien. Toque Menú para elegir un tema, o escriba su pregunta de otra forma.',
@@ -165,17 +168,17 @@ const COPY = {
         thanks: '¡Con gusto! Escríbanos por aquí cuando quiera.',
         about: 'BIES (Build in El Salvador) es una red de emprendedores y creadores en El Salvador. Conectamos a nuestros miembros con las personas, los recursos y el capital adecuados para que puedan actuar desde el primer día, a través de eventos, talleres, un chat de miembros y la app de BIES.\n\nMás sobre nosotros: ' + site + '/about',
         events: 'Organizamos noches de networking, mesas redondas, talleres y otros encuentros. Vea los próximos eventos y consiga sus boletos aquí: ' + site + '/events',
-        ask: '¡Claro! Escriba su pregunta y le respondo por aquí.',
-        joinOffer: (callWith: string, englishOnly: boolean) => 'Explorer es nuestra membresía gratuita, y puede inscribirse aquí mismo. Le pediré su nombre, correo y número, y luego unas preguntas rápidas sobre usted. Si encaja, recibirá un enlace para agendar una llamada corta con ' + callWith + '.'
-            + (englishOnly ? ' Las preguntas son en inglés; si prefiere español, una persona del equipo sigue con usted.' : '')
-            + '\n\nPlanes pagados y precios: ' + site + '/memberships'
-            + '\n\nAl tocar Inscribirme, acepta los Términos de Membresía de BIES (' + site + '/membership-terms) y recibir mensajes de WhatsApp de BIES sobre su solicitud. Aviso de privacidad: ' + site + '/privacidad',
-        joinName: '¡Excelente! ¿Cuál es su nombre completo?',
+        ask: '¡Claro! Escriba su pregunta, o envíeme un mensaje de voz, y le respondo por aquí.',
+        badVoice: 'Disculpe, no pude entender ese mensaje de voz. ¿Me lo puede escribir, o grabarlo de nuevo?',
+        joinName: '¡Vamos a inscribirle! ¿Cuál es su nombre completo?',
+        consent: (englishOnly: boolean) => 'Al enviarlo, acepta los Términos de Membresía de BIES (' + site + '/membership-terms) y recibir mensajes de WhatsApp de BIES sobre su solicitud. Aviso de privacidad: ' + site + '/privacidad'
+            + (englishOnly ? '\n\nLas preguntas que siguen son en inglés; si prefiere español, una persona del equipo sigue con usted.' : ''),
         badName: '¿Me puede enviar su nombre completo?',
-        joinEmail: (first: string) => '¡Gracias' + (first ? ', ' + first : '') + '! ¿Cuál es su correo electrónico?',
+        joinEmail: (first: string) => '¡Gracias' + (first ? ', ' + first : '') + '! ¿Y cuál es su correo electrónico?',
         badEmail: 'Ese correo no parece válido. ¿Me lo puede enviar de nuevo? Por ejemplo: ana@ejemplo.com',
         numberCheck: (shown: string) => '¿Y ' + shown + ' es el mejor número para contactarle?',
         askNumber: '¿Qué número usamos? Incluya el código de país, por ejemplo +503 7000 0000.',
+        lastNumber: '¿Y cuál es el mejor número para contactarle? Incluya el código de país, por ejemplo +503 7000 0000.',
         badNumber: 'Ese número no parece válido. Envíelo con el código de país, por ejemplo +503 7000 0000.',
         notNow: '¡No hay problema! ¿Le puedo ayudar en algo más? Toque Menú para elegir un tema.',
         teamAsk: '¡Claro! ¿Sobre qué tema quiere hablar con el equipo? Toque Elegir tema.',
@@ -187,16 +190,11 @@ const COPY = {
         passPartner: (first: string) => '¡Gracias' + (first ? ', ' + first : '') + '! Se lo pasé al equipo y alguien le responderá por aquí pronto.',
         teamDefault: 'el equipo de BIES',
         button: 'Menú', section: 'Temas',
-        signUp: 'Inscribirme', notNowButton: 'Ahora no', yes: 'Sí', otherNumber: 'Otro número',
+        yes: 'Sí', otherNumber: 'Otro número',
         teamButton: 'Elegir tema', teamSection: 'Hablar con el equipo',
         rows: {
-            about: ['¿Qué es BIES?', 'Quiénes somos y para quién es'],
-            join: ['Unirse a BIES', 'Inscríbase en Explorer, la membresía gratis'],
-            events: ['Eventos', 'Próximos eventos y boletos'],
-            ask: ['Hacer una pregunta', 'Escriba cualquier pregunta a Buildy'],
-            sponsor: ['Patrocinar un evento', 'Alíese con BIES en un evento'],
-            media: ['Medios y publicidad', 'Cobertura y promoción con BIES'],
-            team: ['Hablar con el equipo', 'Elija un tema y cuéntenos qué necesita'],
+            join: ['Unirse a BIES', 'Inscríbase aquí mismo en el chat'],
+            ask: ['Hacer una pregunta', 'Escríbala, o envíe un mensaje de voz'],
             lang: ['English', 'See the menu in English'],
         },
         teamRows: {
@@ -210,7 +208,7 @@ const COPY = {
 } as const;
 
 type MenuChoice = keyof typeof COPY.en.rows;
-const MENU_ORDER: MenuChoice[] = ['about', 'join', 'events', 'ask', 'sponsor', 'media', 'team', 'lang'];
+const MENU_ORDER: MenuChoice[] = ['join', 'ask', 'lang'];
 
 /** The menu's rows, for WhatsApp's list message (titles ≤ 24 characters, descriptions ≤ 72). */
 export function menuRows(lang: Lang): Option[] {
@@ -389,13 +387,18 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
         s.teamDetails = clip(details, 1000);
         toTeam('asked', c().teamDone(name));
     };
-    const offerJoin = () => {
-        s.step = 'joinOffer'; s.signup = undefined; s.misses = 0;
-        const englishOnly = s.lang === 'es' && !options.spanishInterview;
-        add('buttons', c().joinOffer((options.callWith || '').trim() || c().teamDefault, englishOnly),
-            { options: [{ id: SIGN_UP, title: c().signUp }, { id: NOT_NOW, title: c().notNowButton }] });
+    // Signing up: their name, then their email. The number is the one
+    // they're writing from; only when WhatsApp doesn't give it do they type
+    // it. The last question carries the terms, so sending the answer is
+    // agreeing to them.
+    const consent = () => c().consent(s.lang === 'es' && !options.spanishInterview);
+    const askName = () => { s.step = 'joinName'; s.signup = { name: '', email: '', phone: '' }; s.misses = 0; add('text', c().joinName); };
+    const askEmail = (who: string) => { s.step = 'joinEmail'; add('text', c().joinEmail(who) + (number ? '\n\n' + consent() : '')); };
+    const afterEmail = () => {
+        if (number) finishSignup('+' + number);
+        else { s.step = 'joinNumber'; add('text', c().lastNumber + '\n\n' + consent()); }
     };
-    const askName = () => { s.step = 'joinName'; s.signup = { name: '', email: '', phone: '' }; add('text', c().joinName); };
+    // A sign-up from before December 2026, stopped at "is this your number?".
     const askNumber = () => {
         if (number) { s.step = 'joinPhone'; add('buttons', c().numberCheck(shownNumber(number)), { options: [{ id: SAME_NUMBER, title: c().yes }, { id: OTHER_NUMBER, title: c().otherNumber }] }); }
         else { s.step = 'joinNumber'; add('text', c().askNumber); }
@@ -406,6 +409,12 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
         signUp = { ...s.signup };
     };
     const done = (): DeskResult => ({ state: s, replies, handOff, reason, ...(signUp ? { signUp } : {}) });
+
+    // ── A voice note with no transcript ──
+    if (input.voice && !text) {
+        add(FIXED_STEPS.includes(s.step) || !first ? 'text' : 'menu', c().badVoice);
+        return done();
+    }
 
     // ── Taps on a step's own buttons ──
     if (tap?.kind === 'signup') {
@@ -461,11 +470,11 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
             if (CANCEL.test(t)) { s.signup = undefined; menu(c().notNow); return done(); }
             if (s.step === 'joinName') {
                 const typed = readName(text);
-                if (typed) { s.signup = { ...s.signup, name: typed }; s.step = 'joinEmail'; add('text', c().joinEmail(firstName(typed))); }
+                if (typed) { s.signup = { ...s.signup, name: typed }; askEmail(firstName(typed)); }
                 else add('text', c().badName);
             } else if (s.step === 'joinEmail') {
                 const email = readEmail(text);
-                if (email) { s.signup = { ...s.signup, email }; askNumber(); }
+                if (email) { s.signup = { ...s.signup, email }; afterEmail(); }
                 else add('text', c().badEmail);
             } else {
                 const typed = readNumber(text);
@@ -485,7 +494,7 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
         case 'menu': case 'greeting': menu(); break;
         case 'lang': s.lang = s.lang === 'es' ? 'en' : 'es'; menu(c().again); break;
         case 'about': case 'events': s.step = 'menu'; s.misses = 0; add('menu', c()[read]); break;
-        case 'join': offerJoin(); break;
+        case 'join': askName(); break;
         case 'ask': s.step = 'ask'; s.misses = 0; add('text', c().ask); break;
         case 'thanks': add('text', c().thanks); break;
         case 'team': askTeamTopic(); break;

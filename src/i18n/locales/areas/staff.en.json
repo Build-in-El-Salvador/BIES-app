@@ -734,7 +734,7 @@
                 "saveCall": "Save call details",
                 "enquiries": "General enquiries",
                 "enquiryMenu": "Buildy answers with a menu",
-                "enquiryMenuHint": "When someone new writes, or someone who’s been quiet for 14 days, Buildy replies with a menu they tap through: what BIES is, joining (they can sign up for Explorer and do the interview right in the chat), events, a question for Buildy, sponsoring an event, media and advertising, or the team (they pick a topic and write what they need). It hands the chat to the team when they ask, and when it can’t help.",
+                "enquiryMenuHint": "When someone new writes, or someone who’s been quiet for 14 days, Buildy replies with a short menu: Join BIES (they sign up and do the Explorer interview right in the chat) and Ask a question, in English or Spanish. They can type or send voice messages. It hands the chat to the team when they ask, and when it can’t help.",
                 "greetingNote": "While this is on, turn off the greeting message in the WhatsApp Business app on the phone, or people get two greetings.",
                 "partnerWith": "Sponsor and media calls with",
                 "partnerWithHint": "Who sponsors and media partners are told they’ll meet. Leave empty for “the BIES team”.",

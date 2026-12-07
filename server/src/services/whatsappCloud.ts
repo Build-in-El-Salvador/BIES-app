@@ -81,8 +81,57 @@ function address(to: Recipient): Record<string, string> | null {
     return null;
 }
 
+// ─── "Typing…" ───────────────────────────────────────────────────────────────
+// While Buildy works on a reply, the person sees their message read and
+// "typing…". WhatsApp drops the indicator after about 25 seconds, or when
+// the next message reaches them, so it's renewed every 20 seconds (for at
+// most 90) until something is sent to them. A message going out first waits
+// for any renewal in flight, so "typing…" never shows after the reply.
+
+const TYPING_EVERY_MS = 20_000, TYPING_FOR_MS = 90_000;
+const typing = new Map<string, { timer: ReturnType<typeof setInterval>; inFlight: Promise<unknown> }>();
+const typingKey = (target: Record<string, string>) => target.to ? 'to:' + target.to : target.recipient ? 'user:' + target.recipient : '';
+
+/** Mark their message read and show "typing…" until the next message to them goes out. */
+export function startTyping(to: Recipient, messageId: string) {
+    const target = address(to);
+    if (!whatsappReady() || !target || !messageId) return;
+    const key = typingKey(target);
+    void stopTypingFor(key);
+    const { base, auth } = provider();
+    const url = base + '/' + process.env.WHATSAPP_PHONE_NUMBER_ID + '/messages';
+    const show = () => fetch(url, {
+        method: 'POST',
+        headers: { ...auth(process.env.WHATSAPP_TOKEN!), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: messageId, typing_indicator: { type: 'text' } }),
+        signal: AbortSignal.timeout(5_000),
+    }).catch(() => { /* only a courtesy */ });
+    const started = Date.now();
+    const entry = { inFlight: show(), timer: setInterval(() => {
+        if (Date.now() - started + TYPING_EVERY_MS > TYPING_FOR_MS) { clearInterval(entry.timer); typing.delete(key); return; }
+        entry.inFlight = show();
+    }, TYPING_EVERY_MS) };
+    entry.timer.unref?.();
+    typing.set(key, entry);
+}
+
+/** Stop renewing "typing…" for them, once any renewal in flight has landed (at most 2 seconds). */
+export function stopTyping(to: Recipient) {
+    const target = address(to);
+    return target ? stopTypingFor(typingKey(target)) : Promise.resolve();
+}
+
+async function stopTypingFor(key: string) {
+    const entry = key ? typing.get(key) : undefined;
+    if (!entry) return;
+    clearInterval(entry.timer);
+    typing.delete(key);
+    await Promise.race([entry.inFlight, new Promise((resolve) => setTimeout(resolve, 2_000).unref?.())]);
+}
+
 async function post(body: Record<string, unknown>): Promise<SendResult> {
     if (!whatsappReady()) return { delivery: 'not_sent', error: 'WhatsApp is not connected' };
+    await stopTypingFor(typingKey({ to: String(body.to || ''), recipient: String(body.recipient || '') }));
     const { base, auth } = provider();
     const url = base + '/' + process.env.WHATSAPP_PHONE_NUMBER_ID + '/messages';
     try {

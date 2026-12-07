@@ -21,10 +21,10 @@ function chat(messages: (string | { tap: string } | { id: string })[], options =
 describe('Buildy at the front desk', () => {
     it('greets a new conversation with the menu, in the language they wrote in', () => {
         const [en] = chat(['Hello']);
-        expect(en!.replies).toEqual([{ kind: 'menu', lang: 'en', body: 'Hi Ana! 👋 I’m Buildy, BIES’s AI assistant. How can we help? Tap Menu to pick a topic, or type your question.' }]);
+        expect(en!.replies).toEqual([{ kind: 'menu', lang: 'en', body: 'Hi Ana! 👋 I’m Buildy, BIES’s AI assistant. How can we help? Tap Menu, or type your question. You can also send me a voice message.' }]);
         const [es] = chat(['Hola, buenas tardes']);
         expect(es!.replies[0]).toMatchObject({ kind: 'menu', lang: 'es' });
-        expect(es!.replies[0]!.body).toBe('¡Hola, Ana! 👋 Soy Buildy, el asistente de IA de BIES. ¿En qué le podemos ayudar? Toque Menú para elegir un tema, o escriba su pregunta.');
+        expect(es!.replies[0]!.body).toBe('¡Hola, Ana! 👋 Soy Buildy, el asistente de IA de BIES. ¿En qué le podemos ayudar? Toque Menú, o escriba su pregunta. También puede enviarme un mensaje de voz.');
         expect(en!.handOff).toBe('');
     });
 
@@ -41,14 +41,13 @@ describe('Buildy at the front desk', () => {
             const team = chat([lang === 'es' ? 'Hola' : 'Hello', { tap: 'team' }])[1]!.replies[0]!;
             expect(team.button!.length).toBeLessThanOrEqual(20);
             expect(team.section!.length).toBeLessThanOrEqual(24);
-            const join = chat([lang === 'es' ? 'Hola' : 'Hello', { tap: 'join' }, { id: 'desk.signup.yes' }, 'Ana Rivera', 'ana@example.com']);
-            for (const reply of [join[1]!.replies[0]!, join[4]!.replies[0]!]) {
-                expect(reply.kind).toBe('buttons');
-                for (const b of reply.options!) expect(b.title.length).toBeLessThanOrEqual(20);
-            }
+            const oldSignup = { ...chat([lang === 'es' ? 'Hola' : 'Hello'])[0]!.state, step: 'joinPhone' as const, signup: { name: 'Ana Rivera', email: 'ana@example.com', phone: '' } };
+            const numberCheck = deskTurn(oldSignup, { text: 'hmm', name: 'Ana', number: '50370000000' }, withLink).replies[0]!;
+            expect(numberCheck.kind).toBe('buttons');
+            for (const b of numberCheck.options!) expect(b.title.length).toBeLessThanOrEqual(20);
         }
         // Answers go out as interactive messages, whose text is capped at 1,024 characters.
-        for (const tap of ['about', 'join', 'events', 'team']) {
+        for (const tap of ['about', 'join', 'events', 'ask', 'team']) {
             for (const first of ['Hello', 'Hola']) {
                 const turns = chat([first, { tap }]);
                 expect(turns[1]!.replies[0]!.body.length).toBeLessThan(1024);
@@ -56,18 +55,25 @@ describe('Buildy at the front desk', () => {
         }
     });
 
-    it('answers a topic straight away, with the whole menu one tap away', () => {
+    it('keeps the menu to joining, a question and the language', () => {
+        expect(menuRows('en').map(r => r.title)).toEqual(['Join BIES', 'Ask a question', 'Español']);
+        expect(menuRows('es').map(r => r.title)).toEqual(['Unirse a BIES', 'Hacer una pregunta', 'English']);
+        // Nothing in it about tiers or prices.
+        for (const lang of ['en', 'es'] as const) for (const r of menuRows(lang)) expect(r.title + ' ' + r.description).not.toMatch(/free|gratis|explorer|paid|pagad|price|precio/i);
+    });
+
+    it('answers a tap on a row from an older menu, with the menu one tap away', () => {
         const turns = chat(['Hello', { tap: 'events' }]);
         expect(turns[1]!.replies).toEqual([{ kind: 'menu', lang: 'en', body: 'We host networking nights, roundtables, workshops and other meetups. See what’s coming up and get tickets here: https://buildinelsalvador.com/events' }]);
-        // Under the answer: the Menu button, which opens every topic, Ask a question and Talk to the team among them.
-        expect(storedBody(turns[1]!.replies[0]!)).toMatch(/\n\n☰ Menu: What is BIES\? · Join BIES · Events · Ask a question · Sponsor an event · Media & advertising · Talk to the team · Español$/);
+        // Under the answer: the Menu button.
+        expect(storedBody(turns[1]!.replies[0]!)).toMatch(/\n\n☰ Menu: Join BIES · Ask a question · Español$/);
     });
 
     it('answers a typed question about a topic, introducing itself first', () => {
         const [turn] = chat(['What is BIES?']);
         expect(turn!.replies[0]!.kind).toBe('menu');
         expect(turn!.replies[0]!.body).toMatch(/^Hi Ana! 👋 I’m Buildy, BIES’s AI assistant\. BIES \(Build in El Salvador\) is a network/);
-        expect(chat(['How can I become a member?'])[0]!.state.step).toBe('joinOffer');
+        expect(chat(['How can I become a member?'])[0]!.state.step).toBe('joinName');
         expect(chat(['Is there an event this week?'])[0]!.replies[0]!.body).toContain('/events');
         expect(chat(['¿Qué es BIES?'])[0]!.replies[0]!.body).toContain('BIES (Build in El Salvador) es una red');
         // "Join the event" is about the event, not membership.
@@ -145,52 +151,78 @@ describe('Buildy at the front desk', () => {
 
     it('lets them type a question, and passes one the set answers can’t cover to the team', () => {
         const turns = chat(['Hi', { tap: 'ask' }, 'Do you know a good accountant?']);
-        expect(turns[1]!).toMatchObject({ state: { step: 'ask' }, replies: [{ kind: 'text', body: 'Sure! Type your question, and I’ll answer it here.' }] });
+        expect(turns[1]!).toMatchObject({ state: { step: 'ask' }, replies: [{ kind: 'text', body: 'Sure! Type your question, or send me a voice message, and I’ll answer it here.' }] });
         expect(turns[2]!).toMatchObject({ handOff: 'team', reason: 'unclear' });
         expect(chat(['Hi', { tap: 'ask' }, 'When is the next event?']).at(-1)!).toMatchObject({ handOff: '', replies: [{ kind: 'menu' }] });
     });
 
-    it('signs them up for Explorer in the chat: name, email, number', () => {
-        const turns = chat(['Hello', { tap: 'join' }, { id: 'desk.signup.yes' }, 'Ana Rivera', 'my email is Ana@Example.com', { id: 'desk.number.yes' }]);
-        const offer = turns[1]!.replies[0]!;
-        expect(offer).toMatchObject({ kind: 'buttons', options: [{ id: 'desk.signup.yes', title: 'Sign me up' }, { id: 'desk.signup.no', title: 'Not now' }] });
-        expect(offer.body).toContain('a short call with Michael Ruiz');
-        expect(offer.body).toContain('https://buildinelsalvador.com/membership-terms');
-        expect(offer.body).toContain('https://buildinelsalvador.com/privacy');
-        expect(turns[2]!.replies[0]!.body).toBe('Great! What’s your full name?');
-        expect(turns[3]!.replies[0]!.body).toBe('Thanks, Ana! What’s your email address?');
-        expect(turns[4]!.replies[0]).toMatchObject({ kind: 'buttons', body: 'And is +503 7000 0000 the best number to reach you?', options: [{ title: 'Yes' }, { title: 'Another number' }] });
+    it('signs them up in the chat: their name, then their email, with the number they write from', () => {
+        const turns = chat(['Hello', { tap: 'join' }, 'Ana Rivera', 'my email is Ana@Example.com']);
+        // One question at a time, without a rundown of what's coming.
+        expect(turns[1]!.replies).toEqual([{ kind: 'text', lang: 'en', body: 'Let’s get you signed up! What’s your full name?' }]);
+        // The last question carries the terms: sending the answer is agreeing to them.
+        const email = turns[2]!.replies[0]!;
+        expect(email.body).toMatch(/^Thanks, Ana! And what’s your email address\?\n\nBy sending it, you agree to the BIES Membership Terms \(https:\/\/buildinelsalvador\.com\/membership-terms\)/);
+        expect(email.body).toContain('https://buildinelsalvador.com/privacy');
+        for (const t of turns.slice(1, 3)) expect(t.replies[0]!.body).not.toMatch(/free|paid|price|\/memberships|explorer/i);
         // The server makes the application and starts the interview; Buildy says nothing more here.
-        expect(turns[5]!).toMatchObject({ replies: [], handOff: '', state: { step: 'applied' }, signUp: { name: 'Ana Rivera', email: 'ana@example.com', phone: '+50370000000' } });
-        expect(turns.slice(0, 5).every(t => !t.signUp)).toBe(true);
+        expect(turns[3]!).toMatchObject({ replies: [], handOff: '', state: { step: 'applied' }, signUp: { name: 'Ana Rivera', email: 'ana@example.com', phone: '+50370000000' } });
+        expect(turns.slice(0, 3).every(t => !t.signUp)).toBe(true);
+        // Typed instead of tapped: it introduces itself, then asks.
+        expect(chat(['I want to join BIES'])[0]!.replies[0]!.body).toBe('Hi Ana! 👋 I’m Buildy, BIES’s AI assistant.\n\nLet’s get you signed up! What’s your full name?');
     });
 
-    it('checks what they type while signing up, and lets them use another number or stop', () => {
-        const other = chat(['Hi', { tap: 'join' }, { id: 'desk.signup.yes' }, 'ana@example.com', 'Ana Rivera', 'not an email', 'ana@example.com', { id: 'desk.number.other' }, '7000', '+1 (415) 555-0100']);
-        expect(other[3]!.replies[0]!.body).toBe('Could you send me your full name?');
-        expect(other[5]!.replies[0]!.body).toMatch(/^That doesn’t look like an email address/);
-        expect(other[7]!.replies[0]!.body).toBe('What number should we use? Please include the country code, for example +503 7000 0000.');
-        expect(other[8]!.replies[0]!.body).toMatch(/^That doesn’t look like a phone number/);
-        expect(other[9]!.signUp).toEqual({ name: 'Ana Rivera', email: 'ana@example.com', phone: '+14155550100' });
-        // A local number without the country code is El Salvador's; typing yes works like the button.
-        expect(chat(['Hi', { tap: 'join' }, 'yes', 'Ana Rivera', 'ana@example.com', '7000 1234']).at(-1)!.signUp!.phone).toBe('+50370001234');
-        expect(chat(['Hi', { tap: 'join' }, 'yes', 'Ana Rivera', 'ana@example.com', 'yes']).at(-1)!.signUp!.phone).toBe('+50370000000');
-        // No number from WhatsApp: Buildy asks for it.
-        expect(chat(['Hi', { tap: 'join' }, { id: 'desk.signup.yes' }, 'Ana', 'ana@example.com'], withLink, 'Ana', '').at(-1)!.state.step).toBe('joinNumber');
-        // Not now, cancel or menu: back to the menu.
-        expect(chat(['Hi', { tap: 'join' }, { id: 'desk.signup.no' }]).at(-1)!).toMatchObject({ state: { step: 'menu' }, replies: [{ kind: 'menu', body: 'No problem! Anything else I can help with? Tap Menu to pick a topic.' }] });
-        expect(chat(['Hi', { tap: 'join' }, 'yes', 'cancel']).at(-1)!).toMatchObject({ state: { step: 'menu' }, replies: [{ kind: 'menu' }] });
-        expect(chat(['Hi', { tap: 'join' }, 'yes', 'Ana', 'menu']).at(-1)!.replies[0]!.kind).toBe('menu');
+    it('checks what they type while signing up, asks for a number only when WhatsApp doesn’t give it, and lets them stop', () => {
+        const typed = chat(['Hi', { tap: 'join' }, 'ana@example.com', 'Ana Rivera', 'not an email', 'ana@example.com']);
+        expect(typed[2]!.replies[0]!.body).toBe('Could you send me your full name?');
+        expect(typed[4]!.replies[0]!.body).toMatch(/^That doesn’t look like an email address/);
+        expect(typed[5]!.signUp).toEqual({ name: 'Ana Rivera', email: 'ana@example.com', phone: '+50370000000' });
+        // No number from WhatsApp: the number is the last question, and it carries the terms.
+        const noNumber = chat(['Hi', { tap: 'join' }, 'Ana', 'ana@example.com', '7000', '+1 (415) 555-0100'], withLink, 'Ana', '');
+        expect(noNumber[2]!.replies[0]!.body).toBe('Thanks, Ana! And what’s your email address?');
+        expect(noNumber[3]!.replies[0]!.body).toMatch(/^And what’s the best number to reach you\? .+\n\nBy sending it, you agree to the BIES Membership Terms/);
+        expect(noNumber[4]!.replies[0]!.body).toMatch(/^That doesn’t look like a phone number/);
+        expect(noNumber[5]!.signUp).toEqual({ name: 'Ana', email: 'ana@example.com', phone: '+14155550100' });
+        // A local number without the country code is El Salvador's.
+        expect(chat(['Hi', { tap: 'join' }, 'Ana Rivera', 'ana@example.com', '7000 1234'], withLink, 'Ana', '').at(-1)!.signUp!.phone).toBe('+50370001234');
+        // Cancel or menu: back to the menu.
+        expect(chat(['Hi', { tap: 'join' }, 'cancel']).at(-1)!).toMatchObject({ state: { step: 'menu' }, replies: [{ kind: 'menu', body: 'No problem! Anything else I can help with? Tap Menu to pick a topic.' }] });
+        expect(chat(['Hi', { tap: 'join' }, 'Ana', 'menu']).at(-1)!.replies[0]!.kind).toBe('menu');
         // A name with Spanish words in it doesn't switch the language.
-        expect(chat(['Hello', { tap: 'join' }, 'yes', 'María de los Ángeles']).at(-1)!.state.lang).toBe('en');
+        expect(chat(['Hello', { tap: 'join' }, 'María de los Ángeles']).at(-1)!.state.lang).toBe('en');
+    });
+
+    it('finishes a sign-up started with the old Sign me up and number buttons', () => {
+        expect(chat(['Hi', { id: 'desk.signup.yes' }])[1]!.replies[0]!.body).toBe('Let’s get you signed up! What’s your full name?');
+        expect(chat(['Hi', { id: 'desk.signup.no' }])[1]!.state.step).toBe('menu');
+        // Stopped at "is this your number?": the buttons and a typed answer still work.
+        const at = { ...chat(['Hi'])[0]!.state, step: 'joinPhone' as const, signup: { name: 'Ana Rivera', email: 'ana@example.com', phone: '' } };
+        const input = { text: '', name: 'Ana', number: '50370000000' };
+        expect(deskTurn(at, { ...input, choice: 'desk.number.yes' }, withLink).signUp!.phone).toBe('+50370000000');
+        expect(deskTurn(at, { ...input, text: 'yes' }, withLink).signUp!.phone).toBe('+50370000000');
+        expect(deskTurn(at, { ...input, choice: 'desk.number.other' }, withLink).state.step).toBe('joinNumber');
+        // Stopped at the old offer: typing yes starts the questions.
+        expect(deskTurn({ ...at, step: 'joinOffer', signup: undefined }, { ...input, text: 'yes' }, withLink).replies[0]!.body).toBe('Let’s get you signed up! What’s your full name?');
     });
 
     it('signs them up in Spanish, saying the questions are in English unless Claude runs the interview', () => {
-        const offer = chat(['Hola', { tap: 'join' }])[1]!.replies[0]!;
-        expect(offer.options!.map(o => o.title)).toEqual(['Inscribirme', 'Ahora no']);
-        expect(offer.body).toContain('Las preguntas son en inglés');
-        expect(offer.body).toContain('https://buildinelsalvador.com/privacidad');
-        expect(chat(['Hola', { tap: 'join' }], { ...withLink, spanishInterview: true })[1]!.replies[0]!.body).not.toContain('en inglés');
+        const es = chat(['Hola', { tap: 'join' }, 'Ana Rivera']);
+        expect(es[1]!.replies[0]!.body).toBe('¡Vamos a inscribirle! ¿Cuál es su nombre completo?');
+        expect(es[2]!.replies[0]!.body).toMatch(/^¡Gracias, Ana! ¿Y cuál es su correo electrónico\?\n\nAl enviarlo, acepta los Términos de Membresía de BIES/);
+        expect(es[2]!.replies[0]!.body).toContain('https://buildinelsalvador.com/privacidad');
+        expect(es[2]!.replies[0]!.body).toContain('son en inglés');
+        expect(chat(['Hola', { tap: 'join' }, 'Ana Rivera'], { ...withLink, spanishInterview: true })[2]!.replies[0]!.body).not.toContain('en inglés');
+    });
+
+    it('asks again for a voice message it couldn’t make out', () => {
+        const asking = chat(['Hi', { tap: 'ask' }])[1]!.state;
+        expect(deskTurn(asking, { text: '', name: 'Ana', number: '50370000000', voice: true }, withLink)).toMatchObject({ handOff: '', state: { step: 'ask' },
+            replies: [{ kind: 'text', body: 'Sorry, I couldn’t make out that voice message. Could you type it, or record it again?' }] });
+        // Mid-way through signing up, the question stays open.
+        const naming = chat(['Hi', { tap: 'join' }])[1]!.state;
+        expect(deskTurn(naming, { text: '', name: 'Ana', number: '50370000000', voice: true }, withLink).state.step).toBe('joinName');
+        // As the first message: the greeting and the menu.
+        expect(deskTurn(null, { text: '', name: 'Ana', voice: true }, withLink).replies[0]).toMatchObject({ kind: 'menu', body: expect.stringMatching(/^Hi Ana! 👋 I’m Buildy, BIES’s AI assistant\. Sorry, I couldn’t make out/) });
     });
 
     it('keeps the set questions away from Claude', () => {
@@ -225,7 +257,7 @@ describe('Buildy at the front desk', () => {
         expect(chat(['Hi', { tap: 'events' }, 'thanks!'])[2]!.replies[0]!.body).toBe('You’re welcome! Message us here any time.');
         const turns = chat(['Hello', { tap: 'lang' }, { tap: 'about' }]);
         expect(turns[1]!.replies[0]).toMatchObject({ kind: 'menu', lang: 'es', body: '¿En qué más le puedo ayudar? Toque Menú para elegir un tema.' });
-        expect(storedBody(turns[1]!.replies[0]!)).toContain('☰ Menú: ¿Qué es BIES?');
+        expect(storedBody(turns[1]!.replies[0]!)).toContain('☰ Menú: Unirse a BIES · Hacer una pregunta · English');
         expect(turns[2]!.replies[0]!.lang).toBe('es');
         // A short reply doesn't switch language; a clear sentence does.
         expect(chat(['Hola', 'ok events'])[1]!.state.lang).toBe('es');
@@ -244,7 +276,7 @@ describe('Buildy at the front desk', () => {
     });
 
     it('comes back with the menu when the team hands the chat back', () => {
-        expect(storedBody(backReply('en'))).toMatch(/^Buildy here again! Anything else I can help with\? Tap Menu to pick a topic\.\n\n☰ Menu: What is BIES\?/);
+        expect(storedBody(backReply('en'))).toMatch(/^Buildy here again! Anything else I can help with\? Tap Menu to pick a topic\.\n\n☰ Menu: Join BIES · Ask a question · Español$/);
         expect(readDesk('{"lang":"es","step":"done","topic":"media"}')).toMatchObject({ lang: 'es', step: 'done', topic: 'media', misses: 0, linkSent: false });
         expect(readDesk('not json')).toBeNull();
     });
