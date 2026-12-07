@@ -171,7 +171,24 @@ function firstTimeToday(key: string) {
 // Statuses can arrive out of order; a message never moves back to an earlier one.
 const DELIVERY_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3 };
 
-export async function handleWebhook(payload: unknown) {
+// Deliveries still being handled: the webhook answers Meta before the work.
+const handling = new Set<Promise<void>>();
+
+/** One delivery from Meta's webhook, handled; the route doesn't wait for it. */
+export function handleWebhook(payload: unknown): Promise<void> {
+    const work = handleDelivery(payload);
+    handling.add(work);
+    const done = () => { handling.delete(work); };
+    work.then(done, done);
+    return work;
+}
+
+/** Resolves once every delivery received so far is handled (tests wait on this rather than a guess of how long it takes). */
+export async function webhooksHandled(): Promise<void> {
+    while (handling.size) await Promise.allSettled([...handling]);
+}
+
+async function handleDelivery(payload: unknown) {
     const { messages, statuses, echoes } = readWebhook(payload);
     const work = [
         ...messages.map(inbound => inTurn(contactKey(inbound), () => handleInbound(inbound).finally(() => stopTyping(inbound)))

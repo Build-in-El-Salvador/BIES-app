@@ -32,7 +32,7 @@ import express from 'express';
 import prisma from '../lib/prisma';
 import explorerRoutes from '../routes/explorer.routes';
 import explorerAdmin from '../routes/explorerAdmin';
-import { deleteOldExplorerApplications } from '../services/explorer.service';
+import { deleteOldExplorerApplications, webhooksHandled } from '../services/explorer.service';
 import { deleteOldBuildyChats } from '../services/buildyInbox.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
 
@@ -144,6 +144,8 @@ function signature(body: string, secret?: string): Record<string, string> {
 
 let messageCount = 0;
 /** An applicant's message: text, or a voice note when `message` is { audio: true }. Waits for Buildy unless `wait` is 0. */
+// The webhook answers before it works: each helper waits for that work to end
+// (webhooksHandled), not for a guess of how long it takes, which slow runners missed.
 async function whatsapp(text: string, from = '50370001111', secret?: string, wait = 300, id = 'wamid.in' + (++messageCount)) {
     const message = text === '<voice>' ? { type: 'audio', audio: { id: 'media.' + id, mime_type: 'audio/ogg; codecs=opus', voice: true } } : { type: 'text', text: { body: text } };
     const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
@@ -154,7 +156,7 @@ async function whatsapp(text: string, from = '50370001111', secret?: string, wai
     const res = await realFetch(base + '/api/explorer/whatsapp', {
         method: 'POST', body, headers: { 'Content-Type': 'application/json', ...signature(body, secret) },
     });
-    if (wait) await new Promise((resolve) => setTimeout(resolve, wait)); // the webhook answers before it works
+    if (wait) await webhooksHandled();
     return res;
 }
 
@@ -167,7 +169,7 @@ async function tap(choice: string, title: string, from: string, kind: 'list_repl
             type: 'interactive', interactive: { type: kind, [kind]: { id: choice, title } } }],
     } }] }] });
     await realFetch(base + '/api/explorer/whatsapp', { method: 'POST', body, headers: { 'Content-Type': 'application/json', ...signature(body) } });
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await webhooksHandled();
 }
 
 /** Delivery updates for messages Buildy sent. */
@@ -177,7 +179,7 @@ async function statuses(...updates: [string, string][]) {
         statuses: updates.map(([id, status]) => ({ id, status, timestamp: String(Math.floor(Date.now() / 1000)) })),
     } }] }] });
     await realFetch(base + '/api/explorer/whatsapp', { method: 'POST', body, headers: { 'Content-Type': 'application/json', ...signature(body) } });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await webhooksHandled();
 }
 
 /** A message sent from the WhatsApp Business app on the team's phone, `after` seconds from now. */
@@ -187,7 +189,7 @@ async function echo(id: string, to: string, text: string, after = 0) {
         message_echoes: [{ from: '50370000000', to, id, timestamp: String(Math.floor(Date.now() / 1000) + after), type: 'text', text: { body: text } }],
     } }] }] });
     await realFetch(base + '/api/explorer/whatsapp', { method: 'POST', body, headers: { 'Content-Type': 'application/json', ...signature(body) } });
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await webhooksHandled();
 }
 
 const admin = (route: string, init?: RequestInit) => realFetch(base + '/api/admin/explorer' + route, { ...init, headers: { 'Content-Type': 'application/json' } });
@@ -374,7 +376,7 @@ describe('Explorer applications', () => {
             whatsapp("I've lived in Suchitoto for 2 years", '50370008181', undefined, 0),
             whatsapp("I run a pottery workshop and teach classes to tourists. I'd love to meet hotel owners who want local crafts", '50370008181', undefined, 0),
         ]);
-        await new Promise((resolve) => setTimeout(resolve, 400));
+        await webhooksHandled();
         const row = await prisma.explorerApplication.findUnique({ where: { code } });
         const learned = JSON.stringify((await (await admin('/' + row!.id)).json()).learned);
         expect(learned).toMatch(/Suchitoto/);
