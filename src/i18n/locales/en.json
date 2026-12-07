@@ -10,7 +10,7 @@
       "services": "Services",
       "farms": "Farms",
       "dining": "Dining",
-      "health": "Health & wellness",
+      "health": "Health & Wellness",
       "talents": "Talents",
       "opportunities": "Opportunities",
       "marketplace": "Marketplace",
@@ -101,7 +101,7 @@
         "talent": "Talent",
         "market": "Market listing",
         "dining": "Dining",
-        "health": "Health & wellness"
+        "health": "Health"
       }
     }
   },
@@ -111,7 +111,7 @@
     "courseCheckoutUnavailable": "This course requires access. Course purchases are unavailable in the mobile app.",
     "confirmingTicket": "Confirming your ticket…",
     "eventType": "Event type",
-    "sharedPreview": "Shared preview","signedOut":"You’re signed out","recommend": "Recommend a listing", "findListing": "Find a BIES listing", "noMatches": "No matches", "addAttachment": "Add attachment", "photoVideo": "Photo or video", "gifSticker": "GIF or sticker","contact": "Contact", "phone": "Call", "whatsapp": "WhatsApp", "email": "Email", "website": "Website", "social": "Socials","showHost":"Show hosted by","dining": "Dining", "health": "Health & wellness", "darkMode": "Dark mode", "account": "Account", "edit": "Edit", "shortcuts": "Shortcuts", "powered": "Powered by Satlantis", "memberOwner": "Verified member owner", "save": "Save", "tickets": "Get tickets", "checkout": "Ticket checkout", "openEvent": "Open on Satlantis"},
+    "sharedPreview": "Shared preview","signedOut":"You’re signed out","recommend": "Recommend a listing", "findListing": "Find a BIES listing", "noMatches": "No matches", "addAttachment": "Add attachment", "photoVideo": "Photo or video", "gifSticker": "GIF or sticker","contact": "Contact", "phone": "Call", "whatsapp": "WhatsApp", "email": "Email", "website": "Website", "social": "Socials","showHost":"Show hosted by","dining": "Dining", "health": "Health & Wellness", "darkMode": "Dark mode", "account": "Account", "edit": "Edit", "shortcuts": "Shortcuts", "powered": "Powered by Satlantis", "memberOwner": "Verified member owner", "save": "Save", "tickets": "Get tickets", "checkout": "Ticket checkout", "openEvent": "Open on Satlantis"},
   "memberDirectory": {"title": "Directory"},
   "hub": {
     "title": "All Apps",
@@ -3799,7 +3799,7 @@
     "slugs": {
       "services": {"name": "Services", "description": "Show this category in Directory and navigation."},
       "dining": {"name": "Dining", "description": "Show this category in Directory and navigation."},
-      "health": {"name": "Health & wellness", "description": "Show this category in Directory and navigation."},
+      "health": {"name": "Health & Wellness", "description": "Show this category in Directory and navigation."},
       "farms": {"name": "Farms", "description": "Show this category in Directory and navigation."},
       "hub": {"name": "Hub", "description": "Show Hub in the member app."},
       "directory": {"name": "Directory home", "description": "Show Directory home in the member app."},
@@ -4519,7 +4519,7 @@
     "errorTooBig": "That screenshot is too big (15 MB at most).",
     "errorSend": "It didn't send. Please try again.",
     "pages": {
-      "hub": "Hub", "directory": "Directory", "dining": "Dining", "health": "Health & wellness", "market": "Marketplace", "community": "Community", "wallet": "Wallet",
+      "hub": "Hub", "directory": "Directory", "dining": "Dining", "health": "Health & Wellness", "market": "Marketplace", "community": "Community", "wallet": "Wallet",
       "home": "Home",
       "feed": "Feed",
       "members": "Members and their profiles",

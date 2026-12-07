@@ -52,13 +52,13 @@ const labels = {
     all: ['All', 'Todos'],
     business: ['Services', 'Servicios'],
     food: ['Dining', 'Dónde comer'],
-    health: ['Health & wellness', 'Salud y bienestar'],
+    health: ['Health', 'Salud'],
     farm: ['Farms', 'Fincas'],
     talent: ['Talents', 'Talentos'],
     opportunity: ['Opportunities', 'Oportunidades'],
     businessTag: ['Service', 'Servicio'],
     farmTag: ['Farm', 'Finca'],
-    healthTag: ['Health & wellness', 'Salud y bienestar'],
+    healthTag: ['Health', 'Salud'],
     talentTag: ['Talent', 'Talento'],
     opportunityTag: ['Opportunity', 'Oportunidad'],
     COWORK: ['Cowork','Cowork'],
@@ -124,11 +124,13 @@ const labels = {
     top: ['Featured listing', 'Listado destacado'],
     savedListings: ['Saved listings', 'Listados guardados'],
 };
+// Browse by category: [label, its art (luma-kit.css .lk-category-art), icon, page, switch].
+// Icon tiles since 7 Dec 2026 (Mike), the same icons as the menu's.
 const categoryTiles = [
-    ['business','services','/trusted','services'], ['farm','farms','/farms','farms'],
-    ['opportunity','opportunities','/opportunities','projects'], ['talentPool','talents','/talents','talent'],
-    ['market','marketplace','/market','marketplace'], ['food','dining','/dining','dining'],
-    ['health','health','/health','health'],
+    ['business','services',Store,'/trusted','services'], ['farm','farms',Sprout,'/farms','farms'],
+    ['opportunity','opportunities',Lightbulb,'/opportunities','projects'], ['talentPool','talents',Briefcase,'/talents','talent'],
+    ['market','marketplace',ShoppingBag,'/market','marketplace'], ['food','dining',Utensils,'/dining','dining'],
+    ['health','health',HeartPulse,'/health','health'],
 ];
 const blankState = {
     view: 'overview',
@@ -603,9 +605,10 @@ export default function MemberDiscovery({ events = false }) {
                         {t('lk.discovery.tryNameOrLocation')}</Empty>))
                 : <>
                     <SectionHead title={text('browseBy')} />
-                    <div className="lk-directory-categories">{categoryTiles.filter(([, , , flag]) => flags[flag] !== false).map(([label, photo, to]) =>
+                    <div className="lk-directory-categories">{categoryTiles.filter(([, , , , flag]) => flags[flag] !== false).map(([label, art, Icon, to]) =>
                         <Link key={to} className="lk-directory-category" to={to} state={{ fromPage: '/directory' }} onClick={remember}>
-                            <img alt="" src={'/directory-categories/' + photo + '.webp'} /><span className="lk-launch-label">{text(label)}</span>
+                            <span className={'lk-category-art lk-art-' + art} aria-hidden="true"><Icon strokeWidth={1.5} /></span>
+                            <span className="lk-launch-label">{text(label)}</span>
                         </Link>)}</div>
                     {flags.events !== false && spotlightCard(spotlight)}
                     {highlight && <>

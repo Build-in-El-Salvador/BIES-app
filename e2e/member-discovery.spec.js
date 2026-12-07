@@ -153,7 +153,7 @@ test('one directory from the Hub, toggle filters, save, search, and return from 
     const view = page.locator('.md-view');
     // Browse by category: one tile per directory
     await expect(view.locator('.lk-directory-categories').getByRole('link')).toHaveText([
-        'Services', 'Farms', 'Opportunities', 'Talent Pool', 'Marketplace', 'Dining',
+        'Services', 'Farms', 'Opportunities', 'Talent Pool', 'Marketplace', 'Dining', 'Health',
     ]);
 
     // Filter and sort: a place and an order show the matching listings
@@ -331,7 +331,7 @@ test('a BIES-issued ticket can use the signed-in wallet balance once', async ({ 
 test('course listing actions follow the information supplied by the instructor', async ({ page }) => {
     const course = {id:'course-actions',title:'Permaculture',authorId:'fixture-owner',author:{id:'fixture-owner',profile:{name:'Ana'}},
         status:'active',isPublished:true,category:'OTHER',level:'BEGINNER',format:'WORKSHOP',tags:[],lessons:[],
-        listingDetails:{email:'course@example.test',website:'https://example.test/workshop',photos:['/directory-categories/farms.webp']}};
+        listingDetails:{email:'course@example.test',website:'https://example.test/workshop',photos:['/images/projects/volcano_energy.png']}};
     await page.route('**/api/courses/course-actions', route=>route.fulfill({json:course}));
     // Opening the website: recorded here instead of leaving for another site
     await page.addInitScript(() => { window.openedUrls = []; window.open = (url) => { window.openedUrls.push(String(url)); return null; }; });

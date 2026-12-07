@@ -743,14 +743,53 @@ div.lk-row { cursor: default; }
     color: var(--lk-ink);
     text-decoration: none;
 }
-.lk-directory-category img {
-    display: block;
+/* A category's art (Mike, 7 Dec 2026): its menu icon in navy on a soft
+   gradient with two faint rings, each category in its own colour. */
+.lk-category-art {
+    position: relative;
+    display: grid;
+    place-items: center;
     width: 100%;
     height: clamp(72px, min(21vw, 90.3px), 90px);
-    object-fit: cover;
     border-radius: 12px;
-    background: var(--lk-wash);
+    overflow: hidden;
+    color: #121e5a;
+    background: radial-gradient(120% 90% at 20% 10%, var(--lk-art-1) 0%, var(--lk-art-2) 38%, var(--lk-art-3) 70%, var(--lk-art-4) 100%);
 }
+.lk-category-art::before,
+.lk-category-art::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    aspect-ratio: 1;
+    border: 1px solid rgb(255 255 255 / 0.38);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+}
+.lk-category-art::before { width: 62%; }
+.lk-category-art::after { width: 88%; border-color: rgb(255 255 255 / 0.22); }
+.lk-category-art svg {
+    position: relative;
+    z-index: 1;
+    width: auto;
+    height: 46%;
+    margin-top: -6%;
+    fill: var(--lk-art-1);
+}
+.lk-art-services { --lk-art-1: #ecf2fa; --lk-art-2: #d4e3f4; --lk-art-3: #a7c3e5; --lk-art-4: #6b91c1; }
+.lk-art-farms { --lk-art-1: #f1f6e8; --lk-art-2: #dcebc9; --lk-art-3: #b3d295; --lk-art-4: #77a35e; }
+.lk-art-opportunities { --lk-art-1: #fcf6e6; --lk-art-2: #f4e5bf; --lk-art-3: #e5c883; --lk-art-4: #c29c48; }
+.lk-art-talents { --lk-art-1: #f4eef9; --lk-art-2: #e4d6f0; --lk-art-3: #c8aedd; --lk-art-4: #9b79b5; }
+.lk-art-marketplace { --lk-art-1: #f7f3ed; --lk-art-2: #e9dfd0; --lk-art-3: #cfbca0; --lk-art-4: #a68e6e; }
+.lk-art-dining { --lk-art-1: #fcf0ec; --lk-art-2: #f4d9cf; --lk-art-3: #e3b09d; --lk-art-4: #c47d65; }
+.lk-art-health { --lk-art-1: #e8f3ef; --lk-art-2: #cfe5dd; --lk-art-3: #9cc9bb; --lk-art-4: #5f9e8c; }
+:root[data-theme='dark'] .lk-category-art { color: #f1f5f9; box-shadow: inset 0 0 0 999px rgb(2 6 23 / 0.5); }
+:root[data-theme='dark'] .lk-category-art svg { fill: rgb(2 6 23 / 0.35); }
+:root[data-theme='dark'] .lk-category-art::before { border-color: rgb(255 255 255 / 0.16); }
+:root[data-theme='dark'] .lk-category-art::after { border-color: rgb(255 255 255 / 0.09); }
+/* The briefcase's handle runs through its middle: filled, it reads as bars. */
+.lk-art-talents svg, :root[data-theme='dark'] .lk-art-talents svg { fill: none; }
 .lk-launch-label {
     padding-inline: 1px;
     max-width: 100%;
