@@ -89,6 +89,7 @@ class BIESBridgeViewController: CAPBridgeViewController, UIGestureRecognizerDele
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(SavedKeyPlugin())
         bridge?.registerPluginInstance(AppBadgePlugin())
+        bridge?.registerPluginInstance(AppleSignInPlugin())
         bridge?.registerPluginInstance(MemberCallsPlugin())
         bridge?.registerPluginInstance(MemberFilesPlugin())
         bridge?.registerPluginInstance(ChatMediaStore())
