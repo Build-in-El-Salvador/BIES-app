@@ -287,7 +287,7 @@
             "openAmber": "Abrir Amber",
             "usePasskey": "Usar llave de acceso",
             "pairCode": "Código para vincular un firmante remoto",
-            "scanWith": "Escanéalo con un firmante NIP-46 como Amber.",
+            "scanWith": "Escanéalo con una app firmadora de Nostr.",
             "waitingSigner": "Esperando a tu firmante…",
             "approveTitle": "Aprueba el inicio de sesión",
             "approveLede": "Revisa la solicitud de inicio de sesión de BIES en {{provider}}.",

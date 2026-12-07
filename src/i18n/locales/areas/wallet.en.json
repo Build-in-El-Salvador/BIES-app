@@ -287,7 +287,7 @@
             "openAmber": "Open Amber",
             "usePasskey": "Use passkey",
             "pairCode": "Pairing code for a remote signer",
-            "scanWith": "Scan with a NIP-46 signer such as Amber.",
+            "scanWith": "Scan with a Nostr signer app.",
             "waitingSigner": "Waiting for your signer…",
             "approveTitle": "Approve sign-in",
             "approveLede": "Review the BIES sign-in request in {{provider}}.",

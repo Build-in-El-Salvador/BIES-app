@@ -233,7 +233,7 @@
             "typeRequired": "Elige un tipo de oportunidad",
             "deleteYes": "Eliminar oportunidad",
             "types": {
-                "investment": "Inversión",
+                "investment": "Proyecto",
                 "business-for-sale": "Negocio en venta",
                 "job": "Empleo",
                 "partnership": "Alianza",
