@@ -81,10 +81,11 @@ const LENGTH_BONUS_THRESHOLD = 120;
 const NOTE_RATE_LIMIT_MS = 60_000; // 1 scored note per minute
 const DAILY_POINT_CAP = 100;
 const DAILY_REACTIONS_GIVEN_CAP = 20;
-// Live-scoring freshness bound. The relay, not the client, is supposed to
-// carry history; events older than a day or from the future are dogfood for
-// cap/streak/rate-limit bypass, not activity. Backfill passes opts.silent.
-const MAX_LIVE_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
+// Live-scoring freshness bound. Events from the future, or so old they can
+// only be forged history (not a real outage catch-up), are dropped. Backfill
+// passes opts.silent and is exempt; the bound still covers a week of downtime
+// via the resume window.
+const MAX_LIVE_EVENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 
 // ─── Levels ──────────────────────────────────────────────────────────────────
