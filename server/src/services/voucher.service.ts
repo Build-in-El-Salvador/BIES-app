@@ -9,6 +9,7 @@
  */
 
 import crypto from 'crypto';
+import { decode as decodeBolt11 } from 'light-bolt11-decoder';
 import { Prisma, Voucher, VoucherRedemption } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { cache } from './redis.service';
@@ -19,6 +20,10 @@ import { isUniqueViolation } from './points.service';
 
 // Pending paid redemptions expire (and stop reserving capacity) after 1 hour.
 const PENDING_TTL_MS = 60 * 60 * 1000;
+// A paid flow never fully gives up on an invoice that was still payable:
+// for this long after a row flips to EXPIRED, polls keep checking Coinos and
+// honor a late payment instead of stranding the buyer's sats.
+const LATE_PAY_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type VoucherInvalidReason = 'revoked' | 'expired' | 'exhausted';
 
@@ -288,6 +293,26 @@ export async function startPaidRedemption(
         if (existing.status === 'PENDING_PAYMENT' && existing.bolt11) {
             return existing;
         }
+        if (existing.status === 'EXPIRED' && existing.invoiceHash) {
+            // The buyer may have paid after we flipped the row to EXPIRED —
+            // or be mid-payment now. Check Coinos before doing anything else:
+            // money in hand means access, not a retry.
+            if (await isInvoicePaid(existing.invoiceHash, existing.amountSats)) {
+                const done = await finalizePaidRedemption(existing.id);
+                return done ?? existing;
+            }
+            // If the invoice is still valid at the lightning layer, re-present
+            // the SAME one rather than minting a fresh one — the buyer may
+            // have it open in their wallet. Only replace a truly dead invoice.
+            const expiresAt = bolt11ExpirySeconds(existing.bolt11 ?? '');
+            if (expiresAt !== null && expiresAt * 1000 > Date.now()) {
+                return prisma.voucherRedemption.update({
+                    where: { id: existing.id },
+                    data: { status: 'PENDING_PAYMENT', createdAt: new Date() },
+                });
+            }
+            // Invoice is dead at the lightning layer: mint a fresh one below.
+        }
     }
 
     const validity = await computeValidity(voucher);
@@ -344,59 +369,99 @@ export async function checkPaidRedemption(redemptionId: string): Promise<Voucher
     });
     if (!redemption) return null;
 
-    // COMPLETED / EXPIRED / REVOKED are terminal
-    if (redemption.status !== 'PENDING_PAYMENT') return redemption;
+    // REVOKED is terminal. EXPIRED is terminal only after the late-payment
+    // grace window — inside it we keep polling Coinos so a buyer who paid
+    // after the flip is still made whole. (EXPIRED rows carry no flip
+    // timestamp, so the window runs from creation, which bounds it.)
+    const isExpired = redemption.status === 'EXPIRED';
+    if (redemption.status !== 'PENDING_PAYMENT' && !isExpired) return redemption;
+    if (isExpired && Date.now() - redemption.createdAt.getTime() > LATE_PAY_GRACE_MS) {
+        return redemption;
+    }
     if (!redemption.invoiceHash) return redemption;
-
-    const aged = Date.now() - redemption.createdAt.getTime() > PENDING_TTL_MS;
 
     // ALWAYS check Coinos before considering expiry — a payment that landed
     // near/after the 1h mark (or a poll that resumed late from a suspended tab)
-    // must still be honored, otherwise the user pays and gets nothing. Cache
-    // the result ~3s so rapid status polls don't hammer Coinos.
-    const invoiceCacheKey = `voucher:inv:${redemption.invoiceHash}`;
-    let invoice = await cache.getJson<any>(invoiceCacheKey);
-    if (!invoice) {
-        try {
-            invoice = await coinosService.getInvoice(redemption.invoiceHash);
-            await cache.setJson(invoiceCacheKey, invoice, 3);
-        } catch (err) {
-            console.error('[Voucher] Coinos invoice check failed:', err);
-            // Don't expire on an error path — we can't prove it's unpaid.
-            return redemption;
-        }
-    }
-
-    const expectedSats = typeof invoice?.amount === 'number' && invoice.amount > 0
-        ? invoice.amount
-        : redemption.amountSats;
-    const paid =
-        invoice?.paid === true ||
-        (typeof invoice?.received === 'number' && expectedSats > 0 && invoice.received >= expectedSats);
-
-    // Only expire once we've confirmed the invoice is BOTH unpaid AND aged out.
-    if (!paid) {
-        if (aged) {
-            return prisma.voucherRedemption.update({
-                where: { id: redemptionId },
-                data: { status: 'EXPIRED' },
-            });
+    // must still be honored, otherwise the user pays and gets nothing.
+    if (!(await isInvoicePaid(redemption.invoiceHash, redemption.amountSats))) {
+        if (redemption.status === 'PENDING_PAYMENT') {
+            const aged = Date.now() - redemption.createdAt.getTime() > PENDING_TTL_MS;
+            if (aged) {
+                return prisma.voucherRedemption.update({
+                    where: { id: redemptionId },
+                    data: { status: 'EXPIRED' },
+                });
+            }
         }
         return redemption;
     }
 
-    // Finalize (same transactional shape as redeemFree). didFinalize guards
-    // against a concurrent poll double-notifying. Paid redemptions reserve a
-    // capacity slot but are honored even past the cap: the sats already landed,
-    // so refusing access would keep the money and give nothing.
-    let didFinalize = false;
-    const finalized = await prisma.$transaction(async (tx) => {
-        const row = await tx.voucherRedemption.findUnique({ where: { id: redemptionId } });
-        if (!row || row.status !== 'PENDING_PAYMENT') return row;
+    return finalizePaidRedemption(redemptionId);
+}
 
-        const claimed = await reserveCapacity(row.voucherId, redemption.voucher.maxUses, tx);
-        if (!claimed) {
-            // Over the cap but paid: honor it, still count the use, and warn.
+/** Lightning-layer expiry of a bolt11 invoice, in unix seconds, or null if unknown. */
+function bolt11ExpirySeconds(bolt11: string): number | null {
+    try {
+        const decoded = decodeBolt11(bolt11) as { sections?: Array<{ name: string; value?: unknown }>; expiry?: unknown };
+        const ts = decoded.sections?.find((s) => s.name === 'timestamp')?.value;
+        const expiry = typeof decoded.expiry === 'number' ? decoded.expiry : Number(decoded.expiry);
+        if (typeof ts !== 'number' || !Number.isFinite(expiry)) return null;
+        return ts + expiry;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Ask Coinos whether an invoice is paid. Unknown/error ⇒ false: access is
+ * only ever granted on a positive answer, never on an ambiguous one.
+ */
+async function isInvoicePaid(invoiceHash: string, fallbackSats: number): Promise<boolean> {
+    const cacheKey = `voucher:inv:${invoiceHash}`;
+    let invoice = await cache.getJson<any>(cacheKey);
+    if (!invoice) {
+        try {
+            invoice = await coinosService.getInvoice(invoiceHash);
+            await cache.setJson(cacheKey, invoice, 3);
+        } catch (err) {
+            console.error('[Voucher] Coinos invoice check failed:', err);
+            return false;
+        }
+    }
+    const expectedSats = typeof invoice?.amount === 'number' && invoice.amount > 0
+        ? invoice.amount
+        : fallbackSats;
+    return (
+        invoice?.paid === true ||
+        (typeof invoice?.received === 'number' && expectedSats > 0 && invoice.received >= expectedSats)
+    );
+}
+
+/**
+ * Claim the paid→COMPLETED transition atomically and grant relay access.
+ * Returns the row (post-transition), or null when another poll claimed it
+ * first — in which case the caller must not whitelist/notify again.
+ */
+async function finalizePaidRedemption(redemptionId: string): Promise<VoucherRedemption | null> {
+    const won = await prisma.$transaction(async (tx) => {
+        // Single atomic claim: only one concurrent poll flips the row.
+        const claimed = await tx.voucherRedemption.updateMany({
+            where: { id: redemptionId, status: { in: ['PENDING_PAYMENT', 'EXPIRED'] } },
+            data: { status: 'COMPLETED', redeemedAt: new Date() },
+        });
+        if (claimed.count !== 1) return null;
+
+        const row = await tx.voucherRedemption.findUnique({
+            where: { id: redemptionId },
+            include: { voucher: true },
+        });
+        if (!row) return null;
+
+        // Paid redemptions reserve a capacity slot but are honored even past
+        // the cap: the sats already landed, so refusing access would keep the
+        // money and give nothing.
+        const claimedSlot = await reserveCapacity(row.voucherId, row.voucher.maxUses, tx);
+        if (!claimedSlot) {
             console.warn(
                 `[Voucher] Paid redemption ${row.id} completed over maxUses on voucher ${row.voucherId}`,
             );
@@ -405,22 +470,21 @@ export async function checkPaidRedemption(redemptionId: string): Promise<Voucher
                 data: { useCount: { increment: 1 } },
             });
         }
-        const updated = await tx.voucherRedemption.update({
-            where: { id: redemptionId },
-            data: { status: 'COMPLETED', redeemedAt: new Date() },
-        });
-        didFinalize = true;
-        return updated;
+        return row;
     });
 
-    if (finalized?.status === 'COMPLETED' && finalized.pubkey) {
-        // Suspended since it was paid: no relay access.
-        const suspended = await refuseSuspended(finalized.pubkey).then(() => false, () => true);
-        if (!suspended) addToRelayWhitelist(finalized.pubkey);
-        if (didFinalize) notifyVoucherRedeemed(redemption.voucher, finalized.pubkey);
+    if (!won) {
+        // Lost the race (someone else finalized): return the current row.
+        return prisma.voucherRedemption.findUnique({ where: { id: redemptionId } });
     }
 
-    return finalized ?? redemption;
+    if (won.pubkey) {
+        // Suspended since it was paid: no relay access.
+        const suspended = await refuseSuspended(won.pubkey).then(() => false, () => true);
+        if (!suspended) addToRelayWhitelist(won.pubkey);
+        notifyVoucherRedeemed(won.voucher, won.pubkey);
+    }
+    return won;
 }
 
 // ─── Onboarding attribution ──────────────────────────────────────────────────

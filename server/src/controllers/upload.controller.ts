@@ -64,7 +64,24 @@ const upload = multer({
     },
 });
 
-export const uploadMiddleware = upload.single('file');
+// Cap the bytes of uploads in flight at once: photos are held in memory
+// until sharp is done with them, so N concurrent 50MB uploads would otherwise
+// OOM the container. Excess requests get 429 and can retry.
+const MAX_INFLIGHT_BYTES = 150 * 1024 * 1024;
+let inflightBytes = 0;
+export function uploadMiddleware(req: Request, res: Response, next: NextFunction) {
+    const declared = Number(req.headers['content-length']) || 0;
+    if (inflightBytes + declared > MAX_INFLIGHT_BYTES) {
+        res.status(429).json({ error: 'The server is busy with other uploads — try again in a moment' });
+        return;
+    }
+    inflightBytes += declared;
+    let released = false;
+    const release = () => { if (!released) { released = true; inflightBytes -= declared; } };
+    res.on('close', release);
+    res.on('error', release);
+    upload.single('file')(req, res, next);
+}
 
 // Uploads being received and made, counted before multer reads them: a photo
 // or deck is held whole in memory (up to 50 MB) until it's done, so as many
@@ -286,6 +303,19 @@ export async function uploadDeck(req: Request, res: Response): Promise<void> {
         ];
         if (!allowedDecks.includes(req.file.mimetype)) {
             res.status(400).json({ error: 'Only PDF and PowerPoint files are allowed for deck upload' });
+            return;
+        }
+        // The client-declared MIME type is a hint, not proof: check the bytes.
+        const head = req.file.buffer.subarray(0, 8);
+        const isPdf = head.length >= 5 && head.toString('latin1', 0, 5) === '%PDF-';
+        const isOle = head.length >= 8 && head.equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])); // legacy .ppt
+        const isZip = head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && (head[2] === 3 || head[2] === 5 || head[2] === 7) && (head[3] === 4 || head[3] === 6 || head[3] === 8); // .pptx/.key are zip
+        const signatureOk =
+            (req.file.mimetype === 'application/pdf' && isPdf) ||
+            (req.file.mimetype === 'application/vnd.ms-powerpoint' && isOle) ||
+            (req.file.mimetype === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' && isZip);
+        if (!signatureOk) {
+            res.status(400).json({ error: 'The file contents do not match a PDF or PowerPoint file' });
             return;
         }
 

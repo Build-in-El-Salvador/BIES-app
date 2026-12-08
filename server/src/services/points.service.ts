@@ -81,6 +81,11 @@ const LENGTH_BONUS_THRESHOLD = 120;
 const NOTE_RATE_LIMIT_MS = 60_000; // 1 scored note per minute
 const DAILY_POINT_CAP = 100;
 const DAILY_REACTIONS_GIVEN_CAP = 20;
+// Live-scoring freshness bound. The relay, not the client, is supposed to
+// carry history; events older than a day or from the future are dogfood for
+// cap/streak/rate-limit bypass, not activity. Backfill passes opts.silent.
+const MAX_LIVE_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 
 // ─── Levels ──────────────────────────────────────────────────────────────────
 
@@ -240,6 +245,31 @@ export async function processEvent(
         select: { id: true, isBanned: true, deletedAt: true },
     });
     if (!user || user.isBanned || user.deletedAt) return;
+
+    // Freshness gate: the per-minute rate limit, daily caps and streak math
+    // all key off event.created_at, which is attacker-controlled. Without
+    // this, a member back-dates 10k notes across fabricated past days and
+    // collects 100 capped points per fabricated day. Applies only to live
+    // scoring — the silent backfill replays real history by design.
+    if (!opts.silent) {
+        const ageMs = Date.now() - event.created_at * 1000;
+        if (ageMs > MAX_LIVE_EVENT_AGE_MS || ageMs < -MAX_FUTURE_SKEW_MS) {
+            await writeAuditRow(
+                user.id,
+                {
+                    nostrEventId: event.id,
+                    kind: event.kind,
+                    reason: classification.type === 'REACTION' ? 'REACTION_GIVEN' : classification.type,
+                    points: 0,
+                    month: monthOf(new Date(event.created_at * 1000)),
+                    targetEventId: classification.type === 'REACTION' ? classification.targetEventId : null,
+                    eventCreatedAt: new Date(event.created_at * 1000),
+                },
+                { staleEvent: true },
+            );
+            return;
+        }
+    }
 
     const eventDate = new Date(event.created_at * 1000);
     const month = monthOf(eventDate);

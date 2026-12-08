@@ -135,6 +135,7 @@ model Session {
   salt          String
   counter       Int       @default(0)
   rotatedAt     DateTime? @map("rotated_at")
+  graceUses     Int       @default(0) @map("grace_uses") // redemptions of the just-replaced token inside the grace window; reset on each rotation
   client        String    @default("web") // web | native
   createdAt     DateTime  @default(now()) @map("created_at")
   lastUsedAt    DateTime  @default(now()) @map("last_used_at")

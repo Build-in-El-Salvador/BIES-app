@@ -140,6 +140,9 @@ export async function startDeletion(req: Request, res: Response): Promise<void> 
     try {
         const user = await account(req.user!.id);
         if (!user) { res.status(404).json({ error: 'Account not found' }); return; }
+        // The shared App Review account must survive: its code is distributed
+        // to reviewers, so it must not be able to delete itself.
+        if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
 
         if (user.encryptedPrivkey) {
             if (!user.email) {
@@ -172,6 +175,7 @@ export async function confirmDeletion(req: Request, res: Response): Promise<void
         const body = req.body as z.infer<typeof deleteConfirmSchema>;
         const user = await account(req.user!.id);
         if (!user) { res.status(404).json({ error: 'Account not found' }); return; }
+        if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
 
         if (user.encryptedPrivkey) {
             if (!body.code || !user.email) {
