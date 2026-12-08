@@ -32,6 +32,7 @@ import express from 'express';
 import prisma from '../lib/prisma';
 import explorerRoutes from '../routes/explorer.routes';
 import explorerAdmin from '../routes/explorerAdmin';
+import buildyBotRoutes from '../routes/buildyBot.routes';
 import { deleteOldExplorerApplications, webhooksHandled } from '../services/explorer.service';
 import { deleteOldBuildyChats } from '../services/buildyInbox.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
@@ -95,6 +96,7 @@ beforeAll(async () => {
     app.use('/api/explorer', explorerRoutes);
     app.use(express.json());
     app.use('/api/admin/explorer', (req, _res, next) => { req.user = { id: adminId } as typeof req.user; next(); }, explorerAdmin);
+    app.use('/api/buildy-bot', buildyBotRoutes);
     server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -234,9 +236,9 @@ describe('Explorer applications', () => {
         expect(sent[0]!.body).toMatch(/^Hi Carlos! 👋 I’m Buildy/);
         await whatsapp("I've lived in Suchitoto for 2 years, I run a pottery workshop and teach classes to tourists. I'd love to meet hotel owners who want local crafts", '50370002222');
         expect(sent.map(m => m.body)).toEqual([
-            expect.stringMatching(/^Hi Carlos! 👋 I’m Buildy.*book a short call with Michael Ruiz\./s),
+            expect.stringMatching(/^Hi Carlos! 👋 I’m Buildy.*book a short call with a member of the BIES core team\./s),
             'A pottery workshop — nice. Thanks, Carlos — that’s everything I need!',
-            expect.stringMatching(/^Hi Carlos! We think you’re a great fit for the BIES community\. Here’s your link to book a short call with Michael Ruiz:\nhttps:\/\/calendly\.com\/buildinelsalvador\/bies-membership-interview\n/),
+            expect.stringMatching(/^Hi Carlos, Thanks for applying! .*a short call with a member of the Build in El Salvador core team\. Pick a time that works for you\.\nhttps:\/\/calendly\.com\/buildinelsalvador\/bies-membership-interview\n/s),
         ]);
         expect(sent.map(m => m.body).join(' ')).not.toMatch(/chat\.whatsapp\.com/);
         const row = await prisma.explorerApplication.findUnique({ where: { code } });
@@ -316,7 +318,7 @@ describe('Explorer applications', () => {
         expect(sent).toEqual([{ to: '50370004444', type: 'template', template: 'explorer_update', body: undefined }]);
         sent.length = 0;
         await whatsapp('Hi, I got your message', '50370004444');
-        expect(sent[0]!.body).toMatch(/^Hi Rosa! We think you’re a great fit for the BIES community\./);
+        expect(sent[0]!.body).toMatch(/^Hi Rosa, Thanks for applying!/);
         expect(await prisma.explorerMessage.count({ where: { applicationId: row!.id, delivery: 'held' } })).toBe(0);
     });
 
@@ -808,7 +810,7 @@ describe('Explorer applications', () => {
         await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { interviewAI: true } });
         claude(
             interviewAnswer({ reply: 'A coffee roastery in San Salvador, love it! What could you offer other members?', facts: { ...noFacts, location: 'lives_here', place: 'San Salvador', work: 'runs a coffee roastery' } }),
-            interviewAnswer({ reply: 'Thanks, Nadia! The BIES team will look at your answers, and if Explorer is a fit you’ll get a link right here to book a short call with Michael Ruiz.', status: 'done',
+            interviewAnswer({ reply: 'Thanks, Nadia! The BIES team will look at your answers, and if Explorer is a fit you’ll get a link right here to book a short call with a member of the BIES core team.', status: 'done',
                 facts: { ...noFacts, location: 'lives_here', place: 'San Salvador', work: 'runs a coffee roastery', offer: 'roasting workshops', goal: 'meet other founders' } }),
             { score: 86, recommendation: 'approve', reason: 'Lives here, runs a business and offers workshops.', signals: [{ text: 'Lives in San Salvador', points: 35 }, { text: 'Runs a coffee roastery', points: 25 }],
                 talking_points: ['Ask how the roastery is going'], upsell: ['Could sponsor a coffee break'], their_questions: [], introduction: 'Nadia runs a coffee roastery in San Salvador and offers roasting workshops.' },
@@ -832,7 +834,8 @@ describe('Explorer applications', () => {
         const page = await (await admin('/' + app.id)).json();
         expect(page.profile).toMatchObject({ score: 86, fit: 'strong', signals: [{ key: 'claude', points: 35, value: 'Lives in San Salvador' }, { key: 'claude', points: 25 }],
             talkingPoints: [{ key: 'claude', value: 'Ask how the roastery is going' }], upsell: [{ key: 'claude', value: 'Could sponsor a coffee break' }] });
-        expect(page.introduction).toBe('Nadia runs a coffee roastery in San Salvador and offers roasting workshops.');
+        // Claude's words, welcomed the way Buildy's drafts are: @Nadia becomes a mention when the bot posts it.
+        expect(page.introduction).toBe('Hey everyone! 👋🇸🇻\n\nI’d like to introduce @Nadia to the BIES community!\n\nNadia runs a coffee roastery in San Salvador and offers roasting workshops.\n\nWelcome to BIES, Nadia! 🤝🇸🇻');
         expect(page.learned).toMatchObject({ where: 'San Salvador', work: 'runs a coffee roastery', contribution: 'roasting workshops', goal: 'meet other founders' });
     });
 
@@ -844,8 +847,33 @@ describe('Explorer applications', () => {
         await whatsapp('I’m moving there in March', '50370008383', undefined, 900);
         await whatsapp('A surf school', '50370008383', undefined, 900);
         const app = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
-        expect(app).toMatchObject({ status: 'review', reviewReason: 'Claude couldn’t be reached during the interview, so Buildy passed it to the team.' });
+        expect(app).toMatchObject({ status: 'review', reviewReason: 'Claude couldn’t carry on with the interview, so Buildy passed it to the team.', buildyProfile: '' });
         expect(sent.at(-1)!.body).toBe('Thanks, Omar — I’ve passed our chat to the BIES team so a person can take a look. You’ll hear back from them right here.');
+        // Not the rules' score: they can't read an interview Claude ran. Score again asks Claude.
+        let page = await (await admin('/' + app.id)).json();
+        expect(page).toMatchObject({ profile: null, canScore: true });
+        expect((await admin('/' + app.id + '/score', { method: 'POST' })).status).toBe(503);
+        claude({ score: 64, recommendation: 'approve', reason: 'Moving in March to start a surf school.', signals: [{ text: 'Moving in March', points: 25 }],
+            talking_points: ['Ask about the surf school'], upsell: [], their_questions: [], introduction: 'Omar is moving to El Salvador in March to start a surf school.' });
+        expect((await admin('/' + app.id + '/score', { method: 'POST' })).status).toBe(200);
+        page = await (await admin('/' + app.id)).json();
+        expect(page).toMatchObject({ profile: { score: 64, fit: 'good' }, canScore: false });
+        expect(page.introduction).toContain('@Omar to the BIES community!\n\nOmar is moving to El Salvador in March to start a surf school.');
+        // Buildy's call stays empty, so its agreement score isn't skewed by hindsight.
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).buildyCall).toBe('');
+    });
+
+    it('cuts a fact Claude wrote too long instead of dropping the whole turn', async () => {
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { interviewAI: true } });
+        const long = 'Twelve years building payment systems, '.repeat(9);
+        claude(interviewAnswer({ reply: 'Impressive! What could you offer other members?', facts: { ...noFacts, location: 'lives_here', experience: long } }));
+        const { code } = await (await apply({ name: 'Pat Long', email: 'pat@example.test', phone: '+503 7000 8484' })).json();
+        await whatsapp(code, '50370008484', undefined, 900);
+        await whatsapp('I live here and I have built payment systems for twelve years', '50370008484', undefined, 900);
+        expect(sent.at(-1)!.body).toBe('Impressive! What could you offer other members?');
+        const app = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        expect(app.status).toBe('interview');
+        expect(JSON.parse(app.interview).profile.experience).toHaveLength(300);
     });
 
     it('saves the Claude settings and says whether the key is set', async () => {
@@ -913,14 +941,14 @@ describe('Explorer applications', () => {
     });
 
     it('saves settings and only accepts WhatsApp invite links and https booking links', async () => {
-        expect((await (await admin('/settings')).json())).toMatchObject({ callLink: 'https://calendly.com/buildinelsalvador/bies-membership-interview', callWith: 'Michael Ruiz' });
+        expect((await (await admin('/settings')).json())).toMatchObject({ callLink: 'https://calendly.com/buildinelsalvador/bies-membership-interview', callWith: 'a member of the BIES core team' });
         expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ callLink: 'http://calendly.com/x' }) })).status).toBe(400);
         expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ callWith: '<b>x</b>' }) })).status).toBe(400);
         const call = await admin('/settings', { method: 'PUT', body: JSON.stringify({ callLink: 'https://calendly.com/bies/other', callWith: 'Luis' }) });
         expect(await call.json()).toMatchObject({ callLink: 'https://calendly.com/bies/other', callWith: 'Luis' });
         // Empty goes back to the defaults.
         expect(await (await admin('/settings', { method: 'PUT', body: JSON.stringify({ callLink: '', callWith: '' }) })).json())
-            .toMatchObject({ callLink: 'https://calendly.com/buildinelsalvador/bies-membership-interview', callWith: 'Michael Ruiz' });
+            .toMatchObject({ callLink: 'https://calendly.com/buildinelsalvador/bies-membership-interview', callWith: 'a member of the BIES core team' });
         expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ inviteLink: 'https://evil.example/x' }) })).status).toBe(400);
         const res = await admin('/settings', { method: 'PUT', body: JSON.stringify({ autoApprove: false, inviteLink: 'https://chat.whatsapp.com/NewLink9' }) });
         expect(await res.json()).toMatchObject({ autoApprove: false, inviteLink: 'https://chat.whatsapp.com/NewLink9', whatsapp: { sending: true, webhook: true, number: '50370000000' } });
@@ -995,5 +1023,207 @@ describe('Explorer applications', () => {
         await prisma.$executeRawUnsafe('UPDATE explorer_applications SET updated_at = ? WHERE code = ?', new Date(Date.now() - 366 * 864e5).getTime(), code);
         expect(await deleteOldExplorerApplications()).toBe(1);
         expect(await prisma.explorerApplication.count({ where: { code } })).toBe(0);
+    });
+});
+
+describe('Staff → Buildy: the team’s tools', () => {
+    const bot = (route: string, init?: RequestInit, key = process.env.BUILDY_BOT_KEY) =>
+        realFetch(base + '/api/buildy-bot' + route, { ...init, headers: { 'Content-Type': 'application/json', ...(key ? { 'X-Buildy-Key': key } : {}) } });
+    const json = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) });
+    let n = 0;
+    /** An application waiting for the team, who last wrote `hoursAgo` hours ago. */
+    async function waiting(status = 'review', hoursAgo = 1, fields: Record<string, unknown> = {}) {
+        const number = '5037100' + String(++n).padStart(4, '0');
+        return prisma.explorerApplication.create({ data: {
+            code: 'EXP-T' + String(n).padStart(5, '0'), name: 'Tess Tool' + n, email: 'tess' + n + '@example.test', phone: '+' + number, consentAt: new Date(),
+            status, waId: number, lastInboundAt: new Date(Date.now() - hoursAgo * 3600e3), ...fields,
+        } });
+    }
+
+    beforeAll(() => { process.env.BUILDY_BOT_KEY = 'b'.repeat(48); process.env.WHATSAPP_TEMPLATE_REMINDER = 'explorer_reminder'; });
+    afterAll(() => { delete process.env.BUILDY_BOT_KEY; delete process.env.WHATSAPP_TEMPLATE_REMINDER; });
+
+    it('approves with the message the team rewrote, as long as the booking link stays in it', async () => {
+        const row = await waiting();
+        const link = 'https://calendly.com/buildinelsalvador/bies-membership-interview';
+        const noLink = await admin('/' + row.id + '/approve', json({ text: 'Hi Tess, loved hearing about your studio! Book here soon.' }));
+        expect(noLink.status).toBe(400);
+        expect((await noLink.json()).error).toBe('Keep the link in the message: ' + link);
+        expect(sent).toEqual([]);
+        const text = 'Hi Tess, loved hearing about your design studio! Pick a time for a short call:\n' + link;
+        expect((await admin('/' + row.id + '/approve', json({ text }))).status).toBe(200);
+        expect(sent).toEqual([expect.objectContaining({ type: 'text', body: text })]);
+        const log = await prisma.auditLog.findFirstOrThrow({ where: { resource: 'explorer:' + row.code, action: 'EXPLORER_APPROVE' } });
+        expect(JSON.parse(log.metadata!)).toEqual({ delivery: 'sent', edited: true });
+    });
+
+    it('approves without a message, and marks the group invite as sent, when someone sent them from the phone', async () => {
+        const row = await waiting();
+        const res = await admin('/' + row.id + '/approve', json({ quiet: true }));
+        expect(await res.json()).toEqual({ delivery: 'none', error: '' });
+        expect(sent).toEqual([]);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'approved', decidedBy: adminId, decidedQuietly: true });
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id } })).toBe(0);
+        // The group invite: rewritten (keeping the link), or recorded as sent.
+        const other = await waiting('approved');
+        expect((await admin('/' + other.id + '/invite', json({ text: 'Welcome Tess! Here you go.' }))).status).toBe(400);
+        expect((await admin('/' + other.id + '/invite', json({ text: 'Welcome Tess! https://chat.whatsapp.com/TestInvite123' }))).status).toBe(200);
+        expect(sent.at(-1)!.body).toBe('Welcome Tess! https://chat.whatsapp.com/TestInvite123');
+        sent.length = 0;
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(200);
+        expect(sent).toEqual([]);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ invitedQuietly: true, groupInvitedAt: expect.any(Date) });
+    });
+
+    it('sends a reminder when an interview stalls, and Buildy carries on when they answer', async () => {
+        const { code } = await (await apply({ name: 'Rita Reyes', email: 'rita@example.test', phone: '+503 7000 7171' })).json();
+        await whatsapp(code, '50370007171');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        const page = await (await admin('/' + row.id)).json();
+        expect(page.owesReply).toBe(true);
+        expect(page.reminder).toMatch(/^Hi Rita! Just checking in\. .*pick up where we left off:\n\nTell me a bit about yourself/s);
+        sent.length = 0;
+        // Within 24 hours: their own words, if the team rewrote it.
+        expect((await admin('/' + row.id + '/remind', json({ text: 'Hi Rita, still keen to hear about you!' }))).status).toBe(200);
+        expect(sent).toEqual([expect.objectContaining({ type: 'text', body: 'Hi Rita, still keen to hear about you!' })]);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ reminders: 1, withStaff: false, status: 'interview' });
+        // It doesn't take the chat over: Buildy answers them.
+        sent.length = 0;
+        await whatsapp('I live in Santa Ana and run a bakery', '50370007171');
+        expect(sent.length).toBeGreaterThan(0);
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id, author: 'buildy' } })).toBeGreaterThan(1);
+        // After 24 hours: the approved template, which can't be edited.
+        await prisma.explorerApplication.update({ where: { code }, data: { lastInboundAt: new Date(Date.now() - 2 * 864e5) } });
+        sent.length = 0;
+        const late = await admin('/' + row.id + '/remind', json({ text: 'ignored' }));
+        expect(await late.json()).toMatchObject({ delivery: 'sent', template: true });
+        expect(sent).toEqual([{ to: '50370007171', type: 'template', template: 'explorer_reminder', body: undefined }]);
+        expect((await prisma.explorerMessage.findFirstOrThrow({ where: { applicationId: row.id }, orderBy: { createdAt: 'desc' } })).body).toMatch(/^Hi Rita, you started your Explorer application/);
+        // No template set up: nothing can go after 24 hours.
+        delete process.env.WHATSAPP_TEMPLATE_REMINDER;
+        expect(await (await admin('/' + row.id + '/remind', json({}))).json()).toEqual({ error: 'no_template' });
+        process.env.WHATSAPP_TEMPLATE_REMINDER = 'explorer_reminder';
+        // Nothing to remind them of once they've answered.
+        await whatsapp('Sure, happy to help other bakers', '50370007171');
+        await prisma.explorerMessage.create({ data: { applicationId: row.id, direction: 'in', author: 'applicant', body: 'one more thing' } });
+        expect((await admin('/' + row.id + '/remind', json({}))).status).toBe(409);
+    });
+
+    it('lets the team rewrite the group introduction, and the bot posts it when they join', async () => {
+        const row = await waiting('approved', 1, { publicBio: 'I run a design studio in San Salvador.' });
+        let page = await (await admin('/' + row.id)).json();
+        expect(page.introduction).toMatch(/^Hey everyone! .*@Tess/s);
+        expect(page.introductionDraft).toBe(page.introduction);
+        expect(page.introEditedBy).toBeNull();
+        const mine = 'Please welcome @Tess! She runs a design studio and will run a workshop for us in January.';
+        expect((await admin('/' + row.id + '/intro', { method: 'PUT', body: JSON.stringify({ text: mine }) })).status).toBe(200);
+        page = await (await admin('/' + row.id)).json();
+        expect(page).toMatchObject({ introduction: mine, introEditedBy: '' });
+        // The bot needs its key.
+        expect((await bot('/joined', json({ number: row.waId }), '')).status).toBe(401);
+        expect((await bot('/joined', json({ number: row.waId }), 'x'.repeat(48))).status).toBe(401);
+        // Not invited yet: nothing to post.
+        expect((await bot('/joined', json({ number: '+' + row.waId }))).status).toBe(204);
+        await admin('/' + row.id + '/invite', json({ quiet: true }));
+        const joined = await bot('/joined', json({ number: '+' + row.waId }));
+        expect(await joined.json()).toEqual({ id: row.id, first: 'Tess', number: row.waId, text: mine });
+        expect((await bot('/joined', json({ number: '50379999999' }))).status).toBe(204);
+        expect((await bot('/introductions/' + row.id + '/posted', { method: 'POST' })).status).toBe(200);
+        expect((await bot('/introductions/' + row.id + '/posted', { method: 'POST' })).status).toBe(409);
+        expect((await bot('/joined', json({ number: row.waId }))).status).toBe(204);
+        // Posted: it can't be edited any more.
+        expect((await admin('/' + row.id + '/intro', { method: 'PUT', body: JSON.stringify({ text: 'too late' }) })).status).toBe(409);
+        expect((await (await admin('/' + row.id)).json()).introducedAt).toEqual(expect.any(String));
+    });
+
+    it('posts an introduction now when they joined from another number', async () => {
+        const row = await waiting('approved');
+        expect((await admin('/' + row.id + '/intro/post', { method: 'POST' })).status).toBe(409); // not invited yet
+        await admin('/' + row.id + '/invite', json({ quiet: true }));
+        expect((await admin('/' + row.id + '/intro/post', { method: 'POST' })).status).toBe(200);
+        const { introductions } = await (await bot('/introductions')).json();
+        expect(introductions).toEqual([expect.objectContaining({ id: row.id, first: 'Tess', number: row.waId })]);
+        await bot('/introductions/' + row.id + '/posted', { method: 'POST' });
+        expect((await (await bot('/introductions')).json()).introductions).toEqual([]);
+        // Without a key on the server, the bot's routes are off.
+        const key = process.env.BUILDY_BOT_KEY;
+        delete process.env.BUILDY_BOT_KEY;
+        expect((await bot('/introductions', undefined, key)).status).toBe(503);
+        process.env.BUILDY_BOT_KEY = key;
+    });
+
+    it('alerts the admins someone picks, and the page shows who was asked', async () => {
+        const row = await waiting();
+        const other = await prisma.user.create({ data: { nostrPubkey: 'e'.repeat(64), isAdmin: true, profile: { create: { name: 'Morgan Demo' } } } });
+        const member = await prisma.user.create({ data: { nostrPubkey: 'd'.repeat(64) } });
+        const { team } = await (await admin('/team')).json();
+        expect(team).toEqual(expect.arrayContaining([{ id: other.id, name: 'Morgan Demo', me: false }, expect.objectContaining({ id: adminId, me: true })]));
+        expect(team.map((a: { id: string }) => a.id)).not.toContain(member.id);
+        expect((await admin('/' + row.id + '/alert', json({ to: [member.id] }))).status).toBe(400);
+        const res = await admin('/' + row.id + '/alert', json({ to: [other.id, member.id], note: 'They want to sponsor in January' }));
+        expect((await res.json()).alerts).toEqual([{ by: '', to: ['Morgan Demo'], note: 'They want to sponsor in January', at: expect.any(String) }]);
+        const notes = await prisma.notification.findMany({ where: { data: { contains: '/admin/buildy/explorer/' + row.id } } });
+        expect(notes).toEqual([expect.objectContaining({ userId: other.id, title: 'Explorer application: ASAP', body: 'An admin wants you to review ' + row.name + '’s Explorer application ASAP.\n“They want to sponsor in January”' })]);
+        expect((await (await admin('/' + row.id)).json()).alerts).toHaveLength(1);
+        // A chat too.
+        const chat = await prisma.buildyChat.create({ data: { waId: '50379997777', name: 'Carla Chat', lastMessageAt: new Date() } });
+        expect((await admin('/chats/' + chat.id + '/alert', json({ to: [other.id] }))).status).toBe(200);
+        expect(await prisma.notification.count({ where: { userId: other.id, body: 'An admin wants you to look at Carla Chat’s WhatsApp chat ASAP.' } })).toBe(1);
+        expect((await (await admin('/chats/' + chat.id)).json()).alerts).toEqual([expect.objectContaining({ to: ['Morgan Demo'] })]);
+    });
+
+    it('archives applications and chats out of the lists until they write again', async () => {
+        const { code } = await (await apply({ name: 'Arch Ive', email: 'archive@example.test', phone: '+503 7000 7272' })).json();
+        await whatsapp(code, '50370007272');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        const listed = async (filter: string) => ((await (await admin('/?filter=' + filter)).json()).applications as { id: string }[]).some(a => a.id === row.id);
+        const inbox = async (filter: string) => ((await (await admin('/inbox?filter=' + filter)).json()).chats as { id: string }[]).some(c => c.id === row.id);
+        expect(await listed('all')).toBe(true);
+        expect(await admin('/' + row.id + '/archive', json({ archived: true })).then(r => r.status)).toBe(200);
+        expect(await listed('all')).toBe(false);
+        expect(await listed('archived')).toBe(true);
+        expect(await inbox('all')).toBe(false);
+        expect(await inbox('archived')).toBe(true);
+        const before = (await (await admin('/?filter=all')).json()).counts;
+        expect(before.archived).toBeGreaterThan(0);
+        await whatsapp('Sorry, I’m back! I live in La Libertad.', '50370007272');
+        expect(await listed('all')).toBe(true);
+        expect(await listed('archived')).toBe(false);
+        // An enquiry chat.
+        const chat = await prisma.buildyChat.create({ data: { waId: '50379996666', waUserId: 'SV.50379996666', name: 'Old Chat', lastMessageAt: new Date(), messages: { create: { direction: 'in', author: 'contact', body: 'hi' } } } });
+        await admin('/chats/' + chat.id + '/archive', json({ archived: true }));
+        expect(await prisma.buildyChat.findUniqueOrThrow({ where: { id: chat.id } })).toMatchObject({ archivedAt: expect.any(Date) });
+        expect(((await (await admin('/inbox?filter=all')).json()).chats as { id: string }[]).some(c => c.id === chat.id)).toBe(false);
+        await whatsapp('Hello again', '50379996666');
+        expect((await prisma.buildyChat.findUniqueOrThrow({ where: { id: chat.id } })).archivedAt).toBeNull();
+    });
+
+    it('deletes an application for good, with its interview, the chat they signed up in and the notifications about it', async () => {
+        const row = await waiting('approved', 1, { buildyCall: 'approve', decidedBy: adminId, decidedAt: new Date() });
+        await prisma.explorerMessage.create({ data: { applicationId: row.id, direction: 'in', author: 'applicant', body: 'test test' } });
+        const chat = await prisma.buildyChat.create({ data: { waId: row.waId, name: 'Tess', lastMessageAt: new Date(), desk: JSON.stringify({ applicationId: row.id }) } });
+        const unrelated = await prisma.buildyChat.create({ data: { waId: '50379995555', name: 'Someone else', lastMessageAt: new Date(), desk: JSON.stringify({ applicationId: 'other' }) } });
+        await prisma.notification.create({ data: { userId: adminId, type: 'SYSTEM', title: 'x', body: row.name + ' finished the WhatsApp interview.', data: JSON.stringify({ link: '/admin/buildy/explorer/' + row.id }) } });
+        expect((await admin('/' + row.id, { method: 'DELETE' })).status).toBe(200);
+        expect(await prisma.explorerApplication.count({ where: { id: row.id } })).toBe(0);
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id } })).toBe(0);
+        expect(await prisma.buildyChat.count({ where: { id: chat.id } })).toBe(0);
+        expect(await prisma.buildyChat.count({ where: { id: unrelated.id } })).toBe(1);
+        expect(await prisma.notification.count({ where: { data: { contains: row.id } } })).toBe(0);
+        expect((await (await admin('/score')).json()).history.map((h: { id: string }) => h.id)).not.toContain(row.id);
+        expect((await admin('/' + row.id, { method: 'DELETE' })).status).toBe(404);
+        // A chat on its own.
+        expect((await admin('/chats/' + unrelated.id, { method: 'DELETE' })).status).toBe(200);
+        expect(await prisma.buildyChat.count({ where: { id: unrelated.id } })).toBe(0);
+    });
+
+    it('offers what each row’s menu needs in the lists', async () => {
+        const { code } = await (await apply({ name: 'Menu Row', email: 'menu@example.test', phone: '+503 7000 7373' })).json();
+        await whatsapp(code, '50370007373');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        const app = ((await (await admin('/?filter=all')).json()).applications as { id: string }[]).find(a => a.id === row.id);
+        expect(app).toMatchObject({ status: 'interview', withStaff: false, owesReply: true, canHandBack: false, archived: false, groupInvited: false });
+        const chat = ((await (await admin('/inbox?filter=all')).json()).chats as { id: string }[]).find(c => c.id === row.id);
+        expect(chat).toMatchObject({ kind: 'application', owesReply: true, archived: false });
     });
 });

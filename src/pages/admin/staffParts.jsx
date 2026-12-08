@@ -6,12 +6,12 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, RotateCcw, Search } from 'lucide-react';
+import { AlertCircle, MoreHorizontal, RotateCcw, Search } from 'lucide-react';
 import { Empty, PageTitle, Row, SearchField, SectionHead, Seg, STROKE, Tag } from '../../design/kit';
 
 /**
  * A staff list. `rows`: { id, title, meta, tag, tone (good | warm), onClick,
- * to, lead (a picture in place of the icon) }. `state`: loading, error or ready. `filter`: the ListFilter key's
+ * to, lead (a picture in place of the icon), onMenu (the row's menu: press and hold, right-click or ⋯) }. `state`: loading, error or ready. `filter`: the ListFilter key's
  * { label, onClick, active, expanded }. `seg`: { items, value, onChange }.
  */
 export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearch, searchLabel, seg, section, rows, state, onRetry, empty, more, before, children }) {
@@ -24,13 +24,74 @@ export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearc
         {section && <SectionHead title={section} />}
         {state === 'loading' && !rows.length ? <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>
             : state === 'error' ? <StaffError onRetry={onRetry}>{t('lks.queue.failed')}</StaffError>
-                : rows.length ? <div className="lk-list lks-list">{rows.map((r) => <Row key={r.id} icon={r.icon || icon} tone={tone} lead={r.lead}
-                    title={r.title} meta={r.meta} to={r.to} onClick={r.onClick} className={r.className}
-                    end={r.tag ? <Tag tone={r.tone}>{r.tag}</Tag> : undefined} aria-haspopup={r.onClick ? 'dialog' : undefined} />)}</div>
+                : rows.length ? <div className="lk-list lks-list">{rows.map((r) => {
+                    const row = <Row key={r.id} icon={r.icon || icon} tone={tone} lead={r.lead}
+                        title={r.title} meta={r.meta} to={r.to} onClick={r.onClick} className={r.className}
+                        end={r.tag ? <Tag tone={r.tone}>{r.tag}</Tag> : undefined} aria-haspopup={r.onClick ? 'dialog' : undefined} />;
+                    // A row with a menu (Staff → Buildy): press and hold, right-click or ⋯.
+                    return r.onMenu ? <MenuRow key={r.id} name={r.title} onMenu={r.onMenu}>{row}</MenuRow> : row;
+                })}</div>
                     : <Empty icon={empty?.icon || Search} title={empty?.title || t('lks.queue.noMatch')}>{empty?.hint ?? t('lks.queue.noMatchHint')}</Empty>}
         {more}
         {children}
     </>;
+}
+
+// ─── Row menus (Staff → Buildy, BuildyMenu.jsx) ───────────────────────────────
+
+const PRESS_MS = 550;
+
+/**
+ * A row that opens its menu on a long press or a right-click, with a ⋯
+ * button for anyone who'd rather tap (and for keyboards and screen readers).
+ * The click that ends a long press doesn't open the row as well.
+ */
+export function MenuRow({ name, onMenu, children }) {
+    const timer = useRef(null);
+    const start = useRef(null);
+    const pressed = useRef(0);
+    const clear = () => { clearTimeout(timer.current); timer.current = null; };
+    useEffect(() => clear, []);
+    const down = (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        pressed.current = 0;
+        start.current = [event.clientX, event.clientY];
+        clear();
+        timer.current = setTimeout(() => {
+            timer.current = null;
+            pressed.current = Date.now();
+            navigator.vibrate?.(10);
+            onMenu();
+        }, PRESS_MS);
+    };
+    const move = (event) => {
+        if (timer.current && start.current && Math.hypot(event.clientX - start.current[0], event.clientY - start.current[1]) > 10) clear();
+    };
+    const click = (event) => {
+        if (pressed.current && Date.now() - pressed.current < 1200) { event.preventDefault(); event.stopPropagation(); }
+        pressed.current = 0;
+    };
+    return <div className="lks-menu-row" onPointerDown={down} onPointerMove={move} onPointerUp={clear} onPointerCancel={clear} onPointerLeave={clear}
+        onClickCapture={click} onContextMenu={(event) => { event.preventDefault(); clear(); onMenu(); }}>
+        {children}
+        <RowMenuButton name={name} onClick={onMenu} />
+    </div>;
+}
+
+/** The ⋯ button itself (also on an application's or a chat's page). */
+export function RowMenuButton({ name, onClick }) {
+    const { t } = useTranslation();
+    return <button type="button" className="lks-more-btn" aria-label={t('lks.menu.more', { name })} aria-haspopup="dialog"
+        onPointerDown={(event) => event.stopPropagation()} onContextMenu={(event) => event.stopPropagation()} onClick={onClick}>
+        <MoreHorizontal strokeWidth={STROKE} aria-hidden="true" />
+    </button>;
+}
+
+/** "Press and hold a row, or tap ⋯, for more", in the words for a mouse on a computer. */
+export function MenuHint() {
+    const { t } = useTranslation();
+    const mouse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
+    return <p className="lk-meta lks-menu-hint">{t(mouse ? 'lks.menu.hintMouse' : 'lks.menu.hint')}</p>;
 }
 
 /** "Show more", under a list that has more pages. */

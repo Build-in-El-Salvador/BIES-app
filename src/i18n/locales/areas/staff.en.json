@@ -635,7 +635,9 @@
                 "all": "No applications yet",
                 "allHint": "Applications appear here once someone applies on the website.",
                 "match": "No applicants match",
-                "matchHint": "Try a name, a place or an application code."
+                "matchHint": "Try a name, a place or an application code.",
+                "archived": "Nothing archived",
+                "archivedHint": "Archived applications show up here. One goes back to the lists when they write again."
             },
             "applied": "Applied {{date}}",
             "loadFailed": "This application didn’t load.",
@@ -762,7 +764,24 @@
                 "copy": "Copy",
                 "copied": "Copied. Paste it in Builders in El Salvador when they join.",
                 "copyFailed": "Couldn’t copy. Select the text to copy it.",
-                "copiedDraft": "Copied. Post it once they’ve joined the group."
+                "copiedDraft": "Copied. Post it once they’ve joined the group.",
+                "label": "Introduction",
+                "hint": "Make it about them. Keep @{{name}} in it: Buildy turns it into a mention, so the group sees who it’s about.",
+                "empty": "Write the introduction first.",
+                "useDraft": "Use Buildy’s draft",
+                "save": "Save introduction",
+                "edit": "Edit",
+                "edited": "Edited by the team.",
+                "editedBy": "Edited by {{name}}.",
+                "byBuildy": "Buildy drafted this from the interview.",
+                "whenApproved": "If you approve {{name}}, Buildy posts it in Builders in El Salvador as soon as they join.",
+                "whenJoins": "Buildy posts it in Builders in El Salvador as soon as {{name}} joins.",
+                "afterInvite": "Buildy posts it in Builders in El Salvador as soon as {{name}} joins, after you send the group invite.",
+                "missed": "Joined but no introduction yet? Buildy finds them by their WhatsApp number, so a different number can slip past it.",
+                "postNow": "Post it now",
+                "requested": "Buildy will post it in the group within a minute or two.",
+                "posted": "Buildy posted this in Builders in El Salvador when {{name}} joined · {{date}}.",
+                "changed": "This changed meanwhile. The page now shows it as it is."
             },
             "call": {
                 "title": "Buildy’s call",
@@ -828,7 +847,9 @@
                 "title": "Invite {{name}} to the group",
                 "send": "Send group invite",
                 "sent": "Group invite sent",
-                "hint": "After the call, send their invitation to Builders in El Salvador."
+                "hint": "After the call, send their invitation to Builders in El Salvador.",
+                "marked": "Group invite marked as sent",
+                "markedNote": "Someone already sent them the group link from the phone."
             },
             "profile": {
                 "title": "Buildy’s profile",
@@ -903,6 +924,43 @@
                 },
                 "copyHint": "Take these into the call.",
                 "copied": "Copied."
+            },
+            "archivedTitle": "Archived applications",
+            "backToList": "← Back to applications",
+            "archivedLink": "Archived ({{count}})",
+            "archivedNote": "Archived. It’s back in the lists if they write again.",
+            "approvedQuiet": "Approved — no message sent",
+            "approvedQuietNote": "Someone already sent them the call link from the phone.",
+            "message": {
+                "label": "WhatsApp message",
+                "approveHint": "Add a personal touch from the interview. Keep the booking link in it.",
+                "inviteHint": "Add a personal touch. Keep the group invite link in it.",
+                "remindHint": "Edit it if you like. When they reply, Buildy carries on with the interview.",
+                "reset": "Use the default message",
+                "empty": "Write the message first.",
+                "tooLong": "WhatsApp messages can be up to 4,096 characters.",
+                "keepLink": "Keep the link in the message: {{link}}"
+            },
+            "remind": {
+                "section": "Follow up",
+                "lede": "{{name}} hasn’t answered Buildy’s last question (asked {{ago}}). Send a reminder to nudge them to finish the interview.",
+                "button": "Send reminder",
+                "again": "Send another reminder",
+                "title": "Send {{name}} a reminder",
+                "send": "Send reminder",
+                "sentCount_one": "Reminder sent {{ago}}",
+                "sentCount_other": "{{count}} reminders sent, the last {{ago}}",
+                "templateSent": "Sent with the reminder template",
+                "templateName": "WhatsApp template “{{name}}”",
+                "templateNote": "They last wrote more than 24 hours ago, so WhatsApp only allows a message Meta approved in advance. It can’t be edited here. When they reply, Buildy picks the interview up again.",
+                "noTemplate": "The reminder template isn’t set up yet, so nothing can go until they write again. It has to be created in Kapso and approved by Meta."
+            },
+            "scoreAgain": {
+                "title": "Buildy couldn’t score this interview",
+                "text": "Claude ran the interview but didn’t answer when it ended, so there’s no score or notes for the call yet.",
+                "button": "Score again",
+                "busy": "Scoring…",
+                "unavailable": "Claude didn’t answer. Try again in a minute."
             }
         },
         "inbox": {
@@ -928,7 +986,9 @@
                 "allHint": "Every chat on the BIES WhatsApp number shows up here.",
                 "matchHint": "Try a name.",
                 "buildy": "Buildy isn’t chatting with anyone",
-                "buildyHint": "Chats Buildy is answering show up here, so you can watch them as they happen."
+                "buildyHint": "Chats Buildy is answering show up here, so you can watch them as they happen.",
+                "archived": "Nothing archived",
+                "archivedHint": "Archived chats show up here. One goes back to the inbox when they write again."
             },
             "enquiry": "Enquiry",
             "needsReply": "Needs reply",
@@ -980,7 +1040,89 @@
                 }
             },
             "signedUp": "They signed up for Explorer in this chat. Their interview carries on with the application, so reply to them from there.",
-            "openApplication": "Open application"
+            "openApplication": "Open application",
+            "archivedTitle": "Archived chats",
+            "backToList": "← Back to the inbox",
+            "archivedLink": "Archived ({{count}})",
+            "archivedNote": "Archived. It’s back in the inbox if they write again."
+        },
+        "menu": {
+            "title": "{{name}}",
+            "more": "More for {{name}}",
+            "hint": "Press and hold a row, or tap ⋯, for more.",
+            "hintMouse": "Right-click a row, or click ⋯, for more.",
+            "changed": "This changed meanwhile. Close the menu to see it as it is now.",
+            "alerted": "{{by}} asked {{to}} to look at this ASAP",
+            "alert": {
+                "label": "Alert a team member…",
+                "help": "They get a notification on their phone to look at this now.",
+                "title": "Alert a team member",
+                "leadApplication": "Who should look at {{name}}’s application now? They get a notification that opens it.",
+                "leadChat": "Who should look at {{name}}’s WhatsApp chat now? They get a notification that opens it.",
+                "who": "Admins who can see Staff → Buildy",
+                "note": "Note",
+                "noteHint": "Optional. For example, why it can’t wait.",
+                "preview": "Their notification",
+                "pushApplication": "{{me}} wants you to review {{name}}’s Explorer application ASAP.",
+                "pushChat": "{{me}} wants you to look at {{name}}’s WhatsApp chat ASAP.",
+                "send": "Send alert",
+                "teamFailed": "Couldn’t load the team. Close the menu and try again.",
+                "nobody": "There are no other admins to alert.",
+                "noName": "No name yet",
+                "someone": "Someone"
+            },
+            "approveQuiet": {
+                "label": "Approve without a message",
+                "help": "For when someone already sent them the call link from the phone. Nothing is sent.",
+                "title": "Approve {{name}} without a message?",
+                "text": "Use this when someone already sent them the call link from the phone. Nothing is sent to them. The application moves to Decided, and Buildy’s score counts the decision."
+            },
+            "inviteQuiet": {
+                "label": "Mark group invite as sent",
+                "help": "For when someone already sent them the group link from the phone. Nothing is sent.",
+                "title": "Mark {{name}}’s group invite as sent?",
+                "text": "Use this when someone already sent them the Builders in El Salvador link from the phone. Nothing is sent to them. Buildy still posts their introduction when they join.",
+                "confirm": "Mark as sent"
+            },
+            "remind": {
+                "label": "Send a reminder",
+                "help": "Nudge them to finish the interview."
+            },
+            "take": {
+                "label": "Hand off to staff",
+                "help": "Buildy stops replying, and you answer them."
+            },
+            "handBack": {
+                "label": "Hand back to Buildy",
+                "help": "Buildy picks the chat up again."
+            },
+            "archive": {
+                "label": "Archive",
+                "help": "Hide it from the lists. It comes back if they write again."
+            },
+            "unarchive": {
+                "label": "Unarchive",
+                "help": "Put it back in the lists."
+            },
+            "delete": {
+                "label": "Delete permanently",
+                "helpApplication": "For tests and spam: the application, the interview and the WhatsApp chat are deleted for good.",
+                "helpChat": "For tests and spam: this chat is deleted for good.",
+                "title": "Delete {{name}} permanently?",
+                "application": "Their application, the interview and their WhatsApp chat with Buildy are deleted for good, and any decision leaves Buildy’s score. This can’t be undone.",
+                "chat": "This chat and all its messages are deleted for good. This can’t be undone.",
+                "chatSignedUp": "This chat and all its messages are deleted for good. This can’t be undone. Their Explorer application stays."
+            },
+            "done": {
+                "alert": "Alert sent to {{names}}.",
+                "approveQuiet": "{{name}} is approved. Nothing was sent to them.",
+                "inviteQuiet": "{{name}}’s group invite is marked as sent.",
+                "take": "You have the chat now. Buildy won’t reply.",
+                "handBack": "Buildy has the chat again.",
+                "archive": "Archived. It’s under Archived at the bottom of the list, and comes back if they write again.",
+                "unarchive": "Back in the lists.",
+                "delete": "{{name}} was deleted."
+            }
         }
     }
 }

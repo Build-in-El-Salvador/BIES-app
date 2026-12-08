@@ -760,9 +760,21 @@ export const adminApi = {
     // Explorer applications Buildy interviews on WhatsApp. filter: review | decided | all.
     explorerApplications: (params = {}) => get('/admin/explorer', params),
     explorerApplication: (id) => get('/admin/explorer/' + encodeURIComponent(id)),
-    approveExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/approve', {}),
+    // `message`: { text } as the team rewrote it (it keeps its link), or { quiet: true } when it was sent from the phone.
+    approveExplorer: (id, message = {}) => post('/admin/explorer/' + encodeURIComponent(id) + '/approve', message),
     // After the call: the invitation to the community group.
-    inviteExplorerToGroup: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/invite', {}),
+    inviteExplorerToGroup: (id, message = {}) => post('/admin/explorer/' + encodeURIComponent(id) + '/invite', message),
+    // A nudge for an interview that stalled; Buildy carries on when they answer.
+    remindExplorer: (id, text) => post('/admin/explorer/' + encodeURIComponent(id) + '/remind', text ? { text } : {}),
+    // The group introduction Buildy posts when they join ('' goes back to Buildy's draft), or now.
+    saveExplorerIntro: (id, text) => put('/admin/explorer/' + encodeURIComponent(id) + '/intro', { text }),
+    postExplorerIntro: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/intro/post', {}),
+    scoreExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/score', {}),
+    // The row menu: alert other admins (Staff → Buildy), archive, delete for good. kind: application | enquiry.
+    buildyTeam: () => get('/admin/explorer/team'),
+    alertBuildy: (kind, id, to, note) => post('/admin/explorer/' + (kind === 'enquiry' ? 'chats/' : '') + encodeURIComponent(id) + '/alert', { to, ...(note ? { note } : {}) }),
+    archiveBuildy: (kind, id, archived) => post('/admin/explorer/' + (kind === 'enquiry' ? 'chats/' : '') + encodeURIComponent(id) + '/archive', { archived }),
+    deleteBuildy: (kind, id) => del('/admin/explorer/' + (kind === 'enquiry' ? 'chats/' : '') + encodeURIComponent(id)),
     // The inbox: every WhatsApp chat on the BIES number. filter: reply | enquiries | all.
     explorerInbox: (params = {}) => get('/admin/explorer/inbox', params),
     explorerChat: (id) => get('/admin/explorer/chats/' + encodeURIComponent(id)),

@@ -79,7 +79,7 @@ export const BUILDY_VERSION = '2026-12-06';
 interface Snapshot { facts: Facts; profile: Profile; when: string; considering: boolean; building: string }
 export interface TurnOptions {
     autoApprove: boolean; supportEmail: string;
-    /** Who approved applicants book a call with (“Michael Ruiz”); the BIES team when not set. */
+    /** Who approved applicants book a call with (“a member of the BIES core team”); the BIES team when not set. */
     callWith?: string;
 }
 export interface TurnResult {
@@ -1236,11 +1236,35 @@ export function runTurn(s: InterviewState, text: string, options: TurnOptions): 
     return { messages: out, answered, outcome, reviewReason: s.reviewReason, call: s.call, callReason: s.callReason, paidInterest: outcome !== 'continue' ? paidInterest(s.answers) : '' };
 }
 
-/** Message sent with an approval: free-form inside the 24-hour window. */
-/** Sent when an applicant is approved: the link to book their call. */
-export function callInviteText(name: string, callLink: string, callWith = ''): string {
-    return 'Hi ' + firstName({ name }) + '! We think you’re a great fit for the BIES community. Here’s your link to book a short call with ' + callWithName(callWith) + ':\n' + callLink +
-        '\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!';
+/**
+ * Sent when an applicant is approved: the link to book their call. The team
+ * can rewrite it for the person before it goes (Staff → Buildy), as long as
+ * the link stays in it.
+ */
+export function callInviteText(name: string, callLink: string): string {
+    return 'Hi ' + firstName({ name }) + ', Thanks for applying! We’re excited to get to know you better.\n\n'
+        + 'Here’s a link to book a short call with a member of the Build in El Salvador core team. Pick a time that works for you.\n' + callLink
+        + '\n\nLooking forward to connecting and seeing how you can play a part in BIES! 🇸🇻';
+}
+
+/**
+ * A reminder for an interview that stalled on the applicant's reply, sent
+ * within WhatsApp's 24 hours (after that, the approved reminder template):
+ * Buildy's last question again, so they can answer straight away.
+ */
+export function reminderText(name: string, lastPrompt: string): string {
+    return 'Hi ' + firstName({ name }) + '! Just checking in. You started your Explorer application with BIES, but we didn’t get to finish our chat. '
+        + 'Whenever you’re ready, reply here and we’ll pick up where we left off' + (lastPrompt.trim() ? ':\n\n' + lastPrompt.trim() : '.');
+}
+
+/**
+ * The reminder template's words (WHATSAPP_TEMPLATE_REMINDER, approved by Meta
+ * with {{1}} as the first name), as the transcript shows them. Sent when they
+ * last wrote more than 24 hours ago, so it can't be edited.
+ */
+export function reminderTemplateText(name: string): string {
+    return 'Hi ' + firstName({ name }) + ', you started your Explorer application with Build in El Salvador, but we didn’t finish our chat. '
+        + 'Reply here whenever you’re ready and we’ll pick up where we left off.';
 }
 
 /** Sent after the call: the invitation to the community group. */
@@ -1385,6 +1409,11 @@ export function introduction(s: InterviewState, publicBio = ''): string {
         turns: s.answers.map((text, i) => ({ text, interviewQuestion: s.answerKeys[i] || 'local' })),
         profile: s.profile, facts: s.facts, building: s.ctx.building,
     });
+}
+
+/** Claude's introduction (third person), welcomed in the group the way Buildy's own drafts are, with @Name for the mention. */
+export function introductionFrom(s: InterviewState, text: string): string {
+    return welcome({ ...s.applicant, bio: text });
 }
 
 // ─── Storage ─────────────────────────────────────────────────────────────────

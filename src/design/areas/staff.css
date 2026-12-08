@@ -444,3 +444,123 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-signed-up p { margin: 0; flex: 1 1 220px; }
 /* Live alerts above the inbox. */
 .lks-inbox-alerts { margin-bottom: 10px; }
+
+/* ---------- Staff → Buildy: the row menu (BuildyMenu.jsx) ---------- */
+
+/* A row with its ⋯ button: press and hold or right-click the row, or tap ⋯. */
+.lks-menu-row {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    border-bottom: 1px solid var(--lk-divider);
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.lks-menu-row > .lk-row { flex: 1; min-width: 0; border-bottom: 0; padding: 11px 0; }
+.lks-menu-row > .lk-row .lk-tag { flex: none; max-width: 42%; text-align: center; }
+.lks-more-btn {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin-right: -6px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--lk-muted);
+    cursor: pointer;
+}
+.lks-more-btn svg { width: 20px; height: 20px; }
+.lks-more-btn:hover { background: var(--lk-wash); color: var(--lk-ink); }
+.lks-more-btn:focus-visible { outline: 2px solid var(--lk-blue); outline-offset: 1px; }
+.lks-applicant > .lks-more-btn { align-self: flex-start; margin-top: 4px; }
+.lks-menu-hint { margin: 10px 0 0 !important; font-size: 13.5px; }
+.lks-archived-link, .lks-back-link { display: inline-block; margin: 12px 0 0; padding: 4px 0; font-size: 14.5px; }
+.lks-back-link { margin: 0 0 8px; }
+.lks-notice {
+    margin: 8px 0 !important;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: #e3f1e8;
+    color: #244f38;
+    font-size: 14.5px;
+    line-height: 1.4;
+}
+:root[data-theme='dark'] .lks-notice { background: #064e3b; color: #a7f3d0; }
+
+/* The menu: who it's about (the sheet's title, then its status), then its choices; a choice that asks first replaces them. */
+.lks-menu .lks-menu-sub { margin: -6px 0 4px !important; padding: 0 0 8px; border-bottom: 1px solid var(--lk-divider); font-size: 13.5px; }
+.lks-menu-items { list-style: none; margin: 0; padding: 0; }
+.lks-menu-items button {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 2px;
+    border: 0;
+    border-bottom: 1px solid var(--lk-divider);
+    background: transparent;
+    color: var(--lk-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.lks-menu-items li:last-child button { border-bottom: 0; }
+.lks-menu-items button:hover { background: var(--lk-wash); }
+.lks-menu-items svg { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--lk-muted); }
+.lks-menu-items strong { display: block; font-size: 15.5px; font-weight: 600; }
+.lks-menu-items small { display: block; color: var(--lk-muted); font-size: 13.5px; line-height: 1.4; }
+.lks-menu-items .lks-danger strong, .lks-menu-items .lks-danger svg { color: #b42318; }
+.lks-menu-step { display: grid; gap: 10px; }
+.lks-menu-step > p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.lk-btn.lks-danger { background: #b42318; border-color: #b42318; color: #fff; }
+:root[data-theme='dark'] .lks-menu-items .lks-danger strong,
+:root[data-theme='dark'] .lks-menu-items .lks-danger svg { color: #fca5a5; }
+
+/* Alert a team member: the admins to pick, and the notification they'll get. */
+.lks-picks { margin: 0; padding: 0; border: 0; display: grid; gap: 2px; }
+.lks-picks legend { padding: 0 0 4px; color: var(--lk-muted); font-size: 13.5px; }
+.lks-pick { display: flex; align-items: center; gap: 10px; padding: 6px 2px; cursor: pointer; font-size: 15px; }
+.lks-pick input { width: 18px; height: 18px; flex: none; accent-color: var(--lk-blue); }
+.lks-pick .lk-avatar { width: 32px; height: 32px; }
+.lks-push p { border-radius: 14px; background: var(--lk-wash); color: var(--lk-ink); }
+:root[data-theme='dark'] .lks-push p { background: var(--lk-wash); color: var(--lk-ink); }
+
+/* Who asked whom to look at this, on its page. */
+.lks-alerted { display: grid; gap: 6px; margin: 4px 0 8px; }
+.lks-alerted p {
+    display: flex;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: #fdf3dc;
+    color: #6b4a0f;
+    font-size: 14px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.lks-alerted svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+:root[data-theme='dark'] .lks-alerted p { background: #422006; color: #fde68a; }
+
+/* Follow up: a reminder for an interview that stalled. */
+.lks-followup { padding: 12px 14px; display: grid; gap: 8px; }
+.lks-followup p { margin: 0 !important; font-size: 14.5px; line-height: 1.5; }
+.lks-followup .lks-delivery { color: var(--lk-muted); font-size: 13.5px; }
+.lks-followup .lk-actions { margin: 0; }
+
+/* A message staff rewrite before it goes: what's wrong with it, and the way back to Buildy's words. */
+.lks-message textarea, .lks-intro textarea { font-weight: 400; line-height: 1.45; }
+.lks-message-tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 4px 0 0; min-height: 1.2em; }
+.lks-message-problem { color: #b42318; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
+:root[data-theme='dark'] .lks-message-problem { color: #fca5a5; }
+.lks-message-tools .lk-textlink { flex: none; font-size: 14px; }
+.lks-intro-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.lks-intro-foot .lk-textlink { flex: none; font-size: 14px; }
+@media (max-width: 460px) {
+    .lks-intro-foot { flex-wrap: wrap; }
+}

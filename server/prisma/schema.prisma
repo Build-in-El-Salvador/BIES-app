@@ -1956,6 +1956,21 @@ model ExplorerApplication {
   // When staff last opened the chat, and when admins were last told of a new message.
   seenAt        DateTime? @map("seen_at")
   notifiedAt    DateTime? @map("notified_at")
+  // Approved, or invited to the group, without a WhatsApp message (someone sent it from the phone).
+  decidedQuietly Boolean  @default(false) @map("decided_quietly")
+  invitedQuietly Boolean  @default(false) @map("invited_quietly")
+  // Reminders sent while an interview stalled on their reply.
+  reminders     Int       @default(0)
+  remindedAt    DateTime? @map("reminded_at")
+  // The group introduction as the team edited it ("": Buildy's draft), and when Buildy posted it in the group.
+  intro         String    @default("")
+  introById     String?   @map("intro_by_id")
+  introRequestedAt DateTime? @map("intro_requested_at")
+  introducedAt  DateTime? @map("introduced_at")
+  // Admins asked to look at it (JSON: [{ by, to: [ids], note, at }]).
+  alerts        String    @default("")
+  // Out of the lists until they write again.
+  archivedAt    DateTime? @map("archived_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      ExplorerMessage[]
@@ -2000,6 +2015,9 @@ model BuildyChat {
   withStaffById String?   @map("with_staff_by_id")
   desk          String    @default("") // JSON: Buildy's place in the conversation (buildyDesk.ts)
   topic         String    @default("") // sponsor | media: a partnership lead
+  // Admins asked to look at it (JSON: [{ by, to: [ids], note, at }]); out of the lists until they write again.
+  alerts        String    @default("")
+  archivedAt    DateTime? @map("archived_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      BuildyChatMessage[]

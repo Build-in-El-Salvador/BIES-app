@@ -635,7 +635,9 @@
                 "all": "Aún no hay solicitudes",
                 "allHint": "Las solicitudes aparecen aquí cuando alguien se postula en el sitio web.",
                 "match": "Ningún solicitante coincide",
-                "matchHint": "Prueba con un nombre, un lugar o un código de solicitud."
+                "matchHint": "Prueba con un nombre, un lugar o un código de solicitud.",
+                "archived": "Nada archivado",
+                "archivedHint": "Aquí aparecen las solicitudes archivadas. Una vuelve a las listas cuando la persona escribe de nuevo."
             },
             "applied": "Se postuló {{date}}",
             "loadFailed": "No se pudo cargar esta solicitud.",
@@ -762,7 +764,24 @@
                 "copy": "Copiar",
                 "copied": "Copiada. Péguela en Builders in El Salvador cuando se una.",
                 "copyFailed": "No se pudo copiar. Seleccione el texto para copiarlo.",
-                "copiedDraft": "Copiado. Publícalo cuando se haya unido al grupo."
+                "copiedDraft": "Copiado. Publícalo cuando se haya unido al grupo.",
+                "label": "Presentación",
+                "hint": "Que hable de la persona. Mantén @{{name}}: Buildy lo convierte en una mención, para que el grupo vea de quién se trata.",
+                "empty": "Escribe la presentación primero.",
+                "useDraft": "Usar el borrador de Buildy",
+                "save": "Guardar presentación",
+                "edit": "Editar",
+                "edited": "Editada por el equipo.",
+                "editedBy": "Editada por {{name}}.",
+                "byBuildy": "Buildy la redactó a partir de la entrevista.",
+                "whenApproved": "Si apruebas a {{name}}, Buildy la publica en Builders in El Salvador en cuanto se una.",
+                "whenJoins": "Buildy la publica en Builders in El Salvador en cuanto {{name}} se una.",
+                "afterInvite": "Buildy la publica en Builders in El Salvador en cuanto {{name}} se una, después de que envíes la invitación al grupo.",
+                "missed": "¿Se unió y aún no hay presentación? Buildy le reconoce por su número de WhatsApp, así que si se unió con otro número puede pasarse.",
+                "postNow": "Publicarla ahora",
+                "requested": "Buildy la publicará en el grupo en un minuto o dos.",
+                "posted": "Buildy publicó esto en Builders in El Salvador cuando {{name}} se unió · {{date}}.",
+                "changed": "Esto cambió mientras tanto. La página ya lo muestra como está."
             },
             "call": {
                 "title": "La decisión de Buildy",
@@ -828,7 +847,9 @@
                 "title": "Invitar a {{name}} al grupo",
                 "send": "Enviar invitación al grupo",
                 "sent": "Invitación al grupo enviada",
-                "hint": "Después de la llamada, envía su invitación a Builders in El Salvador."
+                "hint": "Después de la llamada, envía su invitación a Builders in El Salvador.",
+                "marked": "Invitación al grupo marcada como enviada",
+                "markedNote": "Alguien ya le envió el enlace del grupo desde el teléfono."
             },
             "profile": {
                 "title": "Perfil de Buildy",
@@ -903,6 +924,43 @@
                 },
                 "copyHint": "Llévalas a la llamada.",
                 "copied": "Copiado."
+            },
+            "archivedTitle": "Solicitudes archivadas",
+            "backToList": "← Volver a las solicitudes",
+            "archivedLink": "Archivadas ({{count}})",
+            "archivedNote": "Archivada. Vuelve a las listas si escribe de nuevo.",
+            "approvedQuiet": "Aprobado — sin mensaje",
+            "approvedQuietNote": "Alguien ya le envió el enlace de la llamada desde el teléfono.",
+            "message": {
+                "label": "Mensaje de WhatsApp",
+                "approveHint": "Dale un toque personal a partir de la entrevista. Mantén el enlace para agendar.",
+                "inviteHint": "Dale un toque personal. Mantén el enlace de invitación al grupo.",
+                "remindHint": "Edítalo si quieres. Cuando responda, Buildy sigue con la entrevista.",
+                "reset": "Usar el mensaje predeterminado",
+                "empty": "Escribe el mensaje primero.",
+                "tooLong": "Los mensajes de WhatsApp pueden tener hasta 4.096 caracteres.",
+                "keepLink": "Mantén el enlace en el mensaje: {{link}}"
+            },
+            "remind": {
+                "section": "Seguimiento",
+                "lede": "{{name}} no ha respondido la última pregunta de Buildy ({{ago}}). Envía un recordatorio para animarle a terminar la entrevista.",
+                "button": "Enviar recordatorio",
+                "again": "Enviar otro recordatorio",
+                "title": "Enviar un recordatorio a {{name}}",
+                "send": "Enviar recordatorio",
+                "sentCount_one": "Recordatorio enviado {{ago}}",
+                "sentCount_other": "{{count}} recordatorios enviados, el último {{ago}}",
+                "templateSent": "Enviado con la plantilla de recordatorio",
+                "templateName": "Plantilla de WhatsApp “{{name}}”",
+                "templateNote": "Escribió por última vez hace más de 24 horas, así que WhatsApp solo permite un mensaje que Meta aprobó antes. No se puede editar aquí. Cuando responda, Buildy retoma la entrevista.",
+                "noTemplate": "La plantilla de recordatorio aún no está configurada, así que no se puede enviar nada hasta que vuelva a escribir. Hay que crearla en Kapso y que Meta la apruebe."
+            },
+            "scoreAgain": {
+                "title": "Buildy no pudo puntuar esta entrevista",
+                "text": "Claude hizo la entrevista pero no respondió cuando terminó, así que aún no hay puntuación ni notas para la llamada.",
+                "button": "Puntuar de nuevo",
+                "busy": "Puntuando…",
+                "unavailable": "Claude no respondió. Inténtalo de nuevo en un minuto."
             }
         },
         "inbox": {
@@ -928,7 +986,9 @@
                 "allHint": "Aquí aparece cada chat del número de WhatsApp de BIES.",
                 "matchHint": "Prueba con un nombre.",
                 "buildy": "Buildy no está conversando con nadie",
-                "buildyHint": "Aquí aparecen los chats que Buildy está respondiendo, para que los sigas en vivo."
+                "buildyHint": "Aquí aparecen los chats que Buildy está respondiendo, para que los sigas en vivo.",
+                "archived": "Nada archivado",
+                "archivedHint": "Aquí aparecen los chats archivados. Uno vuelve a la bandeja cuando la persona escribe de nuevo."
             },
             "enquiry": "Consulta",
             "needsReply": "Por responder",
@@ -980,7 +1040,89 @@
                 }
             },
             "signedUp": "Se inscribió en Explorer en este chat. Su entrevista sigue en la solicitud, así que respóndele desde ahí.",
-            "openApplication": "Abrir solicitud"
+            "openApplication": "Abrir solicitud",
+            "archivedTitle": "Chats archivados",
+            "backToList": "← Volver a la bandeja",
+            "archivedLink": "Archivados ({{count}})",
+            "archivedNote": "Archivado. Vuelve a la bandeja si escribe de nuevo."
+        },
+        "menu": {
+            "title": "{{name}}",
+            "more": "Más opciones para {{name}}",
+            "hint": "Mantén presionada una fila, o toca ⋯, para ver más.",
+            "hintMouse": "Haz clic derecho en una fila, o clic en ⋯, para ver más.",
+            "changed": "Esto cambió mientras tanto. Cierra el menú para verlo como está ahora.",
+            "alerted": "{{by}} pidió a {{to}} que revise esto cuanto antes",
+            "alert": {
+                "label": "Avisar a alguien del equipo…",
+                "help": "Recibe una notificación en su teléfono para revisarlo ahora.",
+                "title": "Avisar a alguien del equipo",
+                "leadApplication": "¿Quién debería revisar ahora la solicitud de {{name}}? Recibe una notificación que la abre.",
+                "leadChat": "¿Quién debería revisar ahora el chat de WhatsApp de {{name}}? Recibe una notificación que lo abre.",
+                "who": "Administradores que ven Equipo → Buildy",
+                "note": "Nota",
+                "noteHint": "Opcional. Por ejemplo, por qué no puede esperar.",
+                "preview": "Su notificación",
+                "pushApplication": "{{me}} quiere que revises cuanto antes la solicitud Explorer de {{name}}.",
+                "pushChat": "{{me}} quiere que revises cuanto antes el chat de WhatsApp de {{name}}.",
+                "send": "Enviar aviso",
+                "teamFailed": "No se pudo cargar el equipo. Cierra el menú e inténtalo de nuevo.",
+                "nobody": "No hay otros administradores a quienes avisar.",
+                "noName": "Sin nombre aún",
+                "someone": "Alguien"
+            },
+            "approveQuiet": {
+                "label": "Aprobar sin mensaje",
+                "help": "Para cuando alguien ya le envió el enlace de la llamada desde el teléfono. No se envía nada.",
+                "title": "¿Aprobar a {{name}} sin mensaje?",
+                "text": "Úsalo cuando alguien ya le envió el enlace de la llamada desde el teléfono. No se le envía nada. La solicitud pasa a Decididas y la puntuación de Buildy cuenta la decisión."
+            },
+            "inviteQuiet": {
+                "label": "Marcar invitación al grupo como enviada",
+                "help": "Para cuando alguien ya le envió el enlace del grupo desde el teléfono. No se envía nada.",
+                "title": "¿Marcar como enviada la invitación al grupo de {{name}}?",
+                "text": "Úsalo cuando alguien ya le envió el enlace de Builders in El Salvador desde el teléfono. No se le envía nada. Buildy igual publica su presentación cuando se una.",
+                "confirm": "Marcar como enviada"
+            },
+            "remind": {
+                "label": "Enviar un recordatorio",
+                "help": "Anímale a terminar la entrevista."
+            },
+            "take": {
+                "label": "Pasar al equipo",
+                "help": "Buildy deja de responder y tú le respondes."
+            },
+            "handBack": {
+                "label": "Devolver a Buildy",
+                "help": "Buildy retoma el chat."
+            },
+            "archive": {
+                "label": "Archivar",
+                "help": "Ocultarlo de las listas. Vuelve si escribe de nuevo."
+            },
+            "unarchive": {
+                "label": "Desarchivar",
+                "help": "Devolverlo a las listas."
+            },
+            "delete": {
+                "label": "Eliminar para siempre",
+                "helpApplication": "Para pruebas y spam: la solicitud, la entrevista y el chat de WhatsApp se eliminan para siempre.",
+                "helpChat": "Para pruebas y spam: este chat se elimina para siempre.",
+                "title": "¿Eliminar a {{name}} para siempre?",
+                "application": "Su solicitud, la entrevista y su chat de WhatsApp con Buildy se eliminan para siempre, y cualquier decisión sale de la puntuación de Buildy. No se puede deshacer.",
+                "chat": "Este chat y todos sus mensajes se eliminan para siempre. No se puede deshacer.",
+                "chatSignedUp": "Este chat y todos sus mensajes se eliminan para siempre. No se puede deshacer. Su solicitud Explorer se queda."
+            },
+            "done": {
+                "alert": "Aviso enviado a {{names}}.",
+                "approveQuiet": "{{name}} está aprobado. No se le envió nada.",
+                "inviteQuiet": "La invitación al grupo de {{name}} está marcada como enviada.",
+                "take": "Ahora tienes el chat. Buildy no responderá.",
+                "handBack": "Buildy tiene el chat otra vez.",
+                "archive": "Archivado. Está en Archivados al final de la lista y vuelve si escribe de nuevo.",
+                "unarchive": "De vuelta en las listas.",
+                "delete": "{{name}} se eliminó."
+            }
         }
     }
 }

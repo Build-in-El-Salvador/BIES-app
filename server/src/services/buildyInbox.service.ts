@@ -117,7 +117,7 @@ export async function recordEnquiry(inbound: Inbound, buildyAnswers?: (chat: Bui
     const chat = found
         ? await prisma.buildyChat.update({ where: { id: found.id }, data: {
             lastInboundAt: inbound.at, lastMessageAt: new Date(), name: inbound.name || found.name,
-            waUserId: found.waUserId ?? inbound.waUserId, waId: found.waId ?? inbound.waId,
+            waUserId: found.waUserId ?? inbound.waUserId, waId: found.waId ?? inbound.waId, archivedAt: null,
         } })
         : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId, waId: inbound.waId, name: inbound.name, lastInboundAt: inbound.at, lastMessageAt: new Date() } });
     if (buildyAnswers?.(chat, fresh)) startTyping({ waId: chat.waId, waUserId: chat.waUserId }, inbound.id);
@@ -366,7 +366,7 @@ export async function getChat(id: string, enquiryMenu = false) {
     const chat = await prisma.buildyChat.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
     if (!chat) return null;
     const names = await senderNames([...chat.messages.map(m => m.sentById), chat.withStaffById]);
-    const { waUserId: _user, notifiedAt: _notified, desk: _desk, withStaffById, messages, ...rest } = chat;
+    const { waUserId: _user, notifiedAt: _notified, desk: _desk, withStaffById, alerts, messages, ...rest } = chat;
     const desk = readDesk(chat.desk);
     await prisma.buildyChat.update({ where: { id }, data: { seenAt: new Date() } });
     return {
@@ -384,22 +384,28 @@ export async function getChat(id: string, enquiryMenu = false) {
         request: desk?.teamTopic ? { topic: desk.teamTopic, details: desk.teamDetails || '' } : null,
         // They signed up for Explorer here; the interview carries on with the application.
         application: desk?.applicationId ? { id: desk.applicationId } : null,
+        alerts: await namedAlerts(alerts),
         messages: messages.map(({ sentById, ...m }) => ({ ...m, sentBy: sentById ? names.get(sentById) || '' : '' })),
     };
 }
 
-export type InboxFilter = 'reply' | 'buildy' | 'enquiries' | 'all';
+export type InboxFilter = 'reply' | 'buildy' | 'enquiries' | 'all' | 'archived';
 
 /**
  * The inbox: enquiries and Explorer applicants' chats, newest first. A chat
  * needs a reply when the last message is theirs and Buildy isn't the one
  * talking to them; "With Buildy" lists the chats Buildy has, live ones first
- * in time like everything else.
+ * in time like everything else. Archived chats are only under Archived, until
+ * they write again. `handBack` says whether Buildy can take an enquiry back
+ * (its menu is on), for the row's menu.
  */
-export async function listInbox(filter: InboxFilter, query: string) {
-    const [chats, apps] = await Promise.all([
-        prisma.buildyChat.findMany({ orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
-        filter === 'enquiries' ? [] : prisma.explorerApplication.findMany({ where: { status: { not: 'awaiting' } }, orderBy: { updatedAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
+export async function listInbox(filter: InboxFilter, query: string, handBack = false) {
+    const shelf = filter === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null };
+    const [chats, apps, archivedChats, archivedApps] = await Promise.all([
+        prisma.buildyChat.findMany({ where: shelf, orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
+        filter === 'enquiries' ? [] : prisma.explorerApplication.findMany({ where: { ...shelf, status: { not: 'awaiting' } }, orderBy: { updatedAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
+        prisma.buildyChat.count({ where: { archivedAt: { not: null } } }),
+        prisma.explorerApplication.count({ where: { archivedAt: { not: null }, status: { not: 'awaiting' }, messages: { some: {} } } }),
     ]);
     const rows = [
         ...chats.map(chat => {
@@ -410,25 +416,110 @@ export async function listInbox(filter: InboxFilter, query: string) {
             // automatic reply, isn't an answer: the chat still needs the
             // team, unless a lead got the booking link.
             const waiting = last?.direction === 'in' || ((last?.author === 'buildy' || last?.author === 'auto') && !(chat.topic && desk?.linkSent));
+            const application = desk?.applicationId || '';
             return { kind: 'enquiry' as const, id: chat.id, name: chat.name || (chat.waId ? '+' + chat.waId : ''), status: '', withStaff: chat.withStaff, topic: chat.topic,
                 teamTopic: desk?.teamTopic || '', lastAt, preview: last?.body ?? '', lastFrom: waiting ? 'in' : 'out', live: isLive(chat.withStaff, lastAt),
-                unread: chat.withStaff && Boolean(chat.lastInboundAt && (!chat.seenAt || chat.lastInboundAt > chat.seenAt)), windowOpen: windowOpen(chat.lastInboundAt) };
+                unread: chat.withStaff && Boolean(chat.lastInboundAt && (!chat.seenAt || chat.lastInboundAt > chat.seenAt)), windowOpen: windowOpen(chat.lastInboundAt),
+                // For the row's menu.
+                application, canHandBack: chat.withStaff && handBack && !application, owesReply: false, groupInvited: false, archived: Boolean(chat.archivedAt) };
         }),
         ...apps.filter(app => app.messages.length).map(app => {
             const last = app.messages[0]!;
             const buildyTalking = app.status === 'interview' && !app.withStaff;
+            const phase = (() => { try { return (JSON.parse(app.interview || '{}') as { phase?: string }).phase; } catch { return ''; } })();
             return { kind: 'application' as const, id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
                 lastAt: last.createdAt, preview: last.body, lastFrom: last.direction, live: isLive(!buildyTalking, last.createdAt),
-                unread: !buildyTalking && Boolean(app.lastInboundAt && (!app.seenAt || app.lastInboundAt > app.seenAt)), windowOpen: windowOpen(app.lastInboundAt) };
+                unread: !buildyTalking && Boolean(app.lastInboundAt && (!app.seenAt || app.lastInboundAt > app.seenAt)), windowOpen: windowOpen(app.lastInboundAt),
+                application: '', owesReply: buildyTalking && last.direction === 'out', groupInvited: Boolean(app.groupInvitedAt), archived: Boolean(app.archivedAt),
+                canHandBack: phase === 'interview' && (app.status === 'interview' && app.withStaff || app.status === 'review' && !app.decidedBy && /team member replied/.test(app.reviewReason)) };
         }),
     ].map(row => ({ ...row, needsReply: row.withStaff && row.lastFrom === 'in', preview: row.preview.slice(0, 140) }))
         .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime());
     const q = normal(query || '');
     const shown = rows.filter(row => (filter !== 'reply' || row.needsReply) && (filter !== 'buildy' || !row.withStaff) && (!q || normal(row.name).includes(q)));
+    const live = filter === 'archived' ? null : rows;
     return {
-        counts: { reply: rows.filter(r => r.needsReply).length, buildy: rows.filter(r => !r.withStaff).length, enquiries: chats.length, all: rows.length },
+        counts: {
+            reply: live?.filter(r => r.needsReply).length ?? null, buildy: live?.filter(r => !r.withStaff).length ?? null,
+            enquiries: live ? chats.length : null, all: live?.length ?? null, archived: archivedChats + archivedApps,
+        },
         chats: shown.slice(0, 200).map(({ lastFrom: _from, ...row }) => row),
     };
+}
+
+// ─── The row menu: alerts, archive and delete ────────────────────────────────
+
+interface StoredAlert { by: string; to: string[]; note: string; at: string }
+function readAlerts(json: string): StoredAlert[] {
+    try {
+        const list = JSON.parse(json || '[]');
+        return Array.isArray(list) ? list.filter((a): a is StoredAlert => Boolean(a && typeof a.by === 'string' && Array.isArray(a.to))) : [];
+    } catch { return []; }
+}
+
+/** Who asked whom to look at a chat or an application, by name, oldest first. */
+export async function namedAlerts(json: string) {
+    const list = readAlerts(json);
+    if (!list.length) return [];
+    const names = await senderNames(list.flatMap(a => [a.by, ...a.to]));
+    return list.map(a => ({ by: names.get(a.by) || '', to: a.to.map(id => names.get(id) || ''), note: a.note || '', at: a.at }));
+}
+
+/** The admins who can see Staff → Buildy, for "Alert a team member". */
+export async function staffTeam(selfId: string) {
+    const users = await prisma.user.findMany({ where: { isAdmin: true, isBanned: false, deletedAt: null }, select: { id: true, profile: { select: { name: true } } } });
+    return users.map(u => ({ id: u.id, name: u.profile?.name || '', me: u.id === selfId }))
+        .sort((a, b) => Number(a.me) - Number(b.me) || a.name.localeCompare(b.name));
+}
+
+/**
+ * Ask other admins to look at a chat or an application now: each gets a
+ * notification (pushed to their phone) that opens it, and the page shows who
+ * was asked.
+ */
+export async function alertTeam(kind: 'application' | 'enquiry', id: string, adminId: string, to: string[], note: string) {
+    const record = kind === 'application'
+        ? await prisma.explorerApplication.findUnique({ where: { id }, select: { name: true, alerts: true, code: true } })
+        : await prisma.buildyChat.findUnique({ where: { id }, select: { name: true, alerts: true, waId: true } });
+    if (!record) return { status: 404 as const };
+    const admins = await prisma.user.findMany({ where: { id: { in: [...new Set(to)] }, isAdmin: true, isBanned: false, deletedAt: null }, select: { id: true } });
+    if (!admins.length) return { status: 400 as const, error: 'Choose who to alert.' };
+    const sender = (await senderNames([adminId])).get(adminId) || 'An admin';
+    const name = record.name || ('waId' in record && record.waId ? '+' + record.waId : 'someone');
+    const what = kind === 'application' ? 'review ' + name + '’s Explorer application' : 'look at ' + name + '’s WhatsApp chat';
+    const body = sender + ' wants you to ' + what + ' ASAP.' + (note ? '\n“' + note + '”' : '');
+    const link = kind === 'application' ? '/admin/buildy/explorer/' + id : '/admin/buildy/inbox/' + id;
+    const title = kind === 'application' ? 'Explorer application: ASAP' : 'WhatsApp chat: ASAP';
+    for (const admin of admins) await createNotification({ userId: admin.id, type: 'SYSTEM', title, body, data: { link } }).catch(() => {});
+    const alerts = JSON.stringify([...readAlerts(record.alerts), { by: adminId, to: admins.map(a => a.id), note, at: new Date().toISOString() }].slice(-20));
+    if (kind === 'application') await prisma.explorerApplication.update({ where: { id }, data: { alerts } });
+    else await prisma.buildyChat.update({ where: { id }, data: { alerts } });
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_ALERT', resource: kind === 'application' ? 'explorer:' + (record as { code: string }).code : 'buildy-chat:' + id,
+        metadata: JSON.stringify({ to: admins.length }) } });
+    void pingStaff(kind, id);
+    return { status: 200 as const, alerts: await namedAlerts(alerts) };
+}
+
+/** Out of the inbox (Archived) until they write again, or back in it. */
+export async function archiveChat(id: string, adminId: string, archived: boolean) {
+    const { count } = await prisma.buildyChat.updateMany({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
+    if (!count) return 404 as const;
+    await prisma.auditLog.create({ data: { userId: adminId, action: archived ? 'BUILDY_CHAT_ARCHIVE' : 'BUILDY_CHAT_UNARCHIVE', resource: 'buildy-chat:' + id } });
+    void pingStaff('enquiry', id);
+    return 200 as const;
+}
+
+/** Deleted for good (tests and spam): the chat, its messages and the notifications about it. An application they signed up with stays. */
+export async function deleteChat(id: string, adminId: string) {
+    const chat = await prisma.buildyChat.findUnique({ where: { id }, select: { id: true } });
+    if (!chat) return 404 as const;
+    await prisma.$transaction([
+        prisma.notification.deleteMany({ where: { data: { contains: '"/admin/buildy/inbox/' + id + '"' } } }),
+        prisma.buildyChat.delete({ where: { id } }),
+    ]);
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_DELETE', resource: 'buildy-chat:' + id } });
+    void pingStaff('enquiry', id);
+    return 200 as const;
 }
 
 /** Privacy notice: enquiry chats are kept 12 months after the last message. */
