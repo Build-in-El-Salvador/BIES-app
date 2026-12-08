@@ -223,9 +223,12 @@ function Profile({ person: p, lang, onChange }) {
         setBusy(false);
     }
     const sources = (profile?.from || []).map((s) => t('lks.crm.profile.from.' + s.kind, { date: shortDay(s.at, lang) }));
+    // A call being read comes before the profile: say so, rather than "nothing to read".
+    const readingCall = p.calls.some((c) => c.status === 'reading');
     const status = !p.claude ? t('lks.crm.claudeOff')
-        : p.profileProblem ? t('lks.crm.profile.problem')
-            : p.profileWaiting ? t(profile ? 'lks.crm.profile.updating' : 'lks.crm.profile.writing') : '';
+        : readingCall ? t('lks.crm.profile.readingCall')
+            : p.profileProblem ? t('lks.crm.profile.problem')
+                : p.profileWaiting ? t(profile ? 'lks.crm.profile.updating' : 'lks.crm.profile.writing') : '';
     const facts = profile ? FACTS.map((key) => [key, key === 'place' ? [t('lks.crm.location.' + profile.location, { defaultValue: '' }), profile.place].filter(Boolean).join(' · ') : profile[key]]).filter(([, value]) => value) : [];
     return <>
         <SectionHead title={t('lks.crm.profile.title')} />

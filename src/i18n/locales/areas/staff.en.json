@@ -1226,7 +1226,8 @@
                 },
                 "personal": "What they’ve shared",
                 "followUps": "To follow up",
-                "askNext": "Ask next time"
+                "askNext": "Ask next time",
+                "readingCall": "Buildy is reading the call, then it updates the profile…"
             },
             "metric": {
                 "builder": "Builder",

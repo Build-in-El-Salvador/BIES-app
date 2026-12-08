@@ -1226,7 +1226,8 @@
                 },
                 "personal": "Lo que ha contado",
                 "followUps": "Pendiente",
-                "askNext": "Preguntar la próxima vez"
+                "askNext": "Preguntar la próxima vez",
+                "readingCall": "Buildy está leyendo la llamada y después actualiza el perfil…"
             },
             "metric": {
                 "builder": "Emprende",
