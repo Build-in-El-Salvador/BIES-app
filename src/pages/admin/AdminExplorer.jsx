@@ -12,6 +12,7 @@ import { StaffError, StaffNote, StaffQueue, ago, dayLabel, fullDate, useDebounce
 import { AlertedNotes, BuildyMenu, MenuHint, Notice, RowMenuButton, useNotice } from './BuildyMenu';
 import { AgreementChart, DecisionLog } from './BuildyScoreReport';
 import { ChatThread, Composer, Handling, deliveryText, useBuildyLive } from './BuildyChatParts';
+import { ExplorerCalls } from './AdminCrm';
 
 const FILTERS = ['review', 'decided', 'all'];
 const TONES = { interview: 'ongoing', withStaff: 'warm', review: 'warm', approved: 'good', invited: 'good', declined: 'declined' };
@@ -241,6 +242,7 @@ function ExplorerApplication({ id }) {
         <FollowUp app={app} outcome={outcome?.kind === 'remind' ? outcome : null} onRemind={() => setDeciding('remind')} />
         <AfterCall app={app} outcome={outcome?.kind === 'invite' ? outcome : null} lang={lang} onInvite={() => setDeciding('invite')} />
         <CallNotes app={app} />
+        {app.status !== 'awaiting' && <ExplorerCalls applicationId={app.id} name={app.preferredName || app.name} />}
         <BuildyCall key={app.status} app={app} />
         <Learned app={app} />
         <Introduction app={app} lang={lang} onChange={load} />

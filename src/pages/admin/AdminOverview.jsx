@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Award, Bot, Calendar, ClipboardList, Flag, GraduationCap, Lightbulb, MessageSquare, Sliders, Users } from 'lucide-react';
+import { Award, Bot, Calendar, ClipboardList, Contact, Flag, GraduationCap, Lightbulb, MessageSquare, Sliders, Users } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { COURSES_ENABLED } from '../../config/featureFlags';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
@@ -38,6 +38,7 @@ export default function AdminOverview() {
         { key: 'users', label: t('lks.pages.users'), icon: Users, tone: 'rose', to: '/admin/users' },
         ...(on('events') ? [{ key: 'events', label: t('lks.pages.events'), icon: Calendar, tone: 'rose', to: '/admin/events' }] : []),
         { key: 'buildy', label: t('lks.pages.buildy'), icon: Bot, tone: 'rose', to: '/admin/buildy' },
+        { key: 'crm', label: t('lks.pages.crm'), icon: Contact, tone: 'rose', to: '/admin/crm' },
         { key: 'audit', label: t('lks.pages.audit'), icon: ClipboardList, tone: 'rose', to: '/admin/audit-log' },
         { key: 'features', label: t('lks.pages.features'), icon: Sliders, tone: 'rose', to: '/admin/features' },
     ];

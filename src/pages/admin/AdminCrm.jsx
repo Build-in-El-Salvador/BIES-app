@@ -1,0 +1,620 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Bot, FileText, Inbox, Mail, Pencil, Plus, RotateCcw, Search, Trash2, Upload, UserRound } from 'lucide-react';
+import { adminApi } from '../../services/api';
+import { Btn, Empty, Field, Row, SectionHead, Switch, Tag } from '../../design/kit';
+import { BottomSheet } from '../../design/sheets';
+import { MemberAvatar } from '../directory/listingParts';
+import { StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
+import { Notice, RowMenuButton, useNotice } from './BuildyMenu';
+import { useBuildyLive } from './BuildyChatParts';
+
+const LIST = '/admin/crm';
+const SHOWS = ['all', 'active', 'members', 'declined'];
+export const CRM_STAGES = ['applied', 'interview', 'review', 'call', 'approved', 'member', 'declined', 'contact'];
+const STAGE_TONES = { applied: 'warm', interview: 'ongoing', review: 'warm', call: 'ongoing', approved: 'good', member: 'good', declined: 'declined' };
+const METRICS = ['builder', 'community', 'el_salvador', 'contributes'];
+const FACTS = ['work', 'venture', 'sector', 'place', 'looking_for', 'can_offer', 'heard_from', 'knows'];
+// A transcript file: plain text, or captions (WebVTT, SubRip) from a recording app.
+const TRANSCRIPT_FILES = '.txt,.vtt,.srt,.md,text/plain,text/vtt';
+const MAX_TRANSCRIPT = 200_000;
+
+const stageTag = (t, stage) => [t('lks.crm.stage.' + stage, { defaultValue: stage }), STAGE_TONES[stage]];
+/** A day as staff read it: "8 Dec". `yyyy-mm-dd` (a call's date) is that day wherever they are. */
+const shortDay = (value, lang) => {
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? new Date(value + 'T12:00:00Z') : new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', ...(/^\d{4}-/.test(String(value)) ? { timeZone: 'UTC' } : {}) }).format(date);
+};
+const today = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * Staff → CRM (beta): everyone who applies to BIES, and anyone staff add, with
+ * the profile Buildy keeps of them (server/src/services/crm.service.ts). The
+ * list is /admin/crm (?show=, &emails=1, &q=); each person /admin/crm/:id.
+ */
+export default function AdminCrm() {
+    return <Routes>
+        <Route index element={<CrmList />} />
+        <Route path=":id" element={<PersonRoute />} />
+        <Route path="*" element={<Navigate to={LIST} replace />} />
+    </Routes>;
+}
+
+function CrmList() {
+    const { t } = useTranslation();
+    const location = useLocation();
+    const navigate = useNavigate();
+    const [params, setParams] = useSearchParams();
+    const show = SHOWS.includes(params.get('show')) ? params.get('show') : 'all';
+    const emails = params.get('emails') === '1';
+    const [search, setSearch] = useState(params.get('q') || '');
+    const q = useDebounced(search.trim());
+    const [data, setData] = useState({ people: [], counts: null, website: null, claude: true, status: 'loading' });
+    const [adding, setAdding] = useState(false);
+    const [notice, setNotice] = useNotice();
+    useEffect(() => { if (location.state?.notice) setNotice(location.state.notice); }, [location.state]);
+    const ask = useRef(0);
+
+    const load = useCallback(async () => {
+        const n = ++ask.current;
+        setData((d) => ({ ...d, status: 'loading' }));
+        try {
+            const res = await adminApi.crmPeople({ show, ...(emails ? { emails: '1' } : {}), ...(q ? { q } : {}) });
+            if (n === ask.current) setData({ people: res?.people || [], counts: res?.counts || null, website: res?.website || null, claude: res?.claude !== false, status: 'ready' });
+        } catch {
+            if (n === ask.current) setData((d) => ({ ...d, status: 'error' }));
+        }
+    }, [show, emails, q]);
+    useEffect(() => { load(); }, [load]);
+
+    const remember = (changes) => setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [key, value] of Object.entries(changes)) {
+            if (value) next.set(key, value); else next.delete(key);
+        }
+        return next;
+    }, { replace: true });
+    useEffect(() => { if ((params.get('q') || '') !== q) remember({ q }); }, [q]);
+
+    const count = (key) => data.counts?.[key];
+    const website = data.website;
+    const empty = q ? { icon: Search, title: t('lks.crm.empty.match'), hint: t('lks.crm.empty.matchHint') }
+        : { icon: Inbox, title: t('lks.crm.empty.' + show), hint: t('lks.crm.empty.' + show + 'Hint') };
+
+    return <StaffQueue title={t('lks.crm.title')}
+        before={<>
+            <p className="lk-meta lks-crm-lede">{t('lks.crm.lede')}</p>
+            <Notice text={notice} />
+            {website && !website.connected && <StaffNote>{t('lks.crm.website.off')}</StaffNote>}
+            {website?.problem && <StaffNote>{t(website.problem === 'key' ? 'lks.crm.website.key' : 'lks.crm.website.unreachable')}</StaffNote>}
+            {!data.claude && <StaffNote>{t('lks.crm.claudeOff')}</StaffNote>}
+            <div className="lk-actions lks-crm-tools">
+                <Btn icon={Plus} aria-haspopup="dialog" onClick={() => setAdding(true)}>{t('lks.crm.add.button')}</Btn>
+            </div>
+        </>}
+        search={search} onSearch={setSearch} searchLabel={t('lks.crm.search')}
+        seg={{
+            items: SHOWS.map((key) => [key, <>{t('lks.crm.shows.' + key)}{count(key) != null && <span className="lks-seg-count">{count(key)}</span>}</>]),
+            value: show, onChange: (key) => remember({ show: key === 'all' ? '' : key }),
+        }}
+        state={data.status} onRetry={load} empty={empty}
+        rows={data.people.map((p) => {
+            const [tag, tone] = stageTag(t, p.stage);
+            const meta = [p.score != null ? t('lks.crm.scoreShort', { score: p.score }) : '', p.about, p.plan].filter(Boolean).join(' · ');
+            return { id: p.id, title: p.name, meta: meta || t('lks.crm.source.' + p.source), tag, tone, className: 'lks-oneline',
+                lead: <MemberAvatar person={{ name: p.name }} />, to: LIST + '/' + encodeURIComponent(p.id) };
+        })}>
+        <label className="lks-crm-filter">
+            <Switch checked={emails} onChange={(on) => remember({ emails: on ? '1' : '' })} label={t('lks.crm.emailsOnly')} />
+            <span>{t('lks.crm.emailsOnly')}{count('emailUpdates') != null && <> · {count('emailUpdates')}</>}</span>
+        </label>
+        {adding && <PersonSheet onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); navigate(LIST + '/' + encodeURIComponent(id)); }} />}
+    </StaffQueue>;
+}
+
+function PersonRoute() {
+    const { id } = useParams();
+    return <Person key={id} id={id} />;
+}
+
+function usePerson(id) {
+    const [state, setState] = useState({ person: null, status: 'loading' });
+    const ask = useRef(0);
+    const load = useCallback(async () => {
+        const n = ++ask.current;
+        try {
+            const person = await adminApi.crmPerson(id);
+            if (n === ask.current) setState({ person, status: 'ready' });
+        } catch (err) {
+            if (n === ask.current) setState((s) => ({ person: s.person, status: err?.status === 404 ? 'missing' : 'error' }));
+        }
+    }, [id]);
+    useEffect(() => { load(); }, [load]);
+    // Buildy reading a call or writing the profile: the page shows it when it's done.
+    useBuildyLive(load, (event) => event.kind === 'person' && event.id === id);
+    const p = state.person;
+    const waiting = Boolean(p && p.claude && (p.profileWaiting || p.calls?.some((c) => c.status === 'reading')));
+    useEffect(() => {
+        if (!waiting) return undefined;
+        const timer = setInterval(load, 5000);
+        return () => clearInterval(timer);
+    }, [waiting, load]);
+    return { ...state, load };
+}
+
+/** One person: Buildy's profile and scores, their calls, email updates, applications, contact and the team's notes. */
+function Person({ id }) {
+    const { t, i18n } = useTranslation();
+    const lang = i18n.language;
+    const navigate = useNavigate();
+    const { person: p, status, load } = usePerson(id);
+    const [sheet, setSheet] = useState('');
+    const [notice, setNotice] = useNotice();
+
+    if (status === 'missing') return <Empty icon={UserRound} title={t('lks.crm.missing')}>
+        <p>{t('lks.crm.missingHint')}</p>
+        <Btn variant="secondary" to={LIST}>{t('lks.crm.title')}</Btn>
+    </Empty>;
+    if (!p) return status === 'error' ? <StaffError onRetry={load}>{t('lks.crm.loadFailed')}</StaffError>
+        : <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>;
+
+    const [tag, tone] = stageTag(t, p.stage);
+    // "Added today", not "Added Today"; dates keep their capitals ("Added Dec 1").
+    const day = dayLabel(p.createdAt, t, lang);
+    const added = [t('lks.dates.today'), t('lks.dates.yesterday')].includes(day) ? day.toLowerCase() : day;
+    const done = (text) => { setSheet(''); if (text) setNotice(text); load(); };
+
+    return <>
+        <button type="button" className="lk-textlink lks-back-link" onClick={() => navigate(LIST)}>{t('lks.crm.back')}</button>
+        <div className="lks-applicant">
+            <MemberAvatar person={{ name: p.name }} />
+            <div>
+                <h1 className="lk-title">{p.name}</h1>
+                <p className="lk-meta">
+                    <Tag tone={tone}>{tag}</Tag>
+                    <span>{[p.plan, t('lks.crm.added', { date: added })].filter(Boolean).join(' · ')}</span>
+                </p>
+            </div>
+            <RowMenuButton name={p.name} onClick={() => setSheet('menu')} />
+        </div>
+        {status === 'error' && <StaffError onRetry={load}>{t('lks.crm.loadFailed')}</StaffError>}
+        <Notice text={notice} />
+        {p.stageSetBy !== null && <StaffNote>{t('lks.crm.stageSet', { name: p.stageSetBy || t('lks.crm.someone') })}</StaffNote>}
+        <Profile person={p} lang={lang} onChange={load} />
+        <Calls person={p} lang={lang} onAdd={() => setSheet('call')} onChange={load} setNotice={setNotice} />
+        <EmailUpdates person={p} lang={lang} onChange={(on) => on ? setSheet('emailsOn') : setEmailsOff()} />
+        <Applications person={p} lang={lang} />
+        <SectionHead title={t('lks.crm.contact')} />
+        <dl className="lk-groupbox lks-kv">
+            <div><dt>{t('lks.crm.fields.email')}</dt><dd>{p.email || '—'}</dd></div>
+            <div><dt>{t('lks.crm.fields.whatsapp')}</dt><dd>{p.phone || '—'}</dd></div>
+            <div><dt>{t('lks.crm.fields.account')}</dt><dd>{p.account ? (p.account.name || t('lks.crm.accountYes')) : t('lks.crm.accountNo')}</dd></div>
+        </dl>
+        <TeamNotes person={p} onSaved={load} />
+        {sheet === 'menu' && <PersonMenu person={p} onClose={() => setSheet('')} onPick={setSheet}
+            onDeleted={(text) => navigate(LIST, { replace: true, state: { notice: text } })} onDone={done} />}
+        {sheet === 'edit' && <PersonSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.edit.saved'))} />}
+        {sheet === 'stage' && <StageSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.stageSheet.saved'))} />}
+        {sheet === 'call' && <CallSheet personId={p.id} name={p.name} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.call.added'))} />}
+        {sheet === 'emailsOn' && <EmailsOnSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.emails.turnedOn'))} />}
+    </>;
+
+    async function setEmailsOff() {
+        try {
+            await adminApi.setCrmEmailUpdates(p.id, { on: false });
+            done(t('lks.crm.emails.turnedOff'));
+        } catch {
+            setNotice(t('lks.queue.failedAction'));
+        }
+    }
+}
+
+/** Buildy's profile: who they are, the four scores out of 100, and the facts it found. */
+function Profile({ person: p, lang, onChange }) {
+    const { t } = useTranslation();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const profile = p.profile;
+    async function again() {
+        setBusy(true);
+        setError('');
+        try { await adminApi.crmProfileAgain(p.id); onChange(); } catch (err) { setError(t(err?.status === 503 ? 'lks.crm.claudeOff' : 'lks.queue.failedAction')); }
+        setBusy(false);
+    }
+    const sources = (profile?.from || []).map((s) => t('lks.crm.profile.from.' + s.kind, { date: shortDay(s.at, lang) }));
+    const status = !p.claude ? t('lks.crm.claudeOff')
+        : p.profileProblem ? t('lks.crm.profile.problem')
+            : p.profileWaiting ? t(profile ? 'lks.crm.profile.updating' : 'lks.crm.profile.writing') : '';
+    const facts = profile ? FACTS.map((key) => [key, key === 'place' ? [t('lks.crm.location.' + profile.location, { defaultValue: '' }), profile.place].filter(Boolean).join(' · ') : profile[key]]).filter(([, value]) => value) : [];
+    return <>
+        <SectionHead title={t('lks.crm.profile.title')} />
+        {!profile ? <div className="lk-groupbox lks-crm-empty">
+            <Bot aria-hidden="true" />
+            <p>{status || t('lks.crm.profile.none')}</p>
+            {p.profileProblem && p.claude && <Btn variant="secondary" icon={RotateCcw} disabled={busy} onClick={again}>{t('lks.crm.profile.again')}</Btn>}
+        </div> : <div className="lk-groupbox lks-profile lks-crm-profile">
+            <div className="lks-profile-head">
+                <div className="lks-profile-score" role="img" aria-label={t('lks.crm.profile.scoreLabel', { score: profile.total })}>
+                    <strong>{profile.total}</strong><span>/100</span>
+                </div>
+                <p>{profile.summary}</p>
+            </div>
+            <ul className="lks-crm-metrics">
+                {METRICS.map((key) => {
+                    const m = profile.scores?.[key] || { score: 0, why: '' };
+                    return <li key={key}>
+                        <div className="lks-crm-metric-head">
+                            <span>{t('lks.crm.metric.' + key)}</span>
+                            <b>{t('lks.crm.metric.of', { score: m.score })}</b>
+                        </div>
+                        <div className="lks-crm-bar" role="img" aria-label={t('lks.crm.metric.label', { name: t('lks.crm.metric.' + key), score: m.score })}>
+                            {[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= m.score ? 'lks-on' : ''} />)}
+                        </div>
+                        {m.why && <small>{m.why}</small>}
+                    </li>;
+                })}
+            </ul>
+            <p className="lk-meta lks-crm-sources">{[t('lks.crm.profile.sources', { list: sources.join(' · ') || '—' }), p.claude && status].filter(Boolean).join(' · ')}</p>
+            {p.claude && !p.profileWaiting && <div className="lks-intro-foot">
+                <small>{t('lks.crm.profile.againHint')}</small>
+                <Btn variant="secondary" icon={RotateCcw} disabled={busy} onClick={again}>{t('lks.crm.profile.again')}</Btn>
+            </div>}
+        </div>}
+        {error && <StaffError>{error}</StaffError>}
+        {facts.length > 0 && <dl className="lk-groupbox lks-kv lks-crm-facts">
+            {facts.map(([key, value]) => <div key={key}><dt>{t('lks.crm.facts.' + key)}</dt><dd>{value}</dd></div>)}
+        </dl>}
+        {profile && (profile.personal?.length > 0 || profile.follow_ups?.length > 0 || profile.ask_next) && <div className="lk-groupbox lks-callnotes">
+            {profile.personal?.length > 0 && <div><h3>{t('lks.crm.profile.personal')}</h3><ul>{profile.personal.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
+            {profile.follow_ups?.length > 0 && <div><h3>{t('lks.crm.profile.followUps')}</h3><ul>{profile.follow_ups.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
+            {profile.ask_next && <div><h3>{t('lks.crm.profile.askNext')}</h3><p>{profile.ask_next}</p></div>}
+        </div>}
+    </>;
+}
+
+/** Calls with the team: each transcript and what Buildy read in it. */
+function Calls({ person: p, lang, onAdd, onChange, setNotice }) {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(null);
+    const [confirm, setConfirm] = useState('');
+    async function readAgain(call) {
+        try { await adminApi.readCrmCallAgain(p.id, call.id); onChange(); } catch { setNotice(t('lks.queue.failedAction')); }
+    }
+    async function remove(call) {
+        try { await adminApi.deleteCrmCall(p.id, call.id); setConfirm(''); setNotice(t('lks.crm.call.deleted')); onChange(); } catch { setNotice(t('lks.queue.failedAction')); }
+    }
+    return <>
+        <SectionHead title={t('lks.crm.calls')} action={p.calls.length ? { label: t('lks.crm.call.add'), onClick: onAdd } : undefined} />
+        {!p.calls.length ? <div className="lk-groupbox lks-crm-empty">
+            <Upload aria-hidden="true" />
+            <p>{t('lks.crm.call.none')}</p>
+            <Btn variant="secondary" icon={Upload} aria-haspopup="dialog" onClick={onAdd}>{t('lks.crm.call.add')}</Btn>
+        </div> : p.calls.map((call) => {
+            const when = call.heldOn ? t('lks.crm.call.on', { date: shortDay(call.heldOn, lang) }) : t('lks.crm.call.addedOn', { date: shortDay(call.createdAt, lang) });
+            const r = call.reading;
+            return <div key={call.id} className="lk-groupbox lks-crm-call">
+                <div className="lks-crm-call-head">
+                    <strong>{when}</strong>
+                    <span className="lk-meta">{[call.addedBy && t('lks.crm.call.by', { name: call.addedBy }), t('lks.crm.call.size', { count: Math.round(call.length / 1000) || 1 })].filter(Boolean).join(' · ')}</span>
+                </div>
+                {call.status === 'reading' && <p className="lk-meta" role="status">{t('lks.crm.call.reading')}</p>}
+                {call.status === 'failed' && <StaffNote>{t(p.claude ? 'lks.crm.call.failed' : 'lks.crm.call.claudeOff')}</StaffNote>}
+                {call.status === 'done' && r && <div className="lks-callnotes lks-crm-reading">
+                    <p>{r.summary}</p>
+                    {r.personal?.length > 0 && <div><h3>{t('lks.crm.profile.personal')}</h3><ul>{r.personal.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
+                    {r.follow_ups?.length > 0 && <div><h3>{t('lks.crm.profile.followUps')}</h3><ul>{r.follow_ups.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
+                </div>}
+                <div className="lk-actions lks-crm-call-tools">
+                    <Btn variant="secondary" icon={FileText} aria-haspopup="dialog" onClick={() => setOpen(call)}>{t('lks.crm.call.transcript')}</Btn>
+                    {call.status === 'failed' && p.claude && <Btn variant="secondary" icon={RotateCcw} onClick={() => readAgain(call)}>{t('lks.crm.call.readAgain')}</Btn>}
+                    {confirm === call.id
+                        ? <Btn variant="danger" icon={Trash2} onClick={() => remove(call)}>{t('lks.crm.call.confirmDelete')}</Btn>
+                        : <Btn variant="secondary" icon={Trash2} onClick={() => setConfirm(call.id)}>{t('lks.crm.call.delete')}</Btn>}
+                </div>
+            </div>;
+        })}
+        {open && <TranscriptSheet personId={p.id} call={open} lang={lang} onClose={() => setOpen(null)} />}
+    </>;
+}
+
+/** Email updates: on or off, and the act that decided it (their tick, their answer on a call, or staff). */
+function EmailUpdates({ person: p, lang, onChange }) {
+    const { t } = useTranslation();
+    const e = p.emailUpdates;
+    const date = e.at ? shortDay(e.at, lang) : '';
+    const how = e.by === 'form' ? t('lks.crm.emails.byForm', { date })
+        : e.by === 'call' ? t('lks.crm.emails.byCall', { date, answer: t(e.on ? 'lks.crm.emails.yes' : 'lks.crm.emails.no') })
+            : e.by === 'staff' ? t(e.on ? 'lks.crm.emails.byStaffOn' : 'lks.crm.emails.byStaffOff', { date, name: e.who || t('lks.crm.someone') })
+                : t('lks.crm.emails.never');
+    return <>
+        <SectionHead title={t('lks.crm.emails.title')} />
+        <div className="lk-groupbox lks-crm-emails">
+            <div className="lks-crm-emails-head">
+                <Mail aria-hidden="true" />
+                <div>
+                    <strong>{t(e.on ? 'lks.crm.emails.on' : 'lks.crm.emails.off')}</strong>
+                    <p className="lk-meta">{how}</p>
+                    {e.note && <p className="lks-crm-quote">{e.note}</p>}
+                </div>
+            </div>
+            <div className="lk-actions">
+                <Btn variant="secondary" aria-haspopup={e.on ? undefined : 'dialog'} onClick={() => onChange(!e.on)}>{t(e.on ? 'lks.crm.emails.turnOff' : 'lks.crm.emails.turnOn')}</Btn>
+            </div>
+            <small className="lk-meta">{t('lks.crm.emails.hint')}</small>
+        </div>
+    </>;
+}
+
+/** Where they came from: the Explorer application in Buildy, and the website's paid-plan application with its answers. */
+function Applications({ person: p, lang }) {
+    const { t } = useTranslation();
+    const w = p.website;
+    if (!p.explorer && !w) return null;
+    return <>
+        <SectionHead title={t('lks.crm.applications')} />
+        {p.explorer && <div className="lk-list lks-links">
+            <Row icon={Bot} tone="rose" title={t('lks.crm.explorer', { code: p.explorer.code })}
+                meta={t('lks.explorer.status.' + (p.explorer.status === 'approved' && p.explorer.joined ? 'invited' : p.explorer.status), { defaultValue: p.explorer.status })}
+                to={'/admin/buildy/explorer/' + encodeURIComponent(p.explorer.id)} />
+        </div>}
+        {w && <div className="lk-groupbox lks-crm-website">
+            <strong>{t('lks.crm.website.title', { plan: w.tier || t('lks.crm.website.plan') })}</strong>
+            <p className="lk-meta">{[w.period && t('lks.crm.website.period.' + w.period, { defaultValue: w.period }), t('lks.crm.website.applied', { date: shortDay(w.createdAt, lang) }),
+                w.decision === 'declined' ? t('lks.crm.website.declined') : w.status === 'interview_booked' && w.interviewAt ? t('lks.crm.website.booked', { date: shortDay(w.interviewAt, lang) }) : ''].filter(Boolean).join(' · ')}</p>
+            {w.answers?.length > 0 && <dl className="lks-kv">
+                {w.answers.filter((a) => a.answer).map((a, i) => <div key={i}><dt>{a.label}</dt><dd>{a.answer}</dd></div>)}
+            </dl>}
+        </div>}
+    </>;
+}
+
+function TeamNotes({ person: p, onSaved }) {
+    const { t } = useTranslation();
+    const [text, setText] = useState(p.notes || '');
+    const [state, setState] = useState('');
+    useEffect(() => { setText(p.notes || ''); }, [p.notes]);
+    const changed = text.trim() !== (p.notes || '').trim();
+    async function save(event) {
+        event.preventDefault();
+        setState('saving');
+        try { await adminApi.updateCrmPerson(p.id, { notes: text }); setState('saved'); onSaved(); } catch { setState('failed'); }
+    }
+    return <>
+        <SectionHead title={t('lks.crm.notes.title')} />
+        <form className="lk-groupbox lks-crm-notes" onSubmit={save}>
+            <Field label={t('lks.crm.notes.label')} hint={t('lks.crm.notes.hint')} as="textarea" rows={4} maxLength={8000} value={text}
+                onChange={(e) => { setText(e.target.value); setState(''); }} />
+            <div className="lk-actions">
+                <Btn type="submit" variant="secondary" disabled={!changed || state === 'saving'}>{t('lks.crm.notes.save')}</Btn>
+                {state === 'saved' && !changed && <span className="lk-meta" role="status">{t('lks.crm.notes.saved')}</span>}
+                {state === 'failed' && <span className="lks-message-problem" role="alert">{t('lks.queue.failedAction')}</span>}
+            </div>
+        </form>
+    </>;
+}
+
+// ─── Sheets ──────────────────────────────────────────────────────────────────
+
+function PersonMenu({ person: p, onClose, onPick, onDeleted, onDone }) {
+    const { t } = useTranslation();
+    const [confirm, setConfirm] = useState(false);
+    const [error, setError] = useState('');
+    async function profile() {
+        try { await adminApi.crmProfileAgain(p.id); onDone(t('lks.crm.profile.asked')); } catch (err) { setError(t(err?.status === 503 ? 'lks.crm.claudeOff' : 'lks.queue.failedAction')); }
+    }
+    async function remove() {
+        try { await adminApi.deleteCrmPerson(p.id); onDeleted(t('lks.crm.menu.deleted', { name: p.name })); } catch { setError(t('lks.queue.failedAction')); }
+    }
+    return <BottomSheet title={p.name} onClose={onClose} className="lks-sheet">
+        <div className="lk-list lks-links">
+            <Row icon={Pencil} tone="rose" title={t('lks.crm.menu.edit')} onClick={() => onPick('edit')} />
+            <Row icon={UserRound} tone="rose" title={t('lks.crm.menu.stage')} onClick={() => onPick('stage')} />
+            <Row icon={Upload} tone="rose" title={t('lks.crm.call.add')} onClick={() => onPick('call')} />
+            {p.claude && <Row icon={RotateCcw} tone="rose" title={t('lks.crm.profile.again')} onClick={profile} />}
+            <Row icon={Trash2} tone="rose" title={t('lks.crm.menu.delete')} onClick={() => setConfirm(true)} />
+        </div>
+        {confirm && <div className="lks-callout">
+            <strong>{t('lks.crm.menu.deleteTitle', { name: p.name })}</strong>
+            <p>{t(p.explorer || p.website ? 'lks.crm.menu.deleteApplied' : 'lks.crm.menu.deleteHint')}</p>
+            <div className="lk-actions"><Btn variant="danger" icon={Trash2} onClick={remove}>{t('lks.crm.menu.deleteConfirm')}</Btn></div>
+        </div>}
+        {error && <StaffError>{error}</StaffError>}
+    </BottomSheet>;
+}
+
+/** Add someone by hand, or edit their name and contact details. */
+function PersonSheet({ person, onClose, onDone }) {
+    const { t } = useTranslation();
+    const [form, setForm] = useState({ name: person?.name || '', email: person?.email || '', phone: person?.phone || '', notes: '' });
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const set = (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setError(''); };
+    async function submit(event) {
+        event.preventDefault();
+        if (busy || !form.name.trim()) return;
+        setBusy(true);
+        try {
+            if (person) {
+                await adminApi.updateCrmPerson(person.id, { name: form.name, email: form.email, phone: form.phone });
+                onDone(person.id);
+            } else {
+                const res = await adminApi.addCrmPerson({ name: form.name, email: form.email, phone: form.phone, ...(form.notes.trim() ? { notes: form.notes } : {}) });
+                onDone(res.id);
+            }
+        } catch (err) {
+            setError(err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
+            setBusy(false);
+        }
+    }
+    return <BottomSheet title={t(person ? 'lks.crm.edit.title' : 'lks.crm.add.title')} onClose={onClose} className="lks-sheet">
+        <form onSubmit={submit} noValidate>
+            <Field label={t('lks.crm.fields.name')} value={form.name} onChange={set('name')} maxLength={150} required autoComplete="off" />
+            <Field label={t('lks.crm.fields.email')} type="email" value={form.email} onChange={set('email')} maxLength={254} autoComplete="off" />
+            <Field label={t('lks.crm.fields.whatsapp')} hint={t('lks.crm.add.phoneHint')} type="tel" value={form.phone} onChange={set('phone')} maxLength={40} autoComplete="off" />
+            {!person && <Field label={t('lks.crm.notes.label')} as="textarea" rows={3} maxLength={8000} value={form.notes} onChange={set('notes')} />}
+            {!person && <StaffNote>{t('lks.crm.add.hint')}</StaffNote>}
+            {error && <StaffError>{error}</StaffError>}
+            <div className="lk-actions">
+                <Btn type="submit" disabled={busy || !form.name.trim()}>{t(person ? 'lks.crm.edit.save' : 'lks.crm.add.save')}</Btn>
+                <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
+            </div>
+        </form>
+    </BottomSheet>;
+}
+
+function StageSheet({ person: p, onClose, onDone }) {
+    const { t } = useTranslation();
+    const [stage, setStage] = useState(p.stageSetBy !== null ? p.stage : '');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    async function submit(event) {
+        event.preventDefault();
+        setBusy(true);
+        try { await adminApi.updateCrmPerson(p.id, { stage }); onDone(); } catch { setError(t('lks.queue.failedAction')); setBusy(false); }
+    }
+    const options = [['', t('lks.crm.stageSheet.automatic'), t('lks.crm.stageSheet.automaticHint')], ...CRM_STAGES.map((key) => [key, t('lks.crm.stage.' + key), ''])];
+    return <BottomSheet title={t('lks.crm.stageSheet.title', { name: p.name })} onClose={onClose} className="lks-sheet">
+        <form onSubmit={submit}>
+            <fieldset className="lks-crm-stages">
+                <legend className="lk-meta">{t('lks.crm.stageSheet.lede')}</legend>
+                {options.map(([key, label, hint]) => <label key={key || 'auto'} className="lks-crm-stage">
+                    <input type="radio" name="stage" value={key} checked={stage === key} onChange={() => setStage(key)} />
+                    <span><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
+                </label>)}
+            </fieldset>
+            {error && <StaffError>{error}</StaffError>}
+            <div className="lk-actions">
+                <Btn type="submit" disabled={busy}>{t('lks.crm.stageSheet.save')}</Btn>
+                <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
+            </div>
+        </form>
+    </BottomSheet>;
+}
+
+/**
+ * Add a call's transcript: pasted, or a text or captions file. `personId`, or
+ * `explorerId` from an Explorer application's page (its CRM record is made then).
+ */
+export function CallSheet({ personId, explorerId, name, onClose, onDone }) {
+    const { t } = useTranslation();
+    const [text, setText] = useState('');
+    const [heldOn, setHeldOn] = useState(today());
+    const [file, setFile] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    function pick(event) {
+        const chosen = event.target.files?.[0];
+        event.target.value = '';
+        if (!chosen) return;
+        if (chosen.size > MAX_TRANSCRIPT * 4) { setError(t('lks.crm.call.tooLong')); return; }
+        const reader = new FileReader();
+        reader.onload = () => { setText(String(reader.result || '')); setFile(chosen.name); setError(''); };
+        reader.onerror = () => setError(t('lks.crm.call.fileFailed'));
+        reader.readAsText(chosen);
+    }
+    async function submit(event) {
+        event.preventDefault();
+        if (busy || text.trim().length < 40) return;
+        setBusy(true);
+        setError('');
+        try {
+            const body = { transcript: text, heldOn: heldOn || '' };
+            const res = explorerId ? await adminApi.addExplorerCall(explorerId, body) : await adminApi.addCrmCall(personId, body);
+            onDone(res);
+        } catch (err) {
+            setError(err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
+            setBusy(false);
+        }
+    }
+    return <BottomSheet title={t('lks.crm.call.title', { name: String(name || '').split(/\s+/)[0] || name })} onClose={onClose} className="lks-sheet">
+        <form onSubmit={submit} noValidate>
+            <p className="lk-meta">{t('lks.crm.call.lede')}</p>
+            <Field label={t('lks.crm.call.date')} type="date" value={heldOn} max={today()} onChange={(e) => setHeldOn(e.target.value)} />
+            <Field className="lks-message" label={t('lks.crm.call.text')} hint={file ? t('lks.crm.call.fromFile', { file }) : t('lks.crm.call.textHint')} as="textarea" rows={10}
+                value={text} disabled={busy} onChange={(e) => { setText(e.target.value); setFile(''); setError(''); }} />
+            <label className="lk-btn lk-secondary lks-crm-file">
+                <Upload aria-hidden="true" />{t('lks.crm.call.file')}
+                <input type="file" accept={TRANSCRIPT_FILES} onChange={pick} disabled={busy} />
+            </label>
+            <StaffNote>{t('lks.crm.call.consent')}</StaffNote>
+            {error && <StaffError>{error}</StaffError>}
+            <div className="lk-actions">
+                <Btn type="submit" disabled={busy || text.trim().length < 40}>{t(busy ? 'lks.crm.call.saving' : 'lks.crm.call.save')}</Btn>
+                <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
+            </div>
+        </form>
+    </BottomSheet>;
+}
+
+function TranscriptSheet({ personId, call, lang, onClose }) {
+    const { t } = useTranslation();
+    const [text, setText] = useState(null);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        let live = true;
+        adminApi.crmCall(personId, call.id).then((res) => { if (live) setText(res?.transcript || ''); }).catch(() => { if (live) setFailed(true); });
+        return () => { live = false; };
+    }, [personId, call.id]);
+    const when = call.heldOn ? t('lks.crm.call.on', { date: shortDay(call.heldOn, lang) }) : t('lks.crm.call.addedOn', { date: shortDay(call.createdAt, lang) });
+    return <BottomSheet title={when} onClose={onClose} className="lks-sheet">
+        {failed ? <StaffError>{t('lks.crm.loadFailed')}</StaffError>
+            : text === null ? <p className="lk-meta" role="status">{t('lks.queue.loading')}</p>
+                : <pre className="lks-crm-transcript">{text}</pre>}
+    </BottomSheet>;
+}
+
+/** Staff turn email updates on: only with a note saying how they agreed, which the record keeps. */
+function EmailsOnSheet({ person: p, onClose, onDone }) {
+    const { t } = useTranslation();
+    const [note, setNote] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    async function submit(event) {
+        event.preventDefault();
+        if (busy || note.trim().length < 10) return;
+        setBusy(true);
+        try { await adminApi.setCrmEmailUpdates(p.id, { on: true, note }); onDone(); } catch (err) {
+            setError(err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
+            setBusy(false);
+        }
+    }
+    return <BottomSheet title={t('lks.crm.emails.onTitle', { name: String(p.name).split(/\s+/)[0] })} onClose={onClose} className="lks-sheet">
+        <form onSubmit={submit} noValidate>
+            <p className="lk-meta">{t('lks.crm.emails.onLede')}</p>
+            <Field label={t('lks.crm.emails.howLabel')} as="textarea" rows={3} maxLength={500} value={note} placeholder={t('lks.crm.emails.howPlaceholder')}
+                onChange={(e) => { setNote(e.target.value); setError(''); }} />
+            {error && <StaffError>{error}</StaffError>}
+            <div className="lk-actions">
+                <Btn type="submit" disabled={busy || note.trim().length < 10}>{t('lks.crm.emails.turnOn')}</Btn>
+                <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
+            </div>
+        </form>
+    </BottomSheet>;
+}
+
+/**
+ * On an Explorer application's page (Staff → Buildy): its calls with the team,
+ * Add call transcript, and the way to the person in the CRM.
+ */
+export function ExplorerCalls({ applicationId, name }) {
+    const { t } = useTranslation();
+    const [crm, setCrm] = useState(null);
+    const [adding, setAdding] = useState(false);
+    const [notice, setNotice] = useNotice();
+    const load = useCallback(() => adminApi.crmForExplorer(applicationId).then(setCrm).catch(() => setCrm(null)), [applicationId]);
+    useEffect(() => { load(); }, [load]);
+    return <>
+        <SectionHead title={t('lks.crm.explorerCalls.title')} />
+        <div className="lk-groupbox lks-crm-explorer">
+            <p>{t(crm?.calls ? 'lks.crm.explorerCalls.some' : 'lks.crm.explorerCalls.none', { count: crm?.calls || 0 })}</p>
+            <Notice text={notice} />
+            <div className="lk-actions">
+                <Btn variant="secondary" icon={Upload} aria-haspopup="dialog" onClick={() => setAdding(true)}>{t('lks.crm.call.add')}</Btn>
+                {crm?.id && <Btn variant="secondary" to={LIST + '/' + encodeURIComponent(crm.id)}>{t('lks.crm.explorerCalls.open')}</Btn>}
+            </div>
+        </div>
+        {adding && <CallSheet explorerId={applicationId} name={name} onClose={() => setAdding(false)}
+            onDone={() => { setAdding(false); setNotice(t('lks.crm.call.added')); load(); }} />}
+    </>;
+}

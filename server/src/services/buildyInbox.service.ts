@@ -50,7 +50,7 @@ export function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
 export const contactKey = (c: { waId?: string | null; waUserId?: string | null; id: string }) => c.waId || c.waUserId || c.id;
 
 /** Tell admins' open inbox and chat screens that a chat changed, so they show it as it happens. */
-export async function pingStaff(kind: 'enquiry' | 'application', id: string) {
+export async function pingStaff(kind: 'enquiry' | 'application' | 'person', id: string) {
     try {
         const online = getOnlineUserIds();
         if (!online.length) return;

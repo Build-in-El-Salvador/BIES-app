@@ -1,0 +1,365 @@
+/**
+ * Staff → CRM (beta) end to end, against a real SQLite database built from the
+ * repo's migrations: Explorer applicants and the website's paid-plan
+ * applicants arrive by themselves, Buildy (a stand-in for Claude) writes the
+ * profile and reads uploaded calls, and email updates follow the newest act.
+ */
+
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+
+const env = vi.hoisted(() => {
+    const dir = `${process.env.TMPDIR || '/tmp'}/bies-crm-test-${process.pid}-${Date.now()}`;
+    process.env.DATABASE_URL = `file:${dir}/test.db`;
+    process.env.BUILDY_SITE_URL = 'https://site.test';
+    return { dir };
+});
+
+import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import http from 'http';
+import express from 'express';
+import prisma from '../lib/prisma';
+import crmAdmin from '../routes/crmAdmin';
+import { crmSettled, syncExplorer, syncWebsite, profileDuePeople, deleteOldCrmPeople, cleanTranscript } from '../services/crm.service';
+import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
+
+const realFetch = globalThis.fetch;
+const claudeAnswers: unknown[] = [];
+const claudeAsked: { system: string; text: string }[] = [];
+let websiteItems: Record<string, unknown>[] = [];
+let websiteAuth = '';
+let base = '';
+let server: http.Server;
+let adminId = '';
+
+beforeAll(async () => {
+    fs.mkdirSync(env.dir, { recursive: true });
+    execSync('npx prisma migrate deploy', { cwd: path.resolve(__dirname, '../..'), env: process.env, stdio: 'pipe' });
+    adminId = (await prisma.user.create({ data: { nostrPubkey: 'a'.repeat(64), isAdmin: true, profile: { create: { name: 'Staff Test' } } } })).id;
+    globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+        const u = String(url);
+        if (u === 'https://site.test/llms-full.txt') return new Response('# BIES: test profile\nA network for builders in El Salvador.', { status: 200 });
+        if (u === 'https://site.test/api/events') return new Response(JSON.stringify({ upcoming: [] }), { status: 200 });
+        if (u.startsWith('https://site.test/api/admin/membership-applications?')) {
+            websiteAuth = new Headers(init?.headers).get('authorization') || '';
+            if (websiteAuth !== 'Bearer ' + 'r'.repeat(40)) return new Response('{"error":"unauthorized"}', { status: 401 });  // the website's reviewer key
+            const before = Number(new URL(u).searchParams.get('before'));
+            const rest = websiteItems.filter(i => (i.seq as number) < before).sort((a, b) => (b.seq as number) - (a.seq as number));
+            const page = rest.slice(0, 2);
+            return new Response(JSON.stringify({ items: page, next: rest.length > 2 ? page[1]!.seq : null }), { status: 200 });
+        }
+        if (u.startsWith('https://api.anthropic.com/v1/messages')) {
+            const body = JSON.parse(String(init?.body));
+            claudeAsked.push({ system: body.system.map((b: { text: string }) => b.text).join('\n'), text: body.messages.map((m: { content: string }) => m.content).join('\n') });
+            const json = { 'Content-Type': 'application/json' };
+            if (!claudeAnswers.length) return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'no answer queued' } }), { status: 400, headers: json });
+            return new Response(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', stop_sequence: null,
+                content: [{ type: 'text', text: JSON.stringify(claudeAnswers.shift()) }],
+                usage: { input_tokens: 1200, output_tokens: 300, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }), { status: 200, headers: json });
+        }
+        return realFetch(url, init);
+    }) as typeof fetch;
+    const app = express();
+    app.use(express.json({ limit: '1mb' }));
+    app.use('/api/admin/crm', (req, _res, next) => { req.user = { id: adminId } as typeof req.user; next(); }, crmAdmin);
+    server = http.createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+});
+
+afterAll(async () => {
+    globalThis.fetch = realFetch;
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await prisma.$disconnect();
+    fs.rmSync(env.dir, { recursive: true, force: true });
+});
+
+beforeEach(async () => {
+    await crmSettled();
+    await prisma.crmSkip.deleteMany();
+    await prisma.crmPerson.deleteMany();
+    await prisma.explorerApplication.deleteMany();
+    websiteItems = [];
+    delete process.env.MEMBERSHIP_REVIEW_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    claudeAnswers.length = 0; claudeAsked.length = 0;
+    resetClaudeLimits(); forgetKnowledge();
+});
+
+const claude = (...answers: unknown[]) => { process.env.ANTHROPIC_API_KEY = 'test-anthropic-key'; claudeAnswers.push(...answers); };
+const crm = (route: string, init?: RequestInit) => realFetch(base + '/api/admin/crm' + route, { ...init, headers: { 'Content-Type': 'application/json' } });
+const json = async (route: string, init?: RequestInit) => (await crm(route, init)).json();
+
+let codes = 0;
+async function explorer(fields: Record<string, unknown> = {}, said: string[] = []) {
+    const app = await prisma.explorerApplication.create({ data: {
+        code: 'EXP-T' + String(++codes).padStart(5, '0'), name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370001111', consentAt: new Date(),
+        status: 'review', ...fields,
+    } });
+    for (const body of said) await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'in', author: 'applicant', body } });
+    return app;
+}
+
+const score = (n: number) => ({ score: n, why: 'Because.' });
+const profileAnswer = (fields: Record<string, unknown> = {}) => ({
+    summary: 'Runs a coffee roastery in Santa Ana.', work: 'Coffee roaster', venture: 'Volcán Coffee', sector: 'Coffee', location: 'lives_here', place: 'Santa Ana since 2021',
+    looking_for: 'Export partners', can_offer: 'Introductions to farms', heard_from: 'A friend', knows: '', personal: [], follow_ups: [], ask_next: 'Who buys from you now?',
+    scores: { builder: score(4), community: score(2), el_salvador: score(5), contributes: score(3) }, ...fields,
+});
+const callAnswer = (email: Record<string, string> = { answer: 'not_asked', question_quote: '', answer_quote: '' }, fields: Record<string, unknown> = {}) => ({
+    summary: 'Talked about the roastery and exporting.', personal: ['Has two kids', 'Surfs at El Zonte'], follow_ups: ['Introduce to an exporter'], email_updates: email, ...fields,
+});
+
+const TRANSCRIPT = `WEBVTT
+
+1
+00:00:01.000 --> 00:00:04.000
+<v Team>Thanks for making time. Tell me about the roastery.
+
+2
+00:00:05.000 --> 00:00:09.000
+<v Ana>We roast for twelve cafés in Santa Ana and want to export.
+
+3
+00:00:10.000 --> 00:00:14.000
+<v Team>Would you like us to email you about upcoming events and opportunities?
+
+4
+00:00:15.000 --> 00:00:16.000
+<v Ana>Yes please, that would be great.`;
+
+describe('CRM (beta)', () => {
+    it('brings Explorer applicants in once, by themselves, and follows their application', async () => {
+        const app = await explorer({ status: 'interview', eventEmails: true });
+        const list = await json('/');
+        expect(list.people).toHaveLength(1);
+        expect(list.people[0]).toMatchObject({ name: 'Ana Rivera', stage: 'interview', plan: 'Explorer', source: 'explorer', emailUpdates: true, score: null });
+        await syncExplorer(true);
+        expect(await prisma.crmPerson.count()).toBe(1);
+        await prisma.explorerApplication.update({ where: { id: app.id }, data: { status: 'approved', groupInvitedAt: new Date() } });
+        await syncExplorer(true);
+        const person = await json('/' + list.people[0].id);
+        expect(person).toMatchObject({ stage: 'member', email: 'ana@gmail.com', phone: '+50370001111', explorer: { id: app.id, joined: true },
+            emailUpdates: { on: true, by: 'form' } });
+        // The interview ended: there's something for Buildy to read (but Claude is off).
+        expect(person.profileDue).toBe(true);
+        expect((await json('/?show=members')).people).toHaveLength(1);
+        expect((await json('/?show=active')).people).toHaveLength(0);
+    });
+
+    it('drops someone when staff delete their Explorer application, unless the team added to them', async () => {
+        const fake = await explorer({ name: 'Carlos Test', email: 'carlos@gmail.com', phone: '+50370009999' });
+        const kept = await explorer();
+        await syncExplorer(true);
+        const keptId = (await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: kept.id } })).id;
+        expect((await crm('/' + keptId, { method: 'PUT', body: JSON.stringify({ notes: 'Met at the mixer' }) })).status).toBe(200);
+        await prisma.explorerApplication.deleteMany({ where: { id: { in: [fake.id, kept.id] } } });
+        await syncExplorer(true);
+        const left = await prisma.crmPerson.findMany();
+        expect(left.map(p => p.id)).toEqual([keptId]);
+        expect(left[0]!.explorerApplicationId).toBeNull();
+    });
+
+    it('reads the website’s paid-plan applications with the reviewer key, and matches an Explorer by email', async () => {
+        await explorer({ status: 'approved', groupInvitedAt: new Date(), createdAt: new Date('2026-11-01T00:00:00Z') });
+        const fields = (name: string, email: string, phone: string) => [
+            { label: 'Name', answer: name }, { label: 'Email', answer: email }, { label: 'Phone', answer: phone },
+            { label: 'What are you building?', answer: 'A roastery' }, { label: 'I agree to the rules', answer: true },
+        ];
+        websiteItems = [
+            { seq: 1, applicationId: 'web-1', createdAt: Date.parse('2026-12-01T00:00:00Z'), status: 'interview_booked', interviewAt: Date.parse('2026-12-12T15:00:00Z'), decision: 'open',
+                tier: 'Build', period: 'quarterly', amount: 15000, currency: 'USD', emailUpdates: false, termsAcceptedAt: '2026-12-01T00:00:00Z', fields: fields('Ana R.', 'ANA@gmail.com', '+503 7999 0000') },
+            { seq: 2, applicationId: 'web-2', createdAt: Date.parse('2026-12-02T00:00:00Z'), status: 'applied', interviewAt: null, decision: 'open',
+                tier: 'Build', period: 'monthly', amount: 5000, currency: 'USD', emailUpdates: true, termsAcceptedAt: '2026-12-02T00:00:00Z', fields: fields('Luis Paz', 'luis@gmail.com', '+50370002222') },
+            { seq: 3, applicationId: 'web-3', createdAt: Date.parse('2026-12-03T00:00:00Z'), status: 'applied', interviewAt: null, decision: 'declined',
+                tier: 'Build', period: 'monthly', amount: 5000, currency: 'USD', fields: fields('Spam Person', 'spam@gmail.com', '+50370003333') },
+        ];
+        await syncWebsite(true);
+        expect(await prisma.crmPerson.count()).toBe(0);  // no key: not connected
+        await syncExplorer(true);  // the worker's order: Explorer applications, then the website
+        process.env.MEMBERSHIP_REVIEW_KEY = 'r'.repeat(40);
+        await syncWebsite(true);
+        expect(websiteAuth).toBe('Bearer ' + 'r'.repeat(40));
+        const people = await prisma.crmPerson.findMany({ orderBy: { createdAt: 'asc' } });
+        expect(people).toHaveLength(3);
+        const ana = people.find(p => p.email === 'ana@gmail.com')!;
+        // One record: the Explorer member who then applied for Build, still a member.
+        expect(ana).toMatchObject({ source: 'explorer', websiteApplicationId: 'web-1', plan: 'Build', stage: 'member', emailUpdates: false, profileDue: true });
+        const person = await json('/' + ana.id);
+        expect(person.website).toMatchObject({ tier: 'Build', period: 'quarterly', status: 'interview_booked', interviewAt: '2026-12-12T15:00:00.000Z',
+            answers: [{ label: 'What are you building?', answer: 'A roastery' }, { label: 'I agree to the rules', answer: 'Yes' }] });
+        expect(people.find(p => p.email === 'luis@gmail.com')).toMatchObject({ name: 'Luis Paz', source: 'website', stage: 'applied', emailUpdates: true, emailUpdatesBy: 'form', phone: '+50370002222' });
+        expect(people.find(p => p.email === 'spam@gmail.com')).toMatchObject({ stage: 'declined' });
+        // Running again changes nothing; a booking moves them along.
+        websiteItems[1]!.status = 'interview_booked';
+        await syncWebsite(true);
+        expect(await prisma.crmPerson.count()).toBe(3);
+        expect((await prisma.crmPerson.findFirstOrThrow({ where: { email: 'luis@gmail.com' } })).stage).toBe('call');
+        expect((await json('/')).website).toMatchObject({ connected: true, problem: '' });
+        // The other way round (an applicant from the website, then their Explorer application) is one record too.
+        await explorer({ name: 'Luis P', email: 'LUIS@gmail.com', phone: '+50370002222', status: 'review' });
+        await syncExplorer(true);
+        expect(await prisma.crmPerson.count()).toBe(3);
+        expect(await prisma.crmPerson.findFirstOrThrow({ where: { email: 'luis@gmail.com' } })).toMatchObject({ source: 'website', plan: 'Explorer', stage: 'review' });
+        process.env.MEMBERSHIP_REVIEW_KEY = 'x'.repeat(40);
+        await syncWebsite(true);
+        expect((await json('/')).website).toMatchObject({ connected: true, problem: 'key' });
+    });
+
+    it('writes the profile from the application and the interview, sums the four scores, and never sends contact details', async () => {
+        await explorer({ status: 'review' }, ['I roast coffee in Santa Ana', 'I can introduce people to farms']);
+        await syncExplorer(true);
+        claude(profileAnswer());
+        expect(await profileDuePeople()).toBe(1);
+        const [p] = await prisma.crmPerson.findMany();
+        const person = await json('/' + p!.id);
+        expect(person.profile).toMatchObject({ venture: 'Volcán Coffee', total: (4 + 2 + 5 + 3) * 5, from: [{ kind: 'interview' }] });
+        expect(person.profileDue).toBe(false);
+        expect(claudeAsked[0]!.text).toContain('Applicant: I roast coffee in Santa Ana');
+        expect(claudeAsked[0]!.text).not.toContain('ana@gmail.com');
+        expect(claudeAsked[0]!.text).not.toContain('70001111');
+        expect(claudeAsked[0]!.system).toContain('Never record health, religion');
+        expect((await json('/')).people[0]).toMatchObject({ score: 70, about: 'Volcán Coffee' });
+    });
+
+    it('a profile Claude can’t write waits half an hour, and Profile again asks now', async () => {
+        await explorer({ status: 'review' }, ['I build software']);
+        await syncExplorer(true);
+        process.env.ANTHROPIC_API_KEY = 'test-anthropic-key';  // no answer queued: the API refuses
+        expect(await profileDuePeople()).toBe(1);
+        const [p] = await prisma.crmPerson.findMany();
+        expect(await json('/' + p!.id)).toMatchObject({ profile: null, profileDue: true, profileProblem: 'unavailable' });
+        expect(await profileDuePeople()).toBe(0);
+        claude(profileAnswer());
+        expect((await crm('/' + p!.id + '/profile', { method: 'POST' })).status).toBe(200);
+        await crmSettled();
+        expect((await json('/' + p!.id)).profile.total).toBe(70);
+    });
+
+    it('reads an uploaded call: its notes, their yes to email updates in their own words, then the profile again', async () => {
+        const app = await explorer({ status: 'approved', eventEmails: false });
+        claude(callAnswer({ answer: 'yes', question_quote: 'Would you like us to email you about upcoming events and opportunities?', answer_quote: 'Yes please, that would be great.' }),
+            profileAnswer({ personal: ['Has two kids'] }));
+        const res = await crm('/explorer/' + app.id + '/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT, heldOn: '2026-12-08' }) });
+        expect(res.status).toBe(201);
+        const { personId } = await res.json();
+        await crmSettled();
+        const person = await json('/' + personId);
+        expect(person.calls).toHaveLength(1);
+        expect(person.calls[0]).toMatchObject({ status: 'done', heldOn: '2026-12-08', addedBy: 'Staff Test', reading: { personal: ['Has two kids', 'Surfs at El Zonte'] } });
+        expect(person.emailUpdates).toMatchObject({ on: true, by: 'call', who: 'Staff Test' });
+        expect(person.emailUpdates.note).toContain('Yes please, that would be great.');
+        expect(person.profile.personal).toEqual(['Has two kids']);
+        expect(person.profile.from.map((s: { kind: string }) => s.kind)).toEqual(['call']);
+        // Claude read the transcript without its timings.
+        expect(claudeAsked[0]!.text).toContain('Ana: We roast for twelve cafés');
+        expect(claudeAsked[0]!.text).not.toContain('-->');
+        const call = await json('/' + personId + '/calls/' + person.calls[0].id);
+        expect(call.transcript).toContain('Team: Would you like us to email you');
+    });
+
+    it('an answer on a call counts only when the question and their words are in the transcript, and the newest act wins', async () => {
+        const app = await explorer({ eventEmails: true, consentAt: new Date('2026-12-01T00:00:00Z') });
+        // Claude says no, but its quote isn't in the transcript: nothing changes.
+        claude(callAnswer({ answer: 'no', question_quote: 'Would you like us to email you about upcoming events and opportunities?', answer_quote: 'No thanks, not for me.' }), profileAnswer());
+        const first = await (await crm('/explorer/' + app.id + '/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT, heldOn: '2026-12-05' }) })).json();
+        await crmSettled();
+        expect((await json('/' + first.personId)).emailUpdates).toMatchObject({ on: true, by: 'form' });
+        // Staff turn it off on the 8th; a call from the 6th uploaded afterwards can't turn it back on.
+        expect((await crm('/' + first.personId + '/email-updates', { method: 'PUT', body: JSON.stringify({ on: false }) })).status).toBe(200);
+        claude(callAnswer({ answer: 'yes', question_quote: 'Would you like us to email you about upcoming events and opportunities?', answer_quote: 'Yes please' }), profileAnswer());
+        await crm('/' + first.personId + '/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT, heldOn: '2026-12-06' }) });
+        await crmSettled();
+        expect((await json('/' + first.personId)).emailUpdates).toMatchObject({ on: false, by: 'staff', who: 'Staff Test' });
+        // Turning it on by hand needs a note saying how they agreed.
+        expect((await crm('/' + first.personId + '/email-updates', { method: 'PUT', body: JSON.stringify({ on: true }) })).status).toBe(400);
+        expect((await crm('/' + first.personId + '/email-updates', { method: 'PUT', body: JSON.stringify({ on: true, note: 'Said yes at the mixer on 9 Dec' }) })).status).toBe(200);
+        expect((await json('/' + first.personId)).emailUpdates).toMatchObject({ on: true, by: 'staff', note: 'Said yes at the mixer on 9 Dec' });
+    });
+
+    it('a call Claude can’t read says so, and Read again tries', async () => {
+        const app = await explorer();
+        process.env.ANTHROPIC_API_KEY = 'test-anthropic-key';
+        const { personId, id } = await (await crm('/explorer/' + app.id + '/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT }) })).json();
+        await crmSettled();
+        expect((await json('/' + personId)).calls[0].status).toBe('failed');
+        claude(callAnswer(), profileAnswer());
+        expect((await crm('/' + personId + '/calls/' + id + '/read', { method: 'POST' })).status).toBe(200);
+        await crmSettled();
+        expect((await json('/' + personId)).calls[0].status).toBe('done');
+        expect((await crm('/' + personId + '/calls/' + id, { method: 'DELETE' })).status).toBe(200);
+        expect((await json('/' + personId)).calls).toHaveLength(0);
+    });
+
+    it('staff add people by hand, set the stage, and give it back to the applications', async () => {
+        expect((await crm('/', { method: 'POST', body: JSON.stringify({ name: '' }) })).status).toBe(400);
+        expect((await crm('/', { method: 'POST', body: JSON.stringify({ name: 'Marta', email: 'not-an-email' }) })).status).toBe(400);
+        const { id } = await (await crm('/', { method: 'POST', body: JSON.stringify({ name: 'Marta Quintanilla', email: 'Marta@Gmail.com', phone: '+503 7000 4444', notes: 'Grandfathered member' }) })).json();
+        expect(await json('/' + id)).toMatchObject({ name: 'Marta Quintanilla', email: 'marta@gmail.com', phone: '+50370004444', stage: 'contact', source: 'manual', notes: 'Grandfathered member' });
+        expect((await crm('/' + id, { method: 'PUT', body: JSON.stringify({ stage: 'member' }) })).status).toBe(200);
+        expect(await json('/' + id)).toMatchObject({ stage: 'member', stageSetBy: 'Staff Test' });
+        expect((await crm('/' + id, { method: 'PUT', body: JSON.stringify({ stage: 'nonsense' }) })).status).toBe(400);
+        // Her Explorer application arrives: matched by email, but the stage stays as staff set it until they give it back.
+        await explorer({ name: 'Marta Q', email: 'marta@gmail.com', phone: '+50370004444', status: 'review' });
+        await syncExplorer(true);
+        expect(await prisma.crmPerson.count()).toBe(1);
+        expect(await json('/' + id)).toMatchObject({ stage: 'member', name: 'Marta Quintanilla' });
+        await crm('/' + id, { method: 'PUT', body: JSON.stringify({ stage: '' }) });
+        expect(await json('/' + id)).toMatchObject({ stage: 'review', stageSetBy: null });
+        const logged = await prisma.auditLog.findMany({ where: { resource: 'crm:' + id }, select: { action: true } });
+        expect(logged.map(l => l.action)).toEqual(expect.arrayContaining(['CRM_ADD', 'CRM_STAGE']));
+    });
+
+    it('someone removed from the CRM isn’t brought back by the sync', async () => {
+        const app = await explorer();
+        await syncExplorer(true);
+        const p = await prisma.crmPerson.findFirstOrThrow();
+        expect((await crm('/' + p.id, { method: 'DELETE' })).status).toBe(200);
+        await syncExplorer(true);
+        expect(await prisma.crmPerson.count()).toBe(0);
+        expect(await prisma.explorerApplication.findUnique({ where: { id: app.id } })).not.toBeNull();
+        expect((await crm('/' + p.id)).status).toBe(404);
+    });
+
+    it('lists, searches and counts', async () => {
+        await explorer({ name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370001111', status: 'review', eventEmails: true });
+        await explorer({ name: 'Bruno Díaz', email: 'bruno@gmail.com', phone: '+50370005555', status: 'declined' });
+        const all = await json('/');
+        expect(all.counts).toMatchObject({ all: 2, active: 1, members: 0, declined: 1, emailUpdates: 1 });
+        expect(all.claude).toBe(false);
+        expect((await json('/?q=bruno')).people.map((p: { name: string }) => p.name)).toEqual(['Bruno Díaz']);
+        expect((await json('/?q=7000-5555')).people.map((p: { name: string }) => p.name)).toEqual(['Bruno Díaz']);
+        expect((await json('/?emails=1')).people.map((p: { name: string }) => p.name)).toEqual(['Ana Rivera']);
+        expect((await json('/?show=declined')).people).toHaveLength(1);
+    });
+
+    it('rejects a transcript that is empty or far too long', async () => {
+        const app = await explorer();
+        expect((await crm('/explorer/' + app.id + '/calls', { method: 'POST', body: JSON.stringify({ transcript: '   ' }) })).status).toBe(400);
+        expect((await crm('/explorer/' + app.id + '/calls', { method: 'POST', body: JSON.stringify({ transcript: 'x'.repeat(200_001) }) })).status).toBe(400);
+        expect((await crm('/explorer/' + app.id + '/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT, heldOn: '2026-13-40' }) })).status).toBe(400);
+        expect((await crm('/explorer/nope/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT }) })).status).toBe(404);
+    });
+
+    it('keeps the speakers and drops the timings of WebVTT and SubRip transcripts', () => {
+        expect(cleanTranscript(TRANSCRIPT)).toBe([
+            'Team: Thanks for making time. Tell me about the roastery.', '',
+            'Ana: We roast for twelve cafés in Santa Ana and want to export.', '',
+            'Team: Would you like us to email you about upcoming events and opportunities?', '',
+            'Ana: Yes please, that would be great.',
+        ].join('\n'));
+        expect(cleanTranscript('1\r\n00:00:01,000 --> 00:00:02,000\r\nHello there\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nHi')).toBe('Hello there\n\nHi');
+    });
+
+    it('deletes people who aren’t members after 12 months with nothing new', async () => {
+        const old = new Date(Date.now() - 400 * 864e5);
+        await prisma.crmPerson.createMany({ data: [
+            { name: 'Old applicant', stage: 'declined', activeAt: old },
+            { name: 'Old member', stage: 'member', activeAt: old },
+            { name: 'Recent', stage: 'applied' },
+        ] });
+        expect(await deleteOldCrmPeople()).toBe(1);
+        expect((await prisma.crmPerson.findMany({ orderBy: { name: 'asc' } })).map(p => p.name)).toEqual(['Old member', 'Recent']);
+    });
+});

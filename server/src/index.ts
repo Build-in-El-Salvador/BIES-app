@@ -1,5 +1,6 @@
 import { pruneMembershipReservations } from './services/membershipProspect.service';
 import { deleteOldExplorerApplications } from './services/explorer.service';
+import { deleteOldCrmPeople, startCrm } from './services/crm.service';
 import { deleteOldBuildyChats } from './services/buildyInbox.service';
 import express from 'express';
 import cors from 'cors';
@@ -455,10 +456,12 @@ server.listen(config.port, () => {
         .catch((err) => console.error('[Audit] Cleanup failed:', err));
     const pruneProspects = () => pruneMembershipReservations().catch(() => console.error('[Membership] Reservation cleanup failed'));
     // Explorer applications and their WhatsApp interviews, and other WhatsApp chats (the inbox): 12 months.
-    const pruneExplorer = () => Promise.all([deleteOldExplorerApplications(), deleteOldBuildyChats()])
-        .then(([apps, chats]) => {
+    // And the CRM's people who aren't members, 12 months after their last activity.
+    const pruneExplorer = () => Promise.all([deleteOldExplorerApplications(), deleteOldBuildyChats(), deleteOldCrmPeople()])
+        .then(([apps, chats, people]) => {
             if (apps) console.log(`[Explorer] Deleted ${apps} applications over 12 months old`);
             if (chats) console.log(`[Explorer] Deleted ${chats} WhatsApp chats over 12 months old`);
+            if (people) console.log(`[CRM] Deleted ${people} people with nothing new for 12 months`);
         })
         .catch((err) => console.error('[Explorer] Cleanup failed:', err));
     pruneProspects();
@@ -467,6 +470,9 @@ server.listen(config.port, () => {
     pruneAuditIps();
     pruneExplorer();
     setInterval(() => { pruneProspects(); pruneSessions(); pruneReports(); pruneAuditIps(); pruneExplorer(); }, 12 * 60 * 60 * 1000).unref();
+
+    // Staff → CRM: new applicants, the website's paid-plan applications and Buildy's profiles, every minute.
+    startCrm();
 
     // Proposed meetups past their decide-by time without enough people: called off.
     startProposalSweep();
