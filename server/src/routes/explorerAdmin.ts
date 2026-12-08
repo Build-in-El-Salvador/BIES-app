@@ -4,14 +4,17 @@ import { Router } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { route } from './chatValidation';
-import { listApplications, getApplication, decide, inviteToGroup, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack } from '../services/explorer.service';
-import { listInbox, getChat, replyToChat, takeOverChat, handBackChat, liveAlerts, setLiveAlerts } from '../services/buildyInbox.service';
+import {
+    listApplications, getApplication, decide, inviteToGroup, remind, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack,
+    saveIntroduction, requestIntroduction, scoreAgain, archiveApplication, deleteApplication,
+} from '../services/explorer.service';
+import { listInbox, getChat, replyToChat, takeOverChat, handBackChat, liveAlerts, setLiveAlerts, staffTeam, alertTeam, archiveChat, deleteChat } from '../services/buildyInbox.service';
 
 const router = Router();
 router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 
 router.get('/', route(async (req, res) => {
-    const filter = req.query.filter === 'decided' || req.query.filter === 'all' ? req.query.filter : 'review';
+    const filter = req.query.filter === 'decided' || req.query.filter === 'all' || req.query.filter === 'archived' ? req.query.filter : 'review';
     res.json(await listApplications(filter, String(req.query.q || '').slice(0, 100)));
 }));
 
@@ -28,7 +31,7 @@ const settingsInput = z.object({
     callLink: z.string().trim().max(300)
         .refine(v => v === '' || /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:\/\S*)?$/i.test(v), 'Use an https:// booking link')
         .optional(),
-    // Who they meet: “Michael Ruiz”. Empty: the default.
+    // Who they meet: “a member of the BIES core team”. Empty: the default.
     callWith: z.string().trim().max(80).refine(v => !/[<>\n]/.test(v), 'Use a plain name').optional(),
     // General enquiries: Buildy answers new chats with its menu.
     enquiryMenu: z.boolean().optional(),
@@ -57,12 +60,40 @@ router.put('/settings', route(async (req, res) => {
 router.get('/score', route(async (_req, res) => { res.json(await buildyScore()); }));
 
 // The inbox: every WhatsApp chat on the BIES number (before /:id).
-const INBOX_FILTERS = ['buildy', 'enquiries', 'all'] as const;
+const INBOX_FILTERS = ['buildy', 'enquiries', 'all', 'archived'] as const;
 router.get('/inbox', route(async (req, res) => {
     const filter = INBOX_FILTERS.find(f => f === req.query.filter) ?? 'reply';
-    const [inbox, alerts] = await Promise.all([listInbox(filter, String(req.query.q || '').slice(0, 100)), liveAlerts(req.user!.id)]);
+    const { enquiryMenu } = await explorerSettings();
+    const [inbox, alerts] = await Promise.all([listInbox(filter, String(req.query.q || '').slice(0, 100), enquiryMenu), liveAlerts(req.user!.id)]);
     res.json({ ...inbox, liveAlerts: alerts });
 }));
+
+// The admins who can see Staff → Buildy, for "Alert a team member" (before /:id).
+router.get('/team', route(async (req, res) => { res.json({ team: await staffTeam(req.user!.id) }); }));
+
+// The row menu (press and hold, or ⋯): alert other admins, archive, delete for good.
+const alertInput = z.object({ to: z.array(z.string().min(1).max(64)).min(1).max(20), note: z.string().trim().max(300).optional() }).strict();
+const archiveInput = z.object({ archived: z.boolean() }).strict();
+const sendAlert = (kind: 'application' | 'enquiry') => route(async (req, res) => {
+    const parsed = alertInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Choose who to alert (and keep the note under 300 characters).' }); return; }
+    const result = await alertTeam(kind, String(req.params.id), req.user!.id, parsed.data.to, parsed.data.note || '');
+    if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
+    if (result.status !== 200) { res.sendStatus(result.status); return; }
+    res.json({ alerts: result.alerts });
+});
+const setArchived = (archive: (id: string, adminId: string, archived: boolean) => Promise<number>) => route(async (req, res) => {
+    const parsed = archiveInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Invalid request' }); return; }
+    const status = await archive(String(req.params.id), req.user!.id, parsed.data.archived);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ archived: parsed.data.archived });
+});
+const remove = (purge: (id: string, adminId: string) => Promise<number>) => route(async (req, res) => {
+    const status = await purge(String(req.params.id), req.user!.id);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ deleted: true });
+});
 
 // Live alerts, for this admin: a notification when someone starts chatting with Buildy.
 const alertsInput = z.object({ on: z.boolean() }).strict();
@@ -95,6 +126,10 @@ router.post('/chats/:id/hand-back', route(async (req, res) => {
 // A WhatsApp text: up to 4,096 characters.
 const replyInput = z.object({ text: z.string().trim().min(1).max(4096) }).strict();
 
+router.post('/chats/:id/alert', sendAlert('enquiry'));
+router.post('/chats/:id/archive', setArchived(archiveChat));
+router.delete('/chats/:id', remove(deleteChat));
+
 router.post('/chats/:id/reply', route(async (req, res) => {
     const parsed = replyInput.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: 'Write a message (up to 4,096 characters).' }); return; }
@@ -110,20 +145,70 @@ router.get('/:id', route(async (req, res) => {
     res.json(app);
 }));
 
+// The team's message (Buildy's, or rewritten for the person; it keeps its link), or none: `quiet`, sent from the phone.
+const messageInput = z.object({ text: z.string().max(5000).optional(), quiet: z.boolean().optional() }).strict();
+const messageOf = (body: unknown) => messageInput.safeParse(body ?? {});
+
 // Approving sends the link to book a call.
 router.post('/:id/approve', route(async (req, res) => {
-    const result = await decide(String(req.params.id), req.user!.id, { approve: true });
+    const parsed = messageOf(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Invalid request' }); return; }
+    const result = await decide(String(req.params.id), req.user!.id, { approve: true, ...parsed.data });
+    if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
     if (result.status !== 200) { res.sendStatus(result.status); return; }
     res.json(result.delivery);
 }));
 
 // After the call: the invitation to the community group.
 router.post('/:id/invite', route(async (req, res) => {
-    const result = await inviteToGroup(String(req.params.id), req.user!.id);
+    const parsed = messageOf(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Invalid request' }); return; }
+    const result = await inviteToGroup(String(req.params.id), req.user!.id, parsed.data);
     if (result.status === 422) { res.status(422).json({ error: 'no_invite' }); return; }
+    if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
     if (result.status !== 200) { res.sendStatus(result.status); return; }
     res.json(result.delivery);
 }));
+
+// A nudge for an interview that stalled on their reply; Buildy carries on when they answer.
+const remindInput = z.object({ text: z.string().max(5000).optional() }).strict();
+router.post('/:id/remind', route(async (req, res) => {
+    const parsed = remindInput.safeParse(req.body ?? {});
+    if (!parsed.success) { res.status(400).json({ error: 'Invalid request' }); return; }
+    const result = await remind(String(req.params.id), req.user!.id, parsed.data.text);
+    if (result.status === 422) { res.status(422).json({ error: result.error }); return; }
+    if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
+    if (result.status !== 200) { res.sendStatus(result.status); return; }
+    res.json(result.delivery);
+}));
+
+// The group introduction, as the team rewrote it for this person ('' goes back to Buildy's draft).
+const introInput = z.object({ text: z.string().trim().max(1500, 'Keep the introduction under 1,500 characters.') }).strict();
+router.put('/:id/intro', route(async (req, res) => {
+    const parsed = introInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid introduction' }); return; }
+    const status = await saveIntroduction(String(req.params.id), req.user!.id, parsed.data.text);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ text: parsed.data.text });
+}));
+
+// They joined from another number: the bot posts the introduction on its next look.
+router.post('/:id/intro/post', route(async (req, res) => {
+    const status = await requestIntroduction(String(req.params.id), req.user!.id);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ requested: true });
+}));
+
+// An interview Claude ran that Claude couldn't score when it ended.
+router.post('/:id/score', route(async (req, res) => {
+    const status = await scoreAgain(String(req.params.id), req.user!.id);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ scored: true });
+}));
+
+router.post('/:id/alert', sendAlert('application'));
+router.post('/:id/archive', setArchived(archiveApplication));
+router.delete('/:id', remove(deleteApplication));
 
 const declineInput = z.object({ reason: z.string().trim().min(3).max(550) }).strict();
 

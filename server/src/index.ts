@@ -59,6 +59,7 @@ import analyticsRoutes from './routes/analytics.routes';
 import searchRoutes from './routes/search.routes';
 import adminRoutes from './routes/admin.routes';
 import explorerRoutes from './routes/explorer.routes';
+import buildyBotRoutes from './routes/buildyBot.routes';
 import investorRoutes from './routes/investor.routes';
 import statsRoutes from './routes/stats.routes';
 import settingsRoutes from './routes/settings.routes';
@@ -312,6 +313,10 @@ app.use('/api', (req, res, next) => {
 
 // ─── Audit logging (runs after auth middleware attaches req.user) ─────────────
 app.use(auditLog);
+
+// The digest bot's server-to-server calls (its own key, not a member's session),
+// before the membership gate below.
+app.use('/api/buildy-bot', buildyBotRoutes);
 
 // ─── API Routes ───────────────────────────────────────────────────────────────
 // Runtime feature toggles: `featureGate(slug)` 404s a whole prefix while the

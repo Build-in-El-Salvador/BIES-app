@@ -11,7 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import fixtures from './fixtures/explorer-interviews.json';
 import {
     newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction,
-    callInviteText, groupInviteText, declineText, paidInterest, fitProfile,
+    callInviteText, reminderText, reminderTemplateText, groupInviteText, declineText, paidInterest, fitProfile,
 } from '../explorerInterview';
 
 const options = { autoApprove: true, supportEmail: 'info@buildinelsalvador.com' };
@@ -243,8 +243,10 @@ describe('Explorer interview', () => {
     });
 
     it('writes the call, group invite and decline messages', () => {
-        expect(callInviteText('Ana Rivera', 'https://calendly.com/x', 'Michael Ruiz')).toBe('Hi Ana! We think you’re a great fit for the BIES community. Here’s your link to book a short call with Michael Ruiz:\nhttps://calendly.com/x\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!');
-        expect(callInviteText('Ana Rivera', 'https://calendly.com/x')).toMatch(/a short call with the BIES team:/);
+        expect(callInviteText('Ana Rivera', 'https://calendly.com/x')).toBe('Hi Ana, Thanks for applying! We’re excited to get to know you better.\n\nHere’s a link to book a short call with a member of the Build in El Salvador core team. Pick a time that works for you.\nhttps://calendly.com/x\n\nLooking forward to connecting and seeing how you can play a part in BIES! 🇸🇻');
+        expect(reminderText('Ana Rivera', 'What are you working on?')).toBe('Hi Ana! Just checking in. You started your Explorer application with BIES, but we didn’t get to finish our chat. Whenever you’re ready, reply here and we’ll pick up where we left off:\n\nWhat are you working on?');
+        expect(reminderText('Ana Rivera', '')).toMatch(/pick up where we left off\.$/);
+        expect(reminderTemplateText('Ana Rivera')).toMatch(/^Hi Ana, you started your Explorer application with Build in El Salvador/);
         expect(groupInviteText('Ana Rivera', 'https://chat.whatsapp.com/x')).toMatch(/^Welcome to Explorer, Ana! .*\nhttps:\/\/chat\.whatsapp\.com\/x\n/s);
         expect(declineText('Ana Rivera', ' Not yet. ')).toContain('\n\nNot yet.\n\n');
     });
