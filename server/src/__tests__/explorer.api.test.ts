@@ -303,7 +303,7 @@ describe('Explorer applications', () => {
     });
 
     it('holds a late decision for the applicant’s next message and nudges them with the template', async () => {
-        const { code } = await (await apply({ name: 'Rosa Paz', email: 'rosa@example.test', phone: '+503 7000 4444' })).json();
+        const { code } = await (await apply({ name: 'Rosa Paz', email: 'rosa@gmail.com', phone: '+503 7000 4444' })).json();
         await whatsapp(code, '50370004444');
         await whatsapp('idk', '50370004444');
         await whatsapp('stuff', '50370004444');
@@ -604,11 +604,11 @@ describe('Explorer applications', () => {
         await whatsapp('Marta Quintanilla', '50379990120');
         // The email is the last question (the number is the one they write from), so it carries the terms.
         expect(sent.at(-1)!.body).toMatch(/^Thanks, Marta! And what’s your email address\?\n\nBy sending it, you agree to the BIES Membership Terms \(https:\/\/buildinelsalvador\.com\/membership-terms\)/);
-        expect(await prisma.explorerApplication.count({ where: { email: 'marta@example.test' } })).toBe(0);
+        expect(await prisma.explorerApplication.count({ where: { email: 'marta@gmail.com' } })).toBe(0);
         sent.length = 0;
-        await whatsapp('Marta@Example.test', '50379990120');
+        await whatsapp('Marta@Gmail.com', '50379990120');
 
-        const app = await prisma.explorerApplication.findFirstOrThrow({ where: { email: 'marta@example.test' } });
+        const app = await prisma.explorerApplication.findFirstOrThrow({ where: { email: 'marta@gmail.com' } });
         expect(app).toMatchObject({ name: 'Marta Quintanilla', phone: '+50379990120', status: 'interview', waId: '50379990120', waUserId: 'SV.50379990120', publicBio: '', eventEmails: false });
         expect(app.consentAt).toBeTruthy();
         expect(app.code).toMatch(/^EXP-[0-9A-F]{6}$/);
@@ -629,12 +629,12 @@ describe('Explorer applications', () => {
 
     it('uses an application started on the website for the same email and number, keeping what they gave there', async () => {
         await enquiryMenu();
-        const { code } = await (await apply({ name: 'Pablo Ayala', email: 'pablo@example.test', phone: '+503 7999 0121', publicBio: 'Baker in Santa Tecla', eventEmails: true })).json();
+        const { code } = await (await apply({ name: 'Pablo Ayala', email: 'pablo@gmail.com', phone: '+503 7999 0121', publicBio: 'Baker in Santa Tecla', eventEmails: true })).json();
         await whatsapp('Hi', '50379990121');
         await tap('desk.join', 'Join BIES', '50379990121');
         await whatsapp('Pablo Ayala', '50379990121');
-        await whatsapp('pablo@example.test', '50379990121');
-        expect(await prisma.explorerApplication.count({ where: { email: 'pablo@example.test' } })).toBe(1);
+        await whatsapp('pablo@gmail.com', '50379990121');
+        expect(await prisma.explorerApplication.count({ where: { email: 'pablo@gmail.com' } })).toBe(1);
         expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'interview', waId: '50379990121', publicBio: 'Baker in Santa Tecla', eventEmails: true });
     });
 
@@ -649,7 +649,7 @@ describe('Explorer applications', () => {
         // Claude runs interviews, so the questions can be in Spanish.
         expect(sent.at(-1)!.body).toContain('Al enviarlo, acepta los Términos de Membresía de BIES');
         expect(sent.at(-1)!.body).not.toContain('en inglés');
-        await whatsapp('rosa@example.test', '50379990210');
+        await whatsapp('rosa@gmail.com', '50379990210');
         expect(claudeAsked).toHaveLength(asked);
         expect(sent.at(-1)!.body).toMatch(/^¡Gracias, Rosa! Su solicitud quedó registrada\./);
     });
