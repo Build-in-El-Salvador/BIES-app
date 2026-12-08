@@ -1278,7 +1278,7 @@
                 "file": "Elegir un archivo",
                 "fileFailed": "No se pudo leer ese archivo. Pega el texto.",
                 "tooLong": "La transcripción es demasiado larga: debe tener menos de 200.000 caracteres.",
-                "consent": "Al empezar la llamada, dile que se graba y se transcribe para su perfil de BIES. Si le preguntas si quiere correos sobre próximos eventos y oportunidades, Buildy anota su respuesta y esta reemplaza la casilla de su solicitud.",
+                "consent": "Al empezar la llamada, pregúntale si está de acuerdo en que se grabe y se transcriba para su perfil de BIES. Si dice que no, no la grabes. Si le preguntas si quiere correos sobre próximos eventos y oportunidades, Buildy anota su respuesta y esta reemplaza la casilla de su solicitud.",
                 "save": "Añadir transcripción",
                 "saving": "Añadiendo…",
                 "added": "Transcripción añadida. Buildy la está leyendo."

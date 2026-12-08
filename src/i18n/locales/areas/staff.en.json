@@ -1278,7 +1278,7 @@
                 "file": "Choose a file",
                 "fileFailed": "That file couldn’t be read. Paste the text instead.",
                 "tooLong": "That transcript is too long: keep it under 200,000 characters.",
-                "consent": "Tell them at the start of the call that it’s recorded and transcribed for their BIES profile. If you ask whether they’d like emails about upcoming events and opportunities, Buildy notes their answer, and it replaces the box on their application.",
+                "consent": "At the start of the call, ask if they’re happy for it to be recorded and transcribed for their BIES profile. Don’t record it if they say no. If you ask whether they’d like emails about upcoming events and opportunities, Buildy notes their answer, and it replaces the box on their application.",
                 "save": "Add transcript",
                 "saving": "Adding…",
                 "added": "Transcript added. Buildy is reading it."
