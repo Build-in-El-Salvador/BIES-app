@@ -564,3 +564,55 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 @media (max-width: 460px) {
     .lks-intro-foot { flex-wrap: wrap; }
 }
+
+/* Staff → CRM (beta): the list's tools, a person's profile with its four scores, calls, email updates. */
+.lks-crm-lede { margin: 0 0 8px; font-size: 14.5px; line-height: 1.45; }
+.lks-crm-tools { margin: 4px 0 10px; }
+.lks-crm-filter { display: flex; align-items: center; gap: 10px; margin: 12px 0 0; font-size: 14.5px; color: var(--lk-muted); cursor: pointer; }
+.lks-crm-empty { padding: 14px; display: grid; justify-items: start; gap: 8px; }
+.lks-crm-empty > svg { width: 22px; height: 22px; color: var(--lk-muted); }
+.lks-crm-empty p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--lk-muted); }
+.lks-crm-profile .lks-profile-head p { margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.lks-crm-metrics { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lks-crm-metrics li { display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--lk-divider); }
+.lks-crm-metrics small { font-size: 13.5px; line-height: 1.4; color: var(--lk-muted); overflow-wrap: anywhere; }
+.lks-crm-metric-head { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.lks-crm-metric-head b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.lks-crm-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.lks-crm-bar i { height: 6px; border-radius: 3px; background: var(--lk-divider); }
+.lks-crm-bar i.lks-on { background: var(--lk-tone-rose); }
+.lks-crm-sources { margin: 0; font-size: 13.5px; }
+.lks-crm-facts { margin-top: 8px; }
+.lks-crm-call { padding: 12px 14px; display: grid; gap: 8px; margin-bottom: 8px; }
+.lks-crm-call-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.lks-crm-call-head strong { font-size: 15.5px; font-weight: 650; }
+.lks-crm-reading { padding: 0; }
+.lks-crm-reading > p { margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.lks-callnotes p { margin: 0; font-size: 15.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.lks-crm-call-tools { margin: 0; }
+.lks-crm-emails { padding: 12px 14px; display: grid; gap: 10px; }
+.lks-crm-emails-head { display: flex; align-items: flex-start; gap: 10px; }
+.lks-crm-emails-head > svg { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--lk-muted); }
+.lks-crm-emails-head strong { font-size: 15.5px; font-weight: 650; }
+.lks-crm-emails-head .lk-meta { margin: 2px 0 0; }
+.lks-crm-quote { margin: 6px 0 0; padding-left: 10px; border-left: 3px solid var(--lk-divider); font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.lks-crm-emails .lk-actions { margin: 0; }
+.lks-crm-website { padding: 12px 14px; display: grid; gap: 4px; }
+.lks-crm-website strong { font-size: 15.5px; font-weight: 650; }
+.lks-crm-website .lk-meta { margin: 0; }
+.lks-crm-notes { padding: 12px 14px; display: grid; gap: 8px; }
+.lks-crm-notes .lk-actions { margin: 0; align-items: center; }
+.lks-crm-stages { border: 0; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; }
+.lks-crm-stages legend { margin-bottom: 8px; }
+.lks-crm-stage { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--lk-divider); cursor: pointer; }
+.lks-crm-stage input { margin-top: 3px; }
+.lks-crm-stage span { display: grid; }
+.lks-crm-stage strong { font-size: 15.5px; font-weight: 600; }
+.lks-crm-stage small { font-size: 13.5px; color: var(--lk-muted); }
+.lks-crm-file { position: relative; margin: 10px 0 0; overflow: hidden; cursor: pointer; }
+.lks-crm-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.lks-crm-file:focus-within { outline: 2px solid var(--lk-focus); outline-offset: 2px; }
+.lks-crm-transcript { margin: 0; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14.5px; line-height: 1.5; }
+.lks-crm-explorer { padding: 12px 14px; display: grid; gap: 8px; }
+.lks-crm-explorer p { margin: 0; font-size: 15px; line-height: 1.45; }
+.lks-crm-explorer .lk-actions { margin: 0; }

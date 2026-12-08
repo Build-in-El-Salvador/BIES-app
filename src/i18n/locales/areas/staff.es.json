@@ -19,7 +19,8 @@
             "projects": "Moderación de oportunidades",
             "points": "Registro de puntos",
             "feedback": "Comentarios de miembros",
-            "courses": "Moderación de cursos"
+            "courses": "Moderación de cursos",
+            "crm": "CRM (beta)"
         },
         "queue": {
             "all": "Todos",
@@ -686,7 +687,7 @@
                 "goesBy": "Nombre preferido",
                 "email": "Correo",
                 "whatsapp": "WhatsApp",
-                "events": "Correos de eventos"
+                "events": "Novedades por correo"
             },
             "followUp": {
                 "none": "{{offer}}",
@@ -703,8 +704,8 @@
                 "auto": "Respuesta automática de WhatsApp"
             },
             "contact": "Contacto",
-            "optedIn": "Aceptó recibirlos",
-            "notOptedIn": "No aceptó recibirlos",
+            "optedIn": "Aceptó recibirlas",
+            "notOptedIn": "No aceptó recibirlas",
             "settings": {
                 "lede": "Cómo Buildy hace las entrevistas de Explorer y responde consultas en el número de WhatsApp de BIES.",
                 "loadFailed": "No se pudieron cargar los ajustes de WhatsApp.",
@@ -1122,6 +1123,222 @@
                 "archive": "Archivado. Está en Archivados al final de la lista y vuelve si escribe de nuevo.",
                 "unarchive": "De vuelta en las listas.",
                 "delete": "{{name}} se eliminó."
+            }
+        },
+        "crm": {
+            "title": "CRM (beta)",
+            "lede": "Todas las personas que solicitan unirse a BIES, y las que añadas tú. Buildy mantiene cada perfil al día con su solicitud, su entrevista por WhatsApp y tus llamadas.",
+            "search": "Busca por nombre, correo o número",
+            "shows": {
+                "all": "Todos",
+                "active": "En curso",
+                "members": "Miembros",
+                "declined": "Rechazados"
+            },
+            "empty": {
+                "all": "Aún no hay nadie",
+                "allHint": "Las personas aparecen aquí cuando presentan una solicitud o cuando las añades.",
+                "active": "Nadie en curso",
+                "activeHint": "Quienes están solicitando aparecen aquí hasta que son miembros o se rechazan.",
+                "members": "Aún no hay miembros",
+                "membersHint": "Los Explorers que se unen al grupo aparecen aquí. Para cualquier otra persona, cambia su etapa a Miembro en su página.",
+                "declined": "Nadie rechazado",
+                "declinedHint": "Aquí aparecen las personas cuya solicitud se rechazó.",
+                "match": "Nadie coincide",
+                "matchHint": "Prueba con un nombre, un correo o parte de un número."
+            },
+            "website": {
+                "off": "Las solicitudes de planes de pago del sitio web aparecerán aquí cuando el servidor tenga la clave de revisión del sitio (MEMBERSHIP_REVIEW_KEY).",
+                "key": "El sitio web no aceptó la clave de revisión, así que no llegan solicitudes nuevas de planes de pago. Revisa MEMBERSHIP_REVIEW_KEY en el servidor.",
+                "unreachable": "No se pudieron leer las solicitudes del sitio web. El CRM lo vuelve a intentar cada 10 minutos.",
+                "title": "Solicitud {{plan}}",
+                "plan": "de plan de pago",
+                "period": {
+                    "monthly": "Mensual",
+                    "quarterly": "Trimestral",
+                    "annual": "Anual",
+                    "yearly": "Anual"
+                },
+                "applied": "Solicitó el {{date}}",
+                "declined": "Rechazada en el sitio web",
+                "booked": "Llamada agendada para el {{date}}"
+            },
+            "claudeOff": "Buildy escribe perfiles y lee llamadas cuando Claude está activado (Personal → Buildy → Ajustes de WhatsApp).",
+            "add": {
+                "button": "Añadir persona",
+                "title": "Añadir a alguien",
+                "save": "Añadir",
+                "phoneHint": "Con el código de país, p. ej. +503 7000 0000",
+                "hint": "Para personas que no presentaron solicitud en el sitio web, como miembros de antes de la membresía de pago. Añade la transcripción de una llamada para que Buildy tenga algo que leer."
+            },
+            "edit": {
+                "title": "Editar datos",
+                "save": "Guardar",
+                "saved": "Datos guardados."
+            },
+            "scoreShort": "{{score}}/100",
+            "source": {
+                "explorer": "Solicitud de Explorer",
+                "website": "Solicitud en el sitio web",
+                "manual": "Añadido a mano"
+            },
+            "emailsOnly": "Solo quienes quieren novedades por correo",
+            "back": "Todas las personas",
+            "missing": "Esta persona no está en el CRM",
+            "missingHint": "Puede que se haya quitado, o que se eliminara tras 12 meses sin novedades.",
+            "loadFailed": "No se pudo cargar.",
+            "added": "Añadido {{date}}",
+            "stageSet": "{{name}} fijó esta etapa a mano. Sus solicitudes no la cambiarán hasta que vuelva a Automática.",
+            "someone": "Alguien",
+            "stage": {
+                "applied": "Solicitó",
+                "interview": "En entrevista",
+                "review": "Por revisar",
+                "call": "Llamada agendada",
+                "approved": "Aprobado",
+                "member": "Miembro",
+                "declined": "Rechazado",
+                "contact": "Contacto"
+            },
+            "stageSheet": {
+                "title": "Etapa de {{name}}",
+                "lede": "Automática sigue sus solicitudes. Elige una etapa para fijarla tú.",
+                "automatic": "Automática",
+                "automaticHint": "Según sus solicitudes",
+                "save": "Guardar",
+                "saved": "Etapa guardada."
+            },
+            "profile": {
+                "title": "Perfil de Buildy",
+                "none": "Aún no hay nada que leer. Buildy escribe el perfil cuando terminan la entrevista o la solicitud, o cuando añades una llamada.",
+                "writing": "Buildy está escribiendo el perfil…",
+                "updating": "Buildy lo está actualizando con lo nuevo…",
+                "problem": "Buildy no pudo escribir el perfil ahora. Lo vuelve a intentar en media hora.",
+                "again": "Rehacer el perfil",
+                "againHint": "Buildy lo vuelve a escribir con todo lo que se sabe de esta persona.",
+                "asked": "Buildy está volviendo a escribir el perfil.",
+                "scoreLabel": "Puntuación {{score}} de 100",
+                "sources": "Según {{list}}",
+                "from": {
+                    "application": "la solicitud ({{date}})",
+                    "interview": "la entrevista por WhatsApp ({{date}})",
+                    "call": "la llamada del {{date}}"
+                },
+                "personal": "Lo que ha contado",
+                "followUps": "Pendiente",
+                "askNext": "Preguntar la próxima vez",
+                "readingCall": "Buildy está leyendo la llamada y después actualiza el perfil…"
+            },
+            "metric": {
+                "builder": "Emprende",
+                "community": "Comunidad",
+                "el_salvador": "En El Salvador",
+                "contributes": "Aporta",
+                "of": "{{score}}/5",
+                "label": "{{name}}: {{score}} de 5"
+            },
+            "facts": {
+                "work": "A qué se dedica",
+                "venture": "Empresa o proyecto",
+                "sector": "Sector",
+                "place": "Dónde",
+                "looking_for": "Busca",
+                "can_offer": "Puede ofrecer",
+                "heard_from": "Conoció BIES por",
+                "knows": "Conoce en BIES a"
+            },
+            "location": {
+                "lives_here": "Vive en El Salvador",
+                "moving_here": "Se muda aquí",
+                "visiting": "De visita",
+                "abroad": "En el extranjero",
+                "unknown": ""
+            },
+            "calls": "Llamadas",
+            "call": {
+                "add": "Añadir transcripción",
+                "none": "Aún no hay llamadas. Después de una llamada, añade su transcripción: Buildy la lee para el perfil y anota su respuesta si preguntaste por las novedades por correo.",
+                "on": "Llamada del {{date}}",
+                "addedOn": "Llamada añadida el {{date}}",
+                "by": "Añadida por {{name}}",
+                "size": "{{count}} mil caracteres",
+                "reading": "Buildy está leyendo la transcripción…",
+                "failed": "Buildy no pudo leer esta transcripción. Inténtalo de nuevo en un minuto.",
+                "claudeOff": "Buildy lee las llamadas cuando Claude está activado.",
+                "transcript": "Transcripción",
+                "readAgain": "Leer de nuevo",
+                "delete": "Eliminar",
+                "confirmDelete": "Eliminar la transcripción",
+                "deleted": "Transcripción eliminada. Buildy actualiza el perfil sin ella.",
+                "title": "Llamada con {{name}}",
+                "lede": "Pega la transcripción o elige su archivo (texto, o subtítulos de tu app de grabación). Buildy la lee para su perfil.",
+                "date": "Fecha de la llamada",
+                "text": "Transcripción",
+                "textHint": "Los nombres de quien habla ayudan a Buildy a saber quién dijo qué.",
+                "fromFile": "De {{file}}",
+                "file": "Elegir un archivo",
+                "fileFailed": "No se pudo leer ese archivo. Pega el texto.",
+                "tooLong": "La transcripción es demasiado larga: debe tener menos de 200.000 caracteres.",
+                "consent": "Al empezar la llamada, pregúntale si está de acuerdo en que se grabe y se transcriba para su perfil de BIES. Si dice que no, no la grabes. Si le preguntas si quiere correos sobre próximos eventos y oportunidades, Buildy anota su respuesta y esta reemplaza la casilla de su solicitud.",
+                "save": "Añadir transcripción",
+                "saving": "Añadiendo…",
+                "added": "Transcripción añadida. Buildy la está leyendo."
+            },
+            "emails": {
+                "title": "Novedades por correo",
+                "on": "Quiere novedades por correo",
+                "off": "Sin novedades por correo",
+                "byForm": "Marcó la casilla en su solicitud · {{date}}",
+                "byCall": "Dijo que {{answer}} en la llamada · {{date}}",
+                "yes": "sí",
+                "no": "no",
+                "byStaffOn": "Activado por {{name}} · {{date}}",
+                "byStaffOff": "Desactivado por {{name}} · {{date}}",
+                "never": "No ha dicho que sí. Pregúntale en la llamada, o puede marcar la casilla en una solicitud.",
+                "turnOff": "Desactivar",
+                "turnOn": "Activar",
+                "turnedOn": "Novedades por correo activadas.",
+                "turnedOff": "Novedades por correo desactivadas.",
+                "hint": "Su casilla, su respuesta en una llamada o tu cambio: decide lo más reciente.",
+                "onTitle": "Novedades por correo para {{name}}",
+                "onLede": "Actívalo solo si dijo que sí. Indica cómo y cuándo, para que BIES pueda demostrar que aceptó.",
+                "howLabel": "Cómo aceptó",
+                "howPlaceholder": "Dijo que sí en la llamada del 10 dic"
+            },
+            "applications": "Solicitudes",
+            "explorer": "Solicitud de Explorer {{code}}",
+            "contact": "Contacto",
+            "fields": {
+                "name": "Nombre",
+                "email": "Correo",
+                "whatsapp": "WhatsApp",
+                "account": "Cuenta en la app"
+            },
+            "accountYes": "Tiene cuenta en la app",
+            "accountNo": "No hay cuenta en la app con este correo",
+            "notes": {
+                "title": "Notas del equipo",
+                "label": "Notas",
+                "hint": "Solo las ve el equipo. Buildy no las lee.",
+                "save": "Guardar notas",
+                "saved": "Guardado."
+            },
+            "menu": {
+                "edit": "Editar datos",
+                "stage": "Cambiar etapa",
+                "delete": "Quitar del CRM",
+                "deleteTitle": "¿Quitar a {{name}}?",
+                "deleteHint": "Se eliminan su ficha, sus llamadas y sus notas.",
+                "deleteApplied": "Se eliminan su ficha, sus llamadas y sus notas. Su solicitud sigue en Buildy o en el sitio web, y no vuelve aquí.",
+                "deleteConfirm": "Quitar",
+                "deleted": "Se quitó a {{name}} del CRM."
+            },
+            "explorerCalls": {
+                "title": "Llamada con el equipo",
+                "none": "Después de la llamada, añade su transcripción: Buildy agrega lo que hablaron a su perfil del CRM.",
+                "some_one": "{{count}} llamada en su perfil del CRM.",
+                "some_other": "{{count}} llamadas en su perfil del CRM.",
+                "open": "Abrir en el CRM"
             }
         }
     }

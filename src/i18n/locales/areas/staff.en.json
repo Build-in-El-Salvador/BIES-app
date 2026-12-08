@@ -19,7 +19,8 @@
             "projects": "Opportunity moderation",
             "points": "Points ledger",
             "feedback": "Member feedback",
-            "courses": "Course moderation"
+            "courses": "Course moderation",
+            "crm": "CRM (beta)"
         },
         "queue": {
             "all": "All",
@@ -686,7 +687,7 @@
                 "goesBy": "Goes by",
                 "email": "Email",
                 "whatsapp": "WhatsApp",
-                "events": "Event emails"
+                "events": "Email updates"
             },
             "followUp": {
                 "none": "{{offer}}",
@@ -1122,6 +1123,222 @@
                 "archive": "Archived. It’s under Archived at the bottom of the list, and comes back if they write again.",
                 "unarchive": "Back in the lists.",
                 "delete": "{{name}} was deleted."
+            }
+        },
+        "crm": {
+            "title": "CRM (beta)",
+            "lede": "Everyone who applies to BIES, and anyone you add. Buildy keeps each profile up to date from their application, their WhatsApp interview and your calls.",
+            "search": "Search by name, email or number",
+            "shows": {
+                "all": "All",
+                "active": "In progress",
+                "members": "Members",
+                "declined": "Declined"
+            },
+            "empty": {
+                "all": "No one yet",
+                "allHint": "People appear here when they apply, or when you add them.",
+                "active": "No one in progress",
+                "activeHint": "People who are applying show here until they’re members or declined.",
+                "members": "No members yet",
+                "membersHint": "Explorers who join the group show here. Set anyone else’s stage to Member on their page.",
+                "declined": "No one declined",
+                "declinedHint": "People whose application was declined show here.",
+                "match": "No one matches",
+                "matchHint": "Try a name, an email or part of a number."
+            },
+            "website": {
+                "off": "Paid-plan applications from the website show here once the server has the website’s reviewer key (MEMBERSHIP_REVIEW_KEY).",
+                "key": "The website didn’t accept the reviewer key, so new paid-plan applications aren’t arriving. Check MEMBERSHIP_REVIEW_KEY on the server.",
+                "unreachable": "The website’s applications couldn’t be read just now. The CRM tries again every 10 minutes.",
+                "title": "{{plan}} application",
+                "plan": "Paid plan",
+                "period": {
+                    "monthly": "Monthly",
+                    "quarterly": "Quarterly",
+                    "annual": "Yearly",
+                    "yearly": "Yearly"
+                },
+                "applied": "Applied {{date}}",
+                "declined": "Declined on the website",
+                "booked": "Call booked for {{date}}"
+            },
+            "claudeOff": "Buildy writes profiles and reads calls once Claude is on (Staff → Buildy → WhatsApp settings).",
+            "add": {
+                "button": "Add person",
+                "title": "Add someone",
+                "save": "Add",
+                "phoneHint": "With the country code, e.g. +503 7000 0000",
+                "hint": "For people who didn’t apply on the website, like members from before paid membership. Add a call transcript to give Buildy something to read."
+            },
+            "edit": {
+                "title": "Edit details",
+                "save": "Save",
+                "saved": "Details saved."
+            },
+            "scoreShort": "{{score}}/100",
+            "source": {
+                "explorer": "Explorer application",
+                "website": "Website application",
+                "manual": "Added by hand"
+            },
+            "emailsOnly": "Only people who want email updates",
+            "back": "All people",
+            "missing": "This person isn’t in the CRM",
+            "missingHint": "They may have been removed, or deleted after 12 months with nothing new.",
+            "loadFailed": "This didn’t load.",
+            "added": "Added {{date}}",
+            "stageSet": "{{name}} set this stage by hand. Their applications won’t change it until it’s set back to Automatic.",
+            "someone": "Someone",
+            "stage": {
+                "applied": "Applied",
+                "interview": "Interviewing",
+                "review": "To review",
+                "call": "Call booked",
+                "approved": "Approved",
+                "member": "Member",
+                "declined": "Declined",
+                "contact": "Contact"
+            },
+            "stageSheet": {
+                "title": "Stage for {{name}}",
+                "lede": "Automatic follows their applications. Pick a stage to set it yourself.",
+                "automatic": "Automatic",
+                "automaticHint": "From their applications",
+                "save": "Save",
+                "saved": "Stage saved."
+            },
+            "profile": {
+                "title": "Buildy’s profile",
+                "none": "Nothing to read yet. Buildy writes the profile once they finish their interview or application, or after you add a call.",
+                "writing": "Buildy is writing the profile…",
+                "updating": "Buildy is updating it with what’s new…",
+                "problem": "Buildy couldn’t write the profile just now. It tries again in half an hour.",
+                "again": "Profile again",
+                "againHint": "Buildy writes it again from everything known about them.",
+                "asked": "Buildy is writing the profile again.",
+                "scoreLabel": "Score {{score}} out of 100",
+                "sources": "From {{list}}",
+                "from": {
+                    "application": "the application ({{date}})",
+                    "interview": "the WhatsApp interview ({{date}})",
+                    "call": "the call on {{date}}"
+                },
+                "personal": "What they’ve shared",
+                "followUps": "To follow up",
+                "askNext": "Ask next time",
+                "readingCall": "Buildy is reading the call, then it updates the profile…"
+            },
+            "metric": {
+                "builder": "Builder",
+                "community": "Community",
+                "el_salvador": "In El Salvador",
+                "contributes": "Contributes",
+                "of": "{{score}}/5",
+                "label": "{{name}}: {{score}} out of 5"
+            },
+            "facts": {
+                "work": "What they do",
+                "venture": "Business or project",
+                "sector": "Sector",
+                "place": "Where",
+                "looking_for": "Looking for",
+                "can_offer": "Can offer",
+                "heard_from": "Heard about BIES",
+                "knows": "Knows in BIES"
+            },
+            "location": {
+                "lives_here": "Lives in El Salvador",
+                "moving_here": "Moving here",
+                "visiting": "Visiting",
+                "abroad": "Abroad",
+                "unknown": ""
+            },
+            "calls": "Calls",
+            "call": {
+                "add": "Add call transcript",
+                "none": "No calls yet. After a call, add its transcript: Buildy reads it into the profile, and notes their answer if you asked about email updates.",
+                "on": "Call on {{date}}",
+                "addedOn": "Call added {{date}}",
+                "by": "Added by {{name}}",
+                "size": "{{count}}k characters",
+                "reading": "Buildy is reading the transcript…",
+                "failed": "Buildy couldn’t read this transcript. Try again in a minute.",
+                "claudeOff": "Buildy reads calls once Claude is on.",
+                "transcript": "Transcript",
+                "readAgain": "Read again",
+                "delete": "Delete",
+                "confirmDelete": "Delete the transcript",
+                "deleted": "Transcript deleted. Buildy updates the profile without it.",
+                "title": "Call with {{name}}",
+                "lede": "Paste the transcript, or choose its file (text, or captions from your recording app). Buildy reads it into their profile.",
+                "date": "Date of the call",
+                "text": "Transcript",
+                "textHint": "Speaker names help Buildy tell who said what.",
+                "fromFile": "From {{file}}",
+                "file": "Choose a file",
+                "fileFailed": "That file couldn’t be read. Paste the text instead.",
+                "tooLong": "That transcript is too long: keep it under 200,000 characters.",
+                "consent": "At the start of the call, ask if they’re happy for it to be recorded and transcribed for their BIES profile. Don’t record it if they say no. If you ask whether they’d like emails about upcoming events and opportunities, Buildy notes their answer, and it replaces the box on their application.",
+                "save": "Add transcript",
+                "saving": "Adding…",
+                "added": "Transcript added. Buildy is reading it."
+            },
+            "emails": {
+                "title": "Email updates",
+                "on": "Wants email updates",
+                "off": "No email updates",
+                "byForm": "Ticked the box on their application · {{date}}",
+                "byCall": "Said {{answer}} on the call · {{date}}",
+                "yes": "yes",
+                "no": "no",
+                "byStaffOn": "Turned on by {{name}} · {{date}}",
+                "byStaffOff": "Turned off by {{name}} · {{date}}",
+                "never": "They haven’t said yes. Ask on the call, or they can tick the box on an application.",
+                "turnOff": "Turn off",
+                "turnOn": "Turn on",
+                "turnedOn": "Email updates on.",
+                "turnedOff": "Email updates off.",
+                "hint": "Their tick, their answer on a call or your change: the newest decides.",
+                "onTitle": "Email updates for {{name}}",
+                "onLede": "Only turn this on if they said yes. Say how and when, so BIES can show they agreed.",
+                "howLabel": "How they agreed",
+                "howPlaceholder": "Said yes on the call on 10 Dec"
+            },
+            "applications": "Applications",
+            "explorer": "Explorer application {{code}}",
+            "contact": "Contact",
+            "fields": {
+                "name": "Name",
+                "email": "Email",
+                "whatsapp": "WhatsApp",
+                "account": "App account"
+            },
+            "accountYes": "Has an app account",
+            "accountNo": "No app account with this email",
+            "notes": {
+                "title": "Team notes",
+                "label": "Notes",
+                "hint": "Only the team sees these. Buildy doesn’t read them.",
+                "save": "Save notes",
+                "saved": "Saved."
+            },
+            "menu": {
+                "edit": "Edit details",
+                "stage": "Change stage",
+                "delete": "Remove from the CRM",
+                "deleteTitle": "Remove {{name}}?",
+                "deleteHint": "Their record, calls and notes are deleted.",
+                "deleteApplied": "Their record, calls and notes are deleted. Their application stays in Buildy or on the website, and doesn’t come back here.",
+                "deleteConfirm": "Remove",
+                "deleted": "{{name}} was removed from the CRM."
+            },
+            "explorerCalls": {
+                "title": "Call with the team",
+                "none": "After the call, add its transcript: Buildy adds what you talked about to their CRM profile.",
+                "some_one": "{{count}} call in their CRM profile.",
+                "some_other": "{{count}} calls in their CRM profile.",
+                "open": "Open in the CRM"
             }
         }
     }

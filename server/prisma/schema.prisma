@@ -2067,3 +2067,74 @@ model ExplorerSettings {
 
   @@map("explorer_settings")
 }
+
+// Staff → CRM (beta): one record per person who applies to BIES, or whom
+// staff add by hand (services/crm.service.ts). Explorer applications and the
+// website's paid-plan applications fill it in by themselves; Buildy (Claude)
+// writes the profile from the answers, the WhatsApp interview and the calls
+// the team uploads. Not a member: deleted 12 months after the last activity.
+model CrmPerson {
+  id                    String    @id @default(cuid())
+  name                  String
+  email                 String    @default("") // lowercased
+  phone                 String    @default("")
+  source                String    @default("manual") // explorer | website | manual
+  plan                  String    @default("")       // Explorer, or the paid plan's name
+  // applied | interview | review | call | approved | member | declined | contact,
+  // from the applications unless staff set it (stageSetById).
+  stage                 String    @default("contact")
+  stageSetById          String?   @map("stage_set_by_id")
+  explorerApplicationId String?   @unique @map("explorer_application_id")
+  explorerSeen          String    @default("") @map("explorer_seen") // what the last profile read of it
+  websiteApplicationId  String?   @unique @map("website_application_id")
+  websiteApplication    String    @default("") @map("website_application") // JSON: plan, answers, status, call
+  // Email updates: whether they want them, and the act that decided it last
+  // (form: ticked on an application; call: said so on a call; staff: set by hand).
+  emailUpdates          Boolean   @default(false) @map("email_updates")
+  emailUpdatesBy        String    @default("") @map("email_updates_by")
+  emailUpdatesAt        DateTime? @map("email_updates_at")
+  emailUpdatesNote      String    @default("") @map("email_updates_note")
+  emailUpdatesById      String?   @map("email_updates_by_id")
+  // Buildy's profile (JSON), and whether there's new material for it.
+  profile               String    @default("")
+  profiledAt            DateTime? @map("profiled_at")
+  profileDue            Boolean   @default(true) @map("profile_due")
+  profileTriedAt        DateTime? @map("profile_tried_at")
+  profileError          String    @default("") @map("profile_error")
+  notes                 String    @default("")
+  // The last time something happened (an application, a call, a staff change): retention counts from here.
+  activeAt              DateTime  @default(now()) @map("active_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  calls                 CrmCall[]
+
+  @@index([stage, activeAt])
+  @@index([email])
+  @@map("crm_people")
+}
+
+// A call with someone in the CRM: the transcript staff uploaded, and what
+// Buildy read in it (JSON: summary, personal notes, follow-ups, email updates).
+model CrmCall {
+  id         String    @id @default(cuid())
+  personId   String    @map("person_id")
+  person     CrmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+  heldOn     String    @default("") @map("held_on") // yyyy-mm-dd
+  transcript String
+  reading    String    @default("")
+  status     String    @default("reading") // reading | done | failed
+  addedById  String?   @map("added_by_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([personId, createdAt])
+  @@map("crm_calls")
+}
+
+// Applications staff removed from the CRM, so the sync doesn't bring them
+// back: "explorer:<id>" or "website:<id>". No personal data; dropped after 13 months.
+model CrmSkip {
+  key       String   @id
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("crm_skips")
+}

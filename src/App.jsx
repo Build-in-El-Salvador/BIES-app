@@ -131,6 +131,7 @@ const AdminBuildy = lazyPage(() => import('./pages/admin/AdminBuildy'));
 const AdminExplorer = lazyPage(() => import('./pages/admin/AdminExplorer'));
 const AdminBuildyInbox = lazyPage(() => import('./pages/admin/AdminBuildyInbox'));
 const AdminExplorerSettings = lazyPage(() => import('./pages/admin/AdminExplorerSettings'));
+const AdminCrm = lazyPage(() => import('./pages/admin/AdminCrm'));
 const AdminOverview = lazyPage(() => import('./pages/admin/AdminOverview'));
 const AdminProjects = lazyPage(() => import('./pages/admin/AdminProjects'));
 const AdminEvents = lazyPage(() => import('./pages/admin/AdminEvents'));
@@ -730,6 +731,8 @@ const AppContent = () => {
                         <Route path="buildy/explorer/*" element={<AdminExplorer />} />
                         <Route path="buildy/inbox/*" element={<AdminBuildyInbox />} />
                         <Route path="buildy/interview" element={<AdminExplorerSettings />} />
+                        {/* Staff → CRM (beta): applicants and contacts with Buildy's profiles (/admin/crm/:id). */}
+                        <Route path="crm/*" element={<AdminCrm />} />
                         <Route path="projects" element={<AdminProjects />} />
                         <Route path="events" element={<AdminEvents />} />
                         <Route path="users" element={<AdminUsers />} />
