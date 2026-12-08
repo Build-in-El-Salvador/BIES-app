@@ -126,7 +126,9 @@ const COPY = {
         consent: (_englishOnly: boolean) => 'By sending it, you agree to the BIES Membership Terms (' + site + '/membership-terms) and to WhatsApp messages from BIES about your application. Privacy notice: ' + site + '/privacy',
         badName: 'Could you send me your full name?',
         joinEmail: (first: string) => 'Thanks' + (first ? ', ' + first : '') + '! And what’s your email address?',
-        badEmail: 'That doesn’t look like an email address. Could you send it again? For example: ana@example.com',
+        badEmail: 'That doesn’t look like an email address. Could you send it again? For example: ana@gmail.com',
+        onlyEmail: 'Could you send just your email address? For example: ana@gmail.com',
+        exampleEmail: 'That looks like an example address. Could you send the email you use?',
         numberCheck: (shown: string) => 'And is ' + shown + ' the best number to reach you?',
         askNumber: 'What number should we use? Please include the country code, for example +503 7000 0000.',
         lastNumber: 'And what’s the best number to reach you? Please include the country code, for example +503 7000 0000.',
@@ -175,7 +177,9 @@ const COPY = {
             + (englishOnly ? '\n\nLas preguntas que siguen son en inglés; si prefiere español, una persona del equipo sigue con usted.' : ''),
         badName: '¿Me puede enviar su nombre completo?',
         joinEmail: (first: string) => '¡Gracias' + (first ? ', ' + first : '') + '! ¿Y cuál es su correo electrónico?',
-        badEmail: 'Ese correo no parece válido. ¿Me lo puede enviar de nuevo? Por ejemplo: ana@ejemplo.com',
+        badEmail: 'Ese correo no parece válido. ¿Me lo puede enviar de nuevo? Por ejemplo: ana@gmail.com',
+        onlyEmail: '¿Me puede enviar solo su correo electrónico? Por ejemplo: ana@gmail.com',
+        exampleEmail: 'Ese parece un correo de ejemplo. ¿Me puede enviar el correo que usa?',
         numberCheck: (shown: string) => '¿Y ' + shown + ' es el mejor número para contactarle?',
         askNumber: '¿Qué número usamos? Incluya el código de país, por ejemplo +503 7000 0000.',
         lastNumber: '¿Y cuál es el mejor número para contactarle? Incluya el código de país, por ejemplo +503 7000 0000.',
@@ -324,16 +328,40 @@ export function shownNumber(digits: string): string {
     return local ? '+503 ' + local[1] + ' ' + local[2] : '+' + digits;
 }
 
-/** A name someone typed: letters, not an email or a link. */
+// Words that make a reply a sentence rather than a name ("I want to join", "my name is…").
+const NOT_A_NAME = /\b(?:i|i'm|im|me|my|you|your|want|wanna|would|like|please|is|are|am|was|the|to|and|or|join|ignore|instructions?|system|prompt|previous|quiero|mi|es|soy|por|favor|gracias|hola|hello|hi|thanks?)\b/;
+
+/**
+ * A name someone typed: a person's name (up to eight words of letters, with
+ * apostrophes, hyphens and initials), not a sentence, an email or a link.
+ */
 function readName(text: string): string {
     const name = clip(text.replace(/^(?:my name is|my full name is|i'?m|i am|me llamo|mi nombre es|soy)\s+/i, ''), 100).replace(/[.!]+$/, '');
     const plain = normal(name);
-    return name.length >= 2 && /\p{L}/u.test(name) && !/[@/:]|\d{3}/.test(name) && !YES.test(plain) && !CANCEL.test(plain) ? name : '';
+    return name.length >= 2 && name.length <= 80 && name.split(' ').length <= 8
+        && /^\p{L}[\p{L}\p{M}'’ .-]*$/u.test(name)
+        && !NOT_A_NAME.test(plain) && !YES.test(plain) && !CANCEL.test(plain) ? name : '';
 }
-/** The email address in what they typed. */
-function readEmail(text: string): string {
-    const found = /[^\s@<>(),;:"']+@[^\s@<>(),;:"']+\.[a-z]{2,}/i.exec(text)?.[0] ?? '';
-    return found.length <= 254 ? found.toLowerCase().replace(/[.]+$/, '') : '';
+
+// What can come with an email address and still be just the answer: "it's", "my email is", "sure", "thanks".
+const EMAIL_WORDS = new Set(['sure', 'ok', 'okay', 'yes', 'yeah', 'si', 'claro', 'dale', 'thanks', 'thank', 'you', 'gracias', 'please', 'por', 'favor',
+    'here', 'aqui', 'aca', 'it', 'it\'s', 'its', 'is', 'es', 'my', 'mi', 'su', 'el', 'the', 'email', 'e', 'mail', 'address', 'correo', 'electronico']);
+// Domains kept for examples and tests (RFC 2606, RFC 6761): never someone's own address.
+const EXAMPLE_DOMAIN = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost|local)$/;
+
+/**
+ * The email address they sent: just the address (with a few words like
+ * "it's" or "thanks" around it, at most), and not an example one. `problem`
+ * says why there isn't one, so Buildy asks the right way.
+ */
+export function readEmail(text: string): { email: string; problem: '' | 'none' | 'more' | 'example' } {
+    const match = /[^\s@<>(),;:"'|]+@[^\s@<>(),;:"'|]+\.[a-z]{2,}/i.exec(text);
+    const email = match ? match[0].toLowerCase().replace(/[.]+$/, '') : '';
+    if (!match || email.length > 254) return { email: '', problem: 'none' };
+    const rest = normal(text.slice(0, match.index) + ' ' + text.slice(match.index + match[0].length)).split(/[^a-z']+/).filter(Boolean);
+    if (rest.length > 6 || rest.some(word => !EMAIL_WORDS.has(word))) return { email: '', problem: 'more' };
+    if (EXAMPLE_DOMAIN.test(email.split('@')[1]!)) return { email: '', problem: 'example' };
+    return { email, problem: '' };
 }
 /** A phone number they typed, as +digits: with its country code, or an 8-digit El Salvador number. */
 function readNumber(text: string): string {
@@ -473,9 +501,9 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
                 if (typed) { s.signup = { ...s.signup, name: typed }; askEmail(firstName(typed)); }
                 else add('text', c().badName);
             } else if (s.step === 'joinEmail') {
-                const email = readEmail(text);
+                const { email, problem } = readEmail(text);
                 if (email) { s.signup = { ...s.signup, email }; afterEmail(); }
-                else add('text', c().badEmail);
+                else add('text', problem === 'more' ? c().onlyEmail : problem === 'example' ? c().exampleEmail : c().badEmail);
             } else {
                 const typed = readNumber(text);
                 if (typed) finishSignup(typed);
