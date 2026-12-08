@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Award, Bot, Calendar, ClipboardList, Flag, GraduationCap, Lightbulb, MessageSquare, Sliders, Users } from 'lucide-react';
 import { adminApi } from '../../services/api';
-import { COURSES_ENABLED, MEMBER_TEST } from '../../config/featureFlags';
+import { COURSES_ENABLED } from '../../config/featureFlags';
 import { useFeatureFlags } from '../../context/FeatureFlagsContext';
 import { PageTitle, QuickGrid, Row, SectionHead } from '../../design/kit';
 
@@ -25,19 +25,19 @@ export default function AdminOverview() {
         }).catch(() => {});
         load('members', adminApi.users({ limit: 1 }), (r) => r.pagination?.total);
         load('reports', adminApi.reports({ status: 'OPEN', limit: 1 }), (r) => r.open ?? r.total);
-        if (MEMBER_TEST) load('buildy', adminApi.buildyJobs(), (r) => r.jobs?.length);
+        load('buildy', adminApi.buildyJobs(), (r) => r.jobs?.length);
         return () => { active = false; };
     }, []);
 
     const stats = [
         ['reports', 'lks.home.openReports', '/admin/reports'],
         ['members', 'lks.home.members', '/admin/users'],
-        ...(MEMBER_TEST ? [['buildy', 'lks.home.buildyJobs', '/admin/buildy/jobs']] : []),
+        ['buildy', 'lks.home.buildyJobs', '/admin/buildy/jobs'],
     ];
     const tiles = [
         { key: 'users', label: t('lks.pages.users'), icon: Users, tone: 'rose', to: '/admin/users' },
         ...(on('events') ? [{ key: 'events', label: t('lks.pages.events'), icon: Calendar, tone: 'rose', to: '/admin/events' }] : []),
-        ...(MEMBER_TEST ? [{ key: 'buildy', label: t('lks.pages.buildy'), icon: Bot, tone: 'rose', to: '/admin/buildy' }] : []),
+        { key: 'buildy', label: t('lks.pages.buildy'), icon: Bot, tone: 'rose', to: '/admin/buildy' },
         { key: 'audit', label: t('lks.pages.audit'), icon: ClipboardList, tone: 'rose', to: '/admin/audit-log' },
         { key: 'features', label: t('lks.pages.features'), icon: Sliders, tone: 'rose', to: '/admin/features' },
     ];

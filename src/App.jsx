@@ -725,11 +725,11 @@ const AppContent = () => {
                         </AdminRoute>
                     }>
                         <Route index element={<AdminOverview />} />
-                        {MEMBER_TEST && <Route path="buildy/*" element={<AdminBuildy />} />}
+                        <Route path="buildy/*" element={<AdminBuildy />} />
                         {/* Buildy's Explorer interviews: the queue, each application (/admin/buildy/explorer/:id) and its settings. */}
-                        {MEMBER_TEST && <Route path="buildy/explorer/*" element={<AdminExplorer />} />}
-                        {MEMBER_TEST && <Route path="buildy/inbox/*" element={<AdminBuildyInbox />} />}
-                        {MEMBER_TEST && <Route path="buildy/interview" element={<AdminExplorerSettings />} />}
+                        <Route path="buildy/explorer/*" element={<AdminExplorer />} />
+                        <Route path="buildy/inbox/*" element={<AdminBuildyInbox />} />
+                        <Route path="buildy/interview" element={<AdminExplorerSettings />} />
                         <Route path="projects" element={<AdminProjects />} />
                         <Route path="events" element={<AdminEvents />} />
                         <Route path="users" element={<AdminUsers />} />
