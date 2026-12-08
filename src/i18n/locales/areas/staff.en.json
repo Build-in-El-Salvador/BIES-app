@@ -686,7 +686,7 @@
                 "goesBy": "Goes by",
                 "email": "Email",
                 "whatsapp": "WhatsApp",
-                "events": "Event emails"
+                "events": "Email updates"
             },
             "followUp": {
                 "none": "{{offer}}",

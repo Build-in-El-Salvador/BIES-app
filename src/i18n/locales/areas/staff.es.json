@@ -686,7 +686,7 @@
                 "goesBy": "Nombre preferido",
                 "email": "Correo",
                 "whatsapp": "WhatsApp",
-                "events": "Correos de eventos"
+                "events": "Novedades por correo"
             },
             "followUp": {
                 "none": "{{offer}}",
@@ -703,8 +703,8 @@
                 "auto": "Respuesta automática de WhatsApp"
             },
             "contact": "Contacto",
-            "optedIn": "Aceptó recibirlos",
-            "notOptedIn": "No aceptó recibirlos",
+            "optedIn": "Aceptó recibirlas",
+            "notOptedIn": "No aceptó recibirlas",
             "settings": {
                 "lede": "Cómo Buildy hace las entrevistas de Explorer y responde consultas en el número de WhatsApp de BIES.",
                 "loadFailed": "No se pudieron cargar los ajustes de WhatsApp.",
