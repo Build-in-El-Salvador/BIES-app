@@ -2061,6 +2061,8 @@ model ExplorerSettings {
   deskAI          Boolean @default(false) @map("desk_ai")
   interviewAI     Boolean @default(false) @map("interview_ai")
   buildyNotes     String  @default("") @map("buildy_notes")
+  // Buildy follows up, at most twice, when an applicant stops answering mid-interview.
+  followUps       Boolean @default(true) @map("follow_ups")
   // When admins were told Buildy agrees often enough to approve on its own.
   scoreReadyAt DateTime? @map("score_ready_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

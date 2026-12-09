@@ -179,6 +179,8 @@ export default function AdminExplorerSettings() {
         <GroupBox>
             <SwitchRow label={s('autoApprove')} hint={s('autoApproveHint')} checked={settings.autoApprove} disabled={!!saving}
                 onChange={(next) => toggle('autoApprove', next)} />
+            <SwitchRow label={s('followUps')} hint={s('followUpsHint')} checked={settings.followUps} disabled={!!saving}
+                onChange={(next) => toggle('followUps', next)} />
             <SwitchRow label={s('notify')} hint={s('notifyHint')} checked={settings.notifyAdmins} disabled={!!saving}
                 onChange={(next) => toggle('notifyAdmins', next)} />
         </GroupBox>

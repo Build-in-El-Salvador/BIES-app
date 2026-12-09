@@ -33,7 +33,7 @@ import prisma from '../lib/prisma';
 import explorerRoutes from '../routes/explorer.routes';
 import explorerAdmin from '../routes/explorerAdmin';
 import buildyBotRoutes from '../routes/buildyBot.routes';
-import { deleteOldExplorerApplications, webhooksHandled } from '../services/explorer.service';
+import { deleteOldExplorerApplications, sendDueFollowUps, webhooksHandled } from '../services/explorer.service';
 import { deleteOldBuildyChats } from '../services/buildyInbox.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
 
@@ -1107,6 +1107,43 @@ describe('Staff → Buildy: the team’s tools', () => {
         await whatsapp('Sure, happy to help other bakers', '50370007171');
         await prisma.explorerMessage.create({ data: { applicationId: row.id, direction: 'in', author: 'applicant', body: 'one more thing' } });
         expect((await admin('/' + row.id + '/remind', json({}))).status).toBe(409);
+    });
+
+    it('follows up on its own when an interview goes quiet: twice at most, inside the 24 hours, never at night', async () => {
+        // El Salvador time (UTC−6), on dates after anything else in this file.
+        const sv = (day: number, hour: number, minute = 0) => new Date(Date.UTC(2027, 0, day, hour + 6, minute));
+        const { code } = await (await apply({ name: 'Fern Flores', email: 'fern@example.test', phone: '+503 7000 7272' })).json();
+        await whatsapp(code, '50370007272');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        // They sent the code at 10 am; Buildy asked its first question at once.
+        await prisma.explorerApplication.update({ where: { code }, data: { lastInboundAt: sv(1, 10) } });
+        await prisma.explorerMessage.updateMany({ where: { applicationId: row.id }, data: { createdAt: sv(1, 10, 1) } });
+        sent.length = 0;
+        expect(await sendDueFollowUps(sv(1, 11))).toBe(0);
+        expect(await sendDueFollowUps(sv(1, 12, 5))).toBe(1);
+        expect(sent).toEqual([expect.objectContaining({ to: '50370007272', type: 'text', body: expect.stringMatching(/^Hi Fern! Just checking in on your Explorer application\..*\n\nTell me a bit about yourself/s) })]);
+        expect(await sendDueFollowUps(sv(1, 12, 10))).toBe(0);
+        // Not at night; the last one in the morning, before the window closes.
+        expect(await sendDueFollowUps(sv(2, 6, 30))).toBe(0);
+        expect(await sendDueFollowUps(sv(2, 8))).toBe(1);
+        expect(sent.at(-1)!.body).toMatch(/^Hi Fern, one last reminder from Buildy: .*\n\nTell me a bit about yourself/s);
+        expect(await sendDueFollowUps(sv(2, 9))).toBe(0);
+        expect(sent).toHaveLength(2);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ reminders: 2, remindedAt: sv(2, 8), withStaff: false, status: 'interview' });
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id, author: 'buildy', body: { contains: 'Explorer application' } } })).toBe(2);
+        const logs = await prisma.auditLog.findMany({ where: { resource: 'explorer:' + code, action: 'EXPLORER_FOLLOW_UP' }, orderBy: { createdAt: 'asc' } });
+        expect(logs.map(l => JSON.parse(l.metadata!))).toEqual([{ which: 'first', delivery: 'sent' }, { which: 'last', delivery: 'sent' }]);
+
+        // A new silence after they answer; nothing while the team has the chat, or with the switch off.
+        await prisma.explorerApplication.update({ where: { code }, data: { lastInboundAt: sv(3, 10), withStaff: true } });
+        await prisma.explorerMessage.create({ data: { applicationId: row.id, direction: 'out', author: 'buildy', body: 'And what are you working on?', createdAt: sv(3, 10, 1) } });
+        expect(await sendDueFollowUps(sv(3, 13))).toBe(0);
+        await prisma.explorerApplication.update({ where: { code }, data: { withStaff: false } });
+        expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ followUps: false }) })).status).toBe(200);
+        expect(await sendDueFollowUps(sv(3, 13))).toBe(0);
+        expect((await (await admin('/settings', { method: 'PUT', body: JSON.stringify({ followUps: true }) })).json()).followUps).toBe(true);
+        expect(await sendDueFollowUps(sv(3, 13))).toBe(1);
+        expect(sent).toHaveLength(3);
     });
 
     it('lets the team rewrite the group introduction, and the bot posts it when they join', async () => {
