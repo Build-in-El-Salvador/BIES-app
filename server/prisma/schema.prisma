@@ -1929,7 +1929,8 @@ model ExplorerApplication {
   publicBio     String    @default("") @map("public_bio")
   eventEmails   Boolean   @default(false) @map("event_emails")
   consentAt     DateTime  @map("consent_at")
-  status        String    @default("awaiting") // awaiting | interview | review | approved | declined
+  // awaiting | interview | review | scheduled (call link sent) | approved (after the call) | declined
+  status        String    @default("awaiting")
   waUserId      String?   @map("wa_user_id")   // WhatsApp's business-scoped user id
   waId          String?   @map("wa_id")        // phone-based id, when WhatsApp sends one
   lastInboundAt DateTime? @map("last_inbound_at")
@@ -1948,8 +1949,12 @@ model ExplorerApplication {
   teamNote      String    @default("") @map("team_note")
   // Buildy's score and notes for the call (JSON), frozen when the interview ends.
   buildyProfile String    @default("") @map("buildy_profile")
-  // Approval sends the call link; the group invitation follows the call.
+  // Scheduling sends the call link; approval after the call is when they're added
+  // to the group (with the invite link, or by the team without a message).
   groupInvitedAt DateTime? @map("group_invited_at")
+  // The decision after the call (approved or declined), and who made it.
+  afterCallAt   DateTime? @map("after_call_at")
+  afterCallById String?   @map("after_call_by_id")
   // Staff took the chat over from Buildy in the app (Buildy stays quiet until they hand it back).
   withStaff     Boolean   @default(false) @map("with_staff")
   withStaffById String?   @map("with_staff_by_id")
@@ -1967,6 +1972,8 @@ model ExplorerApplication {
   introById     String?   @map("intro_by_id")
   introRequestedAt DateTime? @map("intro_requested_at")
   introducedAt  DateTime? @map("introduced_at")
+  // Staff marked it introduced (done in the group by hand); null when Buildy posted it.
+  introducedById String?  @map("introduced_by_id")
   // Admins asked to look at it (JSON: [{ by, to: [ids], note, at }]).
   alerts        String    @default("")
   // Out of the lists until they write again.
@@ -2063,6 +2070,8 @@ model ExplorerSettings {
   buildyNotes     String  @default("") @map("buildy_notes")
   // Buildy follows up, at most twice, when an applicant stops answering mid-interview.
   followUps       Boolean @default(true) @map("follow_ups")
+  // Buildy posts the introduction when an approved member joins the community group.
+  autoIntroductions Boolean @default(false) @map("auto_introductions")
   // When admins were told Buildy agrees often enough to approve on its own.
   scoreReadyAt DateTime? @map("score_ready_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

@@ -343,10 +343,12 @@
                 "ACCOUNT_KEY_TAKEN": "Clave de Nostr asumida",
                 "EVENT_COHOST_ACCEPTED": "Invitación a coorganizar aceptada",
                 "EVENT_COHOST_DECLINED": "Invitación a coorganizar rechazada",
-                "EXPLORER_APPROVE": "Solicitud de Explorer aprobada",
+                "EXPLORER_APPROVE": "Enlace de llamada de Explorer enviado",
                 "EXPLORER_DECLINE": "Solicitud de Explorer rechazada",
-                "EXPLORER_AUTO_APPROVE": "Solicitud de Explorer aprobada por Buildy",
-                "EXPLORER_SETTINGS": "Ajustes de la entrevista de Explorer cambiados"
+                "EXPLORER_AUTO_APPROVE": "Enlace de llamada de Explorer enviado por Buildy",
+                "EXPLORER_SETTINGS": "Ajustes de la entrevista de Explorer cambiados",
+                "EXPLORER_GROUP_INVITE": "Explorer aprobado después de la llamada",
+                "EXPLORER_INTRO_MARKED": "Presentación de Explorer marcada como hecha"
             }
         },
         "courses": {
@@ -617,37 +619,41 @@
             "filters": {
                 "review": "Por revisar",
                 "decided": "Decididas",
-                "all": "Todas"
+                "all": "Todas",
+                "scheduled": "Enlace enviado"
             },
             "status": {
                 "awaiting": "Sin empezar",
                 "interview": "En entrevista",
                 "review": "Por revisar",
-                "approved": "Enlace de llamada enviado",
+                "approved": "Aprobada",
                 "declined": "Rechazada",
-                "invited": "Invitado al grupo",
-                "withStaff": "Con el equipo"
+                "withStaff": "Con el equipo",
+                "scheduled": "Enlace de llamada enviado",
+                "declinedAfterCall": "Rechazada después de la llamada"
             },
             "empty": {
                 "review": "Nada por revisar",
                 "reviewHint": "Buildy pasa aquí una solicitud al equipo cuando no puede decidir por su cuenta.",
                 "decided": "Aún no hay decisiones",
-                "decidedHint": "Aquí aparecen las solicitudes aprobadas y rechazadas.",
+                "decidedHint": "Aquí aparecen las solicitudes con el enlace de llamada enviado, aprobadas o rechazadas.",
                 "all": "Aún no hay solicitudes",
                 "allHint": "Las solicitudes aparecen aquí cuando alguien se postula en el sitio web.",
                 "match": "Ningún solicitante coincide",
                 "matchHint": "Prueba con un nombre, un lugar o un código de solicitud.",
                 "archived": "Nada archivado",
-                "archivedHint": "Aquí aparecen las solicitudes archivadas. Una vuelve a las listas cuando la persona escribe de nuevo."
+                "archivedHint": "Aquí aparecen las solicitudes archivadas. Una vuelve a las listas cuando la persona escribe de nuevo.",
+                "scheduled": "Nadie esperando una llamada",
+                "scheduledHint": "Las personas a las que enviaste el enlace de la llamada esperan aquí hasta que las apruebes o rechaces después de la llamada."
             },
             "applied": "Se postuló {{date}}",
             "loadFailed": "No se pudo cargar esta solicitud.",
             "missing": "Esta solicitud no está aquí",
             "missingHint": "Puede que se haya eliminado.",
             "why": "Por qué Buildy la pasó al equipo",
-            "approve": "Aprobar",
+            "approve": "Enviar enlace de llamada",
             "decline": "Rechazar",
-            "approveTitle": "Aprobar a {{name}}",
+            "approveTitle": "Enviar a {{name}} el enlace de la llamada",
             "declineTitle": "Rechazar a {{name}}",
             "approveSend": "Enviar enlace de llamada",
             "declineSend": "Rechazar y enviar",
@@ -665,8 +671,8 @@
             "conflict": "Otra persona ya decidió esta solicitud.",
             "notStarted": "Esperando a que el solicitante escriba a Buildy por WhatsApp.",
             "interviewing": "Buildy sigue con la entrevista. Podrás decidir cuando pase la solicitud al equipo.",
-            "approvedBuildy": "Aprobado por Buildy — enlace de llamada enviado",
-            "approvedTeam": "Aprobado — enlace de llamada enviado",
+            "approvedBuildy": "Enlace de llamada enviado por Buildy",
+            "approvedTeam": "Enlace de llamada enviado",
             "declinedTeam": "Rechazada por el equipo",
             "delivery": {
                 "sent": "Enviado por WhatsApp",
@@ -720,23 +726,23 @@
                 "template": "Decisiones tardías: se envían con la plantilla “{{name}}”",
                 "noTemplate": "Las decisiones tardías esperan al próximo mensaje del solicitante (no hay plantilla de actualización configurada)",
                 "decisions": "Decisiones",
-                "autoApprove": "Dejar que Buildy apruebe las solicitudes claras",
-                "autoApproveHint": "Si está activado, Buildy envía el enlace de la llamada a las solicitudes claras. Si está desactivado, cada entrevista terminada espera al equipo, y la decisión de Buildy se compara con la del equipo.",
+                "autoApprove": "Dejar que Buildy envíe el enlace de la llamada a las solicitudes claras",
+                "autoApproveHint": "Si está activado, Buildy envía el enlace de la llamada a las solicitudes claras. Si está desactivado, cada entrevista terminada espera al equipo, y la decisión de Buildy se compara con la del equipo. La aprobación siempre espera a la llamada.",
                 "followUps": "Buildy da seguimiento a las entrevistas sin terminar",
                 "followUpsHint": "Si alguien deja de responder, Buildy le escribe unas 2 horas después y una última vez unas 20 horas después de su último mensaje, mientras WhatsApp aún permite un mensaje normal. Nunca entre las 9 p. m. y las 8 a. m., hora de El Salvador.",
                 "notify": "Avisar a los administradores de nuevas revisiones",
                 "notifyHint": "Una notificación en la app cuando Buildy pasa una solicitud al equipo.",
                 "group": "Grupo de la comunidad",
                 "invite": "Enlace de invitación al grupo de la comunidad (Builders in El Salvador)",
-                "inviteHint": "Se envía desde la página de la solicitud después de la llamada. Un administrador del grupo aprueba cada solicitud de unión en WhatsApp.",
+                "inviteHint": "Se envía cuando apruebas a alguien después de la llamada. Un administrador del grupo aprueba cada solicitud de unión en WhatsApp.",
                 "save": "Guardar enlace",
                 "saved": "Guardado.",
                 "failed": "No se guardó. Inténtalo de nuevo.",
                 "call": "Llamada antes de unirse",
                 "callWith": "Llamada con",
-                "callWithHint": "A los aprobados se les dice con quién hablarán. Déjalo vacío para Michael Ruiz.",
+                "callWithHint": "Con quién se les dice que hablarán, en el mensaje con el enlace de la llamada. Déjalo vacío para “un miembro del equipo central de BIES”.",
                 "callLink": "Enlace para agendar",
-                "callLinkHint": "Se envía con cada aprobación. Déjalo vacío para la entrevista de membresía de BIES en Calendly.",
+                "callLinkHint": "La página de reserva del mensaje con el enlace de la llamada. Déjalo vacío para la entrevista de membresía de BIES en Calendly.",
                 "saveCall": "Guardar datos de la llamada",
                 "enquiries": "Consultas generales",
                 "enquiryMenu": "Buildy responde con un menú",
@@ -758,7 +764,9 @@
                 "claudeCost": "Se cobra a la cuenta de Anthropic de BIES: unos 2 a 4 centavos de dólar por mensaje, unos 25 centavos por entrevista. Un límite diario lo acota.",
                 "notes": "Notas para Buildy",
                 "notesHint": "Datos que Buildy puede usar cuando Claude escribe sus respuestas, como lo que BIES no ofrece o a quién preguntar por locales. Buildy los trata como palabra de BIES.",
-                "saveNotes": "Guardar notas"
+                "saveNotes": "Guardar notas",
+                "autoIntroductions": "Buildy presenta a los nuevos miembros",
+                "autoIntroductionsHint": "Cuando alguien que aprobaste se une a Builders in El Salvador, Buildy publica su presentación en el grupo. Mientras esté desactivado, usa Publicarla ahora en su página, o preséntale tú."
             },
             "intro": {
                 "title": "Presentación para el grupo",
@@ -777,19 +785,23 @@
                 "edited": "Editada por el equipo.",
                 "editedBy": "Editada por {{name}}.",
                 "byBuildy": "Buildy la redactó a partir de la entrevista.",
-                "whenApproved": "Si apruebas a {{name}}, Buildy la publica en Builders in El Salvador en cuanto se una.",
+                "whenApproved": "Si apruebas a {{name}} después de la llamada, Buildy la publica en Builders in El Salvador en cuanto se una.",
                 "whenJoins": "Buildy la publica en Builders in El Salvador en cuanto {{name}} se una.",
-                "afterInvite": "Buildy la publica en Builders in El Salvador en cuanto {{name}} se una, después de que envíes la invitación al grupo.",
                 "missed": "¿Se unió y aún no hay presentación? Buildy le reconoce por su número de WhatsApp, así que si se unió con otro número puede pasarse.",
                 "postNow": "Publicarla ahora",
                 "requested": "Buildy la publicará en el grupo en un minuto o dos.",
                 "posted": "Buildy publicó esto en Builders in El Salvador cuando {{name}} se unió · {{date}}.",
-                "changed": "Esto cambió mientras tanto. La página ya lo muestra como está."
+                "changed": "Esto cambió mientras tanto. La página ya lo muestra como está.",
+                "manual": "Las presentaciones automáticas están desactivadas. Cuando {{name}} se haya unido, Buildy puede publicarla por ti.",
+                "doneHint": "¿Ya presentaste a {{name}} en el grupo?",
+                "markDone": "Marcar como presentada",
+                "marked": "Marcada como presentada por {{by}} · {{date}}.",
+                "theTeam": "el equipo"
             },
             "call": {
                 "title": "La decisión de Buildy",
                 "hidden": "Buildy ya tomó su decisión sobre esta solicitud. Queda oculta hasta que ustedes decidan, para que la puntuación refleje el criterio del equipo.",
-                "approve": "Aprobaría",
+                "approve": "Enviaría el enlace de la llamada",
                 "decline": "Rechazaría",
                 "agrees": "Igual que el equipo",
                 "differs": "Distinta a la del equipo",
@@ -801,7 +813,7 @@
             },
             "score": {
                 "title": "Decisiones de Buildy",
-                "lede": "Mientras el equipo decide cada solicitud, Buildy registra lo que habría hecho. Conviene activar la aprobación automática cuando coincida con el {{target}}% de las últimas {{window}} decisiones del equipo, contando al menos {{minimum}}.",
+                "lede": "Mientras el equipo decide cada solicitud, Buildy registra lo que habría hecho. Conviene dejar que Buildy envíe el enlace de la llamada por su cuenta cuando coincida con el {{target}}% de las últimas {{window}} decisiones del equipo, contando al menos {{minimum}}.",
                 "loadFailed": "La puntuación de Buildy no cargó.",
                 "agreed_one": "Coincidió en {{agreed}} de 1 decisión del equipo",
                 "agreed_other": "Coincidió en {{agreed}} de las últimas {{count}} decisiones del equipo",
@@ -811,16 +823,16 @@
                 "none": "Aún no hay decisiones del equipo para puntuar",
                 "needMore_one": "Falta 1 decisión del equipo para que la puntuación cuente.",
                 "needMore_other": "Faltan {{count}} decisiones del equipo para que la puntuación cuente.",
-                "readyHint": "Buildy coincide con el equipo lo suficiente como para aprobar por su cuenta las solicitudes claras.",
+                "readyHint": "Buildy coincide con el equipo lo suficiente como para enviar por su cuenta el enlace de la llamada a las solicitudes claras.",
                 "belowHint": "Por debajo del {{target}}%. Sigan decidiendo y, cuando decidan distinto, anoten qué pasó por alto Buildy.",
                 "toSettings": "Activarla en Ajustes de WhatsApp",
                 "rows": {
                     "agreed": "Misma decisión que el equipo",
-                    "wouldApprove": "Buildy aprobaría, el equipo rechazó",
-                    "wouldDecline": "Buildy rechazaría, el equipo aprobó",
+                    "wouldApprove": "Buildy enviaría el enlace de la llamada, el equipo rechazó",
+                    "wouldDecline": "Buildy rechazaría, el equipo envió el enlace de la llamada",
                     "noCall": "Sin decisión (en español, o el equipo intervino)"
                 },
-                "never": "Aun con la aprobación automática activada, Buildy nunca rechaza a nadie por su cuenta: las solicitudes que no aprobaría siguen pasando al equipo.",
+                "never": "Aunque envíe el enlace de la llamada por su cuenta, Buildy nunca rechaza a nadie: las solicitudes a las que no enviaría el enlace siguen pasando al equipo.",
                 "differences": "Donde el equipo decidió distinto",
                 "versus": "Buildy: {{buildy}} · Equipo: {{team}}",
                 "noNote": "Sin nota",
@@ -847,12 +859,16 @@
             },
             "callLinkMissing": "[enlace para agendar]",
             "group": {
-                "title": "Invitar a {{name}} al grupo",
-                "send": "Enviar invitación al grupo",
-                "sent": "Invitación al grupo enviada",
-                "hint": "Después de la llamada, envía su invitación a Builders in El Salvador.",
-                "marked": "Invitación al grupo marcada como enviada",
-                "markedNote": "Alguien ya le envió el enlace del grupo desde el teléfono."
+                "title": "Aprobar a {{name}}",
+                "send": "Aprobar y enviar invitación",
+                "lede": "{{name}} entra a Builders in El Salvador, el grupo de la comunidad.",
+                "viaInvite": "Enviar la invitación al grupo por WhatsApp",
+                "viaInviteHint": "El mensaje de Buildy con el enlace de invitación. Un administrador del grupo aprueba la solicitud de unión.",
+                "byHand": "Le agrego al grupo yo",
+                "byHandHint": "No se le envía nada.",
+                "approve": "Aprobar",
+                "introAuto": "Buildy presenta a {{name}} en el grupo en cuanto se una.",
+                "introOff": "Las presentaciones automáticas están desactivadas: presenta a {{name}} tú, o usa Publicarla ahora en esta página cuando se haya unido."
             },
             "profile": {
                 "title": "Perfil de Buildy",
@@ -932,7 +948,7 @@
             "backToList": "← Volver a las solicitudes",
             "archivedLink": "Archivadas ({{count}})",
             "archivedNote": "Archivada. Vuelve a las listas si escribe de nuevo.",
-            "approvedQuiet": "Aprobado — sin mensaje",
+            "approvedQuiet": "Enlace de llamada marcado como enviado — sin mensaje desde la app",
             "approvedQuietNote": "Alguien ya le envió el enlace de la llamada desde el teléfono.",
             "message": {
                 "label": "Mensaje de WhatsApp",
@@ -964,6 +980,17 @@
                 "button": "Puntuar de nuevo",
                 "busy": "Puntuando…",
                 "unavailable": "Claude no respondió. Inténtalo de nuevo en un minuto."
+            },
+            "afterCall": {
+                "title": "Después de la llamada",
+                "hint": "Cuando hayas tenido la llamada con {{name}}, agrega la transcripción arriba y luego aprueba o rechaza.",
+                "approve": "Aprobar",
+                "approved": "Aprobada",
+                "by": "Por {{name}}",
+                "inviteSent": "Invitación al grupo enviada por WhatsApp.",
+                "addedByTeam": "Sin mensaje: el equipo le agrega a Builders in El Salvador.",
+                "declined": "Rechazada después de la llamada",
+                "declineTitle": "Rechazar a {{name}} después de la llamada"
             }
         },
         "inbox": {
@@ -1075,17 +1102,17 @@
                 "someone": "Alguien"
             },
             "approveQuiet": {
-                "label": "Aprobar sin mensaje",
+                "label": "Marcar enlace de llamada como enviado",
                 "help": "Para cuando alguien ya le envió el enlace de la llamada desde el teléfono. No se envía nada.",
-                "title": "¿Aprobar a {{name}} sin mensaje?",
-                "text": "Úsalo cuando alguien ya le envió el enlace de la llamada desde el teléfono. No se le envía nada. La solicitud pasa a Decididas y la puntuación de Buildy cuenta la decisión."
+                "title": "¿Marcar como enviado el enlace de llamada de {{name}}?",
+                "text": "Úsalo cuando alguien ya le envió el enlace de la llamada desde el teléfono. No se le envía nada. La solicitud pasa a Enlace enviado y la puntuación de Buildy cuenta la decisión."
             },
             "inviteQuiet": {
-                "label": "Marcar invitación al grupo como enviada",
-                "help": "Para cuando alguien ya le envió el enlace del grupo desde el teléfono. No se envía nada.",
-                "title": "¿Marcar como enviada la invitación al grupo de {{name}}?",
-                "text": "Úsalo cuando alguien ya le envió el enlace de Builders in El Salvador desde el teléfono. No se le envía nada. Buildy igual publica su presentación cuando se una.",
-                "confirm": "Marcar como enviada"
+                "label": "Aprobar sin mensaje",
+                "help": "Después de la llamada, cuando tú le agregas al grupo. No se envía nada.",
+                "title": "¿Aprobar a {{name}} sin mensaje?",
+                "text": "Úsalo después de la llamada cuando tú le agregas a Builders in El Salvador. No se le envía nada.",
+                "confirm": "Aprobar"
             },
             "remind": {
                 "label": "Enviar un recordatorio",
@@ -1118,8 +1145,8 @@
             },
             "done": {
                 "alert": "Aviso enviado a {{names}}.",
-                "approveQuiet": "{{name}} está aprobado. No se le envió nada.",
-                "inviteQuiet": "La invitación al grupo de {{name}} está marcada como enviada.",
+                "approveQuiet": "El enlace de llamada de {{name}} está marcado como enviado. No se le envió nada.",
+                "inviteQuiet": "{{name}} está aprobado. No se le envió nada.",
                 "take": "Ahora tienes el chat. Buildy no responderá.",
                 "handBack": "Buildy tiene el chat otra vez.",
                 "archive": "Archivado. Está en Archivados al final de la lista y vuelve si escribe de nuevo.",
@@ -1196,7 +1223,7 @@
                 "applied": "Solicitó",
                 "interview": "En entrevista",
                 "review": "Por revisar",
-                "call": "Llamada agendada",
+                "call": "Llamada",
                 "approved": "Aprobado",
                 "member": "Miembro",
                 "declined": "Rechazado",

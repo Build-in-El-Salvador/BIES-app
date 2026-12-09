@@ -92,7 +92,7 @@ export function DecisionLog({ history, list }) {
                         <th scope="row"><Link to={list + '/' + encodeURIComponent(p.id)}>{p.name}</Link>
                             {p.at && <small>{date.format(new Date(p.at))}</small>}</th>
                         <td>{t('lks.explorer.call.' + p.call)}</td>
-                        <td>{t('lks.explorer.status.' + p.decision)}{!p.agreed && <small>{t('lks.explorer.score.different')}</small>}</td>
+                        <td>{t('lks.explorer.status.' + (p.decision === 'declined' && p.afterCall ? 'declinedAfterCall' : p.decision))}{!p.agreed && <small>{t('lks.explorer.score.different')}</small>}</td>
                         <td className="num">{p.percent}%</td>
                     </tr>)}
                 </tbody>

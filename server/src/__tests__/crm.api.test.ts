@@ -137,6 +137,11 @@ describe('CRM (beta)', () => {
         expect(list.people[0]).toMatchObject({ name: 'Ana Rivera', stage: 'interview', plan: 'Explorer', source: 'explorer', emailUpdates: true, score: null });
         await syncExplorer(true);
         expect(await prisma.crmPerson.count()).toBe(1);
+        // The call link went: their stage is the call.
+        await prisma.explorerApplication.update({ where: { id: app.id }, data: { status: 'scheduled' } });
+        await syncExplorer(true);
+        expect(await json('/' + list.people[0].id)).toMatchObject({ stage: 'call' });
+        // Approved after the call: a member.
         await prisma.explorerApplication.update({ where: { id: app.id }, data: { status: 'approved', groupInvitedAt: new Date() } });
         await syncExplorer(true);
         const person = await json('/' + list.people[0].id);

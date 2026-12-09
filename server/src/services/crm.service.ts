@@ -63,7 +63,9 @@ interface WebsiteApplication {
 const readJson = <T>(text: string): T | null => { try { return text ? JSON.parse(text) as T : null; } catch { return null; } };
 
 function explorerStage(a: { status: string; groupInvitedAt: Date | null }): Stage {
-    if (a.status === 'approved') return a.groupInvitedAt ? 'member' : 'approved';
+    // Scheduled: the call link went. Approved after the call: in the community group.
+    if (a.status === 'scheduled') return 'call';
+    if (a.status === 'approved') return 'member';
     return a.status === 'awaiting' ? 'applied' : a.status === 'interview' || a.status === 'review' || a.status === 'declined' ? a.status : 'applied';
 }
 function websiteStage(w: WebsiteApplication): Stage {
