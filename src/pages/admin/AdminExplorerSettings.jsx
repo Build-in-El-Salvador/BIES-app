@@ -24,8 +24,8 @@ export function SwitchRow({ label, hint, checked, disabled, onChange }) {
 
 /**
  * Staff → Buildy → WhatsApp settings (/admin/buildy/interview): whether the
- * BIES WhatsApp number is connected, whether Buildy may schedule calls for
- * clear applications on its own and follows up on unfinished interviews,
+ * BIES WhatsApp number is connected, whether Buildy may send the call link
+ * to clear applications on its own and follows up on unfinished interviews,
  * admin notifications, who applicants book a call with and where, the
  * community group's invite link, whether Buildy introduces new members in
  * the group on its own, whether Buildy

@@ -49,7 +49,7 @@ export default function AdminAuditLog() {
     }, [filters.facet]);
     useEffect(() => { load(1); }, [load]);
 
-    // Buildy schedules calls for Explorer applications on its own: no member did it.
+    // Buildy sends Explorer applicants the call link on its own: no member did it.
     const actor = (log) => log.user?.profile?.name || log.user?.email
         || (log.action === 'EXPLORER_AUTO_APPROVE' ? t('lks.explorer.who.buildy') : t('lks.audit.someone'));
     const shown = useMemo(() => sortRows(data.logs.filter((log) => (seg === 'all' || STAFF.test(log.action))

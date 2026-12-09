@@ -1,9 +1,9 @@
 // Explorer (free membership) applications: the website creates one, the
 // applicant messages its code to the BIES WhatsApp number, Buildy interviews
 // them, scores how well they fit and drafts notes for a call, and hands the
-// application to the team in Staff → Buildy. "Schedule call" sends the link to
+// application to the team in Staff → Buildy. "Send call link" sends the link to
 // book a call (with a member of the BIES core team, by default): status
-// scheduled. After the call, the team adds its transcript and approves (they're
+// scheduled (shown as "Call link sent"). After the call, the team adds its transcript and approves (they're
 // added to Builders in El Salvador, the community group: with the invite link,
 // or by the team without a message) or declines. The team can rewrite the
 // messages for the person first, or record one as done when someone sent it
@@ -736,7 +736,7 @@ async function deliverDecision(app: Application, body: string, sentById: string 
 }
 
 /**
- * The team's decision at review. "Schedule call" (approve) sends the link to
+ * The team's decision at review. "Send call link" (approve) sends the link to
  * book a call, in Buildy's words or as the team rewrote them; `quiet` sends
  * nothing, for when someone already sent it from the phone. Declining sends
  * the reason, at review or after the call (approving after the call is

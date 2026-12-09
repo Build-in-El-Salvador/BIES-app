@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, Bell, CalendarCheck, Check, Inbox, Pencil, Search, Send, X } from 'lucide-react';
+import { Archive, Bell, Check, Inbox, Pencil, Search, Send, X } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, Field, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -385,7 +385,7 @@ function CallNotes({ app }) {
 }
 
 /**
- * After the call (status scheduled): approve, which adds them to the
+ * After the call (status scheduled: the call link was sent): approve, which adds them to the
  * community group, or decline. Then what was decided, and how it went out.
  */
 function AfterCall({ app, outcome, lang, onDecide }) {
@@ -429,14 +429,14 @@ function AfterCall({ app, outcome, lang, onDecide }) {
 }
 
 /**
- * The decision at review: Schedule call or Decline while it waits for the
- * team, else who decided and how it went out (a call scheduled stays shown
+ * The decision at review: Send call link or Decline while it waits for the
+ * team, else who decided and how it went out (the call link sent stays shown
  * after the call's own decision).
  */
 function Decision({ app, outcome, lang, onDecide }) {
     const { t } = useTranslation();
     if (app.status === 'review' || app.status === 'interview' && app.withStaff) return <div className="lk-actions lks-decide">
-        <Btn icon={CalendarCheck} aria-haspopup="dialog" onClick={() => onDecide('approve')}>{t('lks.explorer.approve')}</Btn>
+        <Btn icon={Send} aria-haspopup="dialog" onClick={() => onDecide('approve')}>{t('lks.explorer.approve')}</Btn>
         <Btn variant="secondary" icon={X} aria-haspopup="dialog" onClick={() => onDecide('decline')}>{t('lks.explorer.decline')}</Btn>
     </div>;
     // An interview in progress: Handling says Buildy is talking and offers the hand-off.
@@ -444,7 +444,7 @@ function Decision({ app, outcome, lang, onDecide }) {
     if (!['scheduled', 'approved', 'declined'].includes(app.status)) return <StaffNote>{t('lks.explorer.notStarted')}</StaffNote>;
     const called = app.status !== 'declined' || Boolean(app.afterCallAt);
     const who = called ? (app.decidedBy === 'buildy' ? 'approvedBuildy' : app.decidedQuietly ? 'approvedQuiet' : 'approvedTeam') : 'declinedTeam';
-    const Icon = called ? CalendarCheck : X;
+    const Icon = called ? Send : X;
     const sent = outcome && outcome.delivery !== 'none' && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
     return <div className={'lks-decided ' + (called ? 'lks-approved' : 'lks-declined')}>
         <Icon strokeWidth={STROKE} aria-hidden="true" />

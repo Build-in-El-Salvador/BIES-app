@@ -13,7 +13,7 @@ export { MenuRow, RowMenuButton, MenuHint } from './staffParts';
 /*
  * The ⋯ menu on Staff → Buildy's rows and pages (Explorer applications and
  * the WhatsApp inbox): press and hold a row, right-click it, or tap ⋯.
- * Alert another admin, mark the call scheduled without a message (someone
+ * Alert another admin, mark the call link as sent without a message (someone
  * sent the link from the phone), approve after the call without a message
  * (the team adds them to the group), send a reminder, hand the chat over or
  * back, archive, or delete for good (tests and spam).
