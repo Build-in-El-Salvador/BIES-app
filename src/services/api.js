@@ -769,6 +769,7 @@ export const adminApi = {
     // The group introduction Buildy posts when they join ('' goes back to Buildy's draft), or now.
     saveExplorerIntro: (id, text) => put('/admin/explorer/' + encodeURIComponent(id) + '/intro', { text }),
     postExplorerIntro: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/intro/post', {}),
+    markExplorerIntroduced: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/intro/done', {}),
     scoreExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/score', {}),
     // The row menu: alert other admins (Staff → Buildy), archive, delete for good. kind: application | enquiry.
     buildyTeam: () => get('/admin/explorer/team'),

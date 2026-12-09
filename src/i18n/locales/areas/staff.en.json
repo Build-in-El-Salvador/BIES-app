@@ -343,10 +343,12 @@
                 "ACCOUNT_KEY_TAKEN": "Nostr key taken over",
                 "EVENT_COHOST_ACCEPTED": "Co-host invitation accepted",
                 "EVENT_COHOST_DECLINED": "Co-host invitation declined",
-                "EXPLORER_APPROVE": "Explorer application approved",
+                "EXPLORER_APPROVE": "Explorer call scheduled",
                 "EXPLORER_DECLINE": "Explorer application declined",
-                "EXPLORER_AUTO_APPROVE": "Explorer application approved by Buildy",
-                "EXPLORER_SETTINGS": "Explorer interview settings changed"
+                "EXPLORER_AUTO_APPROVE": "Explorer call scheduled by Buildy",
+                "EXPLORER_SETTINGS": "Explorer interview settings changed",
+                "EXPLORER_GROUP_INVITE": "Explorer approved after the call",
+                "EXPLORER_INTRO_MARKED": "Explorer introduction marked as done"
             }
         },
         "courses": {
@@ -617,37 +619,41 @@
             "filters": {
                 "review": "Needs review",
                 "decided": "Decided",
-                "all": "All"
+                "all": "All",
+                "scheduled": "Scheduled"
             },
             "status": {
                 "awaiting": "Not started",
                 "interview": "In interview",
                 "review": "Needs review",
-                "approved": "Call link sent",
+                "approved": "Approved",
                 "declined": "Declined",
-                "invited": "Invited to the group",
-                "withStaff": "With staff"
+                "withStaff": "With staff",
+                "scheduled": "Scheduled",
+                "declinedAfterCall": "Declined after the call"
             },
             "empty": {
                 "review": "Nothing waiting for review",
                 "reviewHint": "Buildy hands an application to the team here when it can’t decide on its own.",
                 "decided": "No decisions yet",
-                "decidedHint": "Approved and declined applications appear here.",
+                "decidedHint": "Scheduled, approved and declined applications appear here.",
                 "all": "No applications yet",
                 "allHint": "Applications appear here once someone applies on the website.",
                 "match": "No applicants match",
                 "matchHint": "Try a name, a place or an application code.",
                 "archived": "Nothing archived",
-                "archivedHint": "Archived applications show up here. One goes back to the lists when they write again."
+                "archivedHint": "Archived applications show up here. One goes back to the lists when they write again.",
+                "scheduled": "No calls scheduled",
+                "scheduledHint": "Applicants you’ve sent the call link to wait here until you approve or decline them after the call."
             },
             "applied": "Applied {{date}}",
             "loadFailed": "This application didn’t load.",
             "missing": "This application isn’t here",
             "missingHint": "It may have been deleted.",
             "why": "Why Buildy handed this over",
-            "approve": "Approve",
+            "approve": "Schedule call",
             "decline": "Decline",
-            "approveTitle": "Approve {{name}}",
+            "approveTitle": "Schedule a call with {{name}}",
             "declineTitle": "Decline {{name}}",
             "approveSend": "Send call link",
             "declineSend": "Decline and send",
@@ -665,8 +671,8 @@
             "conflict": "Someone else already decided this application.",
             "notStarted": "Waiting for the applicant to message Buildy on WhatsApp.",
             "interviewing": "Buildy is still interviewing. You can decide once it hands the application over.",
-            "approvedBuildy": "Approved by Buildy — call link sent",
-            "approvedTeam": "Approved — call link sent",
+            "approvedBuildy": "Call scheduled by Buildy — call link sent",
+            "approvedTeam": "Call scheduled — call link sent",
             "declinedTeam": "Declined by the team",
             "delivery": {
                 "sent": "Sent on WhatsApp",
@@ -720,23 +726,23 @@
                 "template": "Late decisions: sent with the “{{name}}” template",
                 "noTemplate": "Late decisions wait for the applicant’s next message (no update template set up)",
                 "decisions": "Decisions",
-                "autoApprove": "Let Buildy approve clear applications",
-                "autoApproveHint": "When this is on, Buildy sends the call link to clear applications itself. When it’s off, every finished interview waits for the team, and Buildy’s call is scored against the team’s decision.",
+                "autoApprove": "Let Buildy schedule calls for clear applications",
+                "autoApproveHint": "When this is on, Buildy sends the call link to clear applications itself. When it’s off, every finished interview waits for the team, and Buildy’s call is scored against the team’s decision. Approval always waits for the call.",
                 "followUps": "Buildy follows up on unfinished interviews",
                 "followUpsHint": "If someone stops answering, Buildy reminds them about 2 hours later, and one last time about 20 hours after their last message, while WhatsApp still allows a normal message. Never between 9 pm and 8 am El Salvador time.",
                 "notify": "Notify admins about new reviews",
                 "notifyHint": "An app notification when Buildy hands an application over.",
                 "group": "Community group",
                 "invite": "Community group invite link (Builders in El Salvador)",
-                "inviteHint": "Sent from the application page after the call. A group admin still approves each join request in WhatsApp.",
+                "inviteHint": "Sent when you approve someone after the call. A group admin still approves each join request in WhatsApp.",
                 "save": "Save link",
                 "saved": "Saved.",
                 "failed": "That didn’t save. Try again.",
                 "call": "Call before joining",
                 "callWith": "Call with",
-                "callWithHint": "Approved applicants are told who they’ll meet. Leave empty for Michael Ruiz.",
+                "callWithHint": "Who applicants are told they’ll meet when you schedule their call. Leave empty for “a member of the BIES core team”.",
                 "callLink": "Booking link",
-                "callLinkHint": "Sent with every approval. Leave empty for the BIES membership interview on Calendly.",
+                "callLinkHint": "Sent with every scheduled call. Leave empty for the BIES membership interview on Calendly.",
                 "saveCall": "Save call details",
                 "enquiries": "General enquiries",
                 "enquiryMenu": "Buildy answers with a menu",
@@ -758,7 +764,9 @@
                 "claudeCost": "Billed to the BIES Anthropic account: about 2 to 4 US cents a message, roughly 25 cents an interview. A daily limit caps it.",
                 "notes": "Notes for Buildy",
                 "notesHint": "Facts Buildy may use when Claude writes its answers, such as what BIES doesn’t offer or who to ask about venues. Buildy treats them as BIES’s own word.",
-                "saveNotes": "Save notes"
+                "saveNotes": "Save notes",
+                "autoIntroductions": "Buildy introduces new members",
+                "autoIntroductionsHint": "When someone you approved joins Builders in El Salvador, Buildy posts their introduction in the group. While it’s off, use Post it now on their page, or introduce them yourself."
             },
             "intro": {
                 "title": "Group introduction",
@@ -777,19 +785,23 @@
                 "edited": "Edited by the team.",
                 "editedBy": "Edited by {{name}}.",
                 "byBuildy": "Buildy drafted this from the interview.",
-                "whenApproved": "If you approve {{name}}, Buildy posts it in Builders in El Salvador as soon as they join.",
+                "whenApproved": "If you approve {{name}} after the call, Buildy posts it in Builders in El Salvador as soon as they join.",
                 "whenJoins": "Buildy posts it in Builders in El Salvador as soon as {{name}} joins.",
-                "afterInvite": "Buildy posts it in Builders in El Salvador as soon as {{name}} joins, after you send the group invite.",
                 "missed": "Joined but no introduction yet? Buildy finds them by their WhatsApp number, so a different number can slip past it.",
                 "postNow": "Post it now",
                 "requested": "Buildy will post it in the group within a minute or two.",
                 "posted": "Buildy posted this in Builders in El Salvador when {{name}} joined · {{date}}.",
-                "changed": "This changed meanwhile. The page now shows it as it is."
+                "changed": "This changed meanwhile. The page now shows it as it is.",
+                "manual": "Automatic introductions are off. Once {{name}} has joined, Buildy can post it for you.",
+                "doneHint": "Introduced {{name}} in the group yourself?",
+                "markDone": "Mark as introduced",
+                "marked": "Marked as introduced by {{by}} · {{date}}.",
+                "theTeam": "the team"
             },
             "call": {
                 "title": "Buildy’s call",
                 "hidden": "Buildy has made its call on this application. It stays hidden until you decide, so the score reflects the team’s own judgement.",
-                "approve": "Would approve",
+                "approve": "Would schedule a call",
                 "decline": "Would decline",
                 "agrees": "Same as the team",
                 "differs": "Different from the team",
@@ -801,7 +813,7 @@
             },
             "score": {
                 "title": "Buildy’s calls",
-                "lede": "While the team decides every application, Buildy records what it would have done. Auto-approval is worth switching on once it agrees with {{target}}% of the team’s last {{window}} decisions, counting at least {{minimum}}.",
+                "lede": "While the team decides every application, Buildy records what it would have done. Letting Buildy schedule calls on its own is worth switching on once it agrees with {{target}}% of the team’s last {{window}} decisions, counting at least {{minimum}}.",
                 "loadFailed": "Buildy’s score didn’t load.",
                 "agreed_one": "Agreed on {{agreed}} of 1 team decision",
                 "agreed_other": "Agreed on {{agreed}} of the team’s last {{count}} decisions",
@@ -811,16 +823,16 @@
                 "none": "No team decisions to score yet",
                 "needMore_one": "1 more team decision before the score counts.",
                 "needMore_other": "{{count}} more team decisions before the score counts.",
-                "readyHint": "Buildy agrees with the team often enough to approve clear applications on its own.",
+                "readyHint": "Buildy agrees with the team often enough to schedule calls for clear applications on its own.",
                 "belowHint": "Below {{target}}%. Keep deciding, and where you decide differently, note what Buildy missed.",
                 "toSettings": "Switch it on in WhatsApp settings",
                 "rows": {
                     "agreed": "Same call as the team",
-                    "wouldApprove": "Buildy would approve, the team declined",
-                    "wouldDecline": "Buildy would decline, the team approved",
+                    "wouldApprove": "Buildy would schedule a call, the team declined",
+                    "wouldDecline": "Buildy would decline, the team scheduled a call",
                     "noCall": "No call (Spanish, or the team stepped in)"
                 },
-                "never": "Even with auto-approval on, Buildy never declines anyone itself: applications it wouldn’t approve still go to the team.",
+                "never": "Even when it schedules calls on its own, Buildy never declines anyone: applications it wouldn’t schedule a call for still go to the team.",
                 "differences": "Where the team decided differently",
                 "versus": "Buildy: {{buildy}} · Team: {{team}}",
                 "noNote": "No note yet",
@@ -847,12 +859,16 @@
             },
             "callLinkMissing": "[booking link]",
             "group": {
-                "title": "Invite {{name}} to the group",
-                "send": "Send group invite",
-                "sent": "Group invite sent",
-                "hint": "After the call, send their invitation to Builders in El Salvador.",
-                "marked": "Group invite marked as sent",
-                "markedNote": "Someone already sent them the group link from the phone."
+                "title": "Approve {{name}}",
+                "send": "Approve and send invite",
+                "lede": "{{name}} joins Builders in El Salvador, the community group.",
+                "viaInvite": "Send the group invite on WhatsApp",
+                "viaInviteHint": "Buildy’s message with the invite link. A group admin approves the join request.",
+                "byHand": "I’ll add them to the group myself",
+                "byHandHint": "Nothing is sent to them.",
+                "approve": "Approve",
+                "introAuto": "Buildy introduces {{name}} in the group as soon as they join.",
+                "introOff": "Automatic introductions are off: introduce {{name}} yourself, or use Post it now on this page once they’ve joined."
             },
             "profile": {
                 "title": "Buildy’s profile",
@@ -932,7 +948,7 @@
             "backToList": "← Back to applications",
             "archivedLink": "Archived ({{count}})",
             "archivedNote": "Archived. It’s back in the lists if they write again.",
-            "approvedQuiet": "Approved — no message sent",
+            "approvedQuiet": "Call scheduled — no message sent",
             "approvedQuietNote": "Someone already sent them the call link from the phone.",
             "message": {
                 "label": "WhatsApp message",
@@ -964,6 +980,17 @@
                 "button": "Score again",
                 "busy": "Scoring…",
                 "unavailable": "Claude didn’t answer. Try again in a minute."
+            },
+            "afterCall": {
+                "title": "After the call",
+                "hint": "Once you’ve had the call with {{name}}, add its transcript above, then approve or decline.",
+                "approve": "Approve",
+                "approved": "Approved",
+                "by": "By {{name}}",
+                "inviteSent": "Group invite sent on WhatsApp.",
+                "addedByTeam": "No message sent: the team adds them to Builders in El Salvador.",
+                "declined": "Declined after the call",
+                "declineTitle": "Decline {{name}} after the call"
             }
         },
         "inbox": {
@@ -1075,17 +1102,17 @@
                 "someone": "Someone"
             },
             "approveQuiet": {
-                "label": "Approve without a message",
+                "label": "Mark call scheduled",
                 "help": "For when someone already sent them the call link from the phone. Nothing is sent.",
-                "title": "Approve {{name}} without a message?",
-                "text": "Use this when someone already sent them the call link from the phone. Nothing is sent to them. The application moves to Decided, and Buildy’s score counts the decision."
+                "title": "Mark {{name}}’s call as scheduled?",
+                "text": "Use this when someone already sent them the call link from the phone. Nothing is sent to them. The application moves to Scheduled, and Buildy’s score counts the decision."
             },
             "inviteQuiet": {
-                "label": "Mark group invite as sent",
-                "help": "For when someone already sent them the group link from the phone. Nothing is sent.",
-                "title": "Mark {{name}}’s group invite as sent?",
-                "text": "Use this when someone already sent them the Builders in El Salvador link from the phone. Nothing is sent to them. Buildy still posts their introduction when they join.",
-                "confirm": "Mark as sent"
+                "label": "Approve without a message",
+                "help": "After the call, when you add them to the group yourself. Nothing is sent.",
+                "title": "Approve {{name}} without a message?",
+                "text": "Use this after the call when you add them to Builders in El Salvador yourself. Nothing is sent to them.",
+                "confirm": "Approve"
             },
             "remind": {
                 "label": "Send a reminder",
@@ -1118,8 +1145,8 @@
             },
             "done": {
                 "alert": "Alert sent to {{names}}.",
-                "approveQuiet": "{{name}} is approved. Nothing was sent to them.",
-                "inviteQuiet": "{{name}}’s group invite is marked as sent.",
+                "approveQuiet": "{{name}}’s call is marked as scheduled. Nothing was sent to them.",
+                "inviteQuiet": "{{name}} is approved. Nothing was sent to them.",
                 "take": "You have the chat now. Buildy won’t reply.",
                 "handBack": "Buildy has the chat again.",
                 "archive": "Archived. It’s under Archived at the bottom of the list, and comes back if they write again.",

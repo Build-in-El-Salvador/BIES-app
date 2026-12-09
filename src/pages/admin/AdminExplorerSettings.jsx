@@ -24,9 +24,11 @@ export function SwitchRow({ label, hint, checked, disabled, onChange }) {
 
 /**
  * Staff → Buildy → WhatsApp settings (/admin/buildy/interview): whether the
- * BIES WhatsApp number is connected, whether Buildy may approve clear
- * applications on its own, admin notifications, who approved applicants book
- * a call with and where, the community group's invite link, whether Buildy
+ * BIES WhatsApp number is connected, whether Buildy may schedule calls for
+ * clear applications on its own and follows up on unfinished interviews,
+ * admin notifications, who applicants book a call with and where, the
+ * community group's invite link, whether Buildy introduces new members in
+ * the group on its own, whether Buildy
  * answers general enquiries with its menu (and the call sponsors and media
  * partners book), and whether Claude writes Buildy's replies, with the notes it
  * may use. Switches save at once; the rest save with their buttons.
@@ -211,6 +213,10 @@ export default function AdminExplorerSettings() {
             {saved && !dirty && <StaffNote role="status">{s('saved')}</StaffNote>}
             <Btn type="submit" block disabled={!dirty || !!saving}>{s('save')}</Btn>
         </form>
+        <GroupBox>
+            <SwitchRow label={s('autoIntroductions')} hint={s('autoIntroductionsHint')} checked={settings.autoIntroductions} disabled={!!saving}
+                onChange={(next) => toggle('autoIntroductions', next)} />
+        </GroupBox>
 
         <SectionHead title={s('enquiries')} />
         <GroupBox>

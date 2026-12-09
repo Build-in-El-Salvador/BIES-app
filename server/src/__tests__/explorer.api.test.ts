@@ -116,7 +116,7 @@ beforeEach(async () => {
     sent.length = 0; typingShown.length = 0;
     await autoApprove(false);
     // Buildy's enquiry menu is off unless a test switches it on.
-    await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: false, partnerCallLink: '', partnerCallWith: '', deskAI: false, interviewAI: false, buildyNotes: '' } });
+    await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: false, partnerCallLink: '', partnerCallWith: '', deskAI: false, interviewAI: false, buildyNotes: '', autoIntroductions: false } });
     // Claude is off unless a test gives it a key.
     delete process.env.ANTHROPIC_API_KEY;
     claudeAnswers.length = 0; claudeAsked.length = 0;
@@ -228,7 +228,7 @@ describe('Explorer applications', () => {
         expect(sent).toEqual([]);
     });
 
-    it('interviews on WhatsApp, approves a clear application with the call link, and invites to the group after the call', async () => {
+    it('interviews on WhatsApp, schedules a call for a clear application, and approves into the group after the call', async () => {
         await autoApprove(true);
         const { code } = await (await apply({ name: 'Carlos Mena', email: 'carlos@example.test', phone: '+503 7000 2222' })).json();
         await whatsapp('Hi BIES! My application code is ' + code + '.', '50370002222');
@@ -242,15 +242,18 @@ describe('Explorer applications', () => {
         ]);
         expect(sent.map(m => m.body).join(' ')).not.toMatch(/chat\.whatsapp\.com/);
         const row = await prisma.explorerApplication.findUnique({ where: { code } });
-        expect(row).toMatchObject({ status: 'approved', decidedBy: 'buildy', waId: '50370002222', waUserId: 'SV.50370002222', groupInvitedAt: null });
+        expect(row).toMatchObject({ status: 'scheduled', decidedBy: 'buildy', waId: '50370002222', waUserId: 'SV.50370002222', groupInvitedAt: null });
+        expect((await (await admin('?filter=scheduled')).json()).applications.map((a: { code: string }) => a.code)).toContain(code);
         const detail = await (await admin('/' + row!.id)).json();
         // Buildy's score and notes for the call, kept from the end of the interview.
         expect(detail.profile).toMatchObject({ score: 95, fit: 'strong', talkingPoints: expect.arrayContaining([{ key: 'introduce', value: expect.stringMatching(/hotel owners/) }]) });
         expect(detail).not.toHaveProperty('buildyProfile');
-        // After the call, the group invitation, once.
+        // After the call: approved, with the group invitation, once.
         sent.length = 0;
         const invited = await admin('/' + row!.id + '/invite', { method: 'POST' });
         expect(await invited.json()).toEqual({ delivery: 'sent', error: '' });
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'approved', afterCallById: adminId, afterCallAt: expect.any(Date), invitedQuietly: false });
+        expect((await (await admin('/' + row!.id)).json()).afterCallBy).toBeTypeOf('string');
         expect(sent[0]!.body).toMatch(/^Welcome to Explorer, Carlos! .*\nhttps:\/\/chat\.whatsapp\.com\/TestInvite123\n/s);
         expect((await admin('/' + row!.id + '/invite', { method: 'POST' })).status).toBe(409);
         expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_GROUP_INVITE', resource: 'explorer:' + code } })).toBe(1);
@@ -405,7 +408,7 @@ describe('Explorer applications', () => {
                 expect.stringContaining('https://calendly.com/'),
             ]);
             const row = await prisma.explorerApplication.findUnique({ where: { code }, include: { messages: { where: { direction: 'in' }, orderBy: { createdAt: 'asc' } } } });
-            expect(row!.status).toBe('approved');
+            expect(row!.status).toBe('scheduled');
             expect(row!.messages.at(-1)!.body).toMatch(/^🎤 I've lived in Suchitoto/);
 
             // No transcript (Kapso's content line is the fallback reader): Buildy asks them to type.
@@ -922,11 +925,11 @@ describe('Explorer applications', () => {
         sent.length = 0;
         await whatsapp('Sure, go ahead', '50370006262');
         expect(sent).toEqual([]);
-        // Approving from here sends the call link like any approval.
+        // Scheduling the call from here sends the call link like any other.
         const ok = await admin('/' + row.id + '/approve', { method: 'POST' });
         expect(ok.status).toBe(200);
         expect(sent[0]!.body).toMatch(/book a short call/);
-        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'approved', withStaff: false });
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'scheduled', withStaff: false });
     });
 
     it('hands back to Buildy after a team reply from the phone, if the interview wasn’t finished', async () => {
@@ -1057,22 +1060,42 @@ describe('Staff → Buildy: the team’s tools', () => {
         expect(JSON.parse(log.metadata!)).toEqual({ delivery: 'sent', edited: true });
     });
 
-    it('approves without a message, and marks the group invite as sent, when someone sent them from the phone', async () => {
+    it('schedules the call and approves after it without a message, when someone sent the link or added them from the phone', async () => {
         const row = await waiting();
         const res = await admin('/' + row.id + '/approve', json({ quiet: true }));
         expect(await res.json()).toEqual({ delivery: 'none', error: '' });
         expect(sent).toEqual([]);
-        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'approved', decidedBy: adminId, decidedQuietly: true });
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'scheduled', decidedBy: adminId, decidedQuietly: true });
         expect(await prisma.explorerMessage.count({ where: { applicationId: row.id } })).toBe(0);
-        // The group invite: rewritten (keeping the link), or recorded as sent.
-        const other = await waiting('approved');
+        // Approval waits for the call: not from review.
+        expect((await admin('/' + (await waiting()).id + '/invite', json({ quiet: true }))).status).toBe(409);
+        // After the call: the group invite, rewritten (keeping the link), or without a message (the team adds them).
+        const other = await waiting('scheduled');
         expect((await admin('/' + other.id + '/invite', json({ text: 'Welcome Tess! Here you go.' }))).status).toBe(400);
         expect((await admin('/' + other.id + '/invite', json({ text: 'Welcome Tess! https://chat.whatsapp.com/TestInvite123' }))).status).toBe(200);
         expect(sent.at(-1)!.body).toBe('Welcome Tess! https://chat.whatsapp.com/TestInvite123');
         sent.length = 0;
         expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(200);
         expect(sent).toEqual([]);
-        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ invitedQuietly: true, groupInvitedAt: expect.any(Date) });
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'approved', invitedQuietly: true, groupInvitedAt: expect.any(Date), afterCallById: adminId });
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(409);
+    });
+
+    it('declines after the call, without counting against Buildy’s score', async () => {
+        const row = await waiting('scheduled', 1, { buildyCall: 'approve', decidedBy: adminId, decidedAt: new Date() });
+        expect((await admin('/' + row.id + '/decline', json({ reason: 'We talked it through: not a fit right now.' }))).status).toBe(200);
+        expect(sent).toEqual([expect.objectContaining({ type: 'text', body: expect.stringMatching(/decided to decline Explorer membership for now\.\n\nWe talked it through: not a fit right now\./) })]);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'declined', decidedBy: adminId, afterCallById: adminId, afterCallAt: expect.any(Date) });
+        const log = await prisma.auditLog.findFirstOrThrow({ where: { resource: 'explorer:' + row.code, action: 'EXPLORER_DECLINE' } });
+        expect(JSON.parse(log.metadata!)).toEqual({ delivery: 'sent', afterCall: true });
+        // Buildy said a call was worth it, and the team scheduled one: they agree.
+        const score = await (await admin('/score')).json();
+        expect(score.history.find((h: { id: string }) => h.id === row.id)).toMatchObject({ decision: 'declined', afterCall: true, agreed: true });
+        expect(score.differences.map((d: { id: string }) => d.id)).not.toContain(row.id);
+        expect((await (await admin('/' + row.id)).json()).buildy).toMatchObject({ agreed: true });
+        // Nothing to approve or decline twice.
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(409);
+        expect((await admin('/' + row.id + '/decline', json({ reason: 'Again' }))).status).toBe(409);
     });
 
     it('sends a reminder when an interview stalls, and Buildy carries on when they answer', async () => {
@@ -1147,7 +1170,7 @@ describe('Staff → Buildy: the team’s tools', () => {
     });
 
     it('lets the team rewrite the group introduction, and the bot posts it when they join', async () => {
-        const row = await waiting('approved', 1, { publicBio: 'I run a design studio in San Salvador.' });
+        const row = await waiting('scheduled', 1, { publicBio: 'I run a design studio in San Salvador.' });
         let page = await (await admin('/' + row.id)).json();
         expect(page.introduction).toMatch(/^Hey everyone! .*@Tess/s);
         expect(page.introductionDraft).toBe(page.introduction);
@@ -1159,9 +1182,14 @@ describe('Staff → Buildy: the team’s tools', () => {
         // The bot needs its key.
         expect((await bot('/joined', json({ number: row.waId }), '')).status).toBe(401);
         expect((await bot('/joined', json({ number: row.waId }), 'x'.repeat(48))).status).toBe(401);
-        // Not invited yet: nothing to post.
+        // Not approved yet: nothing to post.
         expect((await bot('/joined', json({ number: '+' + row.waId }))).status).toBe(204);
         await admin('/' + row.id + '/invite', json({ quiet: true }));
+        // Approved, but automatic introductions are off (the default): nothing either.
+        page = await (await admin('/' + row.id)).json();
+        expect(page).toMatchObject({ status: 'approved', botIntroductions: true, autoIntroductions: false });
+        expect((await bot('/joined', json({ number: '+' + row.waId }))).status).toBe(204);
+        expect((await admin('/settings', { method: 'PUT', body: JSON.stringify({ autoIntroductions: true }) })).status).toBe(200);
         const joined = await bot('/joined', json({ number: '+' + row.waId }));
         expect(await joined.json()).toEqual({ id: row.id, first: 'Tess', number: row.waId, text: mine });
         expect((await bot('/joined', json({ number: '50379999999' }))).status).toBe(204);
@@ -1173,9 +1201,9 @@ describe('Staff → Buildy: the team’s tools', () => {
         expect((await (await admin('/' + row.id)).json()).introducedAt).toEqual(expect.any(String));
     });
 
-    it('posts an introduction now when they joined from another number', async () => {
-        const row = await waiting('approved');
-        expect((await admin('/' + row.id + '/intro/post', { method: 'POST' })).status).toBe(409); // not invited yet
+    it('posts an introduction now when they joined from another number, even with automatic introductions off', async () => {
+        const row = await waiting('scheduled');
+        expect((await admin('/' + row.id + '/intro/post', { method: 'POST' })).status).toBe(409); // not approved yet
         await admin('/' + row.id + '/invite', json({ quiet: true }));
         expect((await admin('/' + row.id + '/intro/post', { method: 'POST' })).status).toBe(200);
         const { introductions } = await (await bot('/introductions')).json();
@@ -1187,6 +1215,20 @@ describe('Staff → Buildy: the team’s tools', () => {
         delete process.env.BUILDY_BOT_KEY;
         expect((await bot('/introductions', undefined, key)).status).toBe(503);
         process.env.BUILDY_BOT_KEY = key;
+    });
+
+    it('marks an introduction done when the team introduced them by hand, so Buildy never posts it', async () => {
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { autoIntroductions: true } });
+        const row = await waiting('scheduled');
+        expect((await admin('/' + row.id + '/intro/done', { method: 'POST' })).status).toBe(409); // not approved yet
+        await admin('/' + row.id + '/invite', json({ quiet: true }));
+        expect((await admin('/' + row.id + '/intro/done', { method: 'POST' })).status).toBe(200);
+        expect((await admin('/' + row.id + '/intro/done', { method: 'POST' })).status).toBe(409);
+        expect((await bot('/joined', json({ number: row.waId }))).status).toBe(204);
+        expect((await admin('/' + row.id + '/intro/post', { method: 'POST' })).status).toBe(409);
+        const page = await (await admin('/' + row.id)).json();
+        expect(page).toMatchObject({ introducedAt: expect.any(String), introducedBy: expect.any(String) });
+        expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_INTRO_MARKED', resource: 'explorer:' + row.code } })).toBe(1);
     });
 
     it('alerts the admins someone picks, and the page shows who was asked', async () => {

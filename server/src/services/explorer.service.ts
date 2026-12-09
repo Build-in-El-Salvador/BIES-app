@@ -1,12 +1,14 @@
 // Explorer (free membership) applications: the website creates one, the
 // applicant messages its code to the BIES WhatsApp number, Buildy interviews
 // them, scores how well they fit and drafts notes for a call, and hands the
-// application to the team in Staff → Buildy. Approving sends the link to book
-// a call (with a member of the BIES core team, by default); after the call, the
-// team sends the invite to Builders in El Salvador, the community group, from
-// the same page. The team can rewrite both messages for the person first, or
-// record either as done when someone sent it from the phone. When they join
-// the group, the digest bot posts their introduction (buildyBot.routes.ts).
+// application to the team in Staff → Buildy. "Schedule call" sends the link to
+// book a call (with a member of the BIES core team, by default): status
+// scheduled. After the call, the team adds its transcript and approves (they're
+// added to Builders in El Salvador, the community group: with the invite link,
+// or by the team without a message) or declines. The team can rewrite the
+// messages for the person first, or record one as done when someone sent it
+// from the phone. With automatic introductions on, the digest bot posts an
+// approved member's introduction when they join the group (buildyBot.routes.ts).
 //
 // WhatsApp only allows free-form messages within 24 hours of the applicant's
 // last message. A decision made later is held and the applicant gets the
@@ -52,6 +54,8 @@ export async function explorerSettings() {
         notifyAdmins: row.notifyAdmins,
         // Buildy follows up when an applicant stops answering (within WhatsApp's 24 hours).
         followUps: row.followUps,
+        // Buildy posts an approved member's introduction when they join the community group.
+        autoIntroductions: row.autoIntroductions,
         inviteLink: row.inviteLink || process.env.EXPLORER_INVITE_LINK || '',
         callLink: row.callLink || process.env.EXPLORER_CALL_LINK || DEFAULT_CALL_LINK,
         callWith: row.callWith || process.env.EXPLORER_CALL_WITH || DEFAULT_CALL_WITH,
@@ -73,7 +77,7 @@ export async function explorerSettings() {
 
 /** An empty call link or name falls back to the server's, then the default. */
 export async function updateExplorerSettings(input: {
-    autoApprove?: boolean; notifyAdmins?: boolean; followUps?: boolean; inviteLink?: string; callLink?: string; callWith?: string;
+    autoApprove?: boolean; notifyAdmins?: boolean; followUps?: boolean; autoIntroductions?: boolean; inviteLink?: string; callLink?: string; callWith?: string;
     enquiryMenu?: boolean; partnerCallLink?: string; partnerCallWith?: string;
     deskAI?: boolean; interviewAI?: boolean; buildyNotes?: string;
 }) {
@@ -367,7 +371,8 @@ async function handleInbound(inbound: Inbound) {
         } else if (outcome === 'review' && otherNumber) {
             reviewReason = (reviewReason ? reviewReason + ' ' : '') + numberNote;
         }
-        const status = outcome === 'approve' ? 'approved' : outcome === 'review' ? 'review' : 'interview';
+        // Buildy approving a clear application schedules the call; the team approves after it.
+        const status = outcome === 'approve' ? 'scheduled' : outcome === 'review' ? 'review' : 'interview';
         // Buildy's score and notes for the call, kept as they were when the interview ended.
         // An interview Claude ran is scored by Claude only: the rules would misread it.
         const profile = status === 'interview' ? null : turn.profile ?? (state.ai ? null : fitProfile(state, turn.paidInterest));
@@ -375,7 +380,7 @@ async function handleInbound(inbound: Inbound) {
             interview: serialize(state), status, reviewReason: status === 'review' ? reviewReason : app.reviewReason,
             ...(turn.call ? { buildyCall: turn.call, buildyReason: turn.callReason, buildyVersion: turn.version } : {}),
             ...(profile ? { buildyProfile: JSON.stringify(profile), paidInterest: turn.paidInterest } : {}),
-            ...(status === 'approved' ? { decidedBy: 'buildy', decidedAt: new Date() } : {}),
+            ...(status === 'scheduled' ? { decidedBy: 'buildy', decidedAt: new Date() } : {}),
         } });
         const replies = turn.messages.slice();
         if (outcome === 'review' && turn.rulesApproved && replies.length) {
@@ -383,7 +388,7 @@ async function handleInbound(inbound: Inbound) {
             replies[replies.length - 1] = replies[replies.length - 1]!.replace(/Thanks, .+ — that’s everything I need!$/, reviewMessage(first));
         }
         for (const text of replies) await say(app, text, 'buildy', recipient(app, inbound));
-        if (status === 'approved') {
+        if (status === 'scheduled') {
             await say(app, callInviteText(app.name, settings.callLink), 'buildy', recipient(app, inbound));
             await prisma.auditLog.create({ data: { action: 'EXPLORER_AUTO_APPROVE', resource: 'explorer:' + app.code } });
         }
@@ -513,7 +518,8 @@ async function notifyAdmins(app: Application, title = 'Explorer application to r
 
 // ─── Admin ───────────────────────────────────────────────────────────────────
 
-const decidedStatuses = ['approved', 'declined'];
+// Decided at review: the call scheduled (then approved or declined after it), or declined.
+const decidedStatuses = ['scheduled', 'approved', 'declined'];
 
 /**
  * Buildy's profile: as stored when the interview ended, or worked out now for
@@ -531,19 +537,26 @@ function profileOf(row: { status: string; withStaff: boolean; buildyProfile: str
 // ─── Buildy's score ──────────────────────────────────────────────────────────
 //
 // While the team decides every application, Buildy's call is compared with
-// what they chose. Buildy is ready to approve on its own when it agrees on at
-// least 95% of the team's last 50 decisions, counting at least 20.
+// what they chose. Buildy is ready to schedule calls on its own when it agrees
+// on at least 95% of the team's last 50 decisions, counting at least 20.
+//
+// Buildy's call is whether a call is worth having, so it's scored against the
+// decision at review: a call scheduled counts as "approve", even when the team
+// declines after the call.
 
 export const SCORE = { window: 50, minimum: 20, target: 0.95 };
 
-const agrees = (row: { buildyCall: string; status: string }) => (row.buildyCall === 'approve') === (row.status === 'approved');
+type Scored = { buildyCall: string; status: string; afterCallAt: Date | null };
+/** The team's decision at review: a call ('approve'), or 'decline'. */
+const teamCall = (row: Scored) => row.status === 'declined' && !row.afterCallAt ? 'decline' : 'approve';
+const agrees = (row: Scored) => (row.buildyCall === 'approve') === (teamCall(row) === 'approve');
 
 export async function buildyScore() {
     const scored = { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: { in: ['approve', 'decline'] } };
     const [recent, total, noCall] = await Promise.all([
         prisma.explorerApplication.findMany({
             where: scored, orderBy: { decidedAt: 'desc' }, take: 150,
-            select: { id: true, name: true, status: true, buildyCall: true, buildyReason: true, teamNote: true, decidedAt: true },
+            select: { id: true, name: true, status: true, buildyCall: true, buildyReason: true, teamNote: true, decidedAt: true, afterCallAt: true },
         }),
         prisma.explorerApplication.count({ where: scored }),
         prisma.explorerApplication.count({ where: { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: '' } }),
@@ -556,6 +569,7 @@ export async function buildyScore() {
         const window = oldest.slice(Math.max(0, i + 1 - SCORE.window), i + 1);
         return {
             n: total - oldest.length + i + 1, id: r.id, name: r.name, call: r.buildyCall, decision: r.status, agreed: agrees(r), at: r.decidedAt,
+            afterCall: Boolean(r.afterCallAt),
             percent: Math.floor((window.filter(agrees).length / window.length) * 100), counted: window.length,
         };
     }).slice(-100);
@@ -566,13 +580,13 @@ export async function buildyScore() {
         /** Whole percent, rounded down so 94.7% never shows as 95%. */
         percent: rows.length ? Math.floor((agreed / rows.length) * 100) : null,
         ready: rows.length >= SCORE.minimum && agreed / rows.length >= SCORE.target,
-        // Buildy would have let them in, the team didn't: the costly kind.
-        wouldApprove: rows.filter(r => r.buildyCall === 'approve' && r.status !== 'approved').length,
-        // Buildy would have handed them over, the team approved: costs the team time.
-        wouldDecline: rows.filter(r => r.buildyCall === 'decline' && r.status === 'approved').length,
+        // Buildy would have scheduled a call, the team didn't: the costly kind.
+        wouldApprove: rows.filter(r => r.buildyCall === 'approve' && teamCall(r) === 'decline').length,
+        // Buildy would have handed them over, the team scheduled a call: costs the team time.
+        wouldDecline: rows.filter(r => r.buildyCall === 'decline' && teamCall(r) === 'approve').length,
         noCall,
         differences: rows.filter(r => !agrees(r)).map(r => ({
-            id: r.id, name: r.name, call: r.buildyCall, reason: r.buildyReason, decision: r.status, note: r.teamNote, decidedAt: r.decidedAt,
+            id: r.id, name: r.name, call: r.buildyCall, reason: r.buildyReason, decision: r.status, afterCall: Boolean(r.afterCallAt), note: r.teamNote, decidedAt: r.decidedAt,
         })),
         history,
     };
@@ -604,7 +618,7 @@ export async function saveTeamNote(id: string, note: string) {
     return 200 as const;
 }
 
-export type ApplicationFilter = 'review' | 'decided' | 'all' | 'archived';
+export type ApplicationFilter = 'review' | 'scheduled' | 'decided' | 'all' | 'archived';
 
 /** Buildy asked them something in an interview it's running, and they haven't answered: the team can send a reminder. */
 const owesReply = (app: { status: string; withStaff: boolean }, last: { direction: string } | undefined) =>
@@ -613,7 +627,7 @@ const owesReply = (app: { status: string; withStaff: boolean }, last: { directio
 export async function listApplications(filter: ApplicationFilter, query: string) {
     // Archived ones are only under Archived, until they write again.
     const shelf = filter === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null };
-    const where = { ...shelf, ...(filter === 'review' ? { status: 'review' } : filter === 'decided' ? { status: { in: decidedStatuses } } : {}) };
+    const where = { ...shelf, ...(filter === 'review' || filter === 'scheduled' ? { status: filter } : filter === 'decided' ? { status: { in: decidedStatuses } } : {}) };
     const q = normal(query || '');
     // A search looks further back than the list shows (a year of applications).
     const rows = await prisma.explorerApplication.findMany({
@@ -626,7 +640,7 @@ export async function listApplications(filter: ApplicationFilter, query: string)
     ]);
     const count = (statuses: string[]) => counts.filter(c => statuses.includes(c.status)).reduce((n, c) => n + c._count._all, 0);
     return {
-        counts: { review: count(['review']), decided: count(decidedStatuses), all: counts.reduce((n, c) => n + c._count._all, 0), archived },
+        counts: { review: count(['review']), scheduled: count(['scheduled']), decided: count(decidedStatuses), all: counts.reduce((n, c) => n + c._count._all, 0), archived },
         applications: rows.map(row => {
             const state = deserialize(row.interview, row.name);
             const facts = summarize(state);
@@ -648,16 +662,19 @@ export async function getApplication(id: string) {
     if (!app) return null;
     const state = deserialize(app.interview, app.name);
     const { interview: _state, waUserId: _user, buildyCall, buildyReason, buildyVersion: _version, teamNote, buildyProfile: _profile, notifiedAt: _notified,
-        intro: _intro, introById, alerts: _alerts, messages, ...rest } = app;
+        intro: _intro, introById, introducedById, afterCallById, alerts: _alerts, messages, ...rest } = app;
     const byTeam = decidedStatuses.includes(app.status) && app.decidedBy !== 'buildy';
-    const names = await senderNames([app.withStaffById, introById, ...messages.map(m => m.sentById)]);
+    const names = await senderNames([app.withStaffById, introById, introducedById, afterCallById, ...messages.map(m => m.sentById)]);
+    const settings = await explorerSettings();
     await prisma.explorerApplication.update({ where: { id }, data: { seenAt: new Date() } });
     const profile = profileOf(app);
-    const draft = app.status === 'review' || app.status === 'approved' ? draftIntroduction(app, state) : '';
+    const draft = introStatuses.includes(app.status) ? draftIntroduction(app, state) : '';
     return {
         ...rest,
         messages: messages.map(({ sentById, ...m }) => ({ ...m, sentBy: sentById ? names.get(sentById) || '' : '' })),
         withStaffBy: app.withStaffById ? names.get(app.withStaffById) || '' : '',
+        // Who approved or declined after the call.
+        afterCallBy: afterCallById ? names.get(afterCallById) || '' : '',
         // Staff can hand an unfinished interview back to Buildy.
         canHandBack: canHandBack(app, state),
         // Buildy's score and notes for the call, shown from the start.
@@ -665,16 +682,20 @@ export async function getApplication(id: string) {
         // An interview Claude ran that Claude couldn't score yet: Score again.
         canScore: Boolean(state.ai) && !profile && app.status !== 'awaiting' && !(app.status === 'interview' && !app.withStaff),
         // Buildy's call, and once the team has decided, whether they agreed.
-        buildy: !buildyCall ? null : { call: buildyCall, reason: buildyReason, agreed: byTeam ? agrees({ buildyCall, status: app.status }) : null, note: teamNote },
+        buildy: !buildyCall ? null : { call: buildyCall, reason: buildyReason, agreed: byTeam ? agrees({ buildyCall, status: app.status, afterCallAt: app.afterCallAt }) : null, note: teamNote },
         learned: summarize(state),
         preferredName: state.applicant.preferredName || '',
         // The introduction Buildy posts in the community group when they join:
         // as the team edited it, else Buildy's draft (a draft while it waits for review).
-        introduction: app.status === 'review' || app.status === 'approved' ? app.intro || draft : '',
+        introduction: introStatuses.includes(app.status) ? app.intro || draft : '',
         introductionDraft: draft,
         introEditedBy: app.intro ? names.get(introById ?? '') || '' : null,
+        // Marked as introduced by staff (null: Buildy posted it).
+        introducedBy: introducedById ? names.get(introducedById) || '' : null,
         // Whether the digest bot posts it when they join (its key is set up), or staff copy it into the group.
         botIntroductions: Boolean(process.env.BUILDY_BOT_KEY),
+        // Whether the bot posts it on its own when they join (Staff → Buildy → WhatsApp settings).
+        autoIntroductions: settings.autoIntroductions,
         // The reminder a stalled interview can get.
         owesReply: owesReply(app, messages[messages.length - 1]),
         reminder: reminderText(app.name, state.lastPrompt),
@@ -715,15 +736,19 @@ async function deliverDecision(app: Application, body: string, sentById: string 
 }
 
 /**
- * The team's decision. Approving sends the link to book a call, in Buildy's
- * words or as the team rewrote them; `quiet` sends nothing, for when someone
- * already sent it from the phone. Declining sends the reason.
+ * The team's decision at review. "Schedule call" (approve) sends the link to
+ * book a call, in Buildy's words or as the team rewrote them; `quiet` sends
+ * nothing, for when someone already sent it from the phone. Declining sends
+ * the reason, at review or after the call (approving after the call is
+ * approveAfterCall).
  */
 export type Decision = { approve: true; text?: string; quiet?: boolean } | { approve: false; reason: string };
 
 export async function decide(id: string, adminId: string, decision: Decision) {
     const app = await prisma.explorerApplication.findUnique({ where: { id } });
     if (!app) return { status: 404 as const };
+    // Declining after the call: the call was scheduled.
+    if (app.status === 'scheduled') return decision.approve ? { status: 409 as const } : declineAfterCall(app, adminId, decision.reason);
     // Waiting for the team, or a chat staff took over from Buildy.
     const open = [{ status: 'review' }, { status: 'interview', withStaff: true }];
     if (app.status !== 'review' && !(app.status === 'interview' && app.withStaff)) return { status: 409 as const };
@@ -738,7 +763,7 @@ export async function decide(id: string, adminId: string, decision: Decision) {
     const state = app.interview ? deserialize(app.interview, app.name) : null;
     // Only one decision goes through, however many admins press at once.
     const { count } = await prisma.explorerApplication.updateMany({ where: { id, OR: open }, data: {
-        status: approving ? 'approved' : 'declined', decidedBy: adminId, decidedAt: new Date(), declineReason: reason, withStaff: false, decidedQuietly: quiet,
+        status: approving ? 'scheduled' : 'declined', decidedBy: adminId, decidedAt: new Date(), declineReason: reason, withStaff: false, decidedQuietly: quiet,
         ...(app.buildyProfile || !state || state.ai ? {} : { buildyProfile: JSON.stringify(fitProfile(state, app.paidInterest)) }),
     } });
     if (!count) return { status: 409 as const };
@@ -751,21 +776,41 @@ export async function decide(id: string, adminId: string, decision: Decision) {
     return { status: 200 as const, delivery };
 }
 
+/** After the call didn't go ahead well: declined, with the reason sent to them. */
+async function declineAfterCall(app: Application, adminId: string, reason: string) {
+    const body = declineText(app.name, reason.trim());
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id: app.id, status: 'scheduled' }, data: {
+        status: 'declined', declineReason: reason.trim(), afterCallAt: new Date(), afterCallById: adminId,
+    } });
+    if (!count) return { status: 409 as const };
+    const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id: app.id } });
+    const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId));
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_DECLINE', resource: 'explorer:' + app.code,
+        metadata: JSON.stringify({ delivery: delivery.delivery, afterCall: true }) } });
+    void pingStaff('application', app.id);
+    return { status: 200 as const, delivery };
+}
+
 /**
- * After the call: the invitation to the community group, once, in Buildy's
- * words or as the team rewrote them; `quiet` records it as sent from the phone.
+ * After the call: approved, and added to the community group. With the
+ * invitation link, in Buildy's words or as the team rewrote them; `quiet`
+ * sends nothing, for when the team adds them to the group themselves. With
+ * automatic introductions on, Buildy introduces them when they join.
  */
-export async function inviteToGroup(id: string, adminId: string, options: { text?: string; quiet?: boolean } = {}) {
+export async function approveAfterCall(id: string, adminId: string, options: { text?: string; quiet?: boolean } = {}) {
     const app = await prisma.explorerApplication.findUnique({ where: { id } });
     if (!app) return { status: 404 as const };
-    if (app.status !== 'approved' || app.groupInvitedAt) return { status: 409 as const };
+    if (app.status !== 'scheduled') return { status: 409 as const };
     const settings = await explorerSettings();
     const quiet = Boolean(options.quiet);
     if (!quiet && !settings.inviteLink) return { status: 422 as const };
     const body = quiet ? '' : options.text?.trim() || groupInviteText(app.name, settings.inviteLink);
     const problem = quiet ? '' : messageProblem(body, settings.inviteLink);
     if (problem) return { status: 400 as const, error: problem };
-    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'approved', groupInvitedAt: null }, data: { groupInvitedAt: new Date(), invitedQuietly: quiet } });
+    const now = new Date();
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'scheduled' }, data: {
+        status: 'approved', groupInvitedAt: now, invitedQuietly: quiet, afterCallAt: now, afterCallById: adminId,
+    } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
     const delivery = quiet ? { delivery: 'none', error: '' } : await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId));
@@ -918,7 +963,7 @@ export async function handBack(id: string, adminId: string) {
 // (buildyBot.routes.ts). "Post it now" is for someone who joined from another
 // number: the bot posts it on its next look.
 
-const introStatuses = ['review', 'approved'];
+const introStatuses = ['review', 'scheduled', 'approved'];
 
 /** The team's own introduction for this person ('' goes back to Buildy's draft). */
 export async function saveIntroduction(id: string, adminId: string, text: string) {
@@ -954,10 +999,14 @@ function forTheBot(app: Application) {
 
 const awaitingIntroduction = { status: 'approved', groupInvitedAt: { not: null }, introducedAt: null };
 
-/** Someone joined the community group: their introduction, if they're an Explorer the team invited who hasn't been introduced. */
+/**
+ * Someone joined the community group: their introduction, if they're an
+ * Explorer the team approved who hasn't been introduced, and automatic
+ * introductions are on.
+ */
 export async function introductionFor(number: string) {
     const wanted = digits(number);
-    if (wanted.length < 8) return null;
+    if (wanted.length < 8 || !(await explorerSettings()).autoIntroductions) return null;
     const rows = await prisma.explorerApplication.findMany({ where: awaitingIntroduction, orderBy: { groupInvitedAt: 'desc' }, take: 500 });
     const app = rows.find(r => digits(r.phone) === wanted || digits(r.waId) === wanted);
     return app ? forTheBot(app) : null;
@@ -967,6 +1016,19 @@ export async function introductionFor(number: string) {
 export async function requestedIntroductions() {
     const rows = await prisma.explorerApplication.findMany({ where: { ...awaitingIntroduction, introRequestedAt: { not: null } }, orderBy: { introRequestedAt: 'asc' }, take: 20 });
     return rows.map(forTheBot);
+}
+
+/** Introduced in the group by hand: Buildy won't post it. */
+export async function markIntroducedByTeam(id: string, adminId: string) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id }, select: { code: true } });
+    if (!app) return 404 as const;
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'approved', introducedAt: null }, data: {
+        introducedAt: new Date(), introducedById: adminId, introRequestedAt: null,
+    } });
+    if (!count) return 409 as const;
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_INTRO_MARKED', resource: 'explorer:' + app.code } });
+    void pingStaff('application', id);
+    return 200 as const;
 }
 
 /** The bot posted it. */

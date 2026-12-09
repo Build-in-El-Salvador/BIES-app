@@ -5,8 +5,8 @@ import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { route } from './chatValidation';
 import {
-    listApplications, getApplication, decide, inviteToGroup, remind, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack,
-    saveIntroduction, requestIntroduction, scoreAgain, archiveApplication, deleteApplication,
+    listApplications, getApplication, decide, approveAfterCall, remind, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack,
+    saveIntroduction, requestIntroduction, markIntroducedByTeam, scoreAgain, archiveApplication, deleteApplication,
 } from '../services/explorer.service';
 import { listInbox, getChat, replyToChat, takeOverChat, handBackChat, liveAlerts, setLiveAlerts, staffTeam, alertTeam, archiveChat, deleteChat } from '../services/buildyInbox.service';
 
@@ -14,7 +14,7 @@ const router = Router();
 router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 
 router.get('/', route(async (req, res) => {
-    const filter = req.query.filter === 'decided' || req.query.filter === 'all' || req.query.filter === 'archived' ? req.query.filter : 'review';
+    const filter = (['scheduled', 'decided', 'all', 'archived'] as const).find(f => f === req.query.filter) ?? 'review';
     res.json(await listApplications(filter, String(req.query.q || '').slice(0, 100)));
 }));
 
@@ -24,6 +24,7 @@ const settingsInput = z.object({
     autoApprove: z.boolean().optional(),
     notifyAdmins: z.boolean().optional(),
     followUps: z.boolean().optional(),
+    autoIntroductions: z.boolean().optional(),
     // WhatsApp's Copy link adds "?mode=…" now; only the link itself is kept.
     inviteLink: z.string().trim().max(300)
         .refine(v => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+(?:\?\S*)?$/.test(v), 'Use a chat.whatsapp.com invite link')
@@ -160,11 +161,11 @@ router.post('/:id/approve', route(async (req, res) => {
     res.json(result.delivery);
 }));
 
-// After the call: the invitation to the community group.
+// After the call: approved, and added to the community group (the invite link, or `quiet`: the team adds them).
 router.post('/:id/invite', route(async (req, res) => {
     const parsed = messageOf(req.body);
     if (!parsed.success) { res.status(400).json({ error: 'Invalid request' }); return; }
-    const result = await inviteToGroup(String(req.params.id), req.user!.id, parsed.data);
+    const result = await approveAfterCall(String(req.params.id), req.user!.id, parsed.data);
     if (result.status === 422) { res.status(422).json({ error: 'no_invite' }); return; }
     if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
     if (result.status !== 200) { res.sendStatus(result.status); return; }
@@ -198,6 +199,13 @@ router.post('/:id/intro/post', route(async (req, res) => {
     const status = await requestIntroduction(String(req.params.id), req.user!.id);
     if (status !== 200) { res.sendStatus(status); return; }
     res.json({ requested: true });
+}));
+
+// Introduced in the group by hand: Buildy won't post it.
+router.post('/:id/intro/done', route(async (req, res) => {
+    const status = await markIntroducedByTeam(String(req.params.id), req.user!.id);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ introduced: true });
 }));
 
 // An interview Claude ran that Claude couldn't score when it ended.

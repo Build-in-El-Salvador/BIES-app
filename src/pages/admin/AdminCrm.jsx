@@ -358,7 +358,7 @@ function Applications({ person: p, lang }) {
         <SectionHead title={t('lks.crm.applications')} />
         {p.explorer && <div className="lk-list lks-links">
             <Row icon={Bot} tone="rose" title={t('lks.crm.explorer', { code: p.explorer.code })}
-                meta={t('lks.explorer.status.' + (p.explorer.status === 'approved' && p.explorer.joined ? 'invited' : p.explorer.status), { defaultValue: p.explorer.status })}
+                meta={t('lks.explorer.status.' + p.explorer.status, { defaultValue: p.explorer.status })}
                 to={'/admin/buildy/explorer/' + encodeURIComponent(p.explorer.id)} />
         </div>}
         {w && <div className="lk-groupbox lks-crm-website">

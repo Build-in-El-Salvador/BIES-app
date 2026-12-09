@@ -13,9 +13,10 @@ export { MenuRow, RowMenuButton, MenuHint } from './staffParts';
 /*
  * The ⋯ menu on Staff → Buildy's rows and pages (Explorer applications and
  * the WhatsApp inbox): press and hold a row, right-click it, or tap ⋯.
- * Alert another admin, approve or mark the group invite as sent without a
- * message (someone sent it from the phone), send a reminder, hand the chat
- * over or back, archive, or delete for good (tests and spam).
+ * Alert another admin, mark the call scheduled without a message (someone
+ * sent the link from the phone), approve after the call without a message
+ * (the team adds them to the group), send a reminder, hand the chat over or
+ * back, archive, or delete for good (tests and spam).
  *
  * A record here: { kind: application | enquiry, id, name, sub, status,
  * withStaff, groupInvited, owesReply, canHandBack, archived, application }.
@@ -26,7 +27,7 @@ function items(r) {
     const list = ['alert'];
     if (r.kind === 'application') {
         if (r.status === 'review' || (r.status === 'interview' && r.withStaff)) list.push('approveQuiet');
-        if (r.status === 'approved' && !r.groupInvited) list.push('inviteQuiet');
+        if (r.status === 'scheduled') list.push('inviteQuiet');
         if (r.owesReply) list.push('remind');
         if (r.status === 'interview' && !r.withStaff) list.push('take');
         else if (r.canHandBack) list.push('handBack');
