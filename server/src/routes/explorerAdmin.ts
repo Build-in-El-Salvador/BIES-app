@@ -23,6 +23,7 @@ router.get('/settings', route(async (_req, res) => { res.json(await explorerSett
 const settingsInput = z.object({
     autoApprove: z.boolean().optional(),
     notifyAdmins: z.boolean().optional(),
+    followUps: z.boolean().optional(),
     // WhatsApp's Copy link adds "?mode=…" now; only the link itself is kept.
     inviteLink: z.string().trim().max(300)
         .refine(v => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+(?:\?\S*)?$/.test(v), 'Use a chat.whatsapp.com invite link')

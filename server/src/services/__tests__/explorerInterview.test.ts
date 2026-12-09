@@ -12,6 +12,7 @@ import fixtures from './fixtures/explorer-interviews.json';
 import {
     newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction,
     callInviteText, reminderText, reminderTemplateText, groupInviteText, declineText, paidInterest, fitProfile,
+    followUpDue, followUpText, quietHours,
 } from '../explorerInterview';
 
 const options = { autoApprove: true, supportEmail: 'info@buildinelsalvador.com' };
@@ -571,5 +572,67 @@ describe('Explorer interview stays on track', () => {
         const state = deserialize(JSON.stringify(saved), 'Dana Whitlock');
         expect(runTurn(state, 'What is BIES?', options).messages.at(-1)).toBe('So, back to you: ' + opening);
         expect(deserialize(serialize(state), 'Dana Whitlock').ctx).toMatchObject({ answered: 1, asks: 1, held: false });
+    });
+});
+
+describe('Buildy’s follow-ups', () => {
+    // El Salvador is UTC−6 all year.
+    const sv = (day: number, hour: number, minute = 0) => new Date(Date.UTC(2026, 11, day, hour + 6, minute));
+    const windowMs = 23.5 * 60 * 60 * 1000;
+    const due = (now: Date, lastInboundAt: Date | null, lastOutAt: Date, remindedAt: Date | null = null) =>
+        followUpDue({ now, lastInboundAt, lastOutAt, remindedAt, windowMs });
+
+    it('keeps quiet from 9 pm to 8 am El Salvador time', () => {
+        expect(quietHours(sv(1, 20, 59))).toBe(false);
+        expect(quietHours(sv(1, 21))).toBe(true);
+        expect(quietHours(sv(2, 7, 59))).toBe(true);
+        expect(quietHours(sv(2, 8))).toBe(false);
+    });
+
+    it('follows up about 2 hours after the unanswered question, then once more before the 24 hours run out', () => {
+        const heard = sv(1, 10), asked = sv(1, 10, 1);
+        expect(due(sv(1, 11, 30), heard, asked)).toBe('');
+        expect(due(sv(1, 12, 1), heard, asked)).toBe('first');
+        // After the first: nothing until 20 hours after their message, and not at night.
+        const first = sv(1, 12, 1);
+        expect(due(sv(1, 18), heard, first, first)).toBe('');
+        expect(due(sv(2, 6), heard, first, first)).toBe('');
+        expect(due(sv(2, 8), heard, first, first)).toBe('last');
+        // After the last: nothing more.
+        const last = sv(2, 8);
+        expect(due(sv(2, 9), heard, last, last)).toBe('');
+        // And never once WhatsApp's window has closed.
+        expect(due(sv(2, 9, 30), heard, first, first)).toBe('');
+    });
+
+    it('waits for the morning when the first one falls at night', () => {
+        const heard = sv(1, 20, 30), asked = sv(1, 20, 31);
+        expect(due(sv(1, 22, 31), heard, asked)).toBe('');
+        expect(due(sv(2, 8), heard, asked)).toBe('first');
+        expect(due(sv(2, 16, 30), heard, sv(2, 8), sv(2, 8))).toBe('last');
+    });
+
+    it('counts a reminder the team sent, and leaves a gap after it', () => {
+        const heard = sv(1, 12), asked = sv(1, 12, 1);
+        expect(due(sv(1, 17), heard, sv(1, 15), sv(1, 15))).toBe('');
+        expect(due(sv(2, 8), heard, sv(2, 7), sv(2, 7))).toBe('');
+        expect(due(sv(2, 11), heard, sv(2, 7), sv(2, 7))).toBe('last');
+        // One from before their last message doesn't count.
+        expect(due(sv(1, 14, 1), heard, asked, sv(1, 9))).toBe('first');
+        // No message from them yet: WhatsApp doesn't allow one.
+        expect(due(sv(1, 14, 1), null, asked)).toBe('');
+    });
+
+    it('asks Buildy’s question again, in the language Buildy was asking in', () => {
+        const state = newInterview('Ana Rivera');
+        state.lastPrompt = 'What are you working on?';
+        expect(followUpText(state, 'first')).toBe('Hi Ana! Just checking in on your Explorer application. Whenever you’re ready, reply here (typing or a voice message both work) and we’ll carry on:\n\nWhat are you working on?');
+        expect(followUpText(state, 'last')).toBe('Hi Ana, one last reminder from Buildy: your Explorer application with Build in El Salvador isn’t finished yet. Reply here whenever you’re ready and we’ll pick up where we left off:\n\nWhat are you working on?');
+        state.applicant.preferredName = 'Annie';
+        state.lastPrompt = '¿En qué está trabajando?';
+        expect(followUpText(state, 'first')).toMatch(/^¡Hola, Annie! .*y seguimos:\n\n¿En qué está trabajando\?$/s);
+        expect(followUpText(state, 'last')).toMatch(/^Hola, Annie, un último recordatorio de Buildy/);
+        state.lastPrompt = '';
+        expect(followUpText(state, 'first')).toMatch(/we’ll carry on\.$/);
     });
 });

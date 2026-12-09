@@ -722,6 +722,8 @@
                 "decisions": "Decisions",
                 "autoApprove": "Let Buildy approve clear applications",
                 "autoApproveHint": "When this is on, Buildy sends the call link to clear applications itself. When it’s off, every finished interview waits for the team, and Buildy’s call is scored against the team’s decision.",
+                "followUps": "Buildy follows up on unfinished interviews",
+                "followUpsHint": "If someone stops answering, Buildy reminds them about 2 hours later, and one last time about 20 hours after their last message, while WhatsApp still allows a normal message. Never between 9 pm and 8 am El Salvador time.",
                 "notify": "Notify admins about new reviews",
                 "notifyHint": "An app notification when Buildy hands an application over.",
                 "group": "Community group",

@@ -1267,6 +1267,69 @@ export function reminderTemplateText(name: string): string {
         + 'Reply here whenever you’re ready and we’ll pick up where we left off.';
 }
 
+// ─── Buildy's own follow-ups ─────────────────────────────────────────────────
+//
+// When an applicant stops answering, Buildy follows up on its own, at most
+// twice, while WhatsApp still allows a free-form message (within 24 hours of
+// their last message), so no template is needed. Never at night in El Salvador.
+
+const HOUR = 60 * 60 * 1000;
+/** The first follow-up: this long after Buildy's unanswered question. */
+export const FOLLOW_UP_AFTER = 2 * HOUR;
+/** The last one: this long after the applicant's last message, before the window closes. */
+export const LAST_FOLLOW_UP_AFTER = 20 * HOUR;
+/** The last one never lands soon after another message from BIES. */
+const FOLLOW_UP_GAP = 4 * HOUR;
+/** Quiet hours, El Salvador time: from 9 pm to 8 am. */
+const QUIET_FROM = 21, QUIET_UNTIL = 8;
+
+const salvadorHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/El_Salvador', hour: 'numeric', hourCycle: 'h23' });
+export function quietHours(at: Date): boolean {
+    const hour = Number(salvadorHour.format(at));
+    return hour >= QUIET_FROM || hour < QUIET_UNTIL;
+}
+
+/**
+ * Which follow-up an interview is due, if any: 'first', 'last' or ''. The
+ * caller has checked Buildy is running the interview and its last message is
+ * the one waiting for an answer. A reminder the team sent counts as one.
+ */
+export function followUpDue(input: {
+    now: Date; lastInboundAt: Date | null; lastOutAt: Date; remindedAt: Date | null; windowMs: number;
+}): '' | 'first' | 'last' {
+    const { now, lastInboundAt, lastOutAt, remindedAt, windowMs } = input;
+    if (!lastInboundAt || quietHours(now)) return '';
+    const t = now.getTime(), heard = lastInboundAt.getTime();
+    if (t - heard >= windowMs) return '';
+    // A reminder since their last message (Buildy's or the team's).
+    const reminded = remindedAt && remindedAt.getTime() > heard ? remindedAt.getTime() : null;
+    if (t - heard >= LAST_FOLLOW_UP_AFTER) {
+        if (reminded && reminded - heard >= LAST_FOLLOW_UP_AFTER) return '';
+        return t - lastOutAt.getTime() >= FOLLOW_UP_GAP ? 'last' : '';
+    }
+    return !reminded && t - lastOutAt.getTime() >= FOLLOW_UP_AFTER ? 'first' : '';
+}
+
+/**
+ * A follow-up's words, with Buildy's question again so they can answer
+ * straight away. In Spanish when Buildy was asking in Spanish (Claude runs
+ * interviews in either language).
+ */
+export function followUpText(state: InterviewState, which: 'first' | 'last'): string {
+    const first = firstName(state.applicant);
+    const question = state.lastPrompt.trim();
+    const spanish = /[¿¡]/.test(question);
+    const end = question ? ':\n\n' + question : '.';
+    if (spanish) {
+        return which === 'first'
+            ? '¡Hola, ' + first + '! Solo quería saber cómo va su solicitud de Explorer. Cuando pueda, responda aquí (puede escribir o enviar un mensaje de voz) y seguimos' + end
+            : 'Hola, ' + first + ', un último recordatorio de Buildy: su solicitud de Explorer con Build in El Salvador aún no está terminada. Responda aquí cuando quiera y seguimos donde lo dejamos' + end;
+    }
+    return which === 'first'
+        ? 'Hi ' + first + '! Just checking in on your Explorer application. Whenever you’re ready, reply here (typing or a voice message both work) and we’ll carry on' + end
+        : 'Hi ' + first + ', one last reminder from Buildy: your Explorer application with Build in El Salvador isn’t finished yet. Reply here whenever you’re ready and we’ll pick up where we left off' + end;
+}
+
 /** Sent after the call: the invitation to the community group. */
 export function groupInviteText(name: string, inviteLink: string): string {
     return 'Welcome to Explorer, ' + firstName({ name }) + '! Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + inviteLink +

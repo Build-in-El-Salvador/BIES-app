@@ -11,14 +11,16 @@
 // WhatsApp only allows free-form messages within 24 hours of the applicant's
 // last message. A decision made later is held and the applicant gets the
 // approved "update" template (WHATSAPP_TEMPLATE_UPDATE); their reply reopens
-// the window and the held message goes out then.
+// the window and the held message goes out then. An applicant who stops
+// answering mid-interview gets up to two follow-ups from Buildy inside the
+// window, so those need no template (sendDueFollowUps).
 
 import { randomBytes } from 'node:crypto';
 import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import {
     newInterview, greeting, signupGreeting, runTurn, serialize, deserialize, summarize, introduction, introductionFrom, fitProfile,
-    callInviteText, groupInviteText, declineText, reviewMessage, resumeMessage, reminderText, reminderTemplateText, normal, paidInterest, BUILDY_VERSION,
+    callInviteText, groupInviteText, declineText, reviewMessage, resumeMessage, reminderText, reminderTemplateText, followUpDue, followUpText, normal, paidInterest, BUILDY_VERSION,
     type FitProfile, type InterviewState, type Call,
 } from './explorerInterview';
 import {
@@ -29,7 +31,7 @@ import {
     findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, notifyEnquiry, answerEnquiry, buildyAnswers, alertWatchers, pingStaff,
     senderNames, namedAlerts, windowOpen, inTurn, contactKey, WINDOW_MS,
 } from './buildyInbox.service';
-import { sendText, sendTemplate, chatLink, readWebhook, whatsappStatus, voiceTranscript, startTyping, stopTyping, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
+import { sendText, sendTemplate, chatLink, readWebhook, whatsappReady, whatsappStatus, voiceTranscript, startTyping, stopTyping, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 import type { BuildyChat } from '@prisma/client';
 import { readDesk, type Lang } from './buildyDesk';
 
@@ -48,6 +50,8 @@ export async function explorerSettings() {
     return {
         autoApprove: row.autoApprove,
         notifyAdmins: row.notifyAdmins,
+        // Buildy follows up when an applicant stops answering (within WhatsApp's 24 hours).
+        followUps: row.followUps,
         inviteLink: row.inviteLink || process.env.EXPLORER_INVITE_LINK || '',
         callLink: row.callLink || process.env.EXPLORER_CALL_LINK || DEFAULT_CALL_LINK,
         callWith: row.callWith || process.env.EXPLORER_CALL_WITH || DEFAULT_CALL_WITH,
@@ -69,7 +73,7 @@ export async function explorerSettings() {
 
 /** An empty call link or name falls back to the server's, then the default. */
 export async function updateExplorerSettings(input: {
-    autoApprove?: boolean; notifyAdmins?: boolean; inviteLink?: string; callLink?: string; callWith?: string;
+    autoApprove?: boolean; notifyAdmins?: boolean; followUps?: boolean; inviteLink?: string; callLink?: string; callWith?: string;
     enquiryMenu?: boolean; partnerCallLink?: string; partnerCallWith?: string;
     deskAI?: boolean; interviewAI?: boolean; buildyNotes?: string;
 }) {
@@ -799,6 +803,59 @@ export async function remind(id: string, adminId: string, text?: string) {
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_REMINDER', resource: 'explorer:' + app.code,
         metadata: JSON.stringify({ delivery: result.delivery, template: !open, ...(open && text?.trim() ? { edited: true } : {}) }) } });
     return { status: 200 as const, delivery: { delivery: result.delivery, error: result.error || '', template: !open } };
+}
+
+// ─── Buildy's follow-ups ─────────────────────────────────────────────────────
+
+/**
+ * Interviews Buildy is running where its question has gone unanswered get a
+ * follow-up when one is due (followUpDue: at most two, within WhatsApp's 24
+ * hours, never at night), as an ordinary message. When they reply, Buildy
+ * carries on with the interview.
+ */
+export async function sendDueFollowUps(now = new Date()): Promise<number> {
+    const { followUps } = await explorerSettings();
+    if (!followUps || !whatsappReady()) return 0;
+    const rows = await prisma.explorerApplication.findMany({
+        where: { status: 'interview', withStaff: false, archivedAt: null, lastInboundAt: { gt: new Date(now.getTime() - WINDOW_MS) } },
+        select: { id: true, waId: true, waUserId: true }, orderBy: { lastInboundAt: 'asc' }, take: 500,
+    });
+    let sent = 0;
+    // In turn with the person's own messages: if they're answering right now, theirs goes first.
+    for (const row of rows) if (await inTurn(contactKey(row), () => followUp(row.id, now))) sent++;
+    return sent;
+}
+
+async function followUp(id: string, now: Date): Promise<boolean> {
+    const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { direction: true, createdAt: true } } } });
+    const last = app?.messages[0];
+    if (!app || !last || app.archivedAt || !owesReply(app, last)) return false;
+    const which = followUpDue({ now, lastInboundAt: app.lastInboundAt, lastOutAt: last.createdAt, remindedAt: app.remindedAt, windowMs: WINDOW_MS });
+    if (!which) return false;
+    // Claimed before it goes, so it can't go twice.
+    const claimed = await prisma.explorerApplication.updateMany({ where: { id, remindedAt: app.remindedAt }, data: { reminders: { increment: 1 }, remindedAt: now } });
+    if (!claimed.count) return false;
+    const result = await say(app, followUpText(deserialize(app.interview, app.name), which));
+    await prisma.auditLog.create({ data: { action: 'EXPLORER_FOLLOW_UP', resource: 'explorer:' + app.code, metadata: JSON.stringify({ which, delivery: result.delivery }) } });
+    return result.delivery === 'sent';
+}
+
+let followingUp = false;
+/** Every five minutes. */
+export function startExplorerFollowUps() {
+    const tick = async () => {
+        if (followingUp) return;
+        followingUp = true;
+        try {
+            const sent = await sendDueFollowUps();
+            if (sent) console.log(`[Explorer] Buildy followed up on ${sent} unfinished interview${sent === 1 ? '' : 's'}`);
+        } catch (err) {
+            console.error('[Explorer] Follow-ups failed:', (err as Error)?.message?.slice(0, 200));
+        } finally {
+            followingUp = false;
+        }
+    };
+    setInterval(() => { void tick(); }, 5 * 60_000).unref();
 }
 
 /**

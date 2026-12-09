@@ -722,6 +722,8 @@
                 "decisions": "Decisiones",
                 "autoApprove": "Dejar que Buildy apruebe las solicitudes claras",
                 "autoApproveHint": "Si está activado, Buildy envía el enlace de la llamada a las solicitudes claras. Si está desactivado, cada entrevista terminada espera al equipo, y la decisión de Buildy se compara con la del equipo.",
+                "followUps": "Buildy da seguimiento a las entrevistas sin terminar",
+                "followUpsHint": "Si alguien deja de responder, Buildy le escribe unas 2 horas después y una última vez unas 20 horas después de su último mensaje, mientras WhatsApp aún permite un mensaje normal. Nunca entre las 9 p. m. y las 8 a. m., hora de El Salvador.",
                 "notify": "Avisar a los administradores de nuevas revisiones",
                 "notifyHint": "Una notificación en la app cuando Buildy pasa una solicitud al equipo.",
                 "group": "Grupo de la comunidad",
