@@ -35,7 +35,7 @@ import {
 } from './buildyInbox.service';
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappReady, whatsappStatus, voiceTranscript, startTyping, stopTyping, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 import type { BuildyChat } from '@prisma/client';
-import { readDesk, type Lang } from './buildyDesk';
+import { readDesk, isAgreeTap, type Lang, type SignUpDetails } from './buildyDesk';
 
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
@@ -97,18 +97,21 @@ export interface NewApplication { name: string; email: string; phone: string; pu
  * another applicant's contacts.
  */
 export async function createApplication(input: NewApplication) {
-    const app = await saveApplication(input);
+    const app = await saveApplication(input, 'website');
     const message = 'Hi BIES! I’d like to start my Explorer interview. My application code is ' + app.code + '.';
     return { code: app.code, message, whatsappUrl: chatLink(message) };
 }
 
-/** A new application, or the open one with the same email and number. */
-async function saveApplication(input: NewApplication, statuses = ['awaiting', 'interview']) {
+/**
+ * A new application, or the open one with the same email and number.
+ * `consentVia`: how they agreed to the terms just now.
+ */
+async function saveApplication(input: NewApplication, consentVia: 'website' | 'whatsapp_button' | 'whatsapp_typed', statuses = ['awaiting', 'interview']) {
     const email = input.email.trim().toLowerCase();
     const phone = '+' + digits(input.phone);
     // A sign-up in the WhatsApp chat gives no bio or event-email choice: one given on the website stays.
     const details = {
-        name: input.name.trim(), consentAt: new Date(),
+        name: input.name.trim(), consentAt: new Date(), consentVia,
         ...(input.publicBio !== undefined ? { publicBio: input.publicBio.trim() } : {}),
         ...(input.eventEmails !== undefined ? { eventEmails: Boolean(input.eventEmails) } : {}),
     };
@@ -129,12 +132,14 @@ async function saveApplication(input: NewApplication, statuses = ['awaiting', 'i
 }
 
 /**
- * Someone signed up for Explorer in the WhatsApp menu (buildyDesk.ts): the
- * application starts at the interview, in the same chat. An application
- * they started on the website and never sent the code for becomes this one.
+ * Someone signed up for Explorer in the WhatsApp menu (buildyDesk.ts) and
+ * agreed to the terms: the application starts at the interview, in the same
+ * chat. An application they started on the website and never sent the code
+ * for becomes this one.
  */
-async function signUpOnWhatsApp(chat: BuildyChat, inbound: Inbound, details: { name: string; email: string; phone: string }, lang: Lang, settings: Settings): Promise<string> {
-    const saved = await saveApplication(details, ['awaiting']);
+async function signUpOnWhatsApp(chat: BuildyChat, inbound: Inbound, details: SignUpDetails, lang: Lang, settings: Settings): Promise<string> {
+    const { agreed, ...contact } = details;
+    const saved = await saveApplication(contact, agreed === 'typed' ? 'whatsapp_typed' : 'whatsapp_button', ['awaiting']);
     const state = newInterview(saved.name);
     const app = await prisma.explorerApplication.update({ where: { id: saved.id }, data: {
         status: 'interview', interview: serialize(state), lastInboundAt: inbound.at,
@@ -142,7 +147,7 @@ async function signUpOnWhatsApp(chat: BuildyChat, inbound: Inbound, details: { n
     } });
     const spanish = lang === 'es' && settings.interviewAI && claudeReady();
     await say(app, signupGreeting(state, spanish ? 'es' : 'en'), 'buildy', recipient(app, inbound));
-    await prisma.auditLog.create({ data: { action: 'EXPLORER_WHATSAPP_SIGNUP', resource: 'explorer:' + app.code } });
+    await prisma.auditLog.create({ data: { action: 'EXPLORER_WHATSAPP_SIGNUP', resource: 'explorer:' + app.code, metadata: JSON.stringify({ agreed }) } });
     await alertWatchers(app.name, 'interview', '/admin/buildy/explorer/' + app.id);
     return app.id;
 }
@@ -320,8 +325,10 @@ async function handleInbound(inbound: Inbound) {
     app = await prisma.explorerApplication.update({ where: { id: app.id }, data: {
         lastInboundAt: inbound.at, waUserId: app.waUserId ?? inbound.waUserId, waId: app.waId ?? inbound.waId, archivedAt: null,
     } });
+    // Another tap on I agree or Not now from signing up: not an answer to the interview.
+    const agreeTap = isAgreeTap(inbound.choice) && app.status !== 'awaiting';
     // Buildy is about to answer: "typing…" while it works on it.
-    if (app.status === 'awaiting' || (app.status === 'interview' && !app.withStaff)) startTyping(recipient(app, inbound), inbound.id);
+    if (!agreeTap && (app.status === 'awaiting' || (app.status === 'interview' && !app.withStaff))) startTyping(recipient(app, inbound), inbound.id);
 
     // Decisions made outside the 24-hour window go out now that it's open.
     const held = await prisma.explorerMessage.findMany({ where: { applicationId: app.id, delivery: 'held' }, orderBy: { createdAt: 'asc' } });
@@ -331,6 +338,7 @@ async function handleInbound(inbound: Inbound) {
         if (result.id) await prisma.explorerMessage.deleteMany({ where: { waMessageId: result.id, NOT: { id: message.id } } });
         await prisma.explorerMessage.update({ where: { id: message.id }, data: { delivery: result.delivery, waMessageId: result.id ?? null, error: result.error || '' } });
     }
+    if (agreeTap) return;
 
     if (app.status === 'awaiting') {
         const state = newInterview(app.name);

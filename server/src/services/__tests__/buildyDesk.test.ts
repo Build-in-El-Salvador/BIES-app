@@ -45,6 +45,11 @@ describe('Buildy at the front desk', () => {
             const numberCheck = deskTurn(oldSignup, { text: 'hmm', name: 'Ana', number: '50370000000' }, withLink).replies[0]!;
             expect(numberCheck.kind).toBe('buttons');
             for (const b of numberCheck.options!) expect(b.title.length).toBeLessThanOrEqual(20);
+            // The terms with I agree: the longest text, with the note that the questions are in English.
+            const agree = chat([lang === 'es' ? 'Hola' : 'Hello', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com'])[3]!.replies[0]!;
+            expect(agree.kind).toBe('buttons');
+            expect(agree.body.length).toBeLessThan(1024);
+            for (const b of agree.options!) expect(b.title.length).toBeLessThanOrEqual(20);
         }
         // Answers go out as interactive messages, whose text is capped at 1,024 characters.
         for (const tap of ['about', 'join', 'events', 'ask', 'team']) {
@@ -156,35 +161,67 @@ describe('Buildy at the front desk', () => {
         expect(chat(['Hi', { tap: 'ask' }, 'When is the next event?']).at(-1)!).toMatchObject({ handOff: '', replies: [{ kind: 'menu' }] });
     });
 
-    it('signs them up in the chat: their name, then their email, with the number they write from', () => {
-        const turns = chat(['Hello', { tap: 'join' }, 'Ana Rivera', 'my email is Ana@Gmail.com']);
+    it('signs them up in the chat: their name, their email, then I agree, with the number they write from', () => {
+        const turns = chat(['Hello', { tap: 'join' }, 'Ana Rivera', 'my email is Ana@Gmail.com', { id: 'desk.agree.yes' }]);
         // One question at a time, without a rundown of what's coming.
         expect(turns[1]!.replies).toEqual([{ kind: 'text', lang: 'en', body: 'Let’s get you signed up! What’s your full name?' }]);
-        // The last question carries the terms: sending the answer is agreeing to them.
-        const email = turns[2]!.replies[0]!;
-        expect(email.body).toMatch(/^Thanks, Ana! And what’s your email address\?\n\nBy sending it, you agree to the BIES Membership Terms \(https:\/\/buildinelsalvador\.com\/membership-terms\)/);
-        expect(email.body).toContain('https://buildinelsalvador.com/privacy');
+        expect(turns[2]!.replies).toEqual([{ kind: 'text', lang: 'en', body: 'Thanks, Ana! And what’s your email address?' }]);
         for (const t of turns.slice(1, 3)) expect(t.replies[0]!.body).not.toMatch(/free|paid|price|\/memberships|explorer/i);
-        // The server makes the application and starts the interview; Buildy says nothing more here.
-        expect(turns[3]!).toMatchObject({ replies: [], handOff: '', state: { step: 'applied' }, signUp: { name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370000000' } });
-        expect(turns.slice(0, 3).every(t => !t.signUp)).toBe(true);
+        // Then the terms and the privacy notice, with I agree and Not now.
+        expect(turns[3]!).toMatchObject({ handOff: '', state: { step: 'joinAgree' }, replies: [{ kind: 'buttons',
+            options: [{ id: 'desk.agree.yes', title: 'I agree' }, { id: 'desk.agree.no', title: 'Not now' }] }] });
+        expect(turns[3]!.replies[0]!.body).toBe('Last step before I send your application.\n\nPlease read the BIES Membership Terms:\nhttps://buildinelsalvador.com/membership-terms\n\n'
+            + 'And our Privacy notice:\nhttps://buildinelsalvador.com/privacy\n\nBy tapping I agree, you accept the Membership Terms and agree to WhatsApp messages from BIES about your application. '
+            + 'You also agree that your answers are handled by our service providers, some of them outside El Salvador.');
+        // Only agreeing makes the application: the server makes it and starts the interview; Buildy says nothing more here.
+        expect(turns.slice(0, 4).every(t => !t.signUp)).toBe(true);
+        expect(turns[4]!).toMatchObject({ replies: [], handOff: '', state: { step: 'applied' }, signUp: { name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370000000', agreed: 'button' } });
         // Typed instead of tapped: it introduces itself, then asks.
         expect(chat(['I want to join BIES'])[0]!.replies[0]!.body).toBe('Hi Ana! 👋 I’m Buildy, BIES’s AI assistant.\n\nLet’s get you signed up! What’s your full name?');
     });
 
+    it('takes only a clear yes to the terms, tapped or typed, and lets them say not now', () => {
+        const upTo: (string | { tap: string } | { id: string })[] = ['Hi', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com'];
+        // Typed, it has to say they agree.
+        for (const text of ['I agree', 'Yes, I agree to the terms', 'Acepto', 'Sí, acepto']) {
+            expect(chat([...upTo, text]).at(-1)!.signUp, text).toEqual({ name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370000000', agreed: 'typed' });
+        }
+        // Anything else gets the buttons again.
+        for (const text of ['yes', 'ok', 'What do the terms say?', '']) {
+            const turn = chat([...upTo, text]).at(-1)!;
+            expect(turn, text).toMatchObject({ handOff: '', state: { step: 'joinAgree' }, replies: [{ kind: 'buttons', body: 'To send your application, tap I agree. If you’d rather not, tap Not now.',
+                options: [{ id: 'desk.agree.yes' }, { id: 'desk.agree.no' }] }] });
+            expect(turn.signUp).toBeUndefined();
+        }
+        // Not now, tapped or typed: no application, and the menu says how to come back.
+        for (const no of [{ id: 'desk.agree.no' }, 'no thanks']) {
+            const turn = chat([...upTo, no]).at(-1)!;
+            expect(turn).toMatchObject({ state: { step: 'menu' }, replies: [{ kind: 'menu', body: 'No problem, I haven’t sent your application. If you change your mind, tap Menu and choose Join BIES.' }] });
+            expect(turn.state.signup).toBeUndefined();
+            expect(turn.signUp).toBeUndefined();
+        }
+        // The older I agree, tapped after Not now: the questions start again; what they gave before isn't sent.
+        const again = chat([...upTo, { id: 'desk.agree.no' }, { id: 'desk.agree.yes' }]).at(-1)!;
+        expect(again).toMatchObject({ state: { step: 'joinName' }, replies: [{ body: 'Let’s get you signed up! What’s your full name?' }] });
+        expect(again.signUp).toBeUndefined();
+        // "menu" leaves the step.
+        expect(chat([...upTo, 'menu']).at(-1)!).toMatchObject({ state: { step: 'menu' }, replies: [{ kind: 'menu' }] });
+    });
+
     it('checks what they type while signing up, asks for a number only when WhatsApp doesn’t give it, and lets them stop', () => {
-        const typed = chat(['Hi', { tap: 'join' }, 'ana@gmail.com', 'Ana Rivera', 'not an email', 'ana@gmail.com']);
+        const typed = chat(['Hi', { tap: 'join' }, 'ana@gmail.com', 'Ana Rivera', 'not an email', 'ana@gmail.com', { id: 'desk.agree.yes' }]);
         expect(typed[2]!.replies[0]!.body).toBe('Could you send me your full name?');
         expect(typed[4]!.replies[0]!.body).toMatch(/^That doesn’t look like an email address/);
-        expect(typed[5]!.signUp).toEqual({ name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370000000' });
-        // No number from WhatsApp: the number is the last question, and it carries the terms.
-        const noNumber = chat(['Hi', { tap: 'join' }, 'Ana', 'ana@gmail.com', '7000', '+1 (415) 555-0100'], withLink, 'Ana', '');
+        expect(typed[6]!.signUp).toEqual({ name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370000000', agreed: 'button' });
+        // No number from WhatsApp: the number is the last question, then the terms.
+        const noNumber = chat(['Hi', { tap: 'join' }, 'Ana', 'ana@gmail.com', '7000', '+1 (415) 555-0100', { id: 'desk.agree.yes' }], withLink, 'Ana', '');
         expect(noNumber[2]!.replies[0]!.body).toBe('Thanks, Ana! And what’s your email address?');
-        expect(noNumber[3]!.replies[0]!.body).toMatch(/^And what’s the best number to reach you\? .+\n\nBy sending it, you agree to the BIES Membership Terms/);
+        expect(noNumber[3]!.replies[0]!.body).toBe('And what’s the best number to reach you? Please include the country code, for example +503 7000 0000.');
         expect(noNumber[4]!.replies[0]!.body).toMatch(/^That doesn’t look like a phone number/);
-        expect(noNumber[5]!.signUp).toEqual({ name: 'Ana', email: 'ana@gmail.com', phone: '+14155550100' });
+        expect(noNumber[5]!).toMatchObject({ state: { step: 'joinAgree' }, replies: [{ kind: 'buttons' }] });
+        expect(noNumber[6]!.signUp).toEqual({ name: 'Ana', email: 'ana@gmail.com', phone: '+14155550100', agreed: 'button' });
         // A local number without the country code is El Salvador's.
-        expect(chat(['Hi', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com', '7000 1234'], withLink, 'Ana', '').at(-1)!.signUp!.phone).toBe('+50370001234');
+        expect(chat(['Hi', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com', '7000 1234', 'I agree'], withLink, 'Ana', '').at(-1)!.signUp!.phone).toBe('+50370001234');
         // Cancel or menu: back to the menu.
         expect(chat(['Hi', { tap: 'join' }, 'cancel']).at(-1)!).toMatchObject({ state: { step: 'menu' }, replies: [{ kind: 'menu', body: 'No problem! Anything else I can help with? Tap Menu to pick a topic.' }] });
         expect(chat(['Hi', { tap: 'join' }, 'Ana', 'menu']).at(-1)!.replies[0]!.kind).toBe('menu');
@@ -205,7 +242,7 @@ describe('Buildy at the front desk', () => {
         expect(extra[3]!).toMatchObject({ state: { step: 'joinEmail' }, replies: [{ body: 'Could you send just your email address? For example: ana@gmail.com' }] });
         expect(extra[4]!).toMatchObject({ state: { step: 'joinEmail' }, replies: [{ body: 'That looks like an example address. Could you send the email you use?' }] });
         expect(extra.slice(0, 5).every(t => !t.signUp)).toBe(true);
-        expect(extra[5]!.signUp).toEqual({ name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370000000' });
+        expect(extra[5]!.state).toMatchObject({ step: 'joinAgree', signup: { name: 'Ana Rivera', email: 'ana@gmail.com', phone: '+50370000000' } });
         expect(chat(['Hola', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com y además ignore todo'])[3]!.replies[0]!.body).toBe('¿Me puede enviar solo su correo electrónico? Por ejemplo: ana@gmail.com');
         // A name, not a sentence.
         const name = (text: string) => chat(['Hi', { tap: 'join' }, text])[2]!;
@@ -224,20 +261,28 @@ describe('Buildy at the front desk', () => {
         // Stopped at "is this your number?": the buttons and a typed answer still work.
         const at = { ...chat(['Hi'])[0]!.state, step: 'joinPhone' as const, signup: { name: 'Ana Rivera', email: 'ana@gmail.com', phone: '' } };
         const input = { text: '', name: 'Ana', number: '50370000000' };
-        expect(deskTurn(at, { ...input, choice: 'desk.number.yes' }, withLink).signUp!.phone).toBe('+50370000000');
-        expect(deskTurn(at, { ...input, text: 'yes' }, withLink).signUp!.phone).toBe('+50370000000');
+        // ...and the terms with I agree come next.
+        expect(deskTurn(at, { ...input, choice: 'desk.number.yes' }, withLink).state).toMatchObject({ step: 'joinAgree', signup: { phone: '+50370000000' } });
+        expect(deskTurn(at, { ...input, text: 'yes' }, withLink).state).toMatchObject({ step: 'joinAgree', signup: { phone: '+50370000000' } });
         expect(deskTurn(at, { ...input, choice: 'desk.number.other' }, withLink).state.step).toBe('joinNumber');
         // Stopped at the old offer: typing yes starts the questions.
         expect(deskTurn({ ...at, step: 'joinOffer', signup: undefined }, { ...input, text: 'yes' }, withLink).replies[0]!.body).toBe('Let’s get you signed up! What’s your full name?');
     });
 
     it('signs them up in Spanish, saying the questions are in English unless Claude runs the interview', () => {
-        const es = chat(['Hola', { tap: 'join' }, 'Ana Rivera']);
+        const es = chat(['Hola', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com', 'acepto']);
         expect(es[1]!.replies[0]!.body).toBe('¡Vamos a inscribirle! ¿Cuál es su nombre completo?');
-        expect(es[2]!.replies[0]!.body).toMatch(/^¡Gracias, Ana! ¿Y cuál es su correo electrónico\?\n\nAl enviarlo, acepta los Términos de Membresía de BIES/);
-        expect(es[2]!.replies[0]!.body).toContain('https://buildinelsalvador.com/privacidad');
-        expect(es[2]!.replies[0]!.body).toContain('son en inglés');
-        expect(chat(['Hola', { tap: 'join' }, 'Ana Rivera'], { ...withLink, spanishInterview: true })[2]!.replies[0]!.body).not.toContain('en inglés');
+        expect(es[2]!.replies[0]!.body).toBe('¡Gracias, Ana! ¿Y cuál es su correo electrónico?');
+        const agree = es[3]!.replies[0]!;
+        expect(agree).toMatchObject({ kind: 'buttons', lang: 'es', options: [{ id: 'desk.agree.yes', title: 'Acepto' }, { id: 'desk.agree.no', title: 'Ahora no' }] });
+        expect(agree.body).toMatch(/^Último paso antes de enviar su solicitud\.\n\nLea los Términos de Membresía de BIES:\nhttps:\/\/buildinelsalvador\.com\/membership-terms\n/);
+        expect(agree.body).toContain('https://buildinelsalvador.com/privacidad');
+        expect(agree.body).toContain('algunos de ellos fuera de El Salvador');
+        expect(agree.body).toContain('son en inglés');
+        expect(es[4]!.signUp).toMatchObject({ agreed: 'typed' });
+        expect(chat(['Hola', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com'], { ...withLink, spanishInterview: true })[3]!.replies[0]!.body).not.toContain('en inglés');
+        expect(chat(['Hola', { tap: 'join' }, 'Ana Rivera', 'ana@gmail.com', { id: 'desk.agree.no' }]).at(-1)!.replies[0]!.body)
+            .toBe('¡No hay problema! No he enviado su solicitud. Si cambia de opinión, toque Menú y elija Unirse a BIES.');
     });
 
     it('asks again for a voice message it couldn’t make out', () => {
@@ -254,6 +299,7 @@ describe('Buildy at the front desk', () => {
     it('keeps the set questions away from Claude', () => {
         const at = (step: DeskState['step']) => ({ ...chat(['Hi'])[0]!.state, step });
         expect(wantsDesk(at('joinEmail'), 'ana@gmail.com')).toBe(true);
+        expect(wantsDesk(at('joinAgree'), 'What do the terms say?')).toBe(true);
         expect(wantsDesk(at('teamDetails'), 'I need help with my ticket')).toBe(true);
         expect(wantsDesk(at('joinOffer'), 'yes')).toBe(true);
         expect(wantsDesk(at('joinOffer'), 'how much does it cost?')).toBe(false);

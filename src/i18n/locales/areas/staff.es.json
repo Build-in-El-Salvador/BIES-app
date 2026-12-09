@@ -693,7 +693,8 @@
                 "goesBy": "Nombre preferido",
                 "email": "Correo",
                 "whatsapp": "WhatsApp",
-                "events": "Novedades por correo"
+                "events": "Novedades por correo",
+                "terms": "Términos"
             },
             "followUp": {
                 "none": "{{offer}}",
@@ -991,6 +992,13 @@
                 "addedByTeam": "Sin mensaje: el equipo le agrega a Builders in El Salvador.",
                 "declined": "Rechazada después de la llamada",
                 "declineTitle": "Rechazar a {{name}} después de la llamada"
+            },
+            "terms": {
+                "agreed": "Aceptó el {{date}}",
+                "website": "marcó la casilla del formulario web",
+                "whatsapp_button": "tocó Acepto en WhatsApp",
+                "whatsapp_typed": "escribió que acepta en WhatsApp",
+                "whatsapp_answer": "envió su última respuesta de inscripción en WhatsApp"
             }
         },
         "inbox": {

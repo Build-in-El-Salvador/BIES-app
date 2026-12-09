@@ -607,21 +607,31 @@ describe('Explorer applications', () => {
         await tap('desk.join', 'Join BIES', '50379990120');
         expect(sent.at(-1)).toMatchObject({ type: 'text', body: 'Let’s get you signed up! What’s your full name?' });
         await whatsapp('Marta Quintanilla', '50379990120');
-        // The email is the last question (the number is the one they write from), so it carries the terms.
-        expect(sent.at(-1)!.body).toMatch(/^Thanks, Marta! And what’s your email address\?\n\nBy sending it, you agree to the BIES Membership Terms \(https:\/\/buildinelsalvador\.com\/membership-terms\)/);
+        // The email is the last question (the number is the one they write from).
+        expect(sent.at(-1)!.body).toBe('Thanks, Marta! And what’s your email address?');
+        await whatsapp('Marta@Gmail.com', '50379990120');
+        // Then the terms, with I agree and Not now: no application until they agree.
+        expect(sent.at(-1)).toMatchObject({ type: 'interactive', interactive: 'button', options: ['desk.agree.yes', 'desk.agree.no'],
+            body: expect.stringMatching(/^Last step before I send your application\.\n\nPlease read the BIES Membership Terms:\nhttps:\/\/buildinelsalvador\.com\/membership-terms\n/) });
         expect(await prisma.explorerApplication.count({ where: { email: 'marta@gmail.com' } })).toBe(0);
         sent.length = 0;
-        await whatsapp('Marta@Gmail.com', '50379990120');
+        const before = Date.now();
+        await tap('desk.agree.yes', 'I agree', '50379990120', 'button_reply');
 
         const app = await prisma.explorerApplication.findFirstOrThrow({ where: { email: 'marta@gmail.com' } });
-        expect(app).toMatchObject({ name: 'Marta Quintanilla', phone: '+50379990120', status: 'interview', waId: '50379990120', waUserId: 'SV.50379990120', publicBio: '', eventEmails: false });
-        expect(app.consentAt).toBeTruthy();
+        expect(app).toMatchObject({ name: 'Marta Quintanilla', phone: '+50379990120', status: 'interview', waId: '50379990120', waUserId: 'SV.50379990120', publicBio: '', eventEmails: false,
+            consentVia: 'whatsapp_button' });
+        // Agreeing is when they agreed.
+        expect(app.consentAt.getTime()).toBeGreaterThanOrEqual(before - 1000);
         expect(app.code).toMatch(/^EXP-[0-9A-F]{6}$/);
         expect(sent).toEqual([expect.objectContaining({ to: '50379990120', type: 'text' })]);
         expect(sent[0]!.body).toBe('Thanks, Marta! Your application is in. You can type your answers or send me voice messages.\n\nTell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?');
-        expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_WHATSAPP_SIGNUP', resource: 'explorer:' + app.code } })).toBe(1);
+        expect((await prisma.auditLog.findMany({ where: { action: 'EXPLORER_WHATSAPP_SIGNUP', resource: 'explorer:' + app.code } })).map(a => JSON.parse(a.metadata))).toEqual([{ agreed: 'button' }]);
         const chatId = (await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379990120' } })).id;
         expect(await (await admin('/chats/' + chatId)).json()).toMatchObject({ withStaff: false, application: { id: app.id } });
+        // Staff see when and how they agreed.
+        expect(await (await admin('/' + app.id)).json()).toMatchObject({ consentVia: 'whatsapp_button', consentAt: app.consentAt.toISOString() });
+
 
         // From here their messages are the interview's, not the menu's.
         sent.length = 0;
@@ -630,6 +640,14 @@ describe('Explorer applications', () => {
         expect(transcript.slice(0, 2).map(m => m.author + ': ' + m.body)).toEqual(['buildy: ' + transcript[0]!.body, 'applicant: I live in San Salvador and run a bakery']);
         expect(sent.length).toBeGreaterThan(0);
         expect(sent.every(m => m.type === 'text')).toBe(true);
+
+        // Tapping I agree again isn't an answer to the interview: it's kept, and Buildy says nothing.
+        const interview = (await prisma.explorerApplication.findUniqueOrThrow({ where: { id: app.id } })).interview;
+        sent.length = 0;
+        await tap('desk.agree.yes', 'I agree', '50379990120', 'button_reply');
+        expect(sent).toEqual([]);
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: app.id } })).interview).toBe(interview);
+        expect(await prisma.explorerMessage.count({ where: { applicationId: app.id, direction: 'in' } })).toBe(2);
     });
 
     it('uses an application started on the website for the same email and number, keeping what they gave there', async () => {
@@ -637,10 +655,13 @@ describe('Explorer applications', () => {
         const { code } = await (await apply({ name: 'Pablo Ayala', email: 'pablo@gmail.com', phone: '+503 7999 0121', publicBio: 'Baker in Santa Tecla', eventEmails: true })).json();
         await whatsapp('Hi', '50379990121');
         await tap('desk.join', 'Join BIES', '50379990121');
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'awaiting', consentVia: 'website' });
         await whatsapp('Pablo Ayala', '50379990121');
         await whatsapp('pablo@gmail.com', '50379990121');
+        await whatsapp('I agree', '50379990121');
         expect(await prisma.explorerApplication.count({ where: { email: 'pablo@gmail.com' } })).toBe(1);
-        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'interview', waId: '50379990121', publicBio: 'Baker in Santa Tecla', eventEmails: true });
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).toMatchObject({ status: 'interview', waId: '50379990121', publicBio: 'Baker in Santa Tecla', eventEmails: true,
+            consentVia: 'whatsapp_typed' });
     });
 
     it('lets Claude start the sign-up, and keeps the sign-up answers away from Claude', async () => {
@@ -651,10 +672,15 @@ describe('Explorer applications', () => {
         expect(sent).toEqual([expect.objectContaining({ type: 'text', body: '¡Hola, Applicant! 👋 Soy Buildy, el asistente de IA de BIES.\n\n¡Vamos a inscribirle! ¿Cuál es su nombre completo?' })]);
         const asked = claudeAsked.length;
         await whatsapp('Rosa Martínez', '50379990210');
-        // Claude runs interviews, so the questions can be in Spanish.
-        expect(sent.at(-1)!.body).toContain('Al enviarlo, acepta los Términos de Membresía de BIES');
-        expect(sent.at(-1)!.body).not.toContain('en inglés');
+        expect(sent.at(-1)!.body).toBe('¡Gracias, Rosa! ¿Y cuál es su correo electrónico?');
         await whatsapp('rosa@gmail.com', '50379990210');
+        // Claude runs interviews, so the questions can be in Spanish.
+        expect(sent.at(-1)!.body).toContain('Al tocar Acepto, acepta los Términos de Membresía');
+        expect(sent.at(-1)!.body).not.toContain('en inglés');
+        // A question about the terms gets the buttons again, from the set answers, not Claude.
+        await whatsapp('¿Qué dicen los términos?', '50379990210');
+        expect(sent.at(-1)).toMatchObject({ options: ['desk.agree.yes', 'desk.agree.no'], body: 'Para enviar su solicitud, toque Acepto. Si prefiere no hacerlo, toque Ahora no.' });
+        await tap('desk.agree.yes', 'Acepto', '50379990210', 'button_reply');
         expect(claudeAsked).toHaveLength(asked);
         expect(sent.at(-1)!.body).toMatch(/^¡Gracias, Rosa! Su solicitud quedó registrada\./);
     });

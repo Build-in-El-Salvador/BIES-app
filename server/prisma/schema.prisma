@@ -1929,6 +1929,9 @@ model ExplorerApplication {
   publicBio     String    @default("") @map("public_bio")
   eventEmails   Boolean   @default(false) @map("event_emails")
   consentAt     DateTime  @map("consent_at")
+  // How they agreed to the terms: website (the form's box) | whatsapp_button (tapped I agree)
+  // | whatsapp_typed (typed it) | whatsapp_answer (sent the last sign-up answer, before the button)
+  consentVia    String    @default("") @map("consent_via")
   // awaiting | interview | review | scheduled (call link sent) | approved (after the call) | declined
   status        String    @default("awaiting")
   waUserId      String?   @map("wa_user_id")   // WhatsApp's business-scoped user id
