@@ -693,7 +693,8 @@
                 "goesBy": "Goes by",
                 "email": "Email",
                 "whatsapp": "WhatsApp",
-                "events": "Email updates"
+                "events": "Email updates",
+                "terms": "Terms"
             },
             "followUp": {
                 "none": "{{offer}}",
@@ -991,6 +992,13 @@
                 "addedByTeam": "No message sent: the team adds them to Builders in El Salvador.",
                 "declined": "Declined after the call",
                 "declineTitle": "Decline {{name}} after the call"
+            },
+            "terms": {
+                "agreed": "Agreed {{date}}",
+                "website": "ticked the box on the website form",
+                "whatsapp_button": "tapped I agree on WhatsApp",
+                "whatsapp_typed": "typed their agreement on WhatsApp",
+                "whatsapp_answer": "sent their last sign-up answer on WhatsApp"
             }
         },
         "inbox": {

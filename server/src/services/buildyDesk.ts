@@ -5,7 +5,8 @@
 // A new conversation gets a greeting and WhatsApp's tappable menu. Every
 // answer carries the menu too, so going back to it is one tap. The menu:
 // - Join BIES: sign up right here. Buildy asks their name, then their email
-//   (their number is the one they're writing from), and the server starts
+//   (their number is the one they're writing from), then asks them to agree
+//   to the terms with an I agree button. Once they agree, the server starts
 //   the Explorer interview in the same chat.
 // - Ask a question: they type it or send a voice note (Claude answers when
 //   it's on).
@@ -26,7 +27,7 @@ export type Lang = 'en' | 'es';
 export type Topic = 'sponsor' | 'media';
 export type TeamTopic = 'membership' | 'events' | 'sponsor' | 'media' | 'other';
 export type Step = 'menu' | 'company' | 'idea' | 'done' | 'ask' | 'teamTopic' | 'teamDetails'
-    | 'joinOffer' | 'joinName' | 'joinEmail' | 'joinPhone' | 'joinNumber' | 'applied';
+    | 'joinOffer' | 'joinName' | 'joinEmail' | 'joinPhone' | 'joinNumber' | 'joinAgree' | 'applied';
 export type Choice = 'about' | 'join' | 'events' | 'ask' | 'sponsor' | 'media' | 'team' | 'lang' | 'menu';
 
 /**
@@ -78,9 +79,14 @@ export interface DeskResult {
     handOff: '' | 'team' | 'partner';
     /** Why, for the team's notification. 'claude': Claude judged the team should answer. */
     reason: '' | 'asked' | 'unclear' | 'file' | 'partner' | 'claude';
-    /** They finished signing up for Explorer: the server makes the application and starts the interview. */
-    signUp?: { name: string; email: string; phone: string };
+    /**
+     * They finished signing up for Explorer: the server makes the application and starts the interview.
+     * `agreed`: how they agreed to the terms, by tapping I agree or typing it.
+     */
+    signUp?: SignUpDetails;
 }
+
+export interface SignUpDetails { name: string; email: string; phone: string; agreed: 'button' | 'typed' }
 
 export const CHOICES: Choice[] = ['about', 'join', 'events', 'ask', 'sponsor', 'media', 'team', 'lang', 'menu'];
 export const TEAM_TOPICS: TeamTopic[] = ['membership', 'events', 'sponsor', 'media', 'other'];
@@ -90,8 +96,13 @@ const teamTopicId = (topic: TeamTopic) => 'desk.team.' + topic;
 // Buttons from the sign-up as it was until December 2026 (Sign me up, then
 // "is this your number?"): still tappable in older chats.
 const SIGN_UP = 'desk.signup.yes', NOT_NOW = 'desk.signup.no', SAME_NUMBER = 'desk.number.yes', OTHER_NUMBER = 'desk.number.other';
+// The last step of signing up: I agree, or Not now.
+const AGREE = 'desk.agree.yes', DISAGREE = 'desk.agree.no';
+/** A tap on I agree or Not now: once they've applied, it's not an answer to the interview. */
+export const isAgreeTap = (id: string | undefined) => id === AGREE || id === DISAGREE;
 
-type Tap = { kind: 'choice'; choice: Choice } | { kind: 'teamTopic'; topic: TeamTopic } | { kind: 'signup'; yes: boolean } | { kind: 'number'; same: boolean };
+type Tap = { kind: 'choice'; choice: Choice } | { kind: 'teamTopic'; topic: TeamTopic } | { kind: 'signup'; yes: boolean } | { kind: 'number'; same: boolean }
+    | { kind: 'agree'; yes: boolean };
 function readTap(id: string | undefined): Tap | null {
     if (!id) return null;
     const choice = CHOICES.find(c => id === choiceId(c));
@@ -100,6 +111,7 @@ function readTap(id: string | undefined): Tap | null {
     if (topic) return { kind: 'teamTopic', topic };
     if (id === SIGN_UP || id === NOT_NOW) return { kind: 'signup', yes: id === SIGN_UP };
     if (id === SAME_NUMBER || id === OTHER_NUMBER) return { kind: 'number', same: id === SAME_NUMBER };
+    if (isAgreeTap(id)) return { kind: 'agree', yes: id === AGREE };
     return null;
 }
 /** A tap on one of Buildy's menus or buttons. */
@@ -123,7 +135,11 @@ const COPY = {
         ask: 'Sure! Type your question, or send me a voice message, and I’ll answer it here.',
         badVoice: 'Sorry, I couldn’t make out that voice message. Could you type it, or record it again?',
         joinName: 'Let’s get you signed up! What’s your full name?',
-        consent: (_englishOnly: boolean) => 'By sending it, you agree to the BIES Membership Terms (' + site + '/membership-terms) and to WhatsApp messages from BIES about your application. Privacy notice: ' + site + '/privacy',
+        // The last step: the terms, the privacy notice and the I agree button (WhatsApp caps the text at 1,024 characters).
+        agreeAsk: (_englishOnly: boolean) => 'Last step before I send your application.\n\nPlease read the BIES Membership Terms:\n' + site + '/membership-terms\n\nAnd our Privacy notice:\n' + site + '/privacy\n\n'
+            + 'By tapping I agree, you accept the Membership Terms and agree to WhatsApp messages from BIES about your application. You also agree that your answers are handled by our service providers, some of them outside El Salvador.',
+        agreeAgain: 'To send your application, tap I agree. If you’d rather not, tap Not now.',
+        notSent: 'No problem, I haven’t sent your application. If you change your mind, tap Menu and choose Join BIES.',
         badName: 'Could you send me your full name?',
         joinEmail: (first: string) => 'Thanks' + (first ? ', ' + first : '') + '! And what’s your email address?',
         badEmail: 'That doesn’t look like an email address. Could you send it again? For example: ana@gmail.com',
@@ -144,6 +160,7 @@ const COPY = {
         teamDefault: 'the BIES team',
         button: 'Menu', section: 'Topics',
         yes: 'Yes', otherNumber: 'Another number',
+        agree: 'I agree', notNowButton: 'Not now',
         teamButton: 'Choose a topic', teamSection: 'Talk to the team',
         rows: {
             join: ['Join BIES', 'Sign up right here in the chat'],
@@ -173,8 +190,11 @@ const COPY = {
         ask: '¡Claro! Escriba su pregunta, o envíeme un mensaje de voz, y le respondo por aquí.',
         badVoice: 'Disculpe, no pude entender ese mensaje de voz. ¿Me lo puede escribir, o grabarlo de nuevo?',
         joinName: '¡Vamos a inscribirle! ¿Cuál es su nombre completo?',
-        consent: (englishOnly: boolean) => 'Al enviarlo, acepta los Términos de Membresía de BIES (' + site + '/membership-terms) y recibir mensajes de WhatsApp de BIES sobre su solicitud. Aviso de privacidad: ' + site + '/privacidad'
+        agreeAsk: (englishOnly: boolean) => 'Último paso antes de enviar su solicitud.\n\nLea los Términos de Membresía de BIES:\n' + site + '/membership-terms\n\nY nuestro Aviso de privacidad:\n' + site + '/privacidad\n\n'
+            + 'Al tocar Acepto, acepta los Términos de Membresía y recibir mensajes de WhatsApp de BIES sobre su solicitud. También acepta que sus respuestas sean tratadas por nuestros proveedores de servicios, algunos de ellos fuera de El Salvador.'
             + (englishOnly ? '\n\nLas preguntas que siguen son en inglés; si prefiere español, una persona del equipo sigue con usted.' : ''),
+        agreeAgain: 'Para enviar su solicitud, toque Acepto. Si prefiere no hacerlo, toque Ahora no.',
+        notSent: '¡No hay problema! No he enviado su solicitud. Si cambia de opinión, toque Menú y elija Unirse a BIES.',
         badName: '¿Me puede enviar su nombre completo?',
         joinEmail: (first: string) => '¡Gracias' + (first ? ', ' + first : '') + '! ¿Y cuál es su correo electrónico?',
         badEmail: 'Ese correo no parece válido. ¿Me lo puede enviar de nuevo? Por ejemplo: ana@gmail.com',
@@ -195,6 +215,7 @@ const COPY = {
         teamDefault: 'el equipo de BIES',
         button: 'Menú', section: 'Temas',
         yes: 'Sí', otherNumber: 'Otro número',
+        agree: 'Acepto', notNowButton: 'Ahora no',
         teamButton: 'Elegir tema', teamSection: 'Hablar con el equipo',
         rows: {
             join: ['Unirse a BIES', 'Inscríbase aquí mismo en el chat'],
@@ -278,6 +299,8 @@ const ABOUT = /\b(?:what (?:is|does|do) (?:bies|you(?: guys)?|this|build in el s
 // Typed instead of tapped, while signing up.
 const YES = /^(?:yes|yeah|yep|yup|sure|ok(?:ay)?|correct|right|that'?s (?:right|it|correct|fine)|sign me up|si|claro|dale|correcto|asi es|ese|ese mismo|inscribirme)[\s.,!]*$/;
 const CANCEL = /^(?:no|nope|not now|no thanks|no thank you|cancel|stop|never ?mind|ahora no|no gracias|cancelar|para|olvidalo)[\s.,!]*$/;
+// Agreeing to the terms in words: it has to say so ("I agree", "Acepto"), not just "yes" or "ok".
+const AGREES = /^(?:(?:yes|si|ok(?:ay)?)[\s,]+)?(?:i (?:agree|accept)|agreed?|accept(?:ed)?|acepto|lo acepto|estoy de acuerdo|de acuerdo)(?:[\s,]+(?:to (?:the )?(?:terms|everything|all|it|them)|(?:the |los )?(?:terms|terminos)|todo|thanks?|thank you|gracias))*[\s.,!]*$/;
 
 type Read = Choice | 'thanks' | 'greeting' | null;
 function readText(t: string, first: boolean): Read {
@@ -305,7 +328,7 @@ export function isRoutine(text: string, first: boolean): boolean {
 }
 
 /** Steps where Buildy is waiting for one particular answer: the set questions take it, not Claude. */
-const FIXED_STEPS: Step[] = ['teamTopic', 'teamDetails', 'joinName', 'joinEmail', 'joinPhone', 'joinNumber'];
+const FIXED_STEPS: Step[] = ['teamTopic', 'teamDetails', 'joinName', 'joinEmail', 'joinPhone', 'joinNumber', 'joinAgree'];
 export function wantsDesk(prev: DeskState | null, text: string): boolean {
     if (!prev) return false;
     return FIXED_STEPS.includes(prev.step) || (prev.step === 'joinOffer' && YES.test(normal(text)));
@@ -417,24 +440,25 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
     };
     // Signing up: their name, then their email. The number is the one
     // they're writing from; only when WhatsApp doesn't give it do they type
-    // it. The last question carries the terms, so sending the answer is
-    // agreeing to them.
-    const consent = () => c().consent(s.lang === 'es' && !options.spanishInterview);
+    // it. Then the terms, with I agree and Not now buttons: the application
+    // is made only when they agree, by tapping I agree or typing it.
+    const agreeButtons = (): Option[] => [{ id: AGREE, title: c().agree }, { id: DISAGREE, title: c().notNowButton }];
+    const askAgree = () => { s.step = 'joinAgree'; add('buttons', c().agreeAsk(s.lang === 'es' && !options.spanishInterview), { options: agreeButtons() }); };
     const askName = () => { s.step = 'joinName'; s.signup = { name: '', email: '', phone: '' }; s.misses = 0; add('text', c().joinName); };
-    const askEmail = (who: string) => { s.step = 'joinEmail'; add('text', c().joinEmail(who) + (number ? '\n\n' + consent() : '')); };
+    const askEmail = (who: string) => { s.step = 'joinEmail'; add('text', c().joinEmail(who)); };
     const afterEmail = () => {
-        if (number) finishSignup('+' + number);
-        else { s.step = 'joinNumber'; add('text', c().lastNumber + '\n\n' + consent()); }
+        if (number) withPhone('+' + number);
+        else { s.step = 'joinNumber'; add('text', c().lastNumber); }
     };
     // A sign-up from before December 2026, stopped at "is this your number?".
     const askNumber = () => {
         if (number) { s.step = 'joinPhone'; add('buttons', c().numberCheck(shownNumber(number)), { options: [{ id: SAME_NUMBER, title: c().yes }, { id: OTHER_NUMBER, title: c().otherNumber }] }); }
         else { s.step = 'joinNumber'; add('text', c().askNumber); }
     };
-    const finishSignup = (phone: string) => {
-        s.signup = { ...s.signup!, phone };
+    const withPhone = (phone: string) => { s.signup = { ...s.signup!, phone }; askAgree(); };
+    const finishSignup = (agreed: SignUpDetails['agreed']) => {
         s.step = 'applied';
-        signUp = { ...s.signup };
+        signUp = { ...s.signup!, agreed };
     };
     const done = (): DeskResult => ({ state: s, replies, handOff, reason, ...(signUp ? { signUp } : {}) });
 
@@ -451,9 +475,17 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
     }
     if (tap?.kind === 'number') {
         if (s.step === 'joinPhone' && s.signup) {
-            if (tap.same && number) finishSignup('+' + number);
+            if (tap.same && number) withPhone('+' + number);
             else { s.step = 'joinNumber'; add('text', c().askNumber); }
         } else menu();
+        return done();
+    }
+    if (tap?.kind === 'agree') {
+        if (s.step === 'joinAgree' && s.signup?.phone) {
+            if (tap.yes) finishSignup('button');
+            else { s.signup = undefined; menu(c().notSent); }
+        } else if (tap.yes) askName(); // An older I agree, after Not now: they've changed their mind, so the questions start again.
+        else menu();
         return done();
     }
     if (tap?.kind === 'teamTopic') {
@@ -493,10 +525,13 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
         }
         if (s.step === 'joinOffer' && YES.test(t)) { askName(); return done(); }
         if (s.step === 'joinOffer' && CANCEL.test(t)) { menu(c().notNow); return done(); }
-        if (['joinName', 'joinEmail', 'joinPhone', 'joinNumber'].includes(s.step) && s.signup) {
+        if (['joinName', 'joinEmail', 'joinPhone', 'joinNumber', 'joinAgree'].includes(s.step) && s.signup) {
             if (leave) { menu(); return done(); }
-            if (CANCEL.test(t)) { s.signup = undefined; menu(c().notNow); return done(); }
-            if (s.step === 'joinName') {
+            if (CANCEL.test(t)) { menu(s.step === 'joinAgree' ? c().notSent : c().notNow); s.signup = undefined; return done(); }
+            if (s.step === 'joinAgree') {
+                if (AGREES.test(t)) finishSignup('typed');
+                else add('buttons', c().agreeAgain, { options: agreeButtons() });
+            } else if (s.step === 'joinName') {
                 const typed = readName(text);
                 if (typed) { s.signup = { ...s.signup, name: typed }; askEmail(firstName(typed)); }
                 else add('text', c().badName);
@@ -506,8 +541,8 @@ export function deskTurn(prev: DeskState | null, input: DeskInput, options: Desk
                 else add('text', problem === 'more' ? c().onlyEmail : problem === 'example' ? c().exampleEmail : c().badEmail);
             } else {
                 const typed = readNumber(text);
-                if (typed) finishSignup(typed);
-                else if (s.step === 'joinPhone' && YES.test(t) && number) finishSignup('+' + number);
+                if (typed) withPhone(typed);
+                else if (s.step === 'joinPhone' && YES.test(t) && number) withPhone('+' + number);
                 else if (s.step === 'joinPhone') askNumber();
                 else add('text', c().badNumber);
             }

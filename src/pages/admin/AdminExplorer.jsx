@@ -257,6 +257,7 @@ function ExplorerApplication({ id }) {
             [t('lks.explorer.fields.email'), app.email],
             [t('lks.explorer.fields.whatsapp'), app.phone],
             [t('lks.explorer.fields.events'), t(app.eventEmails ? 'lks.explorer.optedIn' : 'lks.explorer.notOptedIn')],
+            [t('lks.explorer.fields.terms'), termsLine(t, app, lang)],
         ]} />
         {deciding && <DecisionSheet app={app} kind={deciding} onClose={() => setDeciding('')} onDone={decided} />}
         {menu && <BuildyMenu record={menuRecord(t, app)} onClose={() => setMenu(false)} onDone={menuDone} />}
@@ -691,6 +692,14 @@ function Introduction({ app, lang, onChange }) {
             {copied !== null && <p className="lk-meta" role="status">{t(!copied ? 'lks.explorer.intro.copyFailed' : approved ? 'lks.explorer.intro.copied' : 'lks.explorer.intro.copiedDraft')}</p>}
         </div>
     </>;
+}
+
+const CONSENT_VIA = ['website', 'whatsapp_button', 'whatsapp_typed', 'whatsapp_answer'];
+/** When and how they agreed to the Membership Terms: "Agreed 9 Dec 2026, 10:42 · tapped I agree on WhatsApp". */
+function termsLine(t, app, lang) {
+    if (!app.consentAt) return '';
+    const agreed = t('lks.explorer.terms.agreed', { date: fullDate(app.consentAt, lang) });
+    return CONSENT_VIA.includes(app.consentVia) ? agreed + ' · ' + t('lks.explorer.terms.' + app.consentVia) : agreed;
 }
 
 /** Label and value lines; empty values are left out. */

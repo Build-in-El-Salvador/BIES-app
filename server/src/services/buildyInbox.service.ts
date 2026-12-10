@@ -21,7 +21,7 @@ import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import { getOnlineUserIds, sendToUser } from './websocket.service';
 import { normal } from './explorerInterview';
-import { deskTurn, readDesk, newDesk, storedBody, backReply, listParts, isRoutine, isTap, wantsDesk, hiLine, choiceId, type DeskOptions, type DeskResult, type DeskState, type Lang, type Reply, type TeamTopic } from './buildyDesk';
+import { deskTurn, readDesk, newDesk, storedBody, backReply, listParts, isRoutine, isTap, wantsDesk, hiLine, choiceId, type DeskOptions, type DeskResult, type DeskState, type Lang, type Reply, type SignUpDetails, type TeamTopic } from './buildyDesk';
 import { claudeReady, claudeDeskAnswer, deskReplyText, type DeskAnswer, type Turn } from './buildyClaude';
 import { sendText, sendMenu, sendButtons, startTyping, voiceTranscript, type Echo, type Inbound, type SendResult } from './whatsappCloud';
 
@@ -159,7 +159,7 @@ export interface DeskSettings {
 }
 
 /** Someone finished signing up for Explorer in the chat: make the application and start the interview. Returns its id. */
-export type SignUp = (chat: BuildyChat, details: { name: string; email: string; phone: string }, lang: Lang) => Promise<string | null>;
+export type SignUp = (chat: BuildyChat, details: SignUpDetails, lang: Lang) => Promise<string | null>;
 
 const deskOptions = (settings: DeskSettings): DeskOptions => ({
     partnerLink: settings.partnerCallLink, partnerWith: settings.partnerCallWith, callWith: settings.callWith,
@@ -195,7 +195,7 @@ export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: st
     return true;
 }
 
-/** They've given their name, email and number: the application takes the chat from here. */
+/** They've given their name, email and number, and agreed to the terms: the application takes the chat from here. */
 async function finishSignUp(chat: BuildyChat, result: DeskResult, settings: DeskSettings, signUp: SignUp) {
     let applicationId: string | null = null;
     try {
