@@ -849,6 +849,8 @@ html.keyboard-open body::after { display: none !important; }
 [data-theme="dark"] .post-btn,
 [data-theme="dark"] .try-public-btn,
 [data-theme="dark"] .primary-action-btn,
+[data-theme="dark"] .email-signin-button,
+[data-theme="dark"] .btn-create-account,
 [data-theme="dark"] .feed-tab.active,
 [data-theme="dark"] .sidebar-link.active,
 [data-theme="dark"] .unread-badge,
@@ -888,6 +890,8 @@ html.keyboard-open body::after { display: none !important; }
 [data-theme="dark"] .pe-save-btn,
 [data-theme="dark"] .pe-publish-btn,
 [data-theme="dark"] .primary-action-btn,
+[data-theme="dark"] .email-signin-button,
+[data-theme="dark"] .btn-create-account,
 [data-theme="dark"] .pv-btn.primary,
 [data-theme="dark"] .rsvp-btn:not(.going) {
   box-shadow: 0 0 0 1px rgba(100, 149, 237, 0.35) !important;

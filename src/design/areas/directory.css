@@ -763,3 +763,13 @@ div.lkd-hero { cursor: default; }
 .lkd-md-thumbs button svg { width: 11px; height: 11px; }
 .lkd-md-work .lkd-extras-link { padding-left: 0; }
 .lkd-md-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(80px, 0.45fr); gap: 10px; }
+
+/* Dark mode: text colours set for a light page. */
+:root[data-theme='dark'] .lkd-credit-text small { color: var(--lk-muted); }
+:root[data-theme='dark'] .lkd-field-error { color: #fca5a5; }
+:root[data-theme='dark'] .lkd-extras-thumbs button > span.lkd-cover-mark { color: #fde68a; }
+:root[data-theme='dark'] .lkd-status { color: #6ee7b7; }
+:root[data-theme='dark'] .lkd-status.lkd-soon { color: #fde68a; }
+:root[data-theme='dark'] .lkd-status.lkd-closed { color: #fca5a5; }
+/* The remove button on a thumbnail keeps its light disc, so its icon stays dark. */
+:root[data-theme='dark'] .lkd-md-thumbs button > span { color: #272526; }

@@ -395,6 +395,9 @@
     cursor: pointer;
     text-decoration: none;
 }
+/* :where() keeps this as weak as the rule above, so a link coloured by its
+   context (.st-error .lk-textlink: inherit) keeps that colour in dark mode. */
+:where(:root[data-theme='dark']) .lk-textlink { color: var(--lk-muted); }
 .lk-textlink svg { width: 15px; height: 15px; }
 @media (prefers-reduced-motion: no-preference) {
     :is(.lk-row, .lk-quick, .lk-artcard, .lk-btn, .lk-key, .lk-directory-category, .lk-feature):hover { filter: brightness(0.965); }
@@ -1626,3 +1629,6 @@ html.keyboard-open .lk-bottommist { display: none; }
 @media (min-width: 769px) {
     .lk-sheet.lk-top.lk-actions-sheet { left: auto; right: 24px; width: min(440px, calc(100vw - 48px)); border-radius: 0 0 22px 22px; }
 }
+
+/* Dark mode: a menu row's chevron (its grey is set for a light sheet). */
+:root[data-theme='dark'] .lk-menu-command > .lk-menu-chev { color: var(--lk-muted); }

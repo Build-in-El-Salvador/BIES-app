@@ -491,3 +491,10 @@
     background: rgba(0, 0, 0, 0.62); color: #fff; font: 600 12px/1.3 var(--lk-font, inherit);
 }
 .lk-video-poster:focus-visible { outline: 2px solid var(--lk-blue, #2563eb); outline-offset: 2px; }
+
+/* Dark mode: text colours set for a light page. */
+:root[data-theme='dark'] .lkco-error { color: #fca5a5; }
+:root[data-theme='dark'] :is(.lkco-quiz-result.lkco-passed > svg, .lkco-right) { color: #6ee7b7; }
+:root[data-theme='dark'] :is(.lkco-quiz-result.lkco-failed > svg, .lkco-wrong) { color: #fca5a5; }
+:root[data-theme='dark'] .lkco-repost-credit { color: var(--lk-tone-leaf); }
+:root[data-theme='dark'] .lkco-bubble small .lkco-liked { color: var(--lk-tone-rose); }

@@ -287,7 +287,9 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* The WhatsApp conversation: the applicant on the right, Buildy and the team on the left. */
 .lks-intro { padding: 12px; display: grid; gap: 10px; }
-.lks-intro-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #e7f6dd; color: var(--lk-ink, #272526); border-radius: 14px 14px 14px 5px; padding: 10px 12px; font-size: 15.5px; line-height: 1.45; }
+.lks-intro-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; background: #e7f6dd; color: #1f2a1c; border-radius: 14px 14px 14px 5px; padding: 10px 12px; font-size: 15.5px; line-height: 1.45; }
+/* The same dark green bubble as the invite preview (.lks-preview p). */
+:root[data-theme='dark'] .lks-intro-text { background: #064e3b; color: #ecfdf5; }
 .lks-intro-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lks-intro-foot small { color: var(--lk-muted, #686566); font-size: 14px; }
 .lks-intro-foot .lk-btn { flex: none; }
@@ -316,6 +318,9 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 :root[data-theme='dark'] .lks-msg > div { background: var(--lk-wash); }
 :root[data-theme='dark'] .lks-msg-applicant > div { background: #1e3a5f; }
 :root[data-theme='dark'] .lks-msg-team > div { background: #064e3b; }
+/* Who wrote it and when, tinted to its bubble: the usual grey is too faint on these. */
+:root[data-theme='dark'] .lks-msg-applicant .lks-msg-who { color: #bfdbfe; }
+:root[data-theme='dark'] .lks-msg-team .lks-msg-who { color: #a7f3d0; }
 :root[data-theme='dark'] .lks-msg-delivery { color: #fde68a; }
 :root[data-theme='dark'] .lks-msg-delivery.lks-failed { color: #fca5a5; }
 
