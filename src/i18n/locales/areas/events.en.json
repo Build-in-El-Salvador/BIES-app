@@ -84,6 +84,8 @@
             "optional": "Optional",
             "addCover": "Add cover photo",
             "changeCover": "Change cover",
+            "cropBanner": "The banner at the top of the event's page. Drag the outline to move it, or a corner to resize it.",
+            "cropThumbnail": "The square in event lists. Drag the outline to move it, or a corner to resize it.",
             "gallery": "Event gallery",
             "galleryHint": "Add up to six photos of the venue, meeting point, or a past event.",
             "removePhoto": "Remove photo {{n}}",

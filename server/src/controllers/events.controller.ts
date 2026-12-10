@@ -55,6 +55,8 @@ export const createEventSchema = z.object({
     endDate: z.string().max(40).nullable().optional(), // null on an edit: no end time
     thumbnail: z.string().max(2000).optional().or(z.literal('')),
     coverFrame: coverFrameSchema.optional(),
+    // The same photo's square in lists.
+    thumbFrame: coverFrameSchema.optional(),
     // A BIES event's highlight card: another photo (optional) and its position.
     cardImage: z.string().max(2000).optional().or(z.literal('')),
     cardFrame: coverFrameSchema.optional(),
@@ -195,7 +197,7 @@ const EVENT_FIELDS = [
     'title', 'description', 'category', 'visibility',
     'location', 'locationName', 'locationAddress', 'locationMapUrl',
     'isOnline', 'onlineUrl', 'startDate', 'endDate',
-    'thumbnail', 'coverFrame', 'shareFrame', 'cardImage', 'cardFrame', 'ticketUrl', 'bitcoinUrl', 'priceLabel', 'maxAttendees', 'tags',
+    'thumbnail', 'coverFrame', 'thumbFrame', 'shareFrame', 'cardImage', 'cardFrame', 'ticketUrl', 'bitcoinUrl', 'priceLabel', 'maxAttendees', 'tags',
     'priceSats', 'ticketCapacity', 'payoutLightningAddress',
     'endorsementRequested', 'guestList', 'galleryPhotos', 'showHostedBy', 'customSections', 'nostrPublish',
     'minAttendees', 'decideBy', 'repeat', 'repeatUntil',
@@ -239,7 +241,7 @@ function proposalProblem(min: number, decideBy: Date | null, start: Date, max: n
 }
 
 /** The event columns a tagged business or farm fills: where it is, and its photo when the event has none. */
-type Venue = { id: string; name: string; location: string; mapUrl: string; photo: string; coverFrame: string };
+type Venue = { id: string; name: string; location: string; mapUrl: string; photo: string; coverFrame: string; thumbFrame?: string };
 /**
  * The event columns a tagged business or farm fills: where it is, its map
  * link and its photo when the event has none of its own. Moving from one
@@ -253,7 +255,7 @@ function venueData(venue: Venue, data: Record<string, any>, current?: { thumbnai
     const fromOld = (field: 'locationMapUrl' | 'thumbnail', oldValue?: string) => !!oldValue && (data[field] ?? current?.[field]) === oldValue;
     const mapUrl = /^https?:\/\//i.test(venue.mapUrl || '') ? venue.mapUrl : '';
     if (!(data.locationMapUrl ?? current?.locationMapUrl) || fromOld('locationMapUrl', old?.mapUrl)) data.locationMapUrl = mapUrl;
-    if (!(data.thumbnail ?? current?.thumbnail) || fromOld('thumbnail', old?.photo)) { data.thumbnail = venue.photo || ''; data.coverFrame = venue.photo ? (venue.coverFrame || '') : ''; if (data.shareFrame === undefined) data.shareFrame = ''; }
+    if (!(data.thumbnail ?? current?.thumbnail) || fromOld('thumbnail', old?.photo)) { data.thumbnail = venue.photo || ''; data.coverFrame = venue.photo ? (venue.coverFrame || '') : ''; data.thumbFrame = venue.photo ? (venue.thumbFrame || '') : ''; if (data.shareFrame === undefined) data.shareFrame = ''; }
 }
 
 const parseJson = (text: string | null | undefined) => { try { return JSON.parse(text || '[]'); } catch { return []; } };
@@ -289,7 +291,7 @@ function eventCard(e: any, hidden: Set<string>, now = new Date(), at: Date | nul
         repeat: e.repeat || '', repeatUntil: e.repeatUntil ?? null, firstStartDate: e.startDate, firstEndDate: e.endDate ?? null,
         ...(repeats(e) ? { occurrence: when.key, dateChanged: hasOverrides(when.change), calledOff: when.calledOff } : {}),
         location: day.location, locationName: day.locationName, isOnline: day.isOnline,
-        thumbnail: e.thumbnail, coverFrame: e.coverFrame, shareFrame: e.shareFrame ?? '',
+        thumbnail: e.thumbnail, coverFrame: e.coverFrame, thumbFrame: e.thumbFrame ?? '', shareFrame: e.shareFrame ?? '',
         // The highlight card, for BIES events (the list shows them as cards).
         ...(hostListing?.isOfficial ? { cardImage: e.cardImage, cardFrame: e.cardFrame } : {}),
         ticketUrl: e.ticketUrl, bitcoinUrl: e.bitcoinUrl, priceLabel: e.priceLabel, priceSats: e.priceSats,
@@ -1255,7 +1257,7 @@ export async function updateEvent(req: Request, res: Response): Promise<void> {
                 data.venueListingId = null;
             }
         }
-        frameNewCover(data, 'thumbnail', existing.thumbnail);
+        frameNewCover(data, 'thumbnail', existing.thumbnail, ['coverFrame', 'thumbFrame']);
         // Its link preview's framing belongs to the old cover too.
         if (data.thumbnail !== undefined && data.thumbnail !== (existing.thumbnail ?? '') && data.shareFrame === undefined) data.shareFrame = '';
         const nostrPublish: string = data.nostrPublish || 'none';

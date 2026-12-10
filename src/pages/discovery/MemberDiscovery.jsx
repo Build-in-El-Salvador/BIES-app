@@ -417,14 +417,16 @@ export default function MemberDiscovery({ events = false }) {
         if (x.kind === 'opportunity' && x.type) return t('opportunities.types.' + x.type, { defaultValue: kindOf(x) });
         return kindOf(x);
     }
-    // A listing's chosen square exactly in a square box; the places grid's
-    // strip (md-art) keeps the square's middle in view.
-    const art = (x, cls) => (
-        <span className={'lk-art ' + cls}>
-            <Avatar src={x.photo} frame={cls === 'md-art' ? '' : x.thumbFrame} position={cls === 'md-art' && x.thumbFrame ? focusOf(parseFrame(x.thumbFrame)) : undefined}
+    // A listing's or an event's chosen square (an event's from memberCatalog's
+    // eventItem: `frame`, else its banner's middle as `position`) exactly in a
+    // square box; the places grid's strip (md-art) keeps the square's middle in view.
+    const art = (x, cls) => {
+        const square = x.thumbFrame || x.frame;
+        return <span className={'lk-art ' + cls}>
+            <Avatar src={x.photo} frame={cls === 'md-art' ? '' : square} position={cls === 'md-art' && square ? focusOf(parseFrame(square)) : x.position}
                 fallback={<ImageIcon size={18} strokeWidth={STROKE} aria-hidden="true" />} />
-        </span>
-    );
+        </span>;
+    };
     const people = (x) => x.people || meta(x).people || [];
     const morePeople = (x) => update({ sheet: 'people', peopleKey: x.key });
     // A listing or an event as a study row: picture, name, meta line, chevron.
