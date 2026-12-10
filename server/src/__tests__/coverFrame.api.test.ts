@@ -170,6 +170,28 @@ describe("an event's cover", () => {
         await call('PUT', `/api/events/${id}`, { token: host.token, body: { thumbnail: await uploaded(host) } });
         expect((await call('GET', `/api/events/${id}`, { token: host.token })).body.coverFrame).toBe('');
     });
+
+    it('keeps a square for lists beside the banner, and a new photo resets both', async () => {
+        const host = await member();
+        const SQUARE = '30,10,40,64';
+        const created = await call('POST', '/api/events', {
+            token: host.token,
+            body: { title: `Thumb night ${++counter}`, description: 'An evening.', startDate: new Date(Date.now() + 5 * 86400_000).toISOString(), nostrPublish: 'none', thumbnail: await uploaded(host), coverFrame: TOP_PART, thumbFrame: SQUARE },
+        });
+        expect(created.status, JSON.stringify(created.body)).toBe(201);
+        const id = created.body.id;
+        const read = async () => (await call('GET', `/api/events/${id}`, { token: host.token })).body;
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: SQUARE });
+        const listed = (await call('GET', '/api/events', { token: host.token })).body;
+        expect((listed.data ?? listed).find((e: any) => e.id === id).thumbFrame).toBe(SQUARE);
+        expect((await call('PUT', `/api/events/${id}`, { token: host.token, body: { thumbFrame: 'square' } })).status).toBe(400);
+        // The banner moves alone: the square stays.
+        await call('PUT', `/api/events/${id}`, { token: host.token, body: { coverFrame: WHOLE_FLYER } });
+        expect(await read()).toMatchObject({ coverFrame: WHOLE_FLYER, thumbFrame: SQUARE });
+        // A new photo with only the banner's position (an app from before the square): the square starts centred.
+        await call('PUT', `/api/events/${id}`, { token: host.token, body: { thumbnail: await uploaded(host), coverFrame: TOP_PART } });
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: '' });
+    });
 });
 
 describe("a farm's or business's cover", () => {

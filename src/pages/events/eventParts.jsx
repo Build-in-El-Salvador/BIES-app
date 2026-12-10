@@ -6,9 +6,9 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays } from 'lucide-react';
 import { eventsApi } from '../../services/api';
-import { getAssetUrl } from '../../utils/assets';
 import { dayLine, timeOf } from '../../utils/eventFormat';
 import { ArtCard, STROKE } from '../../design/kit';
+import Avatar from '../../components/Avatar';
 import '../../design/areas/events.css';
 
 /** An event by id: { event, missing, failed, reload }. */
@@ -28,9 +28,12 @@ export function useEvent(id) {
     return { ...state, reload };
 }
 
-/** An event's picture in a card: its card image or cover, else the calendar mark. */
+/**
+ * An event's picture in a card: its card image or cover (`frame` / `position`:
+ * the square chosen for lists, utils/coverFrame.js eventSquare), else the calendar mark.
+ */
 export const eventArt = (x) => (x.photo
-    ? <img src={getAssetUrl(x.photo)} alt="" loading="lazy" />
+    ? <span className="lk-art"><Avatar src={x.photo} frame={x.frame} position={x.position} fallback={null} /></span>
     : <span className="lk-art lke-art-blank" aria-hidden="true"><CalendarDays strokeWidth={STROKE} /></span>);
 
 /**
