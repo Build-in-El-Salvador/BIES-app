@@ -440,3 +440,9 @@
     padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+/* Dark mode: text colours set for a light page. */
+:root[data-theme='dark'] .st-empty-tile { color: var(--lk-muted); }
+:root[data-theme='dark'] :is(.lk-page .st-hint.st-bad, .st-key-value, .lk-page .st-field-error) { color: #fca5a5; }
+:root[data-theme='dark'] .lk-page .st-hint.st-good { color: #6ee7b7; }
+:root[data-theme='dark'] .st-edit-palette.st-drop-out { background: #422006; }

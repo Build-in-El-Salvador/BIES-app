@@ -989,3 +989,6 @@ button.lk-bubble { cursor: default; }
 
 /* Earlier messages of the open conversation (FP-5). */
 .lk-chat-earlier { display: flex; justify-content: center; margin: 4px 0 12px; }
+
+/* Dark mode: the photo caption field was white with the page's light text. */
+:root[data-theme='dark'] .lk-reply-preview input { background: var(--lk-field-bg); color: var(--lk-ink); }

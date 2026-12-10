@@ -371,6 +371,12 @@
 .wa-pair-status { justify-content: center; margin: 6px 0 !important; }
 :root[data-theme='dark'] :is(.wa-backup-card, .wa-auth-request, .wa-pair-code, .wa-auth-more, .wa-login-choice) { background: var(--lk-panel); border-color: var(--lk-rule); }
 :root[data-theme='dark'] :is(.wa-auth-link, .wa-legal a) { color: var(--lk-blue); }
+/* The sign-in screen's greys are set for a light page: lift them in dark mode. */
+:root[data-theme='dark'] :is(.wa-auth-divider, .wa-login-choice small, .wa-login-choice > svg:first-child, .wa-login-choice .wa-choice-arrow,
+    .wa-backup-card small, .wa-auth-request small) { color: var(--lk-muted); }
+:root[data-theme='dark'] :is(.lk-page .wa-legal, .lk-page .wa-access-hint, .lk-page .wa-pair-code p) { color: var(--lk-muted); }
+:root[data-theme='dark'] .wa-auth-divider::before,
+:root[data-theme='dark'] .wa-auth-divider::after { background: var(--lk-rule); }
 
 /* Log out: a page of its own, under the study's bar and mists, no dock. */
 .wa-session { min-height: 100vh; min-height: 100dvh; background: var(--lk-paper); }
@@ -424,3 +430,8 @@
     text-decoration: underline;
 }
 .wa-event-attribution svg { width: 14px; height: 14px; }
+
+/* Dark mode: text colours set for a light page (the QR card itself stays white). */
+:root[data-theme='dark'] :is(.wa-qr-sample, .wa-hint) { color: var(--lk-muted); }
+:root[data-theme='dark'] .wa-alert { color: #fca5a5; }
+:root[data-theme='dark'] .wa-connect .wallet-guide-panel { background: var(--lk-panel); }
