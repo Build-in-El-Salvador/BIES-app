@@ -1,4 +1,4 @@
-// Explorer interview: Buildy's WhatsApp interviewer for free Explorer
+// Explorer interview: Buildy's WhatsApp interviewer for the Explorer
 // membership. Pure and synchronous: no database, no network. The caller loads
 // an interview, runs one applicant message through runTurn(), saves the
 // returned state and sends the returned messages.
@@ -702,10 +702,12 @@ const answers: [string, RegExp, (ask: string) => string | { text: string; lead: 
   ['team',/\bwho (?:runs|started|founded|created|owns|leads|organi[sz]es|is behind|are the people behind)\b|\bwho(?:'s| is) (?:the )?(?:founder|organi[sz]er|owner|in charge)\b|\babout (?:the |your |bies'?s? )?(?:founders?|team|organi[sz]ers?)$/,()=>'BIES is run by a small team here in El Salvador. It grew out of informal gatherings for entrepreneurs that started in 2023.'],
   ['based',/\bwhere (?:is|are) (?:bies|you|you guys|the (?:group|community|team|office|events|meetups))(?: based| located)?\b|\bwhere (?:do|does) (?:you|bies|members|the group|people) meet\b|\bwhere(?:'s| is) (?:the )?(?:office|hq|headquarters)\b|\b(?:in person|online only|virtual)\b/,()=>'BIES is based in El Salvador. The community chats on WhatsApp and meets in person at events here.'],
   ['sponsor',/\bsponsor\w*\b/,()=>'BIES works with aligned sponsors and partners, and the team will see that you asked.'],
-  ['upgrade',/\bupgrad\w+\b|\bstart (?:free|with (?:the )?free|with explorer)\b|\b(?:switch|change|move up) (?:plans?|later|to (?:a )?paid)\b/,()=>'Yes — you can start with Explorer and apply for a paid plan whenever you’re ready, at buildinelsalvador.com/memberships.'],
-  ['paid',/\b(?:paid|builder|partner|premium|other|higher|different) (?:memberships?|plans?|tiers?|levels?|options?)\b|\bhow much (?:is|for|does|are) (?:the |a )?(?:builder|partner|premium|paid)\b|\b(?:builder|partner) (?:cost|price|fee)s?\b|\bdifference between\b|\bmemberships? (?:options|levels|tiers|plans|types)\b/,()=>'Explorer is the free membership. The paid ones add more, and they’re all at buildinelsalvador.com/memberships.'],
+  // “Start free and upgrade later?”: Explorer isn't free, so the price answers that.
+  ['upgrade',/\bupgrad\w+\b|\bstart with explorer\b|\b(?:switch|change|move up) (?:plans?|later|to (?:a )?paid)\b/,
+    ask=>/\bfree\b/.test(ask)?'':'Yes — you can start with Explorer and apply for a bigger plan whenever you’re ready, at buildinelsalvador.com/memberships.'],
+  ['paid',/\b(?:paid|builder|partner|premium|other|higher|different) (?:memberships?|plans?|tiers?|levels?|options?)\b|\bhow much (?:is|for|does|are) (?:the |a )?(?:builder|partner|premium|paid)\b|\b(?:builder|partner) (?:cost|price|fee)s?\b|\bdifference between\b|\bmemberships? (?:options|levels|tiers|plans|types)\b/,()=>'All the plans, Explorer included, are at buildinelsalvador.com/memberships, with what each one includes and what it costs.'],
   ['price',/\b(?:cost|costs|prices?|pricing|how much|fees?|charge|free|subscription)\b|\b(?:do|will|would|must|should) (?:i|we) (?:have to |need to )?pay\b|\bpay (?:to|for) (?:join|joining|membership|explorer|this|it|anything)\b|\bis (?:it|this|explorer|membership) paid\b/,
-    ask=>/\b(?:lawyer|residency|visa|tax(?:es)?|rent|housing|apartment|land|property|food|car|flights?|living|bitcoin|gains|school|doctor|insurance|internet|to (?:live|move|rent|start|open|build|register|stay|buy|ship|hire|eat|get there))\b|\b(?:cost|price|expensive|cheap)\b.*\b(?:there|here|in el salvador)\b/.test(ask.replace(/\bis there\b/,''))||/\bhow much (?:is|are|does|do|would|for) (?!it\b|this\b|that\b|explorer\b|bies\b|(?:the |a )?(?:membership|fee|price|cost|group)\b)/.test(ask)?'':'Explorer is free. It gets you into Builders in El Salvador, the BIES community WhatsApp group, and invitations to selected BIES gatherings. BIES has paid memberships too, but you don’t need one for Explorer.'],
+    ask=>/\b(?:lawyer|residency|visa|tax(?:es)?|rent|housing|apartment|land|property|food|car|flights?|living|bitcoin|gains|school|doctor|insurance|internet|to (?:live|move|rent|start|open|build|register|stay|buy|ship|hire|eat|get there))\b|\b(?:cost|price|expensive|cheap)\b.*\b(?:there|here|in el salvador)\b/.test(ask.replace(/\bis there\b/,''))||/\bhow much (?:is|are|does|do|would|for) (?!it\b|this\b|that\b|explorer\b|bies\b|(?:the |a )?(?:membership|fee|price|cost|group)\b)/.test(ask)?'':'Explorer is a paid membership, and its price is on buildinelsalvador.com/memberships. Nothing is charged now: payment comes only after your call, if you’re approved. It gets you into Builders in El Salvador, the BIES community WhatsApp group, and invitations to selected BIES gatherings.'],
   ['events',/\b(?:events?|meetups?|gatherings?)\b/,()=>'Explorer members get invitations to selected BIES gatherings, and upcoming events are at buildinelsalvador.com/events.'],
   ['who',/\b(?:are|is) there (?:any |many |other |a lot of |lots of )*(?:\w+ ){0,2}(?:businesses|companies|startups|founders?|investors?|developers?|designers?|engineers?|entrepreneurs?|expats?|locals?|salvadorans?|women|people|members|bitcoiners?|lawyers?|accountants?|families|parents|owners)\b(?!.*\b(?:there|here|in el salvador)$)|^any (?:\w+ ){0,2}(?:businesses|companies|startups|founders?|investors?|vcs?|developers?|designers?|engineers?|entrepreneurs?|expats?|locals?|salvadorans?|women|people|members|bitcoiners?|lawyers?|accountants?|families|parents|owners|photographers?|doctors?|teachers?)\b(?: (?:in|at) (?:the group|bies|the community|it|here))?$/,()=>'I can’t say for sure. It’s '+whoJoins],
   ['introduce',/\b(?:can|could|will|would) (?:you|bies|someone|the team|buildy) (?:connect|introduce|link|put) (?:me|us)\b|\bintroduce me to\b|\b(?:get|make) (?:an? )?intro(?:duction)?s?\b/,()=>'Introductions are what the group is for — members connect each other all the time.'],
@@ -1057,7 +1059,7 @@ function interviewTurn(txt: string): void {
 }
 export function paidInterest(answers: string[]): string {
   const t=normal(answers.join('. '));
-  // Keep unsolicited sales and negated interest out of the free decision.
+  // Keep unsolicited sales and negated interest out of the Explorer decision.
   const request=t.split(/[.;!?\n]/).find(s=>/\b(?:i want|we want|i would like|we would like|i'd like|we'd like|interested in|looking to|(?:can|could) (?:i|we)|how (?:do|can) (?:i|we)|do you (?:offer|have|do|accept|take))\b/.test(s)&&
     !/\b(?:no|not|never|don't)\b/.test(s)&&/\b(?:sponsor|sponsoring|sponsorship|builder membership|partner membership|business directory)\b/.test(s));
   if(!request)return '';
@@ -1360,7 +1362,7 @@ export function summarize(s: InterviewState) {
 //
 // When the interview ends, Buildy scores how well the applicant fits BIES
 // (0–100) and drafts notes for the call: what to ask, who to introduce, and
-// openings for a paid plan. Staff decide; the score only informs them. Every
+// openings for a bigger plan. Staff decide; the score only informs them. Every
 // line comes from what the applicant said, as a key the admin screen words
 // (in English or Spanish) with the applicant's own words as values.
 
@@ -1374,7 +1376,7 @@ export interface FitProfile {
     signals: FitSignal[];
     /** For the call: what to ask about and follow up on. */
     talkingPoints: FitNote[];
-    /** Openings for a paid plan. */
+    /** Openings for a bigger plan. */
     upsell: FitNote[];
     /** Questions they asked that Buildy left for later or couldn't answer. */
     questions: string[];
@@ -1391,7 +1393,7 @@ export function fitProfile(s: InterviewState, interest = paidInterest(s.answers)
         const i = s.answerKeys.lastIndexOf(key), said = i >= 0 ? parts(s.answers[i] || '').said : '';
         return clean(said && normal(said).includes(normal(noted)) ? said.replace(/[.!\s]+$/, '') : noted);
     };
-    // Asking about sponsorship or a paid plan isn't who they want to meet: that's an opening for the call.
+    // Asking about sponsorship or a bigger plan isn’t who they want to meet: that's an opening for the call.
     const goal = answerTo('goal', s.profile.goal);
     const p = { ...s.profile, work: clean(s.profile.work), experience: clean(s.profile.experience),
         goal: /\bsponsor\w*|\bmembership\b|\bbusiness directory\b/i.test(goal) ? '' : goal, contribution: answerTo('contribute', s.profile.contribution) };

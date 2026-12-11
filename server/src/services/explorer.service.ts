@@ -1,4 +1,4 @@
-// Explorer (free membership) applications: the website creates one, the
+// Explorer membership applications: the website creates one, the
 // applicant messages its code to the BIES WhatsApp number, Buildy interviews
 // them, scores how well they fit and drafts notes for a call, and hands the
 // application to the team in Staff → Buildy. "Send call link" sends the link to
