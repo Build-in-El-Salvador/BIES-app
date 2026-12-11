@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 import { recomputeListingScore } from '../services/directoryReputation.service';
 import { createNotification } from '../services/notification.service';
 import { blockedEitherWay, moderatorsOwn } from '../services/moderation.service';
+import { cache } from '../services/redis.service';
 import { mirrorToNostr } from './directory.controller';
 import { ADDED_AS_STAFF, runnerId } from './listingTeam.controller';
 import { z } from 'zod';
@@ -71,41 +72,69 @@ const activeMember = (userId: string) =>
 /**
  * Give the listing to `toUserId`: it's their own business from now on. Any
  * other open request on it closes; `transferId` is the one this grants.
+ * Conditional on the listing still being owned by `expectedOwnerId` and the
+ * transfer still pending — concurrent accepts (owner + staff, or two staff)
+ * cannot both win.
  *
  * Its team: the member who ran it keeps theirs when it's them taking it
  * over; a new runner starts with none (the old one's people go with it).
  * When nobody ran it, only the member who added it as someone who works
  * there stays (they said so themselves), and the new owner hears about it.
  */
-async function moveListing(listingId: string, toUserId: string, decidedById: string, transferId?: string): Promise<void> {
+async function moveListing(listingId: string, toUserId: string, decidedById: string, expectedOwnerId: string, transferId?: string): Promise<void> {
     const now = new Date();
     const kept = await prisma.$transaction(async (tx) => {
+        // Claim the listing atomically: only if it is still owned by the
+        // person the caller validated against.
         const before = await tx.directoryListing.findUnique({
             where: { id: listingId },
             select: { ownerId: true, memberUserId: true, isOwnBusiness: true, addedAs: true },
         });
-        const oldRunner = before ? runnerId(before) : null;
+        if (!before || before.ownerId !== expectedOwnerId) {
+            const err: any = new Error('The listing changed hands while this was being transferred');
+            err.statusCode = 409;
+            err.reason = 'stale';
+            throw err;
+        }
+        if (transferId) {
+            // Claim the transfer itself: only the first acceptor wins.
+            const transferClaim = await tx.listingTransfer.updateMany({
+                where: { id: transferId, status: 'pending' },
+                data: { status: 'accepted', decidedById, decidedAt: now },
+            });
+            if (transferClaim.count !== 1) {
+                const err: any = new Error('This request was already answered');
+                err.statusCode = 409;
+                err.reason = 'answered';
+                throw err;
+            }
+        }
+        const oldRunner = runnerId(before);
         const adder = before && !oldRunner && before.addedAs === ADDED_AS_STAFF && before.ownerId !== toUserId ? before.ownerId : null;
         const stays = adder
             ? await tx.listingTeamMember.findUnique({ where: { listingId_userId: { listingId, userId: adder } }, select: { userId: true } })
             : null;
-        await tx.directoryListing.update({
-            where: { id: listingId },
+        const claimed = await tx.directoryListing.updateMany({
+            where: { id: listingId, ownerId: expectedOwnerId },
             data: { ownerId: toUserId, isOwnBusiness: true, addedAs: '', memberUserId: null },
         });
+        if (claimed.count !== 1) {
+            const err: any = new Error('The listing changed hands while this was being transferred');
+            err.statusCode = 409;
+            err.reason = 'stale';
+            throw err;
+        }
         await tx.directoryEndorsement.deleteMany({ where: { listingId, userId: toUserId } });
         await tx.listingTeamMember.deleteMany({
             where: oldRunner && oldRunner === toUserId ? { listingId, userId: toUserId }
                 : stays ? { listingId, userId: { not: stays.userId } }
                     : { listingId },
         });
+        // Any other open requests on the listing are moot now.
         await tx.listingTransfer.updateMany({
             where: { listingId, status: 'pending', ...(transferId ? { id: { not: transferId } } : {}) },
             data: { status: 'cancelled', decidedById, decidedAt: now },
         });
-        if (transferId) {
-            await tx.listingTransfer.update({ where: { id: transferId }, data: { status: 'accepted', decidedById, decidedAt: now } });
-        }
         return stays?.userId ?? null;
     });
     await recomputeListingScore(listingId).catch((err) =>
@@ -195,14 +224,21 @@ export async function claimListing(req: Request, res: Response): Promise<void> {
             body: 'Open the listing to hand it over to them, or say no.',
             data,
         });
-        for (const id of await staffIds([me, listing.ownerId])) {
-            await createNotification({
-                userId: id,
-                type: 'SYSTEM',
-                title: `Ownership request: ${listing.name}`,
-                body: `${name} asked to take over this listing. Its owner has been asked first.`,
-                data,
-            });
+        // Throttle the staff fan-out: a claim → decline → re-claim loop must
+        // not page every moderator each time. One heads-up per listing per hour
+        // is enough; the admin queue always shows every open claim.
+        const staffKey = `staff-notify:${listing.id}`;
+        if (!(await cache.get(staffKey))) {
+            await cache.set(staffKey, '1', 3600);
+            for (const id of await staffIds([me, listing.ownerId])) {
+                await createNotification({
+                    userId: id,
+                    type: 'SYSTEM',
+                    title: `Ownership request: ${listing.name}`,
+                    body: `${name} asked to take over this listing. Its owner has been asked first.`,
+                    data,
+                });
+            }
         }
 
         res.status(201).json(transfer);
@@ -240,7 +276,7 @@ export async function offerListing(req: Request, res: Response): Promise<void> {
             where: { listingId: listing.id, toUserId, kind: 'claim', status: 'pending' },
         });
         if (asked) {
-            await moveListing(listing.id, toUserId, me, asked.id);
+            await moveListing(listing.id, toUserId, me, listing.ownerId, asked.id);
             await createNotification({
                 userId: toUserId,
                 type: 'SYSTEM',
@@ -273,7 +309,8 @@ export async function offerListing(req: Request, res: Response): Promise<void> {
         });
 
         res.status(201).json(transfer);
-    } catch (error) {
+    } catch (error: any) {
+        if (error?.statusCode) { res.status(error.statusCode).json({ error: error.message, reason: error.reason }); return; }
         console.error('Offer directory listing error:', error);
         res.status(500).json({ error: 'Failed to hand the listing over' });
     }
@@ -321,7 +358,7 @@ export async function acceptTransfer(req: Request, res: Response): Promise<void>
         if (!byRecipient && await adminsOnlyListing(listing, req)) { res.status(403).json(ADMINS_ONLY); return; }
         if (!(await activeMember(transfer.toUserId))) { res.status(400).json({ error: 'Member not found', reason: 'no_member' }); return; }
 
-        await moveListing(listing.id, transfer.toUserId, me, transfer.id);
+        await moveListing(listing.id, transfer.toUserId, me, listing.ownerId, transfer.id);
 
         const data = { link: listingLink(listing), listingId: listing.id, actorId: me };
         if (byRecipient) {
@@ -360,7 +397,8 @@ export async function acceptTransfer(req: Request, res: Response): Promise<void>
         }
 
         res.json({ moved: true, ownerId: transfer.toUserId });
-    } catch (error) {
+    } catch (error: any) {
+        if (error?.statusCode) { res.status(error.statusCode).json({ error: error.message, reason: error.reason }); return; }
         console.error('Accept listing transfer error:', error);
         res.status(500).json({ error: 'Failed to hand the listing over' });
     }
@@ -416,14 +454,18 @@ export async function declineTransfer(req: Request, res: Response): Promise<void
 
         // The owner says no: staff decide.
         await prisma.listingTransfer.update({ where: { id: transfer.id }, data: { ownerDeclinedAt: new Date() } });
-        for (const id of await staffIds([transfer.fromUserId, transfer.toUserId])) {
-            await createNotification({
-                userId: id,
-                type: 'SYSTEM',
-                title: `Ownership request needs you: ${listing.name}`,
-                body: `The listing's owner said no to ${await nameOf(transfer.toUserId)}'s request.`,
-                data: { ...data, transferId: transfer.id },
-            });
+        const staffKey = `staff-notify:${listing.id}:ownerdeclined`;
+        if (!(await cache.get(staffKey))) {
+            await cache.set(staffKey, '1', 3600);
+            for (const id of await staffIds([transfer.fromUserId, transfer.toUserId])) {
+                await createNotification({
+                    userId: id,
+                    type: 'SYSTEM',
+                    title: `Ownership request needs you: ${listing.name}`,
+                    body: `The listing's owner said no to ${await nameOf(transfer.toUserId)}'s request.`,
+                    data: { ...data, transferId: transfer.id },
+                });
+            }
         }
         res.json({ status: 'pending', ownerDeclined: true });
     } catch (error) {
@@ -499,7 +541,7 @@ export async function staffMoveListing(req: Request, res: Response): Promise<voi
         const record = await prisma.listingTransfer.create({
             data: { listingId: listing.id, fromUserId: listing.ownerId, toUserId: userId, kind: 'staff' },
         });
-        await moveListing(listing.id, userId, me, record.id);
+        await moveListing(listing.id, userId, me, listing.ownerId, record.id);
 
         const data = { link: listingLink(listing), listingId: listing.id };
         await createNotification({
@@ -526,7 +568,8 @@ export async function staffMoveListing(req: Request, res: Response): Promise<voi
         });
 
         res.json({ moved: true, ownerId: userId });
-    } catch (error) {
+    } catch (error: any) {
+        if (error?.statusCode) { res.status(error.statusCode).json({ error: error.message, reason: error.reason }); return; }
         console.error('Staff move directory listing error:', error);
         res.status(500).json({ error: 'Failed to move the listing' });
     }
