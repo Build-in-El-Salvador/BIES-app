@@ -111,9 +111,15 @@ describe('Explorer interview', () => {
         expect(ask('What does BIES stand for?')).toBe('BIES stands for Building In El Salvador.');
         expect(ask('Can I host a workshop?')).toMatch(/BIES helps organise it and promotes it/);
         expect(ask('When is the next event?')).toMatch(/buildinelsalvador\.com\/events/);
-        expect(ask('How much does it cost?')).toMatch(/^Explorer is free/);
+        expect(ask('How much does it cost?')).toMatch(/^Explorer is a paid membership/);
+        // Explorer has been paid since December 2026: never "free", and the price is on the website.
+        expect(ask('Is it free?')).toMatch(/^Explorer is a paid membership, and its price is on buildinelsalvador\.com\/memberships\./);
+        expect(ask('Can I start free and upgrade later?')).toMatch(/^Explorer is a paid membership/);
+        expect(ask('What are the other membership options?')).toBe('All the plans, Explorer included, are at buildinelsalvador.com/memberships, with what each one includes and what it costs.');
+        expect(ask('Can I upgrade later?')).toMatch(/^Yes — you can start with Explorer and apply for a bigger plan/);
+        for (const q of ['Is it free?', 'Can I start free and upgrade later?', 'What are the other membership options?', 'Can I upgrade later?']) expect(ask(q)).not.toMatch(/\bfree\b/i);
         // A question about the cost of living isn't one about Explorer's price.
-        expect(ask('how much is rent there?')).not.toMatch(/Explorer is free/);
+        expect(ask('how much is rent there?')).not.toMatch(/Explorer is a paid membership/);
         // What happens next depends on who decides.
         expect(ask('what happens after this?')).toMatch(/I’ll send you a link right here to book a short call with the BIES team/);
         expect(ask('what happens after this?', { ...options, autoApprove: false })).toMatch(/then the BIES team takes a look/);
@@ -352,7 +358,7 @@ describe('Explorer interview stays on track', () => {
         const { say } = chat();
         expect(say('What is BIES?').messages.at(-1)).toBe('So, back to you: ' + opening);
         const second = say('How much does it cost?').messages;
-        expect(second[0]).toMatch(/^Explorer is free/);
+        expect(second[0]).toMatch(/^Explorer is a paid membership/);
         expect(second[1]).toBe('Now, back to your interview: ' + opening);
         // A third question in a row isn't answered: Buildy steers back, then insists.
         expect(say('Who runs it?').messages).toEqual([steer + opening]);
@@ -385,7 +391,7 @@ describe('Explorer interview stays on track', () => {
     it('keeps answering someone who also answers its questions', () => {
         const { say } = chat('Felix Okoro');
         expect(say('I live in San Salvador. What is this group about?').messages[0]).toMatch(/^San Salvador — nice\. Build in El Salvador is a community/);
-        expect(say('I’m a software developer. How much does it cost?').messages[0]).toMatch(/Explorer is free/);
+        expect(say('I’m a software developer. How much does it cost?').messages[0]).toMatch(/Explorer is a paid membership/);
         expect(say('I can help with websites. Who runs BIES?').messages[0]).toMatch(/run by a small team/);
         const last = say('Other founders. Where are the events?');
         expect(last.messages[0]).toMatch(/buildinelsalvador\.com\/events|meets in person at events/);
@@ -406,7 +412,7 @@ describe('Explorer interview stays on track', () => {
         const { say } = chat();
         const reply = say('What is BIES? Who runs it? How much is it? Where do you meet?').messages;
         expect(reply[0]).toMatch(/^Build in El Salvador is a community.* run by a small team.* Let’s leave the rest for after your interview\.$/);
-        expect(reply[0]).not.toMatch(/Explorer is free/);
+        expect(reply[0]).not.toMatch(/Explorer is a paid membership/);
         expect(reply[1]).toBe('So, back to you: ' + opening);
         expect(say('And where are you based?').messages).toEqual(['That can wait until after, too. So, ' + opening]);
     });
@@ -443,7 +449,7 @@ describe('Explorer interview stays on track', () => {
     it('doesn’t repeat an answer word for word', () => {
         const { say } = chat();
         say('Is it free?');
-        expect(say('So there’s no cost at all?').messages).toEqual(['As I said, Explorer is free.', 'Now, back to your interview: ' + opening]);
+        expect(say('So there’s no cost at all?').messages).toEqual(['As I said, Explorer is a paid membership, and its price is on buildinelsalvador.com/memberships.', 'Now, back to your interview: ' + opening]);
         // A second question it can't answer gets a different line.
         const other = chat();
         other.say('I live in San Salvador. Do you know a good dentist?');
@@ -489,8 +495,8 @@ describe('Explorer interview stays on track', () => {
 
     it('hears questions typed without a question mark', () => {
         const { say } = chat();
-        expect(say('hey whats the cost').messages[0]).toMatch(/^Explorer is free/);
-        expect(say('ok but whats the cost').messages).toEqual(['As I said, Explorer is free.', 'Now, back to your interview: ' + opening]);
+        expect(say('hey whats the cost').messages[0]).toMatch(/^Explorer is a paid membership/);
+        expect(say('ok but whats the cost').messages).toEqual(['As I said, Explorer is a paid membership, and its price is on buildinelsalvador.com/memberships.', 'Now, back to your interview: ' + opening]);
         // Someone who only asks, without question marks, is steered like anyone else.
         const pump = chat();
         for (const message of ['how much', 'is it free', 'who\'s in it', 'how many ppl']) pump.say(message);
@@ -544,7 +550,7 @@ describe('Explorer interview stays on track', () => {
 
     it('answers both halves of a question joined by “and”', () => {
         const reply = chat().say('is it free and who runs it?').messages[0];
-        expect(reply).toMatch(/^Explorer is free.* run by a small team/);
+        expect(reply).toMatch(/^Explorer is a paid membership.* run by a small team/);
     });
 
     it('treats its own question said back as thinking aloud', () => {

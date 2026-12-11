@@ -1,4 +1,4 @@
-// Explorer (free membership) public endpoints.
+// Explorer membership public endpoints.
 //
 // /api/explorer/whatsapp      Meta's webhook for the BIES WhatsApp number.
 // /api/explorer/applications  Called by the website's Worker, signed with

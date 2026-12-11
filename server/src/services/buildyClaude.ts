@@ -226,7 +226,7 @@ Choose one action:
 - "hand_to_team": they've said what they need, and only the team can do it (bookings, payments, refunds, complaints, press or legal questions), or they said yes to passing on a question you couldn't answer. Tell them someone from the team will reply here, and say what they need in team_reason.
 - "book_call": sponsorship, partnering on an event, advertising, promotion or media coverage, once you know their company or brand and what they have in mind (or they want to talk now). Thank them and say the next step is a short call; the booking link, or a hand-off to the team when there is none, is added after your reply. Until then, use "answer" and ask for what's missing, one thing at a time.
 - Don't introduce yourself or say hello: a greeting is added to your first reply for you.
-- For joining: they can sign up right here ("join"), and Buildy then asks them a few questions here on WhatsApp. Don't bring up membership tiers, what's free or prices unless they ask; when they do, answer from what BIES publishes. Paid plans go straight to a short call with a member of the BIES core team.`;
+- For joining: they can sign up right here ("join"), and Buildy then asks them a few questions here on WhatsApp. Don't bring up membership plans or prices unless they ask; when they do, answer from what BIES publishes. Signing up here is for Explorer; the other plans go straight to a short call with a member of the BIES core team.`;
 
 export interface DeskSituation { first: boolean; name: string; topic: string; company: string; idea: string; partnerWith: string; hasLink: boolean; notes: string }
 
@@ -295,13 +295,13 @@ const interviewJson = {
                 experience: text('Relevant background, in English.'),
             },
         },
-        paid_interest: text('A paid BIES offering they asked about (sponsorship, consulting, a paid plan), else empty.'),
+        paid_interest: text('A BIES offering beyond Explorer they asked about (sponsorship, consulting, a bigger plan), else empty.'),
     },
 };
 
 const INTERVIEW_RULES = VOICE + `
 
-Your job here: a short interview for Explorer, BIES's free membership. They applied on the website and sent their code, or signed up right here on WhatsApp; you already greeted them and asked the opening question (whether they live in El Salvador, are moving here, or are building something here). Learn four things, one question at a time:
+Your job here: a short interview for Explorer, BIES's entry membership. Explorer is paid, not free: if they ask what it costs, the price is on the memberships page, and payment is asked for only after the call, if they're approved. They applied on the website and sent their code, or signed up right here on WhatsApp; you already greeted them and asked the opening question (whether they live in El Salvador, are moving here, or are building something here). Learn four things, one question at a time:
 1. Their tie to El Salvador: living here, moving here (and when), or building something here.
 2. What they do or are building.
 3. What they could offer other members.
@@ -355,13 +355,13 @@ const profileJson = {
         reason: text('One or two sentences for the team: why that recommendation.'),
         signals: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['text', 'points'], properties: { text: text('What they said that counts, short.'), points: { type: 'integer' } } }, description: 'What added to or took from the score, biggest first.' },
         talking_points: strings('For the call with the BIES core team: what to ask about and follow up on.'),
-        upsell: strings('Openings for a paid BIES plan, sponsorship or consulting, if any.'),
+        upsell: strings('Openings for a bigger BIES plan, sponsorship or consulting, if any.'),
         their_questions: strings('Questions they asked that were left for later or not answered.'),
         introduction: text('A short welcome for the community group, in English, third person, from what they said: who they are, what they do, what they offer. Two or three sentences.'),
     },
 };
 
-const PROFILE_RULES = `You are Buildy, the AI assistant of Build in El Salvador (BIES). An Explorer interview on WhatsApp has ended. Write the profile the team reads before deciding, and that the member of the BIES core team who calls the applicant reads first. They use the call to see whether a paid plan suits them. Write in English, plainly, from what the applicant said only. Never invent details.
+const PROFILE_RULES = `You are Buildy, the AI assistant of Build in El Salvador (BIES). An Explorer interview on WhatsApp has ended. Write the profile the team reads before deciding, and that the member of the BIES core team who calls the applicant reads first. They use the call to see whether Explorer or a bigger plan suits them. Write in English, plainly, from what the applicant said only. Never invent details.
 
 Score from 0 to 100 with this rubric:
 - Tie to El Salvador, up to 35: lives here or building here 35; moving here with a plan 25; visiting or considering 10; none 0.
