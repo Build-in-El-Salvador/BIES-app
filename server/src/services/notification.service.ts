@@ -10,6 +10,7 @@ import { sendToUser } from './websocket.service';
 import { cache, cacheKey } from './redis.service';
 import { sendPushToUser, isWebPushEnabled } from './webpush.service';
 import { sendApnsToUser, isApnsEnabled } from './apns.service';
+import { sendFcmToUser, isFcmEnabled } from './fcm.service';
 import { memberTestServer, hasMembership, accessNotRefused } from './memberAccess';
 import { hasBlocked, hiddenFromIds } from './moderation.service';
 import { getFlags } from './featureFlags.service';
@@ -277,6 +278,19 @@ export async function deliverNotification(notification: Notification) {
             data: { notificationId: notification.id, type },
         }).catch((err) => {
             console.error('[Notification] APNs push failed:', err);
+        });
+    }
+
+    // The same for Android phones (FCM). Android has no number on the icon to
+    // keep in step, so only the alert itself goes.
+    if (isFcmEnabled() && noticeShown(notification, flags, true, memberTestServer())) {
+        sendFcmToUser(userId, {
+            title,
+            body,
+            url: getNotificationUrl(type, data),
+            data: { notificationId: notification.id, type },
+        }).catch((err) => {
+            console.error('[Notification] FCM push failed:', err);
         });
     }
 }

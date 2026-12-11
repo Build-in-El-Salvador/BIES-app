@@ -164,4 +164,12 @@ export const config = {
         // debug builds use the sandbox host. Mismatch => BadDeviceToken.
         production: process.env.APNS_PRODUCTION === 'true',
     },
+
+    // ─── Native Push (FCM) — optional, for Android native push notifications ─
+    // The Firebase project's service account key (Project settings → Service
+    // accounts → Generate new private key), as its JSON or that JSON in
+    // base64. Leave FCM_SERVICE_ACCOUNT unset to disable.
+    fcm: {
+        serviceAccount: process.env.FCM_SERVICE_ACCOUNT || '',
+    },
 };

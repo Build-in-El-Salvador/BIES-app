@@ -4317,6 +4317,8 @@
     "deniedPhone": "Las notificaciones de BIES están desactivadas en Ajustes del iPhone.",
     "deniedBrowser": "Este navegador bloquea las notificaciones de BIES. Permítalas en la configuración del sitio.",
     "openPhoneSettings": "Abrir Ajustes del iPhone",
+    "deniedAndroid": "Las notificaciones de BIES están desactivadas en los ajustes del teléfono.",
+    "openAndroidSettings": "Abrir ajustes de notificaciones",
     "notifyMe": "Avisarme de",
     "likes": "Me gusta",
     "likesDesc": "En sus publicaciones y comentarios",
