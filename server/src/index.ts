@@ -1,5 +1,5 @@
 import { pruneMembershipReservations } from './services/membershipProspect.service';
-import { deleteOldExplorerApplications, startExplorerFollowUps } from './services/explorer.service';
+import { deleteOldExplorerApplications, startExplorerCalendly, startExplorerFollowUps } from './services/explorer.service';
 import { deleteOldCrmPeople, startCrm } from './services/crm.service';
 import { deleteOldBuildyChats } from './services/buildyInbox.service';
 import express from 'express';
@@ -476,6 +476,8 @@ server.listen(config.port, () => {
 
     // Explorer interviews gone quiet: Buildy follows up (at most twice, within WhatsApp's 24 hours), every five minutes.
     startExplorerFollowUps();
+    // The calls applicants book with the call link, read from Calendly when CALENDLY_TOKEN is set, every five minutes.
+    startExplorerCalendly();
 
     // Proposed meetups past their decide-by time without enough people: called off.
     startProposalSweep();

@@ -36,6 +36,7 @@ import {
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappReady, whatsappStatus, voiceTranscript, startTyping, stopTyping, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 import type { BuildyChat } from '@prisma/client';
 import { readDesk, isAgreeTap, type Lang, type SignUpDetails } from './buildyDesk';
+import { bookingLink, calendlyConfigured, calendlyStatus, startCalendlySync } from './calendly';
 
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
@@ -72,6 +73,8 @@ export async function explorerSettings() {
         updateTemplate: process.env.WHATSAPP_TEMPLATE_UPDATE || '',
         // The approved template a reminder uses after WhatsApp's 24 hours.
         reminderTemplate: process.env.WHATSAPP_TEMPLATE_REMINDER || '',
+        // Bookings read from Calendly (CALENDLY_TOKEN), shown under "Call link sent".
+        calendly: calendlyStatus(),
     };
 }
 
@@ -397,7 +400,7 @@ async function handleInbound(inbound: Inbound) {
         }
         for (const text of replies) await say(app, text, 'buildy', recipient(app, inbound));
         if (status === 'scheduled') {
-            await say(app, callInviteText(app.name, settings.callLink), 'buildy', recipient(app, inbound));
+            await say(app, callInviteText(app.name, bookingLink(settings.callLink, app)), 'buildy', recipient(app, inbound));
             await prisma.auditLog.create({ data: { action: 'EXPLORER_AUTO_APPROVE', resource: 'explorer:' + app.code } });
         }
         if (status === 'review' && settings.notifyAdmins) await notifyAdmins(app, undefined, profile);
@@ -656,6 +659,8 @@ export async function listApplications(filter: ApplicationFilter, query: string)
                 score: profileOf(row)?.score ?? null, groupInvited: Boolean(row.groupInvitedAt),
                 // What the row's menu offers (Staff → Buildy, press and hold).
                 withStaff: row.withStaff, owesReply: owesReply(row, row.messages[0]), canHandBack: canHandBack(row, state), archived: Boolean(row.archivedAt),
+                // The call they booked on Calendly, if they have.
+                callStartAt: row.callStartAt, callCanceledAt: row.callCanceledAt,
                 summary: [facts.where, facts.venture || facts.work || facts.experience].filter(Boolean).join(' · ') };
         }).filter(row => !q || normal(row.name + ' ' + row.summary + ' ' + row.code).includes(q)).slice(0, 300),
     };
@@ -670,7 +675,7 @@ export async function getApplication(id: string) {
     if (!app) return null;
     const state = deserialize(app.interview, app.name);
     const { interview: _state, waUserId: _user, buildyCall, buildyReason, buildyVersion: _version, teamNote, buildyProfile: _profile, notifiedAt: _notified,
-        intro: _intro, introById, introducedById, afterCallById, alerts: _alerts, messages, ...rest } = app;
+        intro: _intro, introById, introducedById, afterCallById, alerts: _alerts, callInvitee: _invitee, messages, ...rest } = app;
     const byTeam = decidedStatuses.includes(app.status) && app.decidedBy !== 'buildy';
     const names = await senderNames([app.withStaffById, introById, introducedById, afterCallById, ...messages.map(m => m.sentById)]);
     const settings = await explorerSettings();
@@ -710,6 +715,9 @@ export async function getApplication(id: string) {
         reminderTemplate: reminderTemplateText(app.name),
         alerts: await namedAlerts(app.alerts),
         windowOpen: windowOpen(app.lastInboundAt),
+        // Their call link (name, email and code filled in for Calendly), and whether bookings are read from Calendly.
+        callLink: bookingLink(settings.callLink, app),
+        calendly: calendlyConfigured(),
     };
 }
 
@@ -765,7 +773,8 @@ export async function decide(id: string, adminId: string, decision: Decision) {
     const quiet = decision.approve && Boolean(decision.quiet);
     const edited = decision.approve && Boolean(decision.text?.trim());
     const reason = approving ? '' : decision.reason.trim();
-    const body = !decision.approve ? declineText(app.name, reason) : quiet ? '' : decision.text?.trim() || callInviteText(app.name, settings.callLink);
+    const body = !decision.approve ? declineText(app.name, reason) : quiet ? '' : decision.text?.trim() || callInviteText(app.name, bookingLink(settings.callLink, app));
+    // The call link must stay (its name, email and code for Calendly may be taken out).
     const problem = approving && !quiet ? messageProblem(body, settings.callLink) : '';
     if (problem) return { status: 400 as const, error: problem };
     const state = app.interview ? deserialize(app.interview, app.name) : null;
@@ -891,6 +900,11 @@ async function followUp(id: string, now: Date): Promise<boolean> {
     const result = await say(app, followUpText(deserialize(app.interview, app.name), which));
     await prisma.auditLog.create({ data: { action: 'EXPLORER_FOLLOW_UP', resource: 'explorer:' + app.code, metadata: JSON.stringify({ which, delivery: result.delivery }) } });
     return result.delivery === 'sent';
+}
+
+/** The calls applicants book with the call link, read from Calendly (services/calendly.ts). */
+export function startExplorerCalendly() {
+    startCalendlySync(async () => (await explorerSettings()).callLink);
 }
 
 let followingUp = false;

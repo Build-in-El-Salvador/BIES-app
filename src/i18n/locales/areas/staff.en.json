@@ -767,7 +767,12 @@
                 "notesHint": "Facts Buildy may use when Claude writes its answers, such as what BIES doesn’t offer or who to ask about venues. Buildy treats them as BIES’s own word.",
                 "saveNotes": "Save notes",
                 "autoIntroductions": "Buildy introduces new members",
-                "autoIntroductionsHint": "When someone you approved joins Builders in El Salvador, Buildy posts their introduction in the group. While it’s off, use Post it now on their page, or introduce them yourself."
+                "autoIntroductionsHint": "When someone you approved joins Builders in El Salvador, Buildy posts their introduction in the group. While it’s off, use Post it now on their page, or introduce them yourself.",
+                "calendly": "Calendly bookings",
+                "calendlyOn": "The calls applicants book show under Call link sent. Last checked {{ago}}.",
+                "calendlyStarting": "The calls applicants book show under Call link sent. The first check runs within a minute of the app starting.",
+                "calendlyProblem": "The last check didn’t work (Calendly: {{problem}}). If the token was revoked, connect Calendly again.",
+                "calendlyMissing": "Once the BIES Calendly account is connected, the calls applicants book show under Call link sent."
             },
             "intro": {
                 "title": "Group introduction",
@@ -999,6 +1004,16 @@
                 "whatsapp_button": "tapped I agree on WhatsApp",
                 "whatsapp_typed": "typed their agreement on WhatsApp",
                 "whatsapp_answer": "sent their last sign-up answer on WhatsApp"
+            },
+            "booking": {
+                "booked": "Call booked: {{when}}",
+                "host": "With {{name}}",
+                "bookedOn": "Booked {{when}}",
+                "canceled": "Call canceled",
+                "wasFor": "It was booked for {{when}}.",
+                "notYet": "Not booked yet.",
+                "listBooked": "Call {{when}}",
+                "listCanceled": "Call canceled"
             }
         },
         "inbox": {

@@ -34,6 +34,13 @@ export function sentence(value) {
 }
 const summaryLine = (summary) => String(summary || '').split(' · ').map(sentence).filter(Boolean).join(' · ');
 
+/** When a booked call starts: "Wed, Dec 17, 3:00 PM", with the year only when it isn't this one. */
+export function callTime(value, lang) {
+    const date = new Date(value);
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    return new Intl.DateTimeFormat(lang, { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }).format(date);
+}
+
 // What the server sends (server/src/services/explorerInterview.ts callInviteText,
 // groupInviteText and declineText), as the message staff can rewrite or preview. Buildy writes to applicants in English.
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || name;
@@ -79,7 +86,8 @@ export default function AdminExplorer() {
 }
 
 function ExplorerQueue() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const lang = i18n.language;
     const location = useLocation();
     const [params, setParams] = useSearchParams();
     const archivedView = params.get('show') === 'archived';
@@ -134,7 +142,10 @@ function ExplorerQueue() {
         rows={data.applications.map((app) => {
             const [tag, tone] = statusTag(t, app.status, app.groupInvited, app.status === 'interview' && app.withStaff);
             const score = app.score == null ? '' : t('lks.explorer.profile.short', { score: app.score });
-            return { id: app.id, title: app.name, meta: [score, summaryLine(app.summary)].filter(Boolean).join(' · ') || tag, tag, tone, className: 'lks-oneline',
+            // Call link sent: the call they booked, first.
+            const call = app.status !== 'scheduled' || !app.callStartAt ? ''
+                : app.callCanceledAt ? t('lks.explorer.booking.listCanceled') : t('lks.explorer.booking.listBooked', { when: callTime(app.callStartAt, lang) });
+            return { id: app.id, title: app.name, meta: [call, score, summaryLine(app.summary)].filter(Boolean).join(' · ') || tag, tag, tone, className: 'lks-oneline',
                 lead: <MemberAvatar person={{ name: app.name }} />, to: LIST + '/' + encodeURIComponent(app.id), onMenu: () => setMenu(menuRecord(t, app)) };
         })}>
         {data.applications.length > 0 && <MenuHint />}
@@ -452,6 +463,7 @@ function Decision({ app, outcome, lang, onDecide }) {
         <div>
             <strong>{t('lks.explorer.' + who)}</strong>
             {app.decidedAt && <small>{fullDate(app.decidedAt, lang)}</small>}
+            {called && <CallBooking app={app} lang={lang} />}
             {!called && app.declineReason && <p>{app.declineReason}</p>}
             {app.decidedQuietly && <p>{t('lks.explorer.approvedQuietNote')}</p>}
             {sent && <div role="status">
@@ -459,6 +471,27 @@ function Decision({ app, outcome, lang, onDecide }) {
                 {outcome.delivery === 'held' && outcome.error && <p>{outcome.error}</p>}
             </div>}
         </div>
+    </div>;
+}
+
+/**
+ * The call they booked on Calendly with the call link, read every few minutes
+ * (server/src/services/calendly.ts): when, with whom, and when they booked it;
+ * or that they canceled; or, while the link waits, that they haven't booked yet.
+ */
+function CallBooking({ app, lang }) {
+    const { t } = useTranslation();
+    if (!app.callStartAt) return app.calendly && app.status === 'scheduled' ? <p className="lks-call-none">{t('lks.explorer.booking.notYet')}</p> : null;
+    const when = callTime(app.callStartAt, lang);
+    if (app.callCanceledAt) return <div className="lks-call-booking">
+        <strong>{t('lks.explorer.booking.canceled')}</strong>
+        <small>{t('lks.explorer.booking.wasFor', { when })}</small>
+    </div>;
+    const details = [app.callHost && t('lks.explorer.booking.host', { name: app.callHost }),
+        app.callBookedAt && t('lks.explorer.booking.bookedOn', { when: fullDate(app.callBookedAt, lang) })].filter(Boolean).join(' · ');
+    return <div className="lks-call-booking">
+        <strong>{t('lks.explorer.booking.booked', { when })}</strong>
+        {details && <small>{details}</small>}
     </div>;
 }
 
@@ -762,7 +795,8 @@ function DecisionSheet({ app, kind, onClose, onDone }) {
     const link = approving ? settings?.callLink || '' : inviting ? settings?.inviteLink || '' : '';
     const template = reminding && !app.windowOpen;
     const editable = approving || (inviting && !byHand) || (reminding && !template);
-    const standard = approving ? callMessage(app.name, link || t('lks.explorer.callLinkMissing'))
+    // Their own call link: name and email filled in on Calendly, and the code their booking is found by.
+    const standard = approving ? callMessage(app.name, app.callLink || link || t('lks.explorer.callLinkMissing'))
         : inviting ? groupMessage(app.name, link || t('lks.explorer.inviteMissing'))
             : reminding ? (template ? app.reminderTemplate : app.reminder) : declineMessage(app.name, reason.trim() || t('lks.explorer.reasonEmpty'));
     // The default message, once the link it carries is known; then it's theirs to rewrite.
