@@ -1981,6 +1981,14 @@ model ExplorerApplication {
   alerts        String    @default("")
   // Out of the lists until they write again.
   archivedAt    DateTime? @map("archived_at")
+  // The call they booked on Calendly with the call link (services/calendly.ts): when it starts
+  // and ends, when they booked it, who hosts it, and when it was canceled (null: still on).
+  callInvitee    String    @default("") @map("call_invitee")
+  callStartAt    DateTime? @map("call_start_at")
+  callEndAt      DateTime? @map("call_end_at")
+  callBookedAt   DateTime? @map("call_booked_at")
+  callHost       String    @default("") @map("call_host")
+  callCanceledAt DateTime? @map("call_canceled_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      ExplorerMessage[]

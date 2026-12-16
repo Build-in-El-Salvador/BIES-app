@@ -238,7 +238,7 @@ describe('Explorer applications', () => {
         expect(sent.map(m => m.body)).toEqual([
             expect.stringMatching(/^Hi Carlos! 👋 I’m Buildy.*book a short call with a member of the BIES core team\./s),
             'A pottery workshop — nice. Thanks, Carlos — that’s everything I need!',
-            expect.stringMatching(/^Hi Carlos, Thanks for applying! .*a short call with a member of the Build in El Salvador core team\. Pick a time that works for you\.\nhttps:\/\/calendly\.com\/buildinelsalvador\/bies-membership-interview\n/s),
+            expect.stringMatching(/^Hi Carlos, Thanks for applying! .*a short call with a member of the Build in El Salvador core team\. Pick a time that works for you\.\nhttps:\/\/calendly\.com\/buildinelsalvador\/bies-membership-interview\?name=Carlos\+Mena&email=carlos%40example\.test&utm_source=buildy&utm_content=EXP-[0-9A-F]{6}\n/s),
         ]);
         expect(sent.map(m => m.body).join(' ')).not.toMatch(/chat\.whatsapp\.com/);
         const row = await prisma.explorerApplication.findUnique({ where: { code } });

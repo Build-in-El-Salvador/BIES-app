@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { adminApi } from '../../services/api';
 import { Target } from 'lucide-react';
 import { Btn, Field, GroupBox, PageTitle, Row, SectionHead, Switch, Tag } from '../../design/kit';
-import { StaffError, StaffNote, scoreLine } from './staffParts';
+import { StaffError, StaffNote, ago, scoreLine } from './staffParts';
 
 /** The business number as people dial it: "+503 7000 0000". */
 function formatNumber(digits) {
@@ -11,6 +11,13 @@ function formatNumber(digits) {
     if (!d) return '';
     const local = /^503(\d{4})(\d{4})$/.exec(d);
     return local ? '+503 ' + local[1] + ' ' + local[2] : '+' + d;
+}
+
+/** Whether the calls applicants book are read from Calendly, and how the last check went. */
+function calendlyLine(s, t, calendly) {
+    if (!calendly.configured) return s('calendlyMissing');
+    if (calendly.problem) return s('calendlyProblem', { problem: calendly.problem });
+    return calendly.checkedAt ? s('calendlyOn', { ago: ago(calendly.checkedAt, t) }) : s('calendlyStarting');
 }
 
 /** A switch with its label and a line about what it does. */
@@ -162,6 +169,7 @@ export default function AdminExplorerSettings() {
 
     const wa = settings.whatsapp || {};
     const claude = settings.claude || {};
+    const calendly = settings.calendly || {};
     const [state, tone, line] = wa.sending ? ['connected', 'good', formatNumber(wa.number)]
         : wa.dryRun ? ['dryRun', 'warm', s('dryRunHint')] : ['notConnected', undefined, s('connectHint')];
 
@@ -202,6 +210,13 @@ export default function AdminExplorerSettings() {
             {callSaved && !callDirty && <StaffNote role="status">{s('saved')}</StaffNote>}
             <Btn type="submit" block disabled={!callDirty || !!saving}>{s('saveCall')}</Btn>
         </form>
+        <GroupBox>
+            <div className="lk-setting lks-explorer-setting">
+                <span className="lk-rowtext"><strong>{s('calendly')}</strong>
+                    <small>{calendlyLine(s, t, calendly)}</small></span>
+                <Tag tone={calendly.configured && !calendly.problem ? 'good' : undefined}>{s(calendly.configured ? 'connected' : 'notConnected')}</Tag>
+            </div>
+        </GroupBox>
 
         <SectionHead title={s('group')} />
         <form className="lks-form" onSubmit={saveLink} noValidate>

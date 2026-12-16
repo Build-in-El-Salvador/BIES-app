@@ -767,7 +767,12 @@
                 "notesHint": "Datos que Buildy puede usar cuando Claude escribe sus respuestas, como lo que BIES no ofrece o a quién preguntar por locales. Buildy los trata como palabra de BIES.",
                 "saveNotes": "Guardar notas",
                 "autoIntroductions": "Buildy presenta a los nuevos miembros",
-                "autoIntroductionsHint": "Cuando alguien que aprobaste se une a Builders in El Salvador, Buildy publica su presentación en el grupo. Mientras esté desactivado, usa Publicarla ahora en su página, o preséntale tú."
+                "autoIntroductionsHint": "Cuando alguien que aprobaste se une a Builders in El Salvador, Buildy publica su presentación en el grupo. Mientras esté desactivado, usa Publicarla ahora en su página, o preséntale tú.",
+                "calendly": "Citas de Calendly",
+                "calendlyOn": "Las llamadas que agendan los solicitantes aparecen bajo Enlace de llamada enviado. Última revisión {{ago}}.",
+                "calendlyStarting": "Las llamadas que agendan los solicitantes aparecen bajo Enlace de llamada enviado. La primera revisión se hace en menos de un minuto después de que arranca la app.",
+                "calendlyProblem": "La última revisión no funcionó (Calendly: {{problem}}). Si se revocó el token, vuelve a conectar Calendly.",
+                "calendlyMissing": "Cuando la cuenta de Calendly de BIES esté conectada, las llamadas que agendan los solicitantes aparecerán bajo Enlace de llamada enviado."
             },
             "intro": {
                 "title": "Presentación para el grupo",
@@ -999,6 +1004,16 @@
                 "whatsapp_button": "tocó Acepto en WhatsApp",
                 "whatsapp_typed": "escribió que acepta en WhatsApp",
                 "whatsapp_answer": "envió su última respuesta de inscripción en WhatsApp"
+            },
+            "booking": {
+                "booked": "Llamada agendada: {{when}}",
+                "host": "Con {{name}}",
+                "bookedOn": "Agendada {{when}}",
+                "canceled": "Llamada cancelada",
+                "wasFor": "Estaba agendada para el {{when}}.",
+                "notYet": "Aún no la agenda.",
+                "listBooked": "Llamada {{when}}",
+                "listCanceled": "Llamada cancelada"
             }
         },
         "inbox": {
