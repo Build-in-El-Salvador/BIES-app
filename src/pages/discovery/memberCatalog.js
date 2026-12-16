@@ -3,6 +3,7 @@ import { coverOf } from '../../components/talent/talentOptions';
 import { typesShown } from '../../components/opportunities/opportunityOptions';
 import { isNativePlatform } from '../../utils/platform';
 import { dayKey, venueName } from '../../utils/eventFormat';
+import { eventSquare } from '../../utils/coverFrame';
 import { categorySection } from '../../components/directory/categories';
 
 export const directoryCategories = ['business', 'food', 'health', 'farm', 'talent', 'opportunity'];
@@ -85,6 +86,7 @@ export function eventItem(row) {
         venue: venueName(row),
         isOnline: !!row.isOnline,
         photo: row.cardImage || row.thumbnail,
+        ...eventSquare(row),
         detail: row.hostListing?.name || row.host?.profile?.name,
         tags: [row.category || (row.isOnline ? 'ONLINE' : 'COMMUNITY')],
         words: normalize([title, place, row.location, row.host?.profile?.name, row.category].join(' ')),

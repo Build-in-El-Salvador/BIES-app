@@ -4,7 +4,7 @@ import { Check, MapPin } from 'lucide-react';
 import Avatar from '../Avatar';
 import InvitePill from './InvitePill';
 import { dayTile, hostOf, proposalNeeds, timeOf } from '../../utils/eventFormat';
-import { focusOf, parseFrame } from '../../utils/coverFrame';
+import { eventSquare } from '../../utils/coverFrame';
 import InitialAvatar from '../InitialAvatar';
 
 /**
@@ -39,7 +39,7 @@ export default function ProposalCard({ event, lang, going, onGoing, busy = false
                     {place && <span className="pc-line pc-place"><MapPin size={13} aria-hidden="true" /> {place}</span>}
                 </span>
                 {event.thumbnail && (
-                    <span className="pc-photo"><Avatar src={event.thumbnail} size={56} fallback={null} position={focusOf(parseFrame(event.coverFrame))} /></span>
+                    <span className="pc-photo"><Avatar src={event.thumbnail} size={56} fallback={null} {...eventSquare(event, event.thumbnail)} /></span>
                 )}
             </div>
             <div className="pc-track" aria-hidden="true"><span style={{ width: `${min ? Math.min(100, (count / min) * 100) : 0}%` }} /></div>

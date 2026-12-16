@@ -84,6 +84,8 @@
             "optional": "Opcional",
             "addCover": "Añadir foto de portada",
             "changeCover": "Cambiar portada",
+            "cropBanner": "La portada arriba de la página del evento. Arrastra el recuadro para moverlo, o una esquina para cambiar su tamaño.",
+            "cropThumbnail": "El cuadrado de las listas de eventos. Arrastra el recuadro para moverlo, o una esquina para cambiar su tamaño.",
             "gallery": "Galería del evento",
             "galleryHint": "Añade hasta seis fotos del lugar, del punto de encuentro o de un evento anterior.",
             "removePhoto": "Quitar foto {{n}}",

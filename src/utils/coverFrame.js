@@ -25,6 +25,8 @@ export const COVER_ASPECT = {
     // A listing's banner on its page in the app (design/areas/directory.css
     // .lkd-hero: a phone's width, min(35vw, 150.5px) tall), and its square in lists.
     listingBanner: 18 / 7,
+    // An event's banner on its page (design/areas/events.css .lke-art: 16:9 on a phone).
+    eventBanner: 16 / 9,
     thumb: 1,
 };
 
@@ -223,4 +225,17 @@ export function cropStyle(frame) {
         left: pct((-100 * frame.x) / frame.w),
         top: pct((-100 * frame.y) / frame.h),
     };
+}
+
+/**
+ * How an event's photo fills a square in lists (`photo`: the one the list
+ * shows, its cover unless a BIES event's card has its own): the square
+ * chosen in its form (thumbFrame) as Avatar's `frame`, else its banner's
+ * middle as `position`. Spread onto <Avatar>.
+ */
+export function eventSquare(event, photo = event?.cardImage || event?.thumbnail) {
+    if (!event || !photo || photo !== event.thumbnail) return {};
+    if (parseFrame(event.thumbFrame)) return { frame: event.thumbFrame };
+    const cover = parseFrame(event.coverFrame);
+    return cover ? { position: focusOf(cover) } : {};
 }

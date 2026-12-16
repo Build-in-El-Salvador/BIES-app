@@ -87,7 +87,7 @@ export default function ListingEditor({ type: typeProp, section = 'services', ed
     // its square in lists (`thumbFrame`) are cropped in the form (PhotoCrops).
     const [cover, setCover] = useState(fromEvent?.photo || '');
     const [coverFrame, setCoverFrame] = useState(fromEvent?.coverFrame || '');
-    const [thumbFrame, setThumbFrame] = useState('');
+    const [thumbFrame, setThumbFrame] = useState(fromEvent?.thumbFrame || '');
     const coverInput = useRef(null);
     const [photos, setPhotos] = useState([]); // the gallery, besides it
     // How the member who adds it is connected to it: 'owner' ("I am the

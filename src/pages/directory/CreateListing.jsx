@@ -5,7 +5,7 @@ import { objectionableMessage } from '../../components/moderation/objectionable'
 import { fieldErrorText } from '../../utils/fieldErrors';
 import {
     Loader2, AlertCircle, Camera, X, Plus, Trash2,
-    CheckCircle, Bitcoin, Leaf, Building2, ImagePlus, ThumbsUp, Store, Briefcase, ChevronDown, ChevronUp, Move,
+    CheckCircle, Bitcoin, Leaf, Building2, ImagePlus, ThumbsUp, Store, Briefcase, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import { directoryApi, eventsApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -16,9 +16,9 @@ import { nostrSigner } from '../../services/nostrSigner';
 import TagInput from '../../components/TagInput';
 import MemberSearchSelect from '../../components/MemberSearchSelect';
 import ImageCropModal from '../../components/ImageCropModal';
-import CoverPhoto from '../../components/CoverPhoto';
-import { useCoverFramer } from '../../components/CoverFramer';
+import PhotoCrops from '../../components/PhotoCrops';
 import { COVER_ASPECT } from '../../utils/coverFrame';
+import { Btn } from '../../design/kit';
 import { getAssetUrl } from '../../utils/assets';
 import { PRODUCE_ICON_KEYS, getProduceIcon } from './produceIcons';
 import BackButton from '../../components/BackButton';
@@ -52,6 +52,7 @@ const emptyForm = {
     btcAccepted: false,
     photo: '',
     coverFrame: '',
+    thumbFrame: '',
     logo: '',
     bestFor: '',
     pricing: '',
@@ -93,7 +94,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
     const [wasOwnBusiness, setWasOwnBusiness] = useState(false);
     const [photos, setPhotos] = useState([]); // gallery, up to MAX_PHOTOS
     const [form, setForm] = useState(() => (fromEvent
-        ? { ...emptyForm, name: fromEvent.name || '', mapUrl: fromEvent.mapUrl || '', photo: fromEvent.photo || '', coverFrame: fromEvent.coverFrame || '' }
+        ? { ...emptyForm, name: fromEvent.name || '', mapUrl: fromEvent.mapUrl || '', photo: fromEvent.photo || '', coverFrame: fromEvent.coverFrame || '', thumbFrame: fromEvent.thumbFrame || '' }
         : emptyForm));
     const [languages, setLanguages] = useState([]);
     const [products, setProducts] = useState([]); // FARM: [{ label, icon }]
@@ -174,6 +175,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     btcAccepted: !!listing.btcAccepted,
                     photo: listing.photo || '',
                     coverFrame: listing.coverFrame || '',
+                    thumbFrame: listing.photo ? listing.thumbFrame || '' : '',
                     logo: listing.logo || '',
                     bestFor: listing.bestFor || '',
                     pricing: listing.pricing || '',
@@ -210,21 +212,24 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
     };
 
     // ─── Uploads ──────────────────────────────────────────────────────────────
-    // The cover: positioned (the page shows what's in the outline), then uploaded
-    // whole; the one there can be positioned again.
-    const cover = useCoverFramer(COVER_ASPECT.listing, async ({ file, frame }) => {
-        if (!file) { setForm((prev) => ({ ...prev, coverFrame: frame })); return; }
+    // The display photo uploads whole; its banner and its square in lists are
+    // cropped in the form (PhotoCrops), as in the app's editor (ListingEditor).
+    const coverInput = useRef(null);
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
         setUploading('photo');
         setSubmitError('');
         try {
             const result = await uploadApi.media(file);
-            setForm((prev) => ({ ...prev, photo: result.url, coverFrame: frame }));
+            setForm((prev) => ({ ...prev, photo: result.url, coverFrame: '', thumbFrame: '' }));
         } catch (err) {
             setSubmitError(err.message || 'Failed to upload image.');
         } finally {
             setUploading(null);
         }
-    });
+    };
 
     // The logo: select → crop → uploadApi.media
     const handleImageSelect = (e, target) => {
@@ -299,6 +304,7 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
             about: form.about.trim(),
             photo: form.photo || '',
             coverFrame: form.photo ? form.coverFrame : '',
+            thumbFrame: form.photo ? form.thumbFrame : '',
             logo: form.logo || '',
             location: form.location.trim(),
             phone: form.phone.trim(),
@@ -544,6 +550,30 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     </div>
                     )}
 
+                    {/* The photo the listing is known by, cropped for its page and for lists (as in the app). */}
+                    <div className="dir-form-card">
+                        <h3 className="dir-card-heading">{t('lkd.crop.displayPhoto')}</h3>
+                        <p className="dir-field-hint">{t('lkd.crop.displayHint')}</p>
+                        <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} disabled={!!uploading} />
+                        {form.photo
+                            ? <>
+                                <PhotoCrops key={form.photo} src={form.photo} label={t('lkd.crop.title')}
+                                    crops={[
+                                        { key: 'banner', label: t('lkd.crop.banner'), hint: t('lkd.crop.hintBanner'), aspect: COVER_ASPECT.listingBanner, frame: form.coverFrame, radius: 17 / 351, focusY: 46 },
+                                        { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lkd.crop.hintThumbnail'), aspect: COVER_ASPECT.thumb, frame: form.thumbFrame, radius: 10 / 70 },
+                                    ]}
+                                    onChange={(frames) => setForm((p) => ({ ...p, coverFrame: frames.banner, thumbFrame: frames.thumb }))} />
+                                <div className="dir-photo-tools">
+                                    <Btn variant="secondary" className="lk-mini-action" icon={uploading === 'photo' ? Loader2 : ImagePlus} onClick={() => coverInput.current?.click()} disabled={!!uploading}>
+                                        {uploading === 'photo' ? t('lkd.crop.uploading') : t('lkd.crop.change')}</Btn>
+                                    <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((p) => ({ ...p, photo: '', coverFrame: '', thumbFrame: '' }))} disabled={!!uploading}>
+                                        {t('lkd.crop.remove')}</Btn>
+                                </div>
+                            </>
+                            : <Btn variant="secondary" icon={uploading === 'photo' ? Loader2 : ImagePlus} onClick={() => coverInput.current?.click()} disabled={!!uploading}>
+                                {uploading === 'photo' ? t('lkd.crop.uploading') : t('lkd.crop.add')}</Btn>}
+                    </div>
+
                     {/* The basics: what Google "Add a place" and Nextdoor "Recommend" ask first */}
                     <div className="dir-form-card">
                         <h3 className="dir-card-heading">{t('directory.basicInfo')}</h3>
@@ -742,47 +772,9 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     </button>
                     {showDetails && (
                         <>
-                            {/* Photo + logo — mirrors the detail page layout */}
-                            <div className="dir-form-card" style={{ padding: 0, overflow: 'visible' }}>
-                                {/* As the page shows it */}
-                                <div className="dir-form-cover">
-                                    {form.photo && <CoverPhoto src={form.photo} frame={form.coverFrame} />}
-                                    {uploading === 'photo' && (
-                                        <div className="dir-upload-overlay">
-                                            <Loader2 size={28} style={{ animation: 'spin 1s linear infinite', color: 'white' }} />
-                                        </div>
-                                    )}
-                                    <div className="dir-cover-actions">
-                                        {form.photo && !uploading && (
-                                            <button type="button" className="dir-banner-btn" onClick={() => cover.adjust(form.photo, form.coverFrame)}>
-                                                <Move size={15} />
-                                                {t('coverPhoto.position')}
-                                            </button>
-                                        )}
-                                        <label className="dir-banner-btn" style={{ cursor: uploading ? 'not-allowed' : 'pointer' }}>
-                                            <Camera size={15} />
-                                            {t('directory.coverPhoto')}
-                                            <input
-                                                type="file"
-                                                accept="image/*"
-                                                onChange={cover.choose}
-                                                className="dir-file-input"
-                                                disabled={!!uploading}
-                                            />
-                                        </label>
-                                        {form.photo && !uploading && (
-                                            <button
-                                                type="button"
-                                                className="dir-banner-btn danger"
-                                                onClick={() => setForm((p) => ({ ...p, photo: '', coverFrame: '' }))}
-                                                aria-label={t('directory.removeCover')}
-                                            >
-                                                <X size={15} />
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                                <div className="dir-logo-row">
+                            {/* The logo (the display photo is at the top of the form) */}
+                            <div className="dir-form-card">
+                                <div className="dir-logo-row dir-logo-alone">
                                     <label className="dir-logo-circle" style={{ cursor: uploading ? 'not-allowed' : 'pointer' }} title={t('directory.logoLabel')}>
                                         {uploading === 'logo' ? (
                                             <Loader2 size={22} style={{ animation: 'spin 1s linear infinite', color: 'var(--color-gray-400)' }} />
@@ -1007,7 +999,6 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                 </div>
             </div>
 
-            {cover.framer}
             {cropImage && (
                 <ImageCropModal
                     imageSrc={cropImage.src}
@@ -1161,59 +1152,15 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     border-bottom: 1px solid var(--color-gray-200);
                 }
 
-                .dir-form-cover {
-                    position: relative;
-                    aspect-ratio: 16 / 9;
-                    overflow: hidden;
-                    border-radius: var(--radius-lg) var(--radius-lg) 0 0; clip-path: inset(0 round var(--radius-lg) var(--radius-lg) 0 0);
-                    background-color: var(--color-blue-tint);
-                    display: flex;
-                    align-items: flex-end;
-                    justify-content: flex-end;
-                    padding: 0.75rem;
-                }
-
-                .dir-upload-overlay {
-                    position: absolute;
-                    inset: 0;
-                    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-                    background: rgba(0, 0, 0, 0.45);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    z-index: 3;
-                }
-
-                .dir-cover-actions {
-                    display: flex;
-                    gap: 0.5rem;
-                    position: relative;
-                    z-index: 4;
-                }
-
-                .dir-banner-btn {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 0.4rem;
-                    background: var(--color-surface);
-                    color: var(--color-gray-900);
-                    border-radius: var(--radius-md);
-                    height: 34px;
-                    padding: 0 12px;
-                    font-weight: 600;
-                    font-size: 0.89rem;
-                    border: none;
-                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-                    white-space: nowrap;
-                }
-                .dir-banner-btn.danger { color: var(--color-error, #ef4444); cursor: pointer; padding: 0 10px; }
-
                 .dir-logo-row {
                     display: flex;
                     align-items: center;
                     gap: 0.75rem;
                     padding: 0 1.25rem 1rem;
                 }
+                .dir-logo-row.dir-logo-alone { padding: 0; }
+                .dir-logo-alone .dir-logo-circle { margin-top: 0; }
+                .dir-photo-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
                 .dir-logo-circle {
                     width: 72px;
@@ -1404,7 +1351,6 @@ const CreateListing = ({ type: typeProp, section = 'services', editMode = false 
                     overflow: hidden;
                     clip: rect(0 0 0 0);
                 }
-                .dir-banner-btn:focus-within,
                 .dir-logo-circle:focus-within,
                 .dir-gallery-add:focus-within {
                     outline: 3px solid var(--color-primary);

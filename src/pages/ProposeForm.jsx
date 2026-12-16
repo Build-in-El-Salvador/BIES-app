@@ -9,6 +9,7 @@ import Avatar from '../components/Avatar';
 import CoverPhoto from '../components/CoverPhoto';
 import MemberSearchSelect from '../components/MemberSearchSelect';
 import { useCoverFramer } from '../components/CoverFramer';
+import PhotoCrops from '../components/PhotoCrops';
 import { COVER_ASPECT } from '../utils/coverFrame';
 import ShareCardPreview from '../components/events/ShareCardPreview';
 import { cardDate, SHARE_ASPECT, SHARE_SHADE } from '../utils/shareCard';
@@ -32,7 +33,7 @@ const MAX_INVITES = 50; // as the server takes
 
 const EMPTY = {
     category: 'MEETUP', title: '', about: '', startDate: '', startTime: '13:00', endTime: '',
-    placeName: '', mapUrl: '', thumbnail: '', coverFrame: '', shareFrame: '',
+    placeName: '', mapUrl: '', thumbnail: '', coverFrame: '', thumbFrame: '', shareFrame: '',
     minAttendees: 3, decideDate: '', decideTime: '12:00', maxAttendees: '', priceLabel: '',
 };
 
@@ -85,13 +86,14 @@ export default function ProposeForm() {
             mapUrl: listing.mapUrl || '',
             thumbnail: listing.photo || '',
             coverFrame: listing.photo ? (listing.coverFrame || '') : '',
+            thumbFrame: listing.photo ? (listing.thumbFrame || '') : '',
             shareFrame: '',
         }));
     };
     const untag = () => {
         setVenue(null);
         setKept(null); // a place the member is changing
-        setForm((f) => ({ ...f, mapUrl: '', thumbnail: '', coverFrame: '', shareFrame: '' }));
+        setForm((f) => ({ ...f, mapUrl: '', thumbnail: '', coverFrame: '', thumbFrame: '', shareFrame: '' }));
         requestAnimationFrame(() => whereRef.current?.focus());
     };
 
@@ -106,7 +108,7 @@ export default function ProposeForm() {
                     category: e.category || 'MEETUP', title: e.title || '', about: e.description || '',
                     startDate: start.date, startTime: start.time, endTime: end.time,
                     placeName: e.venueListing?.name || e.locationName || '', mapUrl: e.locationMapUrl || '',
-                    thumbnail: e.thumbnail || '', coverFrame: e.coverFrame || '', shareFrame: e.shareFrame || '',
+                    thumbnail: e.thumbnail || '', coverFrame: e.coverFrame || '', thumbFrame: e.thumbFrame || '', shareFrame: e.shareFrame || '',
                     minAttendees: e.minAttendees || 3, decideDate: decide.date, decideTime: decide.time || '12:00',
                     maxAttendees: e.maxAttendees ? String(e.maxAttendees) : '', priceLabel: e.priceLabel || '',
                 });
@@ -153,20 +155,23 @@ export default function ProposeForm() {
         setForm((f) => ({ ...f, decideDate: decide.date, decideTime: decide.time || '12:00' }));
     }, [form.startDate, form.startTime, decideTouched]);
 
-    // A cover for a place that isn't on BIES: positioned, then uploaded.
-    const cover = useCoverFramer(COVER_ASPECT.event, async ({ file, frame }) => {
-        if (!file) { setForm((f) => ({ ...f, coverFrame: frame })); return; }
+    // A cover for a place that isn't on BIES: uploaded whole, its banner and square cropped in the form.
+    const coverInput = useRef(null);
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
         setUploading(true);
         setError('');
         try {
             const res = await uploadApi.media(file);
-            setForm((f) => ({ ...f, thumbnail: res.url, coverFrame: frame, shareFrame: '' }));
+            setForm((f) => ({ ...f, thumbnail: res.url, coverFrame: '', thumbFrame: '', shareFrame: '' }));
         } catch (err) {
             setError(err?.message || t('events.propose.failed'));
         } finally {
             setUploading(false);
         }
-    });
+    };
 
     // Its link preview (what WhatsApp shows when it's shared): the wide card's photo side.
     const share = useCoverFramer(SHARE_ASPECT.wide, ({ frame }) => setForm((f) => ({ ...f, shareFrame: frame })),
@@ -204,6 +209,7 @@ export default function ProposeForm() {
             locationMapUrl: withHttps(form.mapUrl),
             thumbnail: form.thumbnail,
             coverFrame: form.thumbnail ? form.coverFrame : '',
+            thumbFrame: form.thumbnail ? form.thumbFrame : '',
             shareFrame: form.thumbnail ? form.shareFrame : '',
             ...(open ? { minAttendees: form.minAttendees, decideBy } : {}),
             maxAttendees: Number.isFinite(max) && max > 0 ? max : null,
@@ -248,7 +254,7 @@ export default function ProposeForm() {
                 <p>{t('events.propose.addPlaceHint')}</p>
                 <Btn block icon={Plus} onClick={() => navigate('/trusted/new', {
                     replace: true,
-                    state: { fromEvent: { eventId: done.id, name: done.placeName, mapUrl: withHttps(form.mapUrl), photo: form.thumbnail, coverFrame: form.coverFrame } },
+                    state: { fromEvent: { eventId: done.id, name: done.placeName, mapUrl: withHttps(form.mapUrl), photo: form.thumbnail, coverFrame: form.coverFrame, thumbFrame: form.thumbFrame } },
                 })}>{t('events.propose.addPlace')}</Btn>
                 <Btn block variant="secondary" onClick={() => navigate(`/events/${done.id}`, { replace: true })}>{t('events.propose.notNow')}</Btn>
             </div>
@@ -283,18 +289,26 @@ export default function ProposeForm() {
                             {form.thumbnail && <div className="lke-cover-button" aria-hidden="true"><CoverPhoto src={form.thumbnail} frame={form.coverFrame} /></div>}
                             <p>{t('events.propose.coverFromBusiness', { name: venue.name })}</p>
                         </> : <>
-                            <label className="lke-cover-button">
-                                {form.thumbnail && <CoverPhoto src={form.thumbnail} frame={form.coverFrame} />}
-                                <span className="lke-cover-pill">{uploading ? <Loader2 strokeWidth={STROKE} aria-hidden="true" /> : <Camera strokeWidth={STROKE} aria-hidden="true" />}
-                                    {uploading ? t('events.propose.uploading') : form.thumbnail ? t('lke.form.changeCover') : t('lke.form.addCover')}</span>
-                                <input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} />
-                            </label>
+                            {form.thumbnail
+                                ? <PhotoCrops key={form.thumbnail} src={form.thumbnail} label={t('lkd.crop.title')}
+                                    crops={[
+                                        // As the event's page shows the banner (17px round on a 351px-wide phone) and lists the square (10px on 56px).
+                                        { key: 'banner', label: t('lkd.crop.banner'), hint: t('lke.form.cropBanner'), aspect: COVER_ASPECT.eventBanner, frame: form.coverFrame, radius: 17 / 351 },
+                                        { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lke.form.cropThumbnail'), aspect: COVER_ASPECT.thumb, frame: form.thumbFrame, radius: 10 / 77 },
+                                    ]}
+                                    onChange={(frames) => setForm((f) => ({ ...f, coverFrame: frames.banner, thumbFrame: frames.thumb }))} />
+                                : <label className="lke-cover-button">
+                                    <span className="lke-cover-pill">{uploading ? <Loader2 strokeWidth={STROKE} aria-hidden="true" /> : <Camera strokeWidth={STROKE} aria-hidden="true" />}
+                                        {uploading ? t('events.propose.uploading') : t('lke.form.addCover')}</span>
+                                    <input type="file" accept="image/*" hidden onChange={pickCover} disabled={uploading} />
+                                </label>}
+                            <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} disabled={uploading} />
                             {form.thumbnail && <div className="lke-cover-tools">
-                                <Btn variant="secondary" className="lk-mini-action" icon={Move} onClick={() => cover.adjust(form.thumbnail, form.coverFrame)} disabled={uploading}>{t('coverPhoto.position')}</Btn>
-                                <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', shareFrame: '' }))} disabled={uploading}>{t('events.propose.removeCover')}</Btn>
+                                <Btn variant="secondary" className="lk-mini-action" icon={uploading ? Loader2 : Camera} onClick={() => coverInput.current?.click()} disabled={uploading}>
+                                    {uploading ? t('events.propose.uploading') : t('lke.form.changeCover')}</Btn>
+                                <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', thumbFrame: '', shareFrame: '' }))} disabled={uploading}>{t('events.propose.removeCover')}</Btn>
                             </div>}
                         </>}
-                        {cover.framer}
                         {/* What WhatsApp and the like show when it's shared (server/src/services/shareCard.service.ts) */}
                         <span className="lke-label">{t('events.form.share')}</span>
                         <p>{t('events.form.shareHint')}</p>

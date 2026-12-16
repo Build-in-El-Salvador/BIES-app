@@ -45,7 +45,7 @@ export function whenAndWhere(e: { startDate: Date; locationName?: string | null;
 
 /** A venue as an event shows it. */
 export const VENUE_SELECT = {
-    id: true, name: true, type: true, category: true, logo: true, photo: true, coverFrame: true,
+    id: true, name: true, type: true, category: true, logo: true, photo: true, coverFrame: true, thumbFrame: true,
     location: true, mapUrl: true, pricing: true, status: true, isPublished: true,
 };
 
