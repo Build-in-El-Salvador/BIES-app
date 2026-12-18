@@ -199,6 +199,17 @@ describe('reading Calendly', () => {
         expect(await read(ben.id)).toMatchObject({ callStartAt: new Date('2026-12-21T16:00:00Z'), callCanceledAt: new Date('2026-12-11T10:00:00Z') });
     });
 
+    it('matches a booking made with the right email once staff correct a typo in the application’s', async () => {
+        // The link was sent without the code (before 16 Dec), and the form had the email wrong.
+        const dana = await apply('EXP-DDDDDD', 'Lopez Lopez', 'dana@gmial.com', 'scheduled');
+        event('E1', CALL_TYPE, '2026-12-20T15:00:00Z', { email: 'dana@gmail.com', created_at: '2026-12-10T10:00:00Z', tracking: { utm_content: null } });
+        expect(await syncCalendlyBookings(SINCE, DEFAULT_CALL_LINK)).toBe(0);
+        expect((await admin('/' + dana.id + '/details', { method: 'PUT', body: JSON.stringify({ name: 'Dana Lopez', email: 'dana@gmail.com' }) })).status).toBe(200);
+        // The booking was already read, unchanged at Calendly: it's read again after the correction.
+        expect(await syncCalendlyBookings(SINCE, DEFAULT_CALL_LINK)).toBe(1);
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: dana.id } })).callStartAt).toEqual(new Date('2026-12-20T15:00:00Z'));
+    });
+
     it('shows the booking on the application and in the list, with their own call link', async () => {
         const ana = await apply('EXP-AAAAAA', 'Ana Rivera', 'ana@example.org', 'scheduled');
         event('E1', CALL_TYPE, '2026-12-20T15:00:00Z', { email: 'ana@example.org', created_at: '2026-12-10T10:00:00Z', tracking: { utm_content: 'EXP-AAAAAA' } });

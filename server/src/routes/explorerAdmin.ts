@@ -6,8 +6,10 @@ import prisma from '../lib/prisma';
 import { route } from './chatValidation';
 import {
     listApplications, getApplication, decide, approveAfterCall, remind, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack,
-    saveIntroduction, requestIntroduction, markIntroducedByTeam, scoreAgain, archiveApplication, deleteApplication,
+    saveIntroduction, requestIntroduction, markIntroducedByTeam, scoreAgain, archiveApplication, deleteApplication, editDetails,
 } from '../services/explorer.service';
+import { DECLINE_CODES } from '../services/crm.service';
+import { followUpInput } from './crmAdmin';
 import { listInbox, getChat, replyToChat, takeOverChat, handBackChat, liveAlerts, setLiveAlerts, staffTeam, alertTeam, archiveChat, deleteChat } from '../services/buildyInbox.service';
 
 const router = Router();
@@ -219,14 +221,35 @@ router.post('/:id/alert', sendAlert('application'));
 router.post('/:id/archive', setArchived(archiveApplication));
 router.delete('/:id', remove(deleteApplication));
 
-const declineInput = z.object({ reason: z.string().trim().min(3).max(550) }).strict();
+// Before the call: the reason they're sent. After it: why, from the list, a note for the team
+// (needed for "other"), a message only if the team wrote one, and a day to follow up.
+const declineInput = z.object({
+    reason: z.string().trim().max(550).default(''),
+    code: z.enum(DECLINE_CODES).optional(),
+    message: z.string().max(5000).optional(),
+    followUp: followUpInput.optional(),
+}).strict();
 
 router.post('/:id/decline', route(async (req, res) => {
     const parsed = declineInput.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: 'Give the applicant a reason (3–550 characters).' }); return; }
-    const result = await decide(String(req.params.id), req.user!.id, { approve: false, reason: parsed.data.reason });
+    const result = await decide(String(req.params.id), req.user!.id, { approve: false, ...parsed.data });
+    if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
     if (result.status !== 200) { res.sendStatus(result.status); return; }
-    res.json(result.delivery);
+    res.json({ ...result.delivery, ...('followUpError' in result && result.followUpError ? { followUpError: result.followUpError } : {}) });
+}));
+
+// Staff correct the name or email they applied with.
+const detailsInput = z.object({
+    name: z.string().trim().min(1, 'Add their name').max(150).refine(v => !/[<>\n]/.test(v), 'Use a plain name').optional(),
+    email: z.string().trim().max(254).refine(v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Check the email').optional(),
+}).strict();
+router.put('/:id/details', route(async (req, res) => {
+    const parsed = detailsInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || 'Check the details' }); return; }
+    const status = await editDetails(String(req.params.id), req.user!.id, parsed.data);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ ok: true });
 }));
 
 // Staff write to an applicant from the app. Writing during an interview takes it over from Buildy.

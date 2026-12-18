@@ -623,4 +623,22 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-crm-transcript { margin: 0; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14.5px; line-height: 1.5; }
 .lks-crm-explorer { padding: 12px 14px; display: grid; gap: 8px; }
 .lks-crm-explorer p { margin: 0; font-size: 15px; line-height: 1.45; }
+
+/* Follow-ups (CRM and the Buildy page) and declining for now after the call. */
+.lks-followup-card { padding: 12px 14px; display: grid; gap: 10px; }
+.lks-followup-card > .lk-meta { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.lks-followup-card .lk-actions { margin: 0; }
+.lks-followup-card.lks-due { border-color: #d9a441; background: #fff8e8; }
+.lks-followup-card.lks-due .lks-crm-emails-head > svg { color: #a86b00; }
+:root[data-theme='dark'] .lks-followup-card.lks-due { background: #33280f; border-color: #8a6a1f; }
+:root[data-theme='dark'] .lks-followup-card.lks-due .lks-crm-emails-head > svg { color: #e8b84f; }
+.lks-decided + .lks-followup-card { margin-top: 8px; }
+.lks-followup-fields { display: grid; gap: 4px; margin: 4px 0 8px; padding: 0 0 4px 12px; border-left: 3px solid var(--lk-divider); }
+.lks-followup-fields .lk-chips { margin: 4px 0 6px; }
+.lks-suggestion { display: grid; justify-items: start; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--lk-soft); }
+.lks-suggestion p { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.lks-sheet-switch { margin: 14px 0 6px; color: inherit; font-weight: 600; }
+.lks-crm-reasons { margin: 10px 0 0; }
+.lks-due-count { color: #a86b00; font-weight: 650; }
+:root[data-theme='dark'] .lks-due-count { color: #e8b84f; }
 .lks-crm-explorer .lk-actions { margin: 0; }

@@ -4,8 +4,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { route } from './chatValidation';
 import {
-    STAGES, SHOWS, type Show, listPeople, getPerson, addPerson, editPerson, setEmailUpdates, addCall, personForExplorer,
-    getCall, readCallAgain, deleteCall, profileAgain, deletePerson, cleanTranscript,
+    STAGES, SHOWS, DECLINE_CODES, type Show, type DeclineCode, listPeople, getPerson, addPerson, editPerson, setEmailUpdates, addCall, personForExplorer,
+    getCall, readCallAgain, deleteCall, profileAgain, deletePerson, cleanTranscript, setFollowUp, clearFollowUp,
 } from '../services/crm.service';
 
 const router = Router();
@@ -18,7 +18,8 @@ const problem = (error: z.ZodError) => error.issues[0]?.message || 'Check the de
 
 router.get('/', route(async (req, res) => {
     const show = (SHOWS as readonly string[]).includes(String(req.query.show)) ? req.query.show as Show : 'all';
-    res.json(await listPeople(show, req.query.emails === '1', String(req.query.q || '').trim().slice(0, 100)));
+    const reason = (DECLINE_CODES as readonly string[]).includes(String(req.query.reason)) ? req.query.reason as DeclineCode : '';
+    res.json(await listPeople(show, req.query.emails === '1', String(req.query.q || '').trim().slice(0, 100), { followUps: req.query.followups === '1', reason }));
 }));
 
 const contact = {
@@ -85,6 +86,21 @@ router.put('/:id/email-updates', route(async (req, res) => {
     if (!parsed.success) { res.status(400).json({ error: problem(parsed.error) }); return; }
     status(res, await setEmailUpdates(req.user!.id, String(req.params.id), parsed.data.on, parsed.data.note));
 }));
+
+// A day to get back to them: Buildy notifies the admins in `to` (empty: whoever set it) on that day.
+export const followUpInput = z.object({
+    on: z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a day'),
+    note: z.string().trim().max(300, 'Keep the note under 300 characters').default(''),
+    to: z.array(z.string().min(1).max(64)).max(20).default([]),
+}).strict();
+router.put('/:id/follow-up', route(async (req, res) => {
+    const parsed = followUpInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: problem(parsed.error) }); return; }
+    const result = await setFollowUp(req.user!.id, String(req.params.id), parsed.data);
+    if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
+    status(res, result.status);
+}));
+router.delete('/:id/follow-up', route(async (req, res) => { status(res, await clearFollowUp(req.user!.id, String(req.params.id))); }));
 
 router.post('/:id/calls', route(async (req, res) => {
     const parsed = newCall.safeParse(req.body);

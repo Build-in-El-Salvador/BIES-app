@@ -789,7 +789,10 @@ export const adminApi = {
     replyExplorer: (id, text) => post('/admin/explorer/' + encodeURIComponent(id) + '/reply', { text }),
     takeOverExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/take-over', {}),
     handBackExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/hand-back', {}),
-    declineExplorer: (id, reason) => post('/admin/explorer/' + encodeURIComponent(id) + '/decline', { reason }),
+    // Before the call: the reason they're sent. After it, `extra`: { code (why, from the list), message (only if the team wrote one), followUp: { on, note, to } }.
+    declineExplorer: (id, reason, extra = {}) => post('/admin/explorer/' + encodeURIComponent(id) + '/decline', { reason, ...extra }),
+    // Correct the name or email they applied with (a typo on the form).
+    editExplorerDetails: (id, details) => put('/admin/explorer/' + encodeURIComponent(id) + '/details', details),
     explorerSettings: () => get('/admin/explorer/settings'),
     saveExplorerSettings: (settings) => put('/admin/explorer/settings', settings),
     explorerScore: () => get('/admin/explorer/score'),
@@ -806,6 +809,9 @@ export const adminApi = {
     crmCall: (id, callId) => get('/admin/crm/' + encodeURIComponent(id) + '/calls/' + encodeURIComponent(callId)),
     readCrmCallAgain: (id, callId) => post('/admin/crm/' + encodeURIComponent(id) + '/calls/' + encodeURIComponent(callId) + '/read', {}),
     deleteCrmCall: (id, callId) => del('/admin/crm/' + encodeURIComponent(id) + '/calls/' + encodeURIComponent(callId)),
+    // A day to follow up: Buildy notifies `to` (admin ids; empty: me) that morning. Done clears it.
+    setCrmFollowUp: (id, followUp) => put('/admin/crm/' + encodeURIComponent(id) + '/follow-up', followUp),
+    clearCrmFollowUp: (id) => del('/admin/crm/' + encodeURIComponent(id) + '/follow-up'),
     crmForExplorer: (applicationId) => get('/admin/crm/explorer/' + encodeURIComponent(applicationId)),
     addExplorerCall: (applicationId, call) => post('/admin/crm/explorer/' + encodeURIComponent(applicationId) + '/calls', call),
     users: (params = {}) => get('/admin/users', params),

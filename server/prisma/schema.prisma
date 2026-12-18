@@ -1943,6 +1943,9 @@ model ExplorerApplication {
   decidedBy     String?   @map("decided_by")   // "buildy" or an admin's user id
   decidedAt     DateTime? @map("decided_at")
   declineReason String    @default("") @map("decline_reason")
+  // Why they were declined after the call, from the list (not_paying | event_first |
+  // moving_later | not_fit | other); declineReason holds the team's note. "" before the call.
+  declineCode   String    @default("") @map("decline_code")
   paidInterest  String    @default("") @map("paid_interest")
   followUp      String    @default("") @map("follow_up") // "" | asked | yes | no
   // What Buildy would have decided on its own ("" | approve | decline), scored
@@ -2125,6 +2128,14 @@ model CrmPerson {
   profileTriedAt        DateTime? @map("profile_tried_at")
   profileError          String    @default("") @map("profile_error")
   notes                 String    @default("")
+  // A follow-up the team set: the day (yyyy-mm-dd, El Salvador time) and why. On that
+  // day Buildy notifies the admins in followUpTo (JSON list of user ids), once (followUpSentAt).
+  followUpOn            String    @default("") @map("follow_up_on")
+  followUpNote          String    @default("") @map("follow_up_note")
+  followUpTo            String    @default("") @map("follow_up_to")
+  followUpById          String?   @map("follow_up_by_id")
+  followUpSetAt         DateTime? @map("follow_up_set_at")
+  followUpSentAt        DateTime? @map("follow_up_sent_at")
   // The last time something happened (an application, a call, a staff change): retention counts from here.
   activeAt              DateTime  @default(now()) @map("active_at")
   createdAt             DateTime  @default(now()) @map("created_at")
@@ -2133,6 +2144,7 @@ model CrmPerson {
 
   @@index([stage, activeAt])
   @@index([email])
+  @@index([followUpOn])
   @@map("crm_people")
 }
 

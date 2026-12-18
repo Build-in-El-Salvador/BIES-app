@@ -259,6 +259,14 @@ export function startCalendlySync(callLink: () => Promise<string>) {
     setInterval(() => { void tick(); }, 5 * MINUTE).unref();
 }
 
+/**
+ * Read every booking again on the next check: staff corrected an applicant's
+ * email, so a booking that matched no one may match them now.
+ */
+export function forgetCalendlyBookings() {
+    seen.clear();
+}
+
 /** Tests only: forget what was read. */
 export function resetCalendlyCache() {
     account = null; callTypes = null; seen.clear(); state.checkedAt = null; state.problem = '';

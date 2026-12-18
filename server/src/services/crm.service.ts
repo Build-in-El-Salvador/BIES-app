@@ -23,12 +23,16 @@ import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { claudeCrmProfile, claudeReadCall, claudeReady, type CallReading, type CrmProfile } from './buildyClaude';
 import { pingStaff, senderNames } from './buildyInbox.service';
+import { createNotification } from './notification.service';
 
 export const STAGES = ['applied', 'interview', 'review', 'call', 'approved', 'member', 'declined', 'contact'] as const;
 export type Stage = typeof STAGES[number];
 const IN_PROGRESS: Stage[] = ['applied', 'interview', 'review', 'call', 'approved'];
 export const SHOWS = ['all', 'active', 'members', 'declined'] as const;
 export type Show = typeof SHOWS[number];
+// Why someone was declined after the call (explorer_applications.decline_code).
+export const DECLINE_CODES = ['not_paying', 'event_first', 'moving_later', 'not_fit', 'other'] as const;
+export type DeclineCode = typeof DECLINE_CODES[number];
 
 const DAY = 864e5;
 const lower = (v: unknown) => String(v ?? '').trim().toLowerCase();
@@ -394,7 +398,7 @@ export async function readCall(callId: string) {
     try {
         const call = await prisma.crmCall.findUnique({ where: { id: callId }, include: { person: { select: { id: true, name: true } } } });
         if (!call) return;
-        const answer = claudeReady() ? await claudeReadCall('crm:' + call.personId, call.transcript, call.person.name) : null;
+        const answer = claudeReady() ? await claudeReadCall('crm:' + call.personId, call.transcript, call.person.name, svDay()) : null;
         if (!await prisma.crmCall.findUnique({ where: { id: callId }, select: { id: true } })) return;
         if (!answer) {
             await prisma.crmCall.update({ where: { id: callId }, data: { status: 'failed' } });
@@ -434,6 +438,7 @@ async function tick() {
     try {
         await syncExplorer(true);
         await syncWebsite();
+        await sendDueFollowUps();
         if (claudeReady()) { await readStuckCalls(); await profileDuePeople(); }
     } catch (err) {
         console.error('[crm] background work failed:', (err as Error)?.message?.slice(0, 200));
@@ -462,20 +467,43 @@ const short = (p: { profile: string }) => {
     return { score: profile ? profile.total : null, about: profile ? (profile.venture || profile.work || '') : '' };
 };
 
-export async function listPeople(show: Show, emailsOnly: boolean, q: string) {
+/** Each Explorer application's reason for a decline after the call, by application id. */
+async function declineCodes(ids: (string | null)[]) {
+    const wanted = ids.filter((id): id is string => Boolean(id));
+    if (!wanted.length) return new Map<string, string>();
+    const rows = await prisma.explorerApplication.findMany({ where: { id: { in: wanted }, status: 'declined', declineCode: { not: '' } }, select: { id: true, declineCode: true } });
+    return new Map(rows.map(r => [r.id, r.declineCode]));
+}
+
+export async function listPeople(show: Show, emailsOnly: boolean, q: string, options: { followUps?: boolean; reason?: DeclineCode | '' } = {}) {
     await syncExplorer();
     const search = q ? [{ name: { contains: q } }, { email: { contains: q.toLowerCase() } }, { phone: { contains: q.replace(/[^\d+]/g, '') || q } }] : null;
     const stageWhere = show === 'active' ? { stage: { in: IN_PROGRESS } } : show === 'members' ? { stage: 'member' } : show === 'declined' ? { stage: 'declined' } : {};
+    // Declined, for one reason: the people whose Explorer application was declined after the call for it.
+    const reason = show === 'declined' && options.reason ? options.reason : '';
+    const forReason = reason ? (await prisma.explorerApplication.findMany({ where: { status: 'declined', declineCode: reason }, select: { id: true } })).map(a => a.id) : null;
     const people = await prisma.crmPerson.findMany({
-        where: { ...stageWhere, ...(emailsOnly ? { emailUpdates: true } : {}), ...(search ? { OR: search } : {}) },
-        orderBy: { activeAt: 'desc' }, take: 300, include: { _count: { select: { calls: true } } },
+        where: { ...stageWhere, ...(emailsOnly ? { emailUpdates: true } : {}), ...(options.followUps ? { followUpOn: { not: '' } } : {}),
+            ...(forReason ? { explorerApplicationId: { in: forReason } } : {}), ...(search ? { OR: search } : {}) },
+        // Follow-ups: the soonest first.
+        orderBy: options.followUps ? [{ followUpOn: 'asc' }, { activeAt: 'desc' }] : { activeAt: 'desc' }, take: 300, include: { _count: { select: { calls: true } } },
     });
     const byStage = await prisma.crmPerson.groupBy({ by: ['stage'], _count: { _all: true } });
     const n = (stages: readonly string[]) => byStage.filter(g => stages.includes(g.stage)).reduce((sum, g) => sum + g._count._all, 0);
+    const codes = await declineCodes(people.map(p => p.explorerApplicationId));
+    // The reasons people in Declined were declined for, with how many each.
+    const declined = await prisma.crmPerson.findMany({ where: { stage: 'declined', explorerApplicationId: { not: null } }, select: { explorerApplicationId: true } });
+    const reasons: Record<string, number> = {};
+    for (const code of (await declineCodes(declined.map(p => p.explorerApplicationId))).values()) reasons[code] = (reasons[code] ?? 0) + 1;
+    const today = svDay();
     return {
         people: people.map(p => ({ id: p.id, name: p.name, stage: p.stage, plan: p.plan, source: p.source, emailUpdates: p.emailUpdates,
-            activeAt: p.activeAt, calls: p._count.calls, ...short(p) })),
-        counts: { all: n(STAGES), active: n(IN_PROGRESS), members: n(['member']), declined: n(['declined']), emailUpdates: await prisma.crmPerson.count({ where: { emailUpdates: true } }) },
+            activeAt: p.activeAt, calls: p._count.calls, ...short(p),
+            declineCode: p.stage === 'declined' && p.explorerApplicationId ? codes.get(p.explorerApplicationId) || '' : '',
+            followUpOn: p.followUpOn, followUpDue: Boolean(p.followUpOn) && p.followUpOn <= today })),
+        counts: { all: n(STAGES), active: n(IN_PROGRESS), members: n(['member']), declined: n(['declined']), emailUpdates: await prisma.crmPerson.count({ where: { emailUpdates: true } }),
+            followUps: await prisma.crmPerson.count({ where: { followUpOn: { not: '' } } }),
+            followUpsDue: await prisma.crmPerson.count({ where: { followUpOn: { not: '', lte: today } } }), reasons },
         website: websiteState(),
         claude: claudeReady(),
     };
@@ -484,9 +512,11 @@ export async function listPeople(show: Show, emailsOnly: boolean, q: string) {
 export async function getPerson(id: string) {
     const p = await prisma.crmPerson.findUnique({ where: { id }, include: { calls: { orderBy: { createdAt: 'desc' } } } });
     if (!p) return null;
-    const explorer = p.explorerApplicationId ? await prisma.explorerApplication.findUnique({ where: { id: p.explorerApplicationId }, select: { id: true, code: true, status: true, groupInvitedAt: true } }) : null;
+    const explorer = p.explorerApplicationId ? await prisma.explorerApplication.findUnique({ where: { id: p.explorerApplicationId },
+        select: { id: true, code: true, status: true, groupInvitedAt: true, declineCode: true, declineReason: true, afterCallAt: true, afterCallById: true } }) : null;
     const account = p.email ? await prisma.user.findFirst({ where: { email: p.email, deletedAt: null }, select: { id: true, profile: { select: { name: true } } } }) : null;
-    const names = await senderNames([p.stageSetById, p.emailUpdatesById, ...p.calls.map(c => c.addedById)]);
+    const followUpTo = readJson<string[]>(p.followUpTo) ?? [];
+    const names = await senderNames([p.stageSetById, p.emailUpdatesById, p.followUpById, explorer?.afterCallById ?? null, ...followUpTo, ...p.calls.map(c => c.addedById)]);
     const web = readJson<WebsiteApplication>(p.websiteApplication);
     return {
         id: p.id, name: p.name, email: p.email, phone: p.phone, source: p.source, plan: p.plan, stage: p.stage,
@@ -496,12 +526,130 @@ export async function getPerson(id: string) {
         profile: readJson<StoredProfile>(p.profile), profiledAt: p.profiledAt, profileDue: p.profileDue,
         profileWaiting: p.profileDue && !p.profileError, profileProblem: p.profileError ? 'unavailable' : '',
         claude: claudeReady(),
-        explorer: explorer ? { id: explorer.id, code: explorer.code, status: explorer.status, joined: Boolean(explorer.groupInvitedAt) } : null,
+        explorer: explorer ? { id: explorer.id, code: explorer.code, status: explorer.status, joined: Boolean(explorer.groupInvitedAt),
+            // Declined after the call: why, the team's note, when and by whom.
+            ...(explorer.status === 'declined' && explorer.afterCallAt ? { declined: { code: explorer.declineCode || 'other', note: explorer.declineReason, at: explorer.afterCallAt,
+                by: explorer.afterCallById ? names.get(explorer.afterCallById) || '' : '' } } : {}) } : null,
+        followUp: followUpOf(p, names),
+        suggestion: suggestedFollowUp(p.calls),
         website: web ? { ...web, interviewAt: web.interviewAt ? new Date(web.interviewAt).toISOString() : null, createdAt: new Date(web.createdAt).toISOString() } : null,
         account: account ? { id: account.id, name: account.profile?.name || '' } : null,
         calls: p.calls.map(c => ({ id: c.id, heldOn: c.heldOn, status: c.status, reading: readJson<CallReading>(c.reading), addedBy: c.addedById ? names.get(c.addedById) || '' : '',
             createdAt: c.createdAt, length: c.transcript.length })),
     };
+}
+
+// ─── Follow-ups ──────────────────────────────────────────────────────────────
+// The team picks a day to get back to someone: they're moving here in January,
+// or want to come to an event before they pay. On that day, from 8:00 in El
+// Salvador, Buildy notifies the admins the team chose, once.
+
+const SV_OFFSET = 6 * 3600e3; // El Salvador: UTC−6, no daylight saving
+const REMIND_FROM_HOUR = 8;
+/** The day in El Salvador, yyyy-mm-dd. */
+export const svDay = (at = new Date()) => new Date(at.getTime() - SV_OFFSET).toISOString().slice(0, 10);
+const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T12:00:00Z')) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v;
+
+/** What's wrong with a follow-up day, or '': today or later, within a year. */
+export function followUpProblem(on: string, now = new Date()): string {
+    if (!isDay(on)) return 'Pick a day.';
+    if (on < svDay(now)) return 'Pick today or a later day.';
+    if (on > svDay(new Date(now.getTime() + 365 * DAY))) return 'Pick a day within a year.';
+    return '';
+}
+
+export interface FollowUpInput { on: string; note: string; to: string[] }
+
+async function adminsAmong(ids: string[]) {
+    if (!ids.length) return [];
+    return (await prisma.user.findMany({ where: { id: { in: [...new Set(ids)] }, isAdmin: true, isBanned: false, deletedAt: null }, select: { id: true } })).map(u => u.id);
+}
+
+function followUpOf(p: { followUpOn: string; followUpNote: string; followUpTo: string; followUpById: string | null; followUpSetAt: Date | null; followUpSentAt: Date | null }, names: Map<string, string>) {
+    if (!p.followUpOn) return null;
+    const to = readJson<string[]>(p.followUpTo) ?? [];
+    return { on: p.followUpOn, note: p.followUpNote, due: p.followUpOn <= svDay(), to: to.map(id => ({ id, name: names.get(id) || '' })),
+        by: p.followUpById ? names.get(p.followUpById) || '' : '', setAt: p.followUpSetAt, sentAt: p.followUpSentAt };
+}
+
+/** The day Buildy read in the newest call to get back in touch, if it's still ahead. */
+function suggestedFollowUp(calls: { status: string; reading: string; createdAt: Date }[]) {
+    const newest = [...calls].filter(c => c.status === 'done').sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
+    const next = newest ? readJson<CallReading>(newest.reading)?.next_contact : null;
+    if (!next?.date || followUpProblem(next.date)) return null;
+    return { on: next.date, why: next.why };
+}
+
+/** Sets (or moves) the follow-up; Buildy reminds the admins in `to` (the one who set it, when none). */
+export async function setFollowUp(adminId: string, id: string, input: FollowUpInput) {
+    const problem = followUpProblem(input.on);
+    if (problem) return { status: 400 as const, error: problem };
+    const to = await adminsAmong(input.to.length ? input.to : [adminId]);
+    if (!to.length) return { status: 400 as const, error: 'Choose who Buildy reminds.' };
+    const { count } = await prisma.crmPerson.updateMany({ where: { id }, data: {
+        followUpOn: input.on, followUpNote: input.note.trim(), followUpTo: JSON.stringify(to), followUpById: adminId, followUpSetAt: new Date(), followUpSentAt: null, activeAt: new Date(),
+    } });
+    if (!count) return { status: 404 as const };
+    await audit(adminId, 'CRM_FOLLOW_UP', id, { on: input.on, to: to.length });
+    void pingStaff('person', id);
+    return { status: 200 as const };
+}
+
+/** Done (or no longer needed: they joined). */
+export async function clearFollowUp(adminId: string, id: string, why: 'done' | 'approved' = 'done') {
+    const p = await prisma.crmPerson.findUnique({ where: { id }, select: { followUpOn: true } });
+    if (!p) return 404 as const;
+    if (!p.followUpOn) return 200 as const;
+    await prisma.crmPerson.update({ where: { id }, data: { followUpOn: '', followUpNote: '', followUpTo: '', followUpById: null, followUpSetAt: null, followUpSentAt: null, activeAt: new Date() } });
+    await audit(adminId, 'CRM_FOLLOW_UP_DONE', id, { on: p.followUpOn, why });
+    void pingStaff('person', id);
+    return 200 as const;
+}
+
+const dayText = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
+
+/** The follow-ups due today (or missed while the server was down): a notification each, once, from 8:00 in El Salvador. */
+export async function sendDueFollowUps(now = new Date()): Promise<number> {
+    if (new Date(now.getTime() - SV_OFFSET).getUTCHours() < REMIND_FROM_HOUR) return 0;
+    const today = svDay(now);
+    const due = await prisma.crmPerson.findMany({ where: { followUpOn: { not: '', lte: today }, followUpSentAt: null }, orderBy: { followUpOn: 'asc' }, take: 50 });
+    let sent = 0;
+    for (const p of due) {
+        // Once, however many servers or ticks see it.
+        const { count } = await prisma.crmPerson.updateMany({ where: { id: p.id, followUpOn: p.followUpOn, followUpSentAt: null }, data: { followUpSentAt: now } });
+        if (!count) continue;
+        // Whoever was chosen and is still an admin; else the one who set it; else every admin.
+        let to = await adminsAmong(readJson<string[]>(p.followUpTo) ?? []);
+        if (!to.length && p.followUpById) to = await adminsAmong([p.followUpById]);
+        if (!to.length) to = (await prisma.user.findMany({ where: { isAdmin: true, isBanned: false, deletedAt: null }, select: { id: true } })).map(u => u.id);
+        const when = p.followUpOn === today ? 'today' : '(it was due ' + dayText(p.followUpOn) + ')';
+        const body = 'Follow up with ' + p.name + ' ' + when + '.' + (p.followUpNote ? '\n“' + p.followUpNote + '”' : '');
+        for (const userId of to) await createNotification({ userId, type: 'SYSTEM', title: 'Follow-up from Buildy', body, data: { link: '/admin/crm/' + p.id } }).catch(() => {});
+        await prisma.auditLog.create({ data: { action: 'CRM_FOLLOW_UP_DUE', resource: 'crm:' + p.id, metadata: JSON.stringify({ on: p.followUpOn, to: to.length }) } });
+        void pingStaff('person', p.id);
+        sent++;
+    }
+    return sent;
+}
+
+/** For the Buildy page: the CRM record of an application, its follow-up, email updates and what Buildy suggests. */
+export async function crmForExplorer(applicationId: string) {
+    const p = await prisma.crmPerson.findUnique({ where: { explorerApplicationId: applicationId }, include: { calls: { select: { status: true, reading: true, createdAt: true } } } });
+    if (!p) return null;
+    const names = await senderNames([p.followUpById, ...(readJson<string[]>(p.followUpTo) ?? [])]);
+    return { id: p.id, emailUpdates: p.emailUpdates, followUp: followUpOf(p, names), suggestion: suggestedFollowUp(p.calls) };
+}
+
+/** Staff corrected an Explorer applicant's name or email: the CRM record follows where it still had the old one. */
+export async function renameFromExplorer(applicationId: string, before: { name: string; email: string }, after: { name: string; email: string }) {
+    const p = await prisma.crmPerson.findUnique({ where: { explorerApplicationId: applicationId }, select: { id: true, name: true, email: true } });
+    if (!p) return;
+    const data: Record<string, string> = {};
+    if (after.name !== before.name && p.name === before.name.trim()) data.name = after.name.trim();
+    if (lower(after.email) !== lower(before.email) && p.email === lower(before.email)) data.email = lower(after.email);
+    if (!Object.keys(data).length) return;
+    await prisma.crmPerson.update({ where: { id: p.id }, data: { ...data, profileDue: true, profileError: '' } });
+    void pingStaff('person', p.id);
 }
 
 const audit = (userId: string, action: string, id: string, metadata: Record<string, unknown> = {}) =>

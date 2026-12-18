@@ -1014,6 +1014,33 @@
                 "notYet": "Aún no la agenda.",
                 "listBooked": "Llamada {{when}}",
                 "listCanceled": "Llamada cancelada"
+            },
+            "notNow": {
+                "title": "Por ahora no, {{name}}",
+                "why": "Motivo",
+                "choose": "Elige un motivo…",
+                "note": "Nota para el equipo",
+                "noteHint": "Opcional. No se le envía.",
+                "noteNeeded": "Explica el motivo. No se le envía.",
+                "notePlaceholder": "p. ej. Se muda en marzo; quiere ir a un evento antes de pagar.",
+                "follow": "Recordar al equipo hacer seguimiento",
+                "send": "Enviar un mensaje a {{name}} por WhatsApp",
+                "noMessage": "No se le envía nada a {{name}}: se lo dijiste en la llamada.",
+                "keeps": "{{name}} sigue en el CRM.",
+                "keepsScore": "{{name}} conserva la puntuación de Buildy ({{score}}/100) y sigue en el CRM.",
+                "emailsOn": "Tiene activadas las novedades por correo, así que recibirá los correos de eventos.",
+                "emailsOff": "No tiene novedades por correo: no recibirá correos de eventos a menos que diga que sí.",
+                "submit": "Rechazar por ahora",
+                "declined": "Rechazada después de la llamada: {{reason}}",
+                "kept": "No se envió nada. {{name}} sigue en el CRM con su puntuación.",
+                "approveNow": "Aprobar ahora"
+            },
+            "details": {
+                "edit": "Editar",
+                "title": "Nombre y correo",
+                "lede": "Corrige un error de su solicitud. Su ficha del CRM se actualiza, y las reservas de Calendly se vuelven a buscar con el correo nuevo.",
+                "save": "Guardar",
+                "saved": "Nombre y correo guardados."
             }
         },
         "inbox": {
@@ -1197,7 +1224,9 @@
                 "declined": "Nadie rechazado",
                 "declinedHint": "Aquí aparecen las personas cuya solicitud se rechazó.",
                 "match": "Nadie coincide",
-                "matchHint": "Prueba con un nombre, un correo o parte de un número."
+                "matchHint": "Prueba con un nombre, un correo o parte de un número.",
+                "followUps": "Sin seguimientos",
+                "followUpsHint": "Programa uno en la página de la persona, o al rechazarla después de la llamada."
             },
             "website": {
                 "off": "Las solicitudes de planes de pago del sitio web aparecerán aquí cuando el servidor tenga la clave de revisión del sitio (MEMBERSHIP_REVIEW_KEY).",
@@ -1391,7 +1420,54 @@
                 "some_one": "{{count}} llamada en su perfil del CRM.",
                 "some_other": "{{count}} llamadas en su perfil del CRM.",
                 "open": "Abrir en el CRM"
-            }
+            },
+            "followUpShort": "Seguimiento {{date}}",
+            "followUpDueShort": "Seguimiento pendiente",
+            "reasonFilter": "Por qué se rechazó",
+            "allReasons": "Todos los motivos",
+            "followUpsOnly": "Solo seguimientos",
+            "followUpsDue_one": "{{count}} pendiente",
+            "followUpsDue_other": "{{count}} pendientes",
+            "declinedAfterCall": "Rechazada después de la llamada: {{reason}} · {{date}}"
+        },
+        "declineReasons": {
+            "not_paying": "Aún no está listo para pagar",
+            "event_first": "Quiere ir a un evento primero",
+            "moving_later": "Se muda a El Salvador más adelante",
+            "not_fit": "No encaja con BIES",
+            "other": "Otro"
+        },
+        "followUp": {
+            "title": "Seguimiento",
+            "none": "Sin seguimiento. Elige un día y Buildy se lo recuerda al equipo esa mañana.",
+            "set": "Programar seguimiento",
+            "suggests": "Buildy sugiere el {{date}}.",
+            "useSuggestion": "Usar este día",
+            "quick": "Atajos",
+            "picks": {
+                "twoWeeks": "En 2 semanas",
+                "month": "En un mes",
+                "threeMonths": "En 3 meses"
+            },
+            "day": "Día",
+            "note": "Motivo",
+            "noteHint": "Aparece en el recordatorio",
+            "notePlaceholder": "p. ej. Se muda en marzo y quiere ir a un evento primero.",
+            "who": "Buildy le recuerda a",
+            "me": "{{name}} (tú)",
+            "sheetTitle": "Seguimiento con {{name}}",
+            "lede": "Ese día, desde las 8:00 hora de El Salvador, Buildy envía una notificación a quienes elijas.",
+            "save": "Guardar seguimiento",
+            "saved": "Seguimiento guardado.",
+            "cleared": "Seguimiento hecho.",
+            "onTitle": "Seguimiento el {{date}}",
+            "dueTitle": "Hacer seguimiento ahora (era el {{date}})",
+            "reminds": "Buildy le recuerda a {{names}}",
+            "setBy": "programado por {{name}}",
+            "sent": "Buildy envió el recordatorio.",
+            "done": "Hecho",
+            "change": "Cambiar",
+            "nobody": "nadie"
         }
     }
 }

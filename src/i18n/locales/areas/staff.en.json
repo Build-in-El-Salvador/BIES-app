@@ -1014,6 +1014,33 @@
                 "notYet": "Not booked yet.",
                 "listBooked": "Call {{when}}",
                 "listCanceled": "Call canceled"
+            },
+            "notNow": {
+                "title": "Not now for {{name}}",
+                "why": "Why",
+                "choose": "Choose a reason…",
+                "note": "Note for the team",
+                "noteHint": "Optional. Not sent to them.",
+                "noteNeeded": "Say why. Not sent to them.",
+                "notePlaceholder": "e.g. Moves here in March; wants to come to an event before paying.",
+                "follow": "Remind the team to follow up",
+                "send": "Send {{name}} a message on WhatsApp",
+                "noMessage": "Nothing is sent to {{name}}: you told them on the call.",
+                "keeps": "{{name}} stays in the CRM.",
+                "keepsScore": "{{name}} keeps Buildy’s score ({{score}}/100) and stays in the CRM.",
+                "emailsOn": "Email updates are on, so they’ll get event emails.",
+                "emailsOff": "Email updates are off: they won’t get event emails unless they say yes.",
+                "submit": "Decline for now",
+                "declined": "Declined after the call: {{reason}}",
+                "kept": "Nothing was sent. {{name}} stays in the CRM with their score.",
+                "approveNow": "Approve now"
+            },
+            "details": {
+                "edit": "Edit",
+                "title": "Name and email",
+                "lede": "Fix a typo from their application. Their CRM record follows, and Calendly bookings are matched again with the new email.",
+                "save": "Save",
+                "saved": "Name and email saved."
             }
         },
         "inbox": {
@@ -1197,7 +1224,9 @@
                 "declined": "No one declined",
                 "declinedHint": "People whose application was declined show here.",
                 "match": "No one matches",
-                "matchHint": "Try a name, an email or part of a number."
+                "matchHint": "Try a name, an email or part of a number.",
+                "followUps": "No follow-ups",
+                "followUpsHint": "Set one on someone’s page, or when you decline them after the call."
             },
             "website": {
                 "off": "Paid-plan applications from the website show here once the server has the website’s reviewer key (MEMBERSHIP_REVIEW_KEY).",
@@ -1391,7 +1420,54 @@
                 "some_one": "{{count}} call in their CRM profile.",
                 "some_other": "{{count}} calls in their CRM profile.",
                 "open": "Open in the CRM"
-            }
+            },
+            "followUpShort": "Follow up {{date}}",
+            "followUpDueShort": "Follow up now",
+            "reasonFilter": "Why they were declined",
+            "allReasons": "All reasons",
+            "followUpsOnly": "Follow-ups only",
+            "followUpsDue_one": "{{count}} due",
+            "followUpsDue_other": "{{count}} due",
+            "declinedAfterCall": "Declined after the call: {{reason}} · {{date}}"
+        },
+        "declineReasons": {
+            "not_paying": "Not ready to pay yet",
+            "event_first": "Wants to come to an event first",
+            "moving_later": "Moving to El Salvador later",
+            "not_fit": "Not a fit for BIES",
+            "other": "Other"
+        },
+        "followUp": {
+            "title": "Follow-up",
+            "none": "No follow-up set. Pick a day, and Buildy reminds the team that morning.",
+            "set": "Set a follow-up",
+            "suggests": "Buildy suggests {{date}}.",
+            "useSuggestion": "Use this day",
+            "quick": "Quick picks",
+            "picks": {
+                "twoWeeks": "In 2 weeks",
+                "month": "In a month",
+                "threeMonths": "In 3 months"
+            },
+            "day": "Day",
+            "note": "Why",
+            "noteHint": "Shown in the reminder",
+            "notePlaceholder": "e.g. Moves here in March and wants to come to an event first.",
+            "who": "Buildy reminds",
+            "me": "{{name}} (you)",
+            "sheetTitle": "Follow up with {{name}}",
+            "lede": "On the day, from 8:00 El Salvador time, Buildy sends a notification to whoever you pick.",
+            "save": "Save follow-up",
+            "saved": "Follow-up saved.",
+            "cleared": "Follow-up done.",
+            "onTitle": "Follow up {{date}}",
+            "dueTitle": "Follow up now (due {{date}})",
+            "reminds": "Buildy reminds {{names}}",
+            "setBy": "set by {{name}}",
+            "sent": "Buildy sent the reminder.",
+            "done": "Done",
+            "change": "Change",
+            "nobody": "nobody"
         }
     }
 }

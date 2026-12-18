@@ -14,13 +14,14 @@ import { Empty, PageTitle, Row, SearchField, SectionHead, Seg, STROKE, Tag } fro
  * to, lead (a picture in place of the icon), onMenu (the row's menu: press and hold, right-click or ⋯) }. `state`: loading, error or ready. `filter`: the ListFilter key's
  * { label, onClick, active, expanded }. `seg`: { items, value, onChange }.
  */
-export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearch, searchLabel, seg, section, rows, state, onRetry, empty, more, before, children }) {
+export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearch, searchLabel, seg, afterSeg, section, rows, state, onRetry, empty, more, before, children }) {
     const { t } = useTranslation();
     return <>
         <PageTitle title={title} filter={filter} />
         {before}
         {onSearch && <SearchField value={search} onChange={onSearch} placeholder={searchLabel} />}
         {seg && <Seg label={title} items={seg.items} value={seg.value} onChange={seg.onChange} />}
+        {afterSeg}
         {section && <SectionHead title={section} />}
         {state === 'loading' && !rows.length ? <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>
             : state === 'error' ? <StaffError onRetry={onRetry}>{t('lks.queue.failed')}</StaffError>
