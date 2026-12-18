@@ -21,7 +21,7 @@ import http from 'http';
 import express from 'express';
 import prisma from '../lib/prisma';
 import crmAdmin from '../routes/crmAdmin';
-import { crmSettled, syncExplorer, syncWebsite, profileDuePeople, deleteOldCrmPeople, cleanTranscript } from '../services/crm.service';
+import { crmSettled, syncExplorer, syncWebsite, profileDuePeople, deleteOldCrmPeople, cleanTranscript, sendDueFollowUps, svDay } from '../services/crm.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
 
 const realFetch = globalThis.fetch;
@@ -108,8 +108,11 @@ const profileAnswer = (fields: Record<string, unknown> = {}) => ({
     scores: { builder: score(4), community: score(2), el_salvador: score(5), contributes: score(3) }, ...fields,
 });
 const callAnswer = (email: Record<string, string> = { answer: 'not_asked', question_quote: '', answer_quote: '' }, fields: Record<string, unknown> = {}) => ({
-    summary: 'Talked about the roastery and exporting.', personal: ['Has two kids', 'Surfs at El Zonte'], follow_ups: ['Introduce to an exporter'], email_updates: email, ...fields,
+    summary: 'Talked about the roastery and exporting.', personal: ['Has two kids', 'Surfs at El Zonte'], follow_ups: ['Introduce to an exporter'], email_updates: email,
+    next_contact: { date: '', why: '' }, ...fields,
 });
+/** A day `n` days from today in El Salvador, yyyy-mm-dd. */
+const inDays = (n: number) => svDay(new Date(Date.now() + n * 864e5));
 
 const TRANSCRIPT = `WEBVTT
 
@@ -337,6 +340,84 @@ describe('CRM (beta)', () => {
         expect((await json('/?q=7000-5555')).people.map((p: { name: string }) => p.name)).toEqual(['Bruno Díaz']);
         expect((await json('/?emails=1')).people.map((p: { name: string }) => p.name)).toEqual(['Ana Rivera']);
         expect((await json('/?show=declined')).people).toHaveLength(1);
+    });
+
+    it('follow-ups: set for a day, listed soonest first, reminded once from 8:00 that day, then done', async () => {
+        const other = (await prisma.user.create({ data: { nostrPubkey: 'f'.repeat(64), isAdmin: true, profile: { create: { name: 'Second Admin' } } } })).id;
+        const member = (await prisma.user.create({ data: { nostrPubkey: 'e'.repeat(64), profile: { create: { name: 'Not Staff' } } } })).id;
+        const { id } = await json('/', { method: 'POST', body: JSON.stringify({ name: 'Bea Test' }) });
+        const { id: later } = await json('/', { method: 'POST', body: JSON.stringify({ name: 'Zed Later' }) });
+        const set = (who: string, body: unknown) => crm('/' + who + '/follow-up', { method: 'PUT', body: JSON.stringify(body) });
+        // Today or later, within a year, and someone on staff to remind.
+        expect((await set(id, { on: inDays(-1) })).status).toBe(400);
+        expect((await set(id, { on: inDays(400) })).status).toBe(400);
+        expect((await set(id, { on: '2026-02-30' })).status).toBe(400);
+        expect((await set(id, { on: inDays(3), to: [member] })).status).toBe(400);
+        expect((await set(id, { on: inDays(3), note: 'She moves here in March and wants to come to an event first.', to: [other, member] })).status).toBe(200);
+        expect((await set(later, { on: inDays(30) })).status).toBe(200);
+        const person = await json('/' + id);
+        expect(person.followUp).toMatchObject({ on: inDays(3), note: 'She moves here in March and wants to come to an event first.', due: false, by: 'Staff Test',
+            to: [{ id: other, name: 'Second Admin' }], sentAt: null });
+        // Nobody chosen: the one who set it.
+        expect((await json('/' + later)).followUp.to).toEqual([{ id: adminId, name: 'Staff Test' }]);
+        const list = await json('/?followups=1');
+        expect(list.people.map((p: { name: string }) => p.name)).toEqual(['Bea Test', 'Zed Later']);
+        expect(list.people[0]).toMatchObject({ followUpOn: inDays(3), followUpDue: false });
+        expect(list.counts).toMatchObject({ followUps: 2, followUpsDue: 0 });
+
+        // The day comes: nothing before 8:00 in El Salvador (14:00 UTC), then one notification, once.
+        const day = inDays(3);
+        expect(await sendDueFollowUps(new Date(day + 'T13:59:00Z'))).toBe(0);
+        expect(await sendDueFollowUps(new Date(day + 'T14:00:00Z'))).toBe(1);
+        expect(await sendDueFollowUps(new Date(day + 'T15:00:00Z'))).toBe(0);
+        const sent = await prisma.notification.findMany({ where: { title: 'Follow-up from Buildy' } });
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({ userId: other, type: 'SYSTEM', body: 'Follow up with Bea Test today.\n“She moves here in March and wants to come to an event first.”' });
+        expect(JSON.parse(sent[0]!.data)).toEqual({ link: '/admin/crm/' + id });
+        // Done: off the list.
+        expect((await crm('/' + id + '/follow-up', { method: 'DELETE' })).status).toBe(200);
+        expect((await json('/' + id)).followUp).toBeNull();
+        expect((await json('/?followups=1')).people.map((p: { name: string }) => p.name)).toEqual(['Zed Later']);
+        expect(await prisma.auditLog.count({ where: { resource: 'crm:' + id, action: { in: ['CRM_FOLLOW_UP', 'CRM_FOLLOW_UP_DUE', 'CRM_FOLLOW_UP_DONE'] } } })).toBe(3);
+        await prisma.notification.deleteMany();
+        await prisma.user.deleteMany({ where: { id: { in: [other, member] } } });
+    });
+
+    it('a follow-up that was missed still goes out, saying when it was due', async () => {
+        const { id } = await json('/', { method: 'POST', body: JSON.stringify({ name: 'Missed Mia' }) });
+        expect((await crm('/' + id + '/follow-up', { method: 'PUT', body: JSON.stringify({ on: inDays(0) }) })).status).toBe(200);
+        await prisma.crmPerson.update({ where: { id }, data: { followUpOn: '2026-12-01' } });
+        expect(await sendDueFollowUps(new Date('2026-12-03T16:00:00Z'))).toBe(1);
+        expect((await prisma.notification.findFirstOrThrow({ where: { title: 'Follow-up from Buildy' } })).body).toBe('Follow up with Missed Mia (it was due 1 Dec).');
+        await prisma.notification.deleteMany();
+    });
+
+    it('Declined shows why, and filters by it', async () => {
+        await explorer({ name: 'Pat Paylater', status: 'declined', declineCode: 'not_paying', afterCallAt: new Date() });
+        await explorer({ name: 'Eve Eventfirst', email: 'eve@gmail.com', phone: '+50370002222', status: 'declined', declineCode: 'event_first', afterCallAt: new Date() });
+        await explorer({ name: 'Old Decline', email: 'old@gmail.com', phone: '+50370003333', status: 'declined', declineReason: 'Not a fit.' });
+        const declined = await json('/?show=declined');
+        expect(declined.counts.reasons).toEqual({ not_paying: 1, event_first: 1 });
+        expect(Object.fromEntries(declined.people.map((p: { name: string; declineCode: string }) => [p.name, p.declineCode])))
+            .toEqual({ 'Pat Paylater': 'not_paying', 'Eve Eventfirst': 'event_first', 'Old Decline': '' });
+        expect((await json('/?show=declined&reason=event_first')).people.map((p: { name: string }) => p.name)).toEqual(['Eve Eventfirst']);
+        const pat = declined.people.find((p: { name: string }) => p.name === 'Pat Paylater');
+        expect((await json('/' + pat.id)).explorer.declined).toMatchObject({ code: 'not_paying' });
+    });
+
+    it('Buildy suggests a day to follow up when the call gives one', async () => {
+        const app = await explorer({ status: 'scheduled' });
+        claude(callAnswer(undefined, { next_contact: { date: inDays(20), why: 'She arrives in El Salvador in four weeks and wants to come to an event first.' } }), profileAnswer());
+        const { personId } = await (await crm('/explorer/' + app.id + '/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT }) })).json();
+        await crmSettled();
+        expect((await json('/' + personId)).suggestion).toEqual({ on: inDays(20), why: 'She arrives in El Salvador in four weeks and wants to come to an event first.' });
+        // Claude was told today's date, to work out the year.
+        expect(claudeAsked[0]!.system + claudeAsked[0]!.text).toContain('Today, in El Salvador: ' + svDay());
+        // A day already gone (or not a day) suggests nothing.
+        claude(callAnswer(undefined, { next_contact: { date: '2020-01-09', why: 'Long ago.' } }), profileAnswer());
+        await crm('/' + personId + '/calls', { method: 'POST', body: JSON.stringify({ transcript: TRANSCRIPT }) });
+        await crmSettled();
+        expect((await json('/' + personId)).suggestion).toBeNull();
     });
 
     it('rejects a transcript that is empty or far too long', async () => {

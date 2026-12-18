@@ -36,6 +36,7 @@ import buildyBotRoutes from '../routes/buildyBot.routes';
 import { deleteOldExplorerApplications, sendDueFollowUps, webhooksHandled } from '../services/explorer.service';
 import { deleteOldBuildyChats } from '../services/buildyInbox.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
+import { svDay, syncExplorer as syncCrm } from '../services/crm.service';
 
 // What Buildy sent through the Cloud API.
 // Menus and buttons: `interactive` is list | button, `options` their ids.
@@ -466,6 +467,34 @@ describe('Explorer applications', () => {
         for (let i = 0; i < 20; i++) await admin('/' + (await waiting('approve')).id + '/approve', { method: 'POST' });
         expect(await (await admin('/score')).json()).toMatchObject({ decisions: 41, agreed: 39, ready: true });
         expect(await ready()).toBe(2);
+    });
+
+    it('takes a decision out of Buildy’s score, and puts it back', async () => {
+        const row = await prisma.explorerApplication.create({ data: {
+            code: 'EXP-RM0001', name: 'Test Person', email: 'test-person@example.test', phone: '+50370109999', consentAt: new Date(),
+            status: 'scheduled', buildyCall: 'approve', decidedBy: adminId, decidedAt: new Date(),
+        } });
+        const put = (body: unknown) => admin('/' + row.id + '/score-removed', { method: 'PUT', body: JSON.stringify(body) });
+        const inLog = (score: { history: { id: string }[] }) => score.history.some(h => h.id === row.id);
+        expect(inLog(await (await admin('/score')).json())).toBe(true);
+
+        expect(await (await put({ removed: true })).json()).toEqual({ removed: true });
+        const after = await (await admin('/score')).json();
+        expect(inLog(after)).toBe(false);
+        expect(after.removed).toEqual([expect.objectContaining({ id: row.id, name: 'Test Person', call: 'approve', decision: 'scheduled', removedAt: expect.any(String) })]);
+        // The application itself is as it was.
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'scheduled', buildyCall: 'approve', scoreRemovedById: adminId });
+        expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_SCORE_REMOVE', resource: 'explorer:EXP-RM0001' } })).toBe(1);
+        // Twice is still once.
+        expect((await put({ removed: true })).status).toBe(200);
+        expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_SCORE_REMOVE', resource: 'explorer:EXP-RM0001' } })).toBe(1);
+
+        expect((await put({ removed: false })).status).toBe(200);
+        const back = await (await admin('/score')).json();
+        expect(inLog(back)).toBe(true);
+        expect(back.removed).toEqual([]);
+        expect((await put({ removed: 'yes' })).status).toBe(400);
+        expect((await admin('/nope/score-removed', { method: 'PUT', body: JSON.stringify({ removed: true }) })).status).toBe(404);
     });
 
     it('keeps general enquiries in the inbox for the team, and leaves them alone while the menu is off', async () => {
@@ -1119,9 +1148,101 @@ describe('Staff → Buildy: the team’s tools', () => {
         expect(score.history.find((h: { id: string }) => h.id === row.id)).toMatchObject({ decision: 'declined', afterCall: true, agreed: true });
         expect(score.differences.map((d: { id: string }) => d.id)).not.toContain(row.id);
         expect((await (await admin('/' + row.id)).json()).buildy).toMatchObject({ agreed: true });
-        // Nothing to approve or decline twice.
-        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(409);
+        // Nothing to decline twice. (They can still be approved if they come back ready: see below.)
         expect((await admin('/' + row.id + '/decline', json({ reason: 'Again' }))).status).toBe(409);
+    });
+
+    it('declines after the call with a reason from the list, sends nothing unless the team writes a message, and sets a follow-up', async () => {
+        const row = await waiting('scheduled', 1, { buildyCall: 'approve', decidedBy: adminId, decidedAt: new Date() });
+        const soon = svDay(new Date(Date.now() + 20 * 864e5));
+        // "Other" needs a note; a follow-up must be a day ahead; the list is for after the call. Nothing is decided meanwhile.
+        expect((await admin('/' + row.id + '/decline', json({ code: 'other' }))).status).toBe(400);
+        expect((await admin('/' + row.id + '/decline', json({ code: 'event_first', followUp: { on: '2020-01-01' } }))).status).toBe(400);
+        expect((await admin('/' + row.id + '/decline', json({ code: 'nope' }))).status).toBe(400);
+        expect((await admin('/' + (await waiting()).id + '/decline', json({ code: 'not_paying', reason: 'Later' }))).status).toBe(400);
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('scheduled');
+
+        const res = await admin('/' + row.id + '/decline', json({ code: 'event_first', reason: 'Moves here in March; wants to come to an event before paying.',
+            followUp: { on: soon, note: 'She moves here in March.' } }));
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ delivery: 'none', error: '' });
+        expect(sent).toEqual([]);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
+            status: 'declined', declineCode: 'event_first', declineReason: 'Moves here in March; wants to come to an event before paying.', afterCallById: adminId, afterCallAt: expect.any(Date),
+            // Their score stays.
+            buildyCall: 'approve',
+        });
+        const page = await (await admin('/' + row.id)).json();
+        expect(page.crm.followUp).toMatchObject({ on: soon, note: 'She moves here in March.', to: [{ id: adminId }] });
+        expect(await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: row.id } })).toMatchObject({ stage: 'declined', followUpOn: soon });
+        const log = await prisma.auditLog.findFirstOrThrow({ where: { resource: 'explorer:' + row.code, action: 'EXPLORER_DECLINE' } });
+        expect(JSON.parse(log.metadata!)).toEqual({ delivery: 'none', afterCall: true, code: 'event_first', followUp: soon });
+
+        // With a message the team wrote, that message goes.
+        const other = await waiting('scheduled');
+        const message = 'Hi Tess, thanks again for the chat! Message us here when you’re ready to join.';
+        expect((await admin('/' + other.id + '/decline', json({ code: 'not_paying', message }))).status).toBe(200);
+        expect(sent).toEqual([expect.objectContaining({ type: 'text', body: message })]);
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: other.id } })).declineCode).toBe('not_paying');
+
+        // After 24 hours it waits for them to write. No update template: they heard it on the call.
+        const late = await waiting('scheduled', 30);
+        sent.length = 0;
+        const held = await admin('/' + late.id + '/decline', json({ code: 'moving_later', message }));
+        expect(await held.json()).toEqual({ delivery: 'held', error: '' });
+        expect(sent).toEqual([]);
+        await whatsapp('Hi! Is there an event in March?', late.waId!);
+        expect(sent).toContainEqual(expect.objectContaining({ type: 'text', body: message }));
+        expect(await prisma.explorerMessage.count({ where: { applicationId: late.id, delivery: 'held' } })).toBe(0);
+    });
+
+    it('drops a "not now" message still waiting when they are approved after all, and a second decline is a conflict', async () => {
+        const row = await waiting('scheduled', 30);
+        const message = 'Hi Tess, message us here when you’re ready to join.';
+        expect((await admin('/' + row.id + '/decline', json({ code: 'not_paying', message }))).status).toBe(200);
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id, delivery: 'held' } })).toBe(1);
+        // Someone else presses Not now too: already decided, whatever they filled in.
+        expect((await admin('/' + row.id + '/decline', json({ code: 'not_fit' }))).status).toBe(409);
+        expect((await admin('/' + row.id + '/decline', json({ reason: '' }))).status).toBe(409);
+        // A field that's wrong says which.
+        expect(await (await admin('/' + row.id + '/decline', json({ code: 'nope' }))).json()).toEqual({ error: 'Pick a reason from the list.' });
+        expect(await (await admin('/' + row.id + '/decline', json({ code: 'not_fit', followUp: { on: '2027-01-05', note: 'x'.repeat(301) } }))).json())
+            .toEqual({ error: 'Keep the note under 300 characters' });
+
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(200);
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id, delivery: 'held' } })).toBe(0);
+        sent.length = 0;
+        await whatsapp('Hi! I just paid', row.waId!);
+        expect(sent.filter((m) => m.body === message)).toEqual([]);
+    });
+
+    it('approves after a decline when they come back ready to pay, and their follow-up is done', async () => {
+        const row = await waiting('scheduled');
+        const soon = svDay(new Date(Date.now() + 10 * 864e5));
+        expect((await admin('/' + row.id + '/decline', json({ code: 'not_paying', followUp: { on: soon } }))).status).toBe(200);
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(200);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'approved', invitedQuietly: true, groupInvitedAt: expect.any(Date) });
+        expect((await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: row.id } })).followUpOn).toBe('');
+        const log = await prisma.auditLog.findFirstOrThrow({ where: { resource: 'explorer:' + row.code, action: 'EXPLORER_GROUP_INVITE' } });
+        expect(JSON.parse(log.metadata!)).toMatchObject({ afterDecline: true });
+        // Declined before any call: not this way.
+        const early = await waiting();
+        expect((await admin('/' + early.id + '/decline', json({ reason: 'Not a fit for now.' }))).status).toBe(200);
+        expect((await admin('/' + early.id + '/invite', json({ quiet: true }))).status).toBe(409);
+    });
+
+    it('staff correct a typo in the name or email; the CRM follows, and search finds them by email or number', async () => {
+        const row = await waiting('scheduled', 1, { name: 'Lopez Lopez', email: 'dana@gmial.com' });
+        await syncCrm(true);
+        expect((await admin('/' + row.id + '/details', { method: 'PUT', body: JSON.stringify({ email: 'not an email' }) })).status).toBe(400);
+        expect((await admin('/' + row.id + '/details', { method: 'PUT', body: JSON.stringify({ name: 'Dana Lopez', email: 'Dana@Gmail.com' }) })).status).toBe(200);
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ name: 'Dana Lopez', email: 'dana@gmail.com' });
+        expect(await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: row.id } })).toMatchObject({ name: 'Dana Lopez', email: 'dana@gmail.com' });
+        const log = await prisma.auditLog.findFirstOrThrow({ where: { resource: 'explorer:' + row.code, action: 'EXPLORER_EDIT' } });
+        expect(JSON.parse(log.metadata!)).toEqual({ fields: ['name', 'email'] });
+        const found = async (q: string) => (await (await admin('/?filter=all&q=' + encodeURIComponent(q))).json()).applications.map((a: { id: string }) => a.id);
+        expect(await found('dana@gmail')).toEqual([row.id]);
+        expect(await found(row.phone.slice(-6))).toEqual([row.id]);
     });
 
     it('sends a reminder when an interview stalls, and Buildy carries on when they answer', async () => {

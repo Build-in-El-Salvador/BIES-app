@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bot, FileText, Inbox, Mail, Pencil, Plus, RotateCcw, Search, Trash2, Upload, UserRound } from 'lucide-react';
+import { Bot, CalendarClock, FileText, Inbox, Mail, Pencil, Plus, RotateCcw, Search, Trash2, Upload, UserRound } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, Field, Row, SectionHead, Switch, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -9,6 +9,7 @@ import { MemberAvatar } from '../directory/listingParts';
 import { StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
 import { Notice, RowMenuButton, useNotice } from './BuildyMenu';
 import { useBuildyLive } from './BuildyChatParts';
+import { DECLINE_REASONS, FollowUpCard, FollowUpSheet, followUpDay, followUpShortDay } from './FollowUpParts';
 
 const LIST = '/admin/crm';
 const SHOWS = ['all', 'active', 'members', 'declined'];
@@ -21,10 +22,11 @@ const TRANSCRIPT_FILES = '.txt,.vtt,.srt,.md,text/plain,text/vtt';
 const MAX_TRANSCRIPT = 200_000;
 
 const stageTag = (t, stage) => [t('lks.crm.stage.' + stage, { defaultValue: stage }), STAGE_TONES[stage]];
-/** A day as staff read it: "8 Dec". `yyyy-mm-dd` (a call's date) is that day wherever they are. */
+/** A day as staff read it: "8 Dec". `yyyy-mm-dd` (a call's date) is that day wherever they are; a moment, their own day. */
 const shortDay = (value, lang) => {
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? new Date(value + 'T12:00:00Z') : new Date(value);
-    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', ...(/^\d{4}-/.test(String(value)) ? { timeZone: 'UTC' } : {}) }).format(date);
+    const bare = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
+    const date = bare ? new Date(value + 'T12:00:00Z') : new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', ...(bare ? { timeZone: 'UTC' } : {}) }).format(date);
 };
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -42,12 +44,15 @@ export default function AdminCrm() {
 }
 
 function CrmList() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const location = useLocation();
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const show = SHOWS.includes(params.get('show')) ? params.get('show') : 'all';
     const emails = params.get('emails') === '1';
+    const followUps = params.get('followups') === '1';
+    // Declined, for one reason.
+    const reason = show === 'declined' && DECLINE_REASONS.includes(params.get('reason')) ? params.get('reason') : '';
     const [search, setSearch] = useState(params.get('q') || '');
     const q = useDebounced(search.trim());
     const [data, setData] = useState({ people: [], counts: null, website: null, claude: true, status: 'loading' });
@@ -60,12 +65,12 @@ function CrmList() {
         const n = ++ask.current;
         setData((d) => ({ ...d, status: 'loading' }));
         try {
-            const res = await adminApi.crmPeople({ show, ...(emails ? { emails: '1' } : {}), ...(q ? { q } : {}) });
+            const res = await adminApi.crmPeople({ show, ...(emails ? { emails: '1' } : {}), ...(followUps ? { followups: '1' } : {}), ...(reason ? { reason } : {}), ...(q ? { q } : {}) });
             if (n === ask.current) setData({ people: res?.people || [], counts: res?.counts || null, website: res?.website || null, claude: res?.claude !== false, status: 'ready' });
         } catch {
             if (n === ask.current) setData((d) => ({ ...d, status: 'error' }));
         }
-    }, [show, emails, q]);
+    }, [show, emails, followUps, reason, q]);
     useEffect(() => { load(); }, [load]);
 
     const remember = (changes) => setParams((prev) => {
@@ -80,7 +85,8 @@ function CrmList() {
     const count = (key) => data.counts?.[key];
     const website = data.website;
     const empty = q ? { icon: Search, title: t('lks.crm.empty.match'), hint: t('lks.crm.empty.matchHint') }
-        : { icon: Inbox, title: t('lks.crm.empty.' + show), hint: t('lks.crm.empty.' + show + 'Hint') };
+        : followUps ? { icon: CalendarClock, title: t('lks.crm.empty.followUps'), hint: t('lks.crm.empty.followUpsHint') }
+            : { icon: Inbox, title: t('lks.crm.empty.' + show), hint: t('lks.crm.empty.' + show + 'Hint') };
 
     return <StaffQueue title={t('lks.crm.title')}
         before={<>
@@ -96,15 +102,28 @@ function CrmList() {
         search={search} onSearch={setSearch} searchLabel={t('lks.crm.search')}
         seg={{
             items: SHOWS.map((key) => [key, <>{t('lks.crm.shows.' + key)}{count(key) != null && <span className="lks-seg-count">{count(key)}</span>}</>]),
-            value: show, onChange: (key) => remember({ show: key === 'all' ? '' : key }),
+            value: show, onChange: (key) => remember({ show: key === 'all' ? '' : key, reason: '' }),
         }}
+        afterSeg={show === 'declined' && Object.keys(data.counts?.reasons || {}).length > 0 && <div className="lk-chips lks-crm-reasons" role="group" aria-label={t('lks.crm.reasonFilter')}>
+        <button type="button" className="lk-chip" aria-pressed={!reason} onClick={() => remember({ reason: '' })}>{t('lks.crm.allReasons')}</button>
+        {DECLINE_REASONS.filter((code) => data.counts.reasons[code]).map((code) => <button key={code} type="button" className="lk-chip" aria-pressed={reason === code}
+            onClick={() => remember({ reason: reason === code ? '' : code })}>{t('lks.declineReasons.' + code)} · {data.counts.reasons[code]}</button>)}
+    </div>}
         state={data.status} onRetry={load} empty={empty}
         rows={data.people.map((p) => {
             const [tag, tone] = stageTag(t, p.stage);
-            const meta = [p.score != null ? t('lks.crm.scoreShort', { score: p.score }) : '', p.about, p.plan].filter(Boolean).join(' · ');
+            // A follow-up first (due ones say so), then why they were declined.
+            const followUp = p.followUpOn ? t(p.followUpDue ? 'lks.crm.followUpDueShort' : 'lks.crm.followUpShort', { date: followUpShortDay(p.followUpOn, i18n.language) }) : '';
+            const declined = p.declineCode ? t('lks.declineReasons.' + p.declineCode) : '';
+            const meta = [followUp, declined, p.score != null ? t('lks.crm.scoreShort', { score: p.score }) : '', p.about, p.plan].filter(Boolean).join(' · ');
             return { id: p.id, title: p.name, meta: meta || t('lks.crm.source.' + p.source), tag, tone, className: 'lks-oneline',
                 lead: <MemberAvatar person={{ name: p.name }} />, to: LIST + '/' + encodeURIComponent(p.id) };
         })}>
+        <label className="lks-crm-filter">
+            <Switch checked={followUps} onChange={(on) => remember({ followups: on ? '1' : '' })} label={t('lks.crm.followUpsOnly')} />
+            <span>{t('lks.crm.followUpsOnly')}{count('followUps') != null && <> · {count('followUps')}</>}
+                {count('followUpsDue') > 0 && <> · <strong className="lks-due-count">{t('lks.crm.followUpsDue', { count: count('followUpsDue') })}</strong></>}</span>
+        </label>
         <label className="lks-crm-filter">
             <Switch checked={emails} onChange={(on) => remember({ emails: on ? '1' : '' })} label={t('lks.crm.emailsOnly')} />
             <span>{t('lks.crm.emailsOnly')}{count('emailUpdates') != null && <> · {count('emailUpdates')}</>}</span>
@@ -181,6 +200,9 @@ function Person({ id }) {
         {status === 'error' && <StaffError onRetry={load}>{t('lks.crm.loadFailed')}</StaffError>}
         <Notice text={notice} />
         {p.stageSetBy !== null && <StaffNote>{t('lks.crm.stageSet', { name: p.stageSetBy || t('lks.crm.someone') })}</StaffNote>}
+        <FollowUp person={p} lang={lang} onSet={() => setSheet('followUp')} onDone={async () => {
+            try { await adminApi.clearCrmFollowUp(p.id); done(t('lks.followUp.cleared')); } catch { setNotice(t('lks.queue.failedAction')); }
+        }} />
         <Profile person={p} lang={lang} onChange={load} />
         <Calls person={p} lang={lang} onAdd={() => setSheet('call')} onChange={load} setNotice={setNotice} />
         <EmailUpdates person={p} lang={lang} onChange={(on) => on ? setSheet('emailsOn') : setEmailsOff()} />
@@ -198,6 +220,7 @@ function Person({ id }) {
         {sheet === 'stage' && <StageSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.stageSheet.saved'))} />}
         {sheet === 'call' && <CallSheet personId={p.id} name={p.name} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.call.added'))} />}
         {sheet === 'emailsOn' && <EmailsOnSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.emails.turnedOn'))} />}
+        {sheet === 'followUp' && <FollowUpSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.followUp.saved'))} />}
     </>;
 
     async function setEmailsOff() {
@@ -321,6 +344,27 @@ function Calls({ person: p, lang, onAdd, onChange, setNotice }) {
     </>;
 }
 
+/**
+ * The follow-up: the day the team gets back to them, and who Buildy reminds
+ * that morning; or, with none, a way to set one (Buildy's suggestion from the
+ * newest call first, when it read one).
+ */
+function FollowUp({ person: p, lang, onSet, onDone }) {
+    const { t } = useTranslation();
+    const [busy, setBusy] = useState(false);
+    return <>
+        <SectionHead title={t('lks.followUp.title')} />
+        {p.followUp ? <FollowUpCard followUp={p.followUp} lang={lang} busy={busy} onChange={onSet}
+            onDone={async () => { setBusy(true); await onDone(); setBusy(false); }} />
+            : <div className="lk-groupbox lks-followup-card">
+                <p className="lk-meta">{p.suggestion ? <><strong>{t('lks.followUp.suggests', { date: followUpDay(p.suggestion.on, lang) })}</strong>{p.suggestion.why ? ' ' + p.suggestion.why : ''}</> : t('lks.followUp.none')}</p>
+                <div className="lk-actions">
+                    <Btn variant="secondary" icon={CalendarClock} aria-haspopup="dialog" onClick={onSet}>{t('lks.followUp.set')}</Btn>
+                </div>
+            </div>}
+    </>;
+}
+
 /** Email updates: on or off, and the act that decided it (their tick, their answer on a call, or staff). */
 function EmailUpdates({ person: p, lang, onChange }) {
     const { t } = useTranslation();
@@ -358,7 +402,12 @@ function Applications({ person: p, lang }) {
         <SectionHead title={t('lks.crm.applications')} />
         {p.explorer && <div className="lk-list lks-links">
             <Row icon={Bot} tone="rose" title={t('lks.crm.explorer', { code: p.explorer.code })}
-                meta={t('lks.explorer.status.' + p.explorer.status, { defaultValue: p.explorer.status })}
+                meta={p.explorer.declined ? [p.explorer.declined.code
+                    ? t('lks.crm.declinedAfterCall', { reason: t('lks.declineReasons.' + p.explorer.declined.code), date: shortDay(p.explorer.declined.at, lang) })
+                    // Declined before reasons were picked from a list.
+                    : t('lks.explorer.afterCall.declined') + ' · ' + shortDay(p.explorer.declined.at, lang),
+                    p.explorer.declined.note].filter(Boolean).join(' · ')
+                    : t('lks.explorer.status.' + p.explorer.status, { defaultValue: p.explorer.status })}
                 to={'/admin/buildy/explorer/' + encodeURIComponent(p.explorer.id)} />
         </div>}
         {w && <div className="lk-groupbox lks-crm-website">

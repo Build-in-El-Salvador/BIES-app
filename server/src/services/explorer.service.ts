@@ -36,7 +36,8 @@ import {
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappReady, whatsappStatus, voiceTranscript, startTyping, stopTyping, type Echo, type Inbound, type Recipient, type SendResult } from './whatsappCloud';
 import type { BuildyChat } from '@prisma/client';
 import { readDesk, isAgreeTap, type Lang, type SignUpDetails } from './buildyDesk';
-import { bookingLink, calendlyConfigured, calendlyStatus, startCalendlySync } from './calendly';
+import { bookingLink, calendlyConfigured, calendlyStatus, forgetCalendlyBookings, startCalendlySync } from './calendly';
+import { clearFollowUp, crmForExplorer, followUpProblem, personForExplorer, renameFromExplorer, setFollowUp, type DeclineCode, type FollowUpInput } from './crm.service';
 
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
@@ -563,15 +564,21 @@ const teamCall = (row: Scored) => row.status === 'declined' && !row.afterCallAt 
 const agrees = (row: Scored) => (row.buildyCall === 'approve') === (teamCall(row) === 'approve');
 
 export async function buildyScore() {
-    const scored = { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: { in: ['approve', 'decline'] } };
-    const [recent, total, noCall] = await Promise.all([
+    // Decisions the team took out of the score (a test, say) don't count.
+    const scored = { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: { in: ['approve', 'decline'] }, scoreRemovedAt: null };
+    const [recent, total, noCall, removedRows] = await Promise.all([
         prisma.explorerApplication.findMany({
             where: scored, orderBy: { decidedAt: 'desc' }, take: 150,
             select: { id: true, name: true, status: true, buildyCall: true, buildyReason: true, teamNote: true, decidedAt: true, afterCallAt: true },
         }),
         prisma.explorerApplication.count({ where: scored }),
-        prisma.explorerApplication.count({ where: { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: '' } }),
+        prisma.explorerApplication.count({ where: { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: '', scoreRemovedAt: null } }),
+        prisma.explorerApplication.findMany({
+            where: { scoreRemovedAt: { not: null } }, orderBy: { scoreRemovedAt: 'desc' }, take: 50,
+            select: { id: true, name: true, status: true, buildyCall: true, decidedAt: true, afterCallAt: true, scoreRemovedAt: true, scoreRemovedById: true },
+        }),
     ]);
+    const removers = await senderNames(removedRows.map(r => r.scoreRemovedById));
     const rows = recent.slice(0, SCORE.window);
     const agreed = rows.filter(agrees).length;
     // The score after each decision, oldest first, for the report's chart and log.
@@ -600,7 +607,20 @@ export async function buildyScore() {
             id: r.id, name: r.name, call: r.buildyCall, reason: r.buildyReason, decision: r.status, afterCall: Boolean(r.afterCallAt), note: r.teamNote, decidedAt: r.decidedAt,
         })),
         history,
+        removed: removedRows.map(r => ({ id: r.id, name: r.name, call: r.buildyCall, decision: r.status, afterCall: Boolean(r.afterCallAt), decidedAt: r.decidedAt,
+            removedAt: r.scoreRemovedAt, removedBy: r.scoreRemovedById ? removers.get(r.scoreRemovedById) || '' : '' })),
     };
+}
+
+/** Take a decision out of Buildy's score (a test application, say), or put it back. The application itself doesn't change. */
+export async function setScoreRemoved(id: string, adminId: string, removed: boolean) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id }, select: { code: true, scoreRemovedAt: true } });
+    if (!app) return 404 as const;
+    if (Boolean(app.scoreRemovedAt) === removed) return 200 as const;
+    await prisma.explorerApplication.update({ where: { id }, data: removed ? { scoreRemovedAt: new Date(), scoreRemovedById: adminId } : { scoreRemovedAt: null, scoreRemovedById: null } });
+    await prisma.auditLog.create({ data: { userId: adminId, action: removed ? 'EXPLORER_SCORE_REMOVE' : 'EXPLORER_SCORE_RESTORE', resource: 'explorer:' + app.code } });
+    await checkReadiness().catch((err) => console.error('[explorer] score check failed', (err as Error)?.message));
+    return 200 as const;
 }
 
 /** Tell admins once when Buildy becomes ready, and again only after it slips and recovers. */
@@ -650,19 +670,21 @@ export async function listApplications(filter: ApplicationFilter, query: string)
         prisma.explorerApplication.count({ where: { archivedAt: { not: null } } }),
     ]);
     const count = (statuses: string[]) => counts.filter(c => statuses.includes(c.status)).reduce((n, c) => n + c._count._all, 0);
+    // A search finds them by email and WhatsApp number too (never sent to the list).
+    const emails = new Map(rows.map(r => [r.id, r.email + ' ' + r.phone + ' ' + r.phone.replace(/\D/g, '')]));
     return {
         counts: { review: count(['review']), scheduled: count(['scheduled']), decided: count(decidedStatuses), all: counts.reduce((n, c) => n + c._count._all, 0), archived },
         applications: rows.map(row => {
             const state = deserialize(row.interview, row.name);
             const facts = summarize(state);
-            return { id: row.id, code: row.code, name: row.name, status: row.status, createdAt: row.createdAt, updatedAt: row.updatedAt,
+            return { id: row.id, code: row.code, name: row.name, status: row.status, declineCode: row.declineCode, createdAt: row.createdAt, updatedAt: row.updatedAt,
                 score: profileOf(row)?.score ?? null, groupInvited: Boolean(row.groupInvitedAt),
                 // What the row's menu offers (Staff → Buildy, press and hold).
                 withStaff: row.withStaff, owesReply: owesReply(row, row.messages[0]), canHandBack: canHandBack(row, state), archived: Boolean(row.archivedAt),
                 // The call they booked on Calendly, if they have.
                 callStartAt: row.callStartAt, callCanceledAt: row.callCanceledAt,
                 summary: [facts.where, facts.venture || facts.work || facts.experience].filter(Boolean).join(' · ') };
-        }).filter(row => !q || normal(row.name + ' ' + row.summary + ' ' + row.code).includes(q)).slice(0, 300),
+        }).filter(row => !q || normal(row.name + ' ' + row.summary + ' ' + row.code + ' ' + (emails.get(row.id) ?? '')).includes(q)).slice(0, 300),
     };
 }
 
@@ -718,7 +740,27 @@ export async function getApplication(id: string) {
         // Their call link (name, email and code filled in for Calendly), and whether bookings are read from Calendly.
         callLink: bookingLink(settings.callLink, app),
         calendly: calendlyConfigured(),
+        // Their CRM record: the follow-up, email updates, and the day Buildy read in the call to get back to them.
+        crm: await crmForExplorer(app.id),
     };
+}
+
+/**
+ * Staff correct the name or email they applied with (a typo on the form). Their
+ * CRM record follows, and Calendly bookings are matched again by the new email.
+ */
+export async function editDetails(id: string, adminId: string, input: { name?: string; email?: string }) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id }, select: { id: true, code: true, name: true, email: true } });
+    if (!app) return 404 as const;
+    const next = { name: input.name?.trim() || app.name, email: input.email?.trim().toLowerCase() || app.email };
+    const fields = [next.name !== app.name && 'name', next.email !== app.email && 'email'].filter((f): f is string => Boolean(f));
+    if (!fields.length) return 200 as const;
+    await prisma.explorerApplication.update({ where: { id }, data: next });
+    await renameFromExplorer(id, app, next);
+    if (fields.includes('email')) forgetCalendlyBookings();
+    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_EDIT', resource: 'explorer:' + app.code, metadata: JSON.stringify({ fields }) } });
+    void pingStaff('application', id);
+    return 200 as const;
 }
 
 /** Taken over in the app, or Buildy stepped back because the team replied from the phone, with the interview unfinished. */
@@ -738,13 +780,18 @@ export function messageProblem(text: string, link = ''): string {
     return '';
 }
 
-/** Send a team decision now, or hold it for the applicant's next message. */
-async function deliverDecision(app: Application, body: string, sentById: string | null = null) {
+/**
+ * Send a team decision now, or hold it for the applicant's next message and
+ * nudge them to reply with the update template. Without `withNudge` it just waits:
+ * a "not now" after the call, which they already heard on the call.
+ */
+async function deliverDecision(app: Application, body: string, sentById: string | null = null, withNudge = true) {
     if (windowOpen(app.lastInboundAt)) {
         const result = await say(app, body, 'team', recipient(app), sentById);
         return { delivery: result.delivery, error: result.error || '' };
     }
     await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', sentById, body, delivery: 'held' } });
+    if (!withNudge) return { delivery: 'held', error: '' };
     const template = process.env.WHATSAPP_TEMPLATE_UPDATE;
     if (!template) return { delivery: 'held', error: 'Outside WhatsApp’s 24-hour window and no update template is set up. The message goes out when the applicant next writes.' };
     const nudge = await sendTemplate(recipient(app), template, process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en', [app.name.split(/\s+/)[0] || app.name]);
@@ -758,16 +805,27 @@ async function deliverDecision(app: Application, body: string, sentById: string 
  * the reason, at review or after the call (approving after the call is
  * approveAfterCall).
  */
-export type Decision = { approve: true; text?: string; quiet?: boolean } | { approve: false; reason: string };
+export type Decision = { approve: true; text?: string; quiet?: boolean } | Decline;
+/**
+ * Declining. Before the call, `reason` is sent to them. After the call the team
+ * picks why from the list (`code`) and may add a note (`reason`, required for
+ * "other"); a message goes out only when they write one (they've usually been
+ * told on the call), and a follow-up puts a reminder in the CRM. Without `code`
+ * (an older app), the reason is sent as before.
+ */
+export type Decline = { approve: false; reason: string; code?: DeclineCode; message?: string; followUp?: FollowUpInput };
 
 export async function decide(id: string, adminId: string, decision: Decision) {
     const app = await prisma.explorerApplication.findUnique({ where: { id } });
     if (!app) return { status: 404 as const };
     // Declining after the call: the call was scheduled.
-    if (app.status === 'scheduled') return decision.approve ? { status: 409 as const } : declineAfterCall(app, adminId, decision.reason);
-    // Waiting for the team, or a chat staff took over from Buildy.
+    if (app.status === 'scheduled') return decision.approve ? { status: 409 as const } : declineAfterCall(app, adminId, decision);
+    // Waiting for the team, or a chat staff took over from Buildy. Anything else was decided already (by someone else, say).
     const open = [{ status: 'review' }, { status: 'interview', withStaff: true }];
     if (app.status !== 'review' && !(app.status === 'interview' && app.withStaff)) return { status: 409 as const };
+    if (!decision.approve && decision.reason.trim().length < 3) return { status: 400 as const, error: 'Give the applicant a reason (3–550 characters).' };
+    // A reason from the list, a message of their own and a follow-up are for after the call.
+    if (!decision.approve && (decision.code || decision.message !== undefined || decision.followUp)) return { status: 400 as const, error: 'Pick a reason from the list after the call.' };
     const settings = await explorerSettings();
     const approving = decision.approve;
     const quiet = decision.approve && Boolean(decision.quiet);
@@ -793,19 +851,37 @@ export async function decide(id: string, adminId: string, decision: Decision) {
     return { status: 200 as const, delivery };
 }
 
-/** After the call didn't go ahead well: declined, with the reason sent to them. */
-async function declineAfterCall(app: Application, adminId: string, reason: string) {
-    const body = declineText(app.name, reason.trim());
+/**
+ * Not now, after the call: why (from the list), the team's note, and maybe a
+ * message and a follow-up. They keep their score, and stay in the CRM.
+ */
+async function declineAfterCall(app: Application, adminId: string, d: Decline) {
+    const note = d.reason.trim();
+    if (d.code === 'other' && note.length < 3) return { status: 400 as const, error: 'Say why in the note.' };
+    if (!d.code && note.length < 3) return { status: 400 as const, error: 'Give the applicant a reason (3–550 characters).' };
+    // An older app sends the reason to them, as it did; with a reason from the list, only the message they wrote.
+    const body = d.code ? (d.message ?? '').trim() : declineText(app.name, note);
+    const problem = (body ? messageProblem(body) : '') || (d.followUp ? followUpProblem(d.followUp.on) : '');
+    if (problem) return { status: 400 as const, error: problem };
     const { count } = await prisma.explorerApplication.updateMany({ where: { id: app.id, status: 'scheduled' }, data: {
-        status: 'declined', declineReason: reason.trim(), afterCallAt: new Date(), afterCallById: adminId,
+        status: 'declined', declineReason: note, declineCode: d.code ?? '', afterCallAt: new Date(), afterCallById: adminId,
     } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id: app.id } });
-    const delivery = await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId));
+    const delivery = body ? await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId, !d.code)) : { delivery: 'none', error: '' };
+    // The follow-up lives on their CRM record (made now if the sync hasn't yet).
+    const followUp = d.followUp ? await followUpFor(app.id, adminId, d.followUp) : null;
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_DECLINE', resource: 'explorer:' + app.code,
-        metadata: JSON.stringify({ delivery: delivery.delivery, afterCall: true }) } });
+        metadata: JSON.stringify({ delivery: delivery.delivery, afterCall: true, ...(d.code ? { code: d.code } : {}), ...(followUp ? { followUp: followUp.ok ? d.followUp!.on : 'failed' } : {}) }) } });
     void pingStaff('application', app.id);
-    return { status: 200 as const, delivery };
+    return { status: 200 as const, delivery, ...(followUp && !followUp.ok ? { followUpError: followUp.error } : {}) };
+}
+
+async function followUpFor(applicationId: string, adminId: string, input: FollowUpInput) {
+    const person = await personForExplorer(applicationId);
+    if (!person) return { ok: false, error: 'Their CRM record isn’t ready yet: set the follow-up from the CRM.' };
+    const result = await setFollowUp(adminId, person.id, input);
+    return result.status === 200 ? { ok: true, error: '' } : { ok: false, error: 'error' in result ? result.error : 'The follow-up couldn’t be saved.' };
 }
 
 /**
@@ -817,7 +893,10 @@ async function declineAfterCall(app: Application, adminId: string, reason: strin
 export async function approveAfterCall(id: string, adminId: string, options: { text?: string; quiet?: boolean } = {}) {
     const app = await prisma.explorerApplication.findUnique({ where: { id } });
     if (!app) return { status: 404 as const };
-    if (app.status !== 'scheduled') return { status: 409 as const };
+    // Declined after the call, then back (ready to pay now): approved after all.
+    const open = [{ status: 'scheduled' }, { status: 'declined', afterCallAt: { not: null } }];
+    const reopened = app.status === 'declined' && Boolean(app.afterCallAt);
+    if (app.status !== 'scheduled' && !reopened) return { status: 409 as const };
     const settings = await explorerSettings();
     const quiet = Boolean(options.quiet);
     if (!quiet && !settings.inviteLink) return { status: 422 as const };
@@ -825,14 +904,23 @@ export async function approveAfterCall(id: string, adminId: string, options: { t
     const problem = quiet ? '' : messageProblem(body, settings.inviteLink);
     if (problem) return { status: 400 as const, error: problem };
     const now = new Date();
-    const { count } = await prisma.explorerApplication.updateMany({ where: { id, status: 'scheduled' }, data: {
+    const { count } = await prisma.explorerApplication.updateMany({ where: { id, OR: open }, data: {
         status: 'approved', groupInvitedAt: now, invitedQuietly: quiet, afterCallAt: now, afterCallById: adminId,
     } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
-    const delivery = quiet ? { delivery: 'none', error: '' } : await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId));
+    const delivery = await inTurn(contactKey(updated), async () => {
+        // A "not now" message still waiting for their next message is no longer true: it never goes.
+        if (reopened) await prisma.explorerMessage.deleteMany({ where: { applicationId: id, direction: 'out', author: 'team', delivery: 'held', createdAt: { gte: app.afterCallAt! } } });
+        return quiet ? { delivery: 'none', error: '' } : deliverDecision(updated, body, adminId);
+    });
+    // They're in: the follow-up the decline left is done.
+    if (reopened) {
+        const person = await prisma.crmPerson.findUnique({ where: { explorerApplicationId: id }, select: { id: true } });
+        if (person) await clearFollowUp(adminId, person.id, 'approved');
+    }
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_GROUP_INVITE', resource: 'explorer:' + app.code,
-        metadata: JSON.stringify({ delivery: delivery.delivery, ...(quiet ? { quiet } : {}), ...(options.text?.trim() && !quiet ? { edited: true } : {}) }) } });
+        metadata: JSON.stringify({ delivery: delivery.delivery, ...(quiet ? { quiet } : {}), ...(options.text?.trim() && !quiet ? { edited: true } : {}), ...(reopened ? { afterDecline: true } : {}) }) } });
     void pingStaff('application', id);
     return { status: 200 as const, delivery };
 }
