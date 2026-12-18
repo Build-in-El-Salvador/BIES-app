@@ -22,10 +22,11 @@ const TRANSCRIPT_FILES = '.txt,.vtt,.srt,.md,text/plain,text/vtt';
 const MAX_TRANSCRIPT = 200_000;
 
 const stageTag = (t, stage) => [t('lks.crm.stage.' + stage, { defaultValue: stage }), STAGE_TONES[stage]];
-/** A day as staff read it: "8 Dec". `yyyy-mm-dd` (a call's date) is that day wherever they are. */
+/** A day as staff read it: "8 Dec". `yyyy-mm-dd` (a call's date) is that day wherever they are; a moment, their own day. */
 const shortDay = (value, lang) => {
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? new Date(value + 'T12:00:00Z') : new Date(value);
-    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', ...(/^\d{4}-/.test(String(value)) ? { timeZone: 'UTC' } : {}) }).format(date);
+    const bare = /^\d{4}-\d{2}-\d{2}$/.test(String(value));
+    const date = bare ? new Date(value + 'T12:00:00Z') : new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', ...(bare ? { timeZone: 'UTC' } : {}) }).format(date);
 };
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -401,7 +402,10 @@ function Applications({ person: p, lang }) {
         <SectionHead title={t('lks.crm.applications')} />
         {p.explorer && <div className="lk-list lks-links">
             <Row icon={Bot} tone="rose" title={t('lks.crm.explorer', { code: p.explorer.code })}
-                meta={p.explorer.declined ? [t('lks.crm.declinedAfterCall', { reason: t('lks.declineReasons.' + p.explorer.declined.code), date: shortDay(p.explorer.declined.at, lang) }),
+                meta={p.explorer.declined ? [p.explorer.declined.code
+                    ? t('lks.crm.declinedAfterCall', { reason: t('lks.declineReasons.' + p.explorer.declined.code), date: shortDay(p.explorer.declined.at, lang) })
+                    // Declined before reasons were picked from a list.
+                    : t('lks.explorer.afterCall.declined') + ' · ' + shortDay(p.explorer.declined.at, lang),
                     p.explorer.declined.note].filter(Boolean).join(' · ')
                     : t('lks.explorer.status.' + p.explorer.status, { defaultValue: p.explorer.status })}
                 to={'/admin/buildy/explorer/' + encodeURIComponent(p.explorer.id)} />

@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { X } from 'lucide-react';
+import { STROKE } from '../../design/kit';
 
 // The report on Buildy's calls (AdminExplorer.jsx → BuildyScore): its
 // agreement with the team after each decision against the 95% target, and the
@@ -73,8 +75,8 @@ export function AgreementChart({ history, target }) {
     </div>;
 }
 
-/** Every scored decision, newest first: the chart's values in a table, ten at a time. */
-export function DecisionLog({ history, list }) {
+/** Every scored decision, newest first: the chart's values in a table, ten at a time. `onRemove` takes one out of the score. */
+export function DecisionLog({ history, list, onRemove }) {
     const { t, i18n } = useTranslation();
     const [all, setAll] = useState(false);
     if (!history.length) return null;
@@ -89,8 +91,12 @@ export function DecisionLog({ history, list }) {
                 <tbody>
                     {shown.map((p) => <tr key={p.id} className={p.agreed ? '' : 'is-different'}>
                         <td className="num">{p.n}</td>
-                        <th scope="row"><Link to={list + '/' + encodeURIComponent(p.id)}>{p.name}</Link>
-                            {p.at && <small>{date.format(new Date(p.at))}</small>}</th>
+                        <th scope="row"><div className="lks-log-who">
+                            <span><Link to={list + '/' + encodeURIComponent(p.id)}>{p.name}</Link>{p.at && <small>{date.format(new Date(p.at))}</small>}</span>
+                            {/* Next to the name, so it's in view on a phone without scrolling the table. */}
+                            {onRemove && <button type="button" className="lks-log-remove" aria-label={c('remove', { name: p.name })} title={c('remove', { name: p.name })}
+                                aria-haspopup="dialog" onClick={() => onRemove(p)}><X strokeWidth={STROKE} aria-hidden="true" /></button>}
+                        </div></th>
                         <td>{t('lks.explorer.call.' + p.call)}</td>
                         <td>{t('lks.explorer.status.' + (p.decision === 'declined' && p.afterCall ? 'declinedAfterCall' : p.decision))}{!p.agreed && <small>{t('lks.explorer.score.different')}</small>}</td>
                         <td className="num">{p.percent}%</td>

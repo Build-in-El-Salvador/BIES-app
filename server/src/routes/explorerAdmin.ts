@@ -6,7 +6,7 @@ import prisma from '../lib/prisma';
 import { route } from './chatValidation';
 import {
     listApplications, getApplication, decide, approveAfterCall, remind, explorerSettings, updateExplorerSettings, buildyScore, saveTeamNote, replyToApplicant, takeOver, handBack,
-    saveIntroduction, requestIntroduction, markIntroducedByTeam, scoreAgain, archiveApplication, deleteApplication, editDetails,
+    saveIntroduction, requestIntroduction, markIntroducedByTeam, scoreAgain, archiveApplication, deleteApplication, editDetails, setScoreRemoved,
 } from '../services/explorer.service';
 import { DECLINE_CODES } from '../services/crm.service';
 import { followUpInput } from './crmAdmin';
@@ -62,6 +62,16 @@ router.put('/settings', route(async (req, res) => {
 
 // How often Buildy's call matched the team's decision (before /:id).
 router.get('/score', route(async (_req, res) => { res.json(await buildyScore()); }));
+
+// Take a decision out of Buildy's score (a test application, say), or put it back.
+const scoreRemovedInput = z.object({ removed: z.boolean() }).strict();
+router.put('/:id/score-removed', route(async (req, res) => {
+    const parsed = scoreRemovedInput.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: 'Say whether to remove it' }); return; }
+    const status = await setScoreRemoved(String(req.params.id), req.user!.id, parsed.data.removed);
+    if (status !== 200) { res.sendStatus(status); return; }
+    res.json({ removed: parsed.data.removed });
+}));
 
 // The inbox: every WhatsApp chat on the BIES number (before /:id).
 const INBOX_FILTERS = ['buildy', 'enquiries', 'all', 'archived'] as const;
@@ -223,16 +233,18 @@ router.delete('/:id', remove(deleteApplication));
 
 // Before the call: the reason they're sent. After it: why, from the list, a note for the team
 // (needed for "other"), a message only if the team wrote one, and a day to follow up.
+const REASON_NEEDED = 'Give the applicant a reason (3–550 characters).';
 const declineInput = z.object({
-    reason: z.string().trim().max(550).default(''),
-    code: z.enum(DECLINE_CODES).optional(),
-    message: z.string().max(5000).optional(),
+    reason: z.string().trim().max(550, REASON_NEEDED).default(''),
+    code: z.enum(DECLINE_CODES, { error: 'Pick a reason from the list.' }).optional(),
+    message: z.string().max(5000, 'WhatsApp messages can be up to 4,096 characters.').optional(),
     followUp: followUpInput.optional(),
 }).strict();
 
 router.post('/:id/decline', route(async (req, res) => {
     const parsed = declineInput.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: 'Give the applicant a reason (3–550 characters).' }); return; }
+    // Say which part is wrong: the reason, the reason from the list, the message or the follow-up.
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message || REASON_NEEDED }); return; }
     const result = await decide(String(req.params.id), req.user!.id, { approve: false, ...parsed.data });
     if (result.status === 400) { res.status(400).json({ error: result.error }); return; }
     if (result.status !== 200) { res.sendStatus(result.status); return; }

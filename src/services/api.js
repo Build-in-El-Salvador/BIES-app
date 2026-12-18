@@ -796,6 +796,7 @@ export const adminApi = {
     explorerSettings: () => get('/admin/explorer/settings'),
     saveExplorerSettings: (settings) => put('/admin/explorer/settings', settings),
     explorerScore: () => get('/admin/explorer/score'),
+    setExplorerScoreRemoved: (id, removed) => put('/admin/explorer/' + encodeURIComponent(id) + '/score-removed', { removed }),
     saveExplorerNote: (id, note) => put('/admin/explorer/' + encodeURIComponent(id) + '/note', { note }),
     // Staff → CRM (beta)
     crmPeople: (params = {}) => get('/admin/crm', params),

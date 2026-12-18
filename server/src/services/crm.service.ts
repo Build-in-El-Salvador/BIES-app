@@ -528,7 +528,7 @@ export async function getPerson(id: string) {
         claude: claudeReady(),
         explorer: explorer ? { id: explorer.id, code: explorer.code, status: explorer.status, joined: Boolean(explorer.groupInvitedAt),
             // Declined after the call: why, the team's note, when and by whom.
-            ...(explorer.status === 'declined' && explorer.afterCallAt ? { declined: { code: explorer.declineCode || 'other', note: explorer.declineReason, at: explorer.afterCallAt,
+            ...(explorer.status === 'declined' && explorer.afterCallAt ? { declined: { code: explorer.declineCode, note: explorer.declineReason, at: explorer.afterCallAt,
                 by: explorer.afterCallById ? names.get(explorer.afterCallById) || '' : '' } } : {}) } : null,
         followUp: followUpOf(p, names),
         suggestion: suggestedFollowUp(p.calls),
@@ -624,7 +624,20 @@ export async function sendDueFollowUps(now = new Date()): Promise<number> {
         if (!to.length) to = (await prisma.user.findMany({ where: { isAdmin: true, isBanned: false, deletedAt: null }, select: { id: true } })).map(u => u.id);
         const when = p.followUpOn === today ? 'today' : '(it was due ' + dayText(p.followUpOn) + ')';
         const body = 'Follow up with ' + p.name + ' ' + when + '.' + (p.followUpNote ? '\n“' + p.followUpNote + '”' : '');
-        for (const userId of to) await createNotification({ userId, type: 'SYSTEM', title: 'Follow-up from Buildy', body, data: { link: '/admin/crm/' + p.id } }).catch(() => {});
+        let reached = 0;
+        for (const userId of to) {
+            try {
+                await createNotification({ userId, type: 'SYSTEM', title: 'Follow-up from Buildy', body, data: { link: '/admin/crm/' + p.id } });
+                reached++;
+            } catch (err) {
+                console.error('[crm] follow-up reminder failed', (err as Error)?.message);
+            }
+        }
+        // It reached nobody: not sent, so the next tick tries again.
+        if (!reached) {
+            await prisma.crmPerson.updateMany({ where: { id: p.id, followUpSentAt: now }, data: { followUpSentAt: null } });
+            continue;
+        }
         await prisma.auditLog.create({ data: { action: 'CRM_FOLLOW_UP_DUE', resource: 'crm:' + p.id, metadata: JSON.stringify({ on: p.followUpOn, to: to.length }) } });
         void pingStaff('person', p.id);
         sent++;

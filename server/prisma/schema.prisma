@@ -1946,6 +1946,9 @@ model ExplorerApplication {
   // Why they were declined after the call, from the list (not_paying | event_first |
   // moving_later | not_fit | other); declineReason holds the team's note. "" before the call.
   declineCode   String    @default("") @map("decline_code")
+  /// Taken out of Buildy's score by the team (a test application, say). The application stays.
+  scoreRemovedAt   DateTime? @map("score_removed_at")
+  scoreRemovedById String?   @map("score_removed_by_id")
   paidInterest  String    @default("") @map("paid_interest")
   followUp      String    @default("") @map("follow_up") // "" | asked | yes | no
   // What Buildy would have decided on its own ("" | approve | decline), scored

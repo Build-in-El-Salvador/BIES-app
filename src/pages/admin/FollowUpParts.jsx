@@ -37,10 +37,15 @@ export function followUpShortDay(day, lang) {
     return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC', ...(other ? { year: 'numeric' } : {}) }).format(new Date(day + 'T12:00:00Z'));
 }
 
-/** Whether a follow-up can be saved: a day from today, within a year, and someone to remind. */
-export function followUpReady(value) {
+/**
+ * Whether a follow-up can be saved: a day from today, within a year, and
+ * someone to remind. With no team to pick from (it didn't load), nobody picked
+ * is fine: the server reminds whoever set it.
+ */
+export function followUpReady(value, team) {
     const today = svToday();
-    return /^\d{4}-\d{2}-\d{2}$/.test(value.on) && value.on >= today && value.on <= addDays(today, 365) && value.to.length > 0;
+    return /^\d{4}-\d{2}-\d{2}$/.test(value.on) && value.on >= today && value.on <= addDays(today, 365)
+        && (value.to.length > 0 || (Array.isArray(team) && team.length === 0));
 }
 
 /** The admins Buildy can remind (Staff → Buildy's team), me first. null while loading. */
@@ -87,7 +92,8 @@ export function FollowUpFields({ value, onChange, team, suggestion, disabled, la
         <Field label={t('lks.followUp.note')} hint={t('lks.followUp.noteHint')} as="textarea" rows={2} maxLength={300} value={value.note} disabled={disabled}
             placeholder={t('lks.followUp.notePlaceholder')} onChange={(e) => set({ note: e.target.value })} />
         {team === null ? <p className="lk-meta" role="status">{t('lks.queue.loading')}</p>
-            : team.length > 0 && <fieldset className="lks-picks">
+            : team.length === 0 ? <p className="lk-meta">{t('lks.followUp.youOnly')}</p>
+            : <fieldset className="lks-picks">
                 <legend>{t('lks.followUp.who')}</legend>
                 {team.map((a) => <label key={a.id} className="lks-pick">
                     <input type="checkbox" checked={value.to.includes(a.id)} disabled={disabled} onChange={() => toggle(a.id)} />
@@ -109,7 +115,7 @@ export function FollowUpSheet({ person, onClose, onDone }) {
     const first = String(person.name || '').trim().split(/\s+/)[0] || person.name;
     async function submit(event) {
         event.preventDefault();
-        if (busy || !followUpReady(value)) return;
+        if (busy || !followUpReady(value, team)) return;
         setBusy(true);
         try {
             await adminApi.setCrmFollowUp(person.id, { on: value.on, note: value.note.trim(), to: value.to });
@@ -125,7 +131,7 @@ export function FollowUpSheet({ person, onClose, onDone }) {
             <FollowUpFields value={value} onChange={(v) => { setValue(v); setError(''); }} team={team} suggestion={person.suggestion} disabled={busy} lang={i18n.language} />
             {error && <StaffError>{error}</StaffError>}
             <div className="lk-actions">
-                <Btn type="submit" icon={CalendarClock} disabled={busy || !followUpReady(value)}>{t('lks.followUp.save')}</Btn>
+                <Btn type="submit" icon={CalendarClock} disabled={busy || !followUpReady(value, team)}>{t('lks.followUp.save')}</Btn>
                 <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
             </div>
         </form>
@@ -133,9 +139,9 @@ export function FollowUpSheet({ person, onClose, onDone }) {
 }
 
 /** Who Buildy reminds, as a sentence: "you", "Michael Ruiz", "you and Michael Ruiz". */
-function remindsWhom(t, to) {
+function remindsWhom(t, to, lang) {
     const names = to.map((a) => a.name || t('lks.menu.alert.noName'));
-    return names.length ? new Intl.ListFormat(undefined, { type: 'conjunction' }).format(names) : t('lks.followUp.nobody');
+    return names.length ? new Intl.ListFormat(lang, { type: 'conjunction' }).format(names) : t('lks.followUp.nobody');
 }
 
 /**
@@ -151,7 +157,7 @@ export function FollowUpCard({ followUp: f, lang, onChange, onDone, busy, compac
             <div>
                 <strong>{t(f.due ? 'lks.followUp.dueTitle' : 'lks.followUp.onTitle', { date })}</strong>
                 {f.note && <p className="lks-crm-quote">{f.note}</p>}
-                <p className="lk-meta">{[t('lks.followUp.reminds', { names: remindsWhom(t, f.to) }), f.by && t('lks.followUp.setBy', { name: f.by })].filter(Boolean).join(' · ')}</p>
+                <p className="lk-meta">{[t('lks.followUp.reminds', { names: remindsWhom(t, f.to, lang) }), f.by && t('lks.followUp.setBy', { name: f.by })].filter(Boolean).join(' · ')}</p>
                 {f.sentAt && <p className="lk-meta">{t('lks.followUp.sent')}</p>}
             </div>
         </div>

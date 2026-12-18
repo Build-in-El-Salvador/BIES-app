@@ -469,6 +469,34 @@ describe('Explorer applications', () => {
         expect(await ready()).toBe(2);
     });
 
+    it('takes a decision out of Buildy’s score, and puts it back', async () => {
+        const row = await prisma.explorerApplication.create({ data: {
+            code: 'EXP-RM0001', name: 'Test Person', email: 'test-person@example.test', phone: '+50370109999', consentAt: new Date(),
+            status: 'scheduled', buildyCall: 'approve', decidedBy: adminId, decidedAt: new Date(),
+        } });
+        const put = (body: unknown) => admin('/' + row.id + '/score-removed', { method: 'PUT', body: JSON.stringify(body) });
+        const inLog = (score: { history: { id: string }[] }) => score.history.some(h => h.id === row.id);
+        expect(inLog(await (await admin('/score')).json())).toBe(true);
+
+        expect(await (await put({ removed: true })).json()).toEqual({ removed: true });
+        const after = await (await admin('/score')).json();
+        expect(inLog(after)).toBe(false);
+        expect(after.removed).toEqual([expect.objectContaining({ id: row.id, name: 'Test Person', call: 'approve', decision: 'scheduled', removedAt: expect.any(String) })]);
+        // The application itself is as it was.
+        expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'scheduled', buildyCall: 'approve', scoreRemovedById: adminId });
+        expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_SCORE_REMOVE', resource: 'explorer:EXP-RM0001' } })).toBe(1);
+        // Twice is still once.
+        expect((await put({ removed: true })).status).toBe(200);
+        expect(await prisma.auditLog.count({ where: { action: 'EXPLORER_SCORE_REMOVE', resource: 'explorer:EXP-RM0001' } })).toBe(1);
+
+        expect((await put({ removed: false })).status).toBe(200);
+        const back = await (await admin('/score')).json();
+        expect(inLog(back)).toBe(true);
+        expect(back.removed).toEqual([]);
+        expect((await put({ removed: 'yes' })).status).toBe(400);
+        expect((await admin('/nope/score-removed', { method: 'PUT', body: JSON.stringify({ removed: true }) })).status).toBe(404);
+    });
+
     it('keeps general enquiries in the inbox for the team, and leaves them alone while the menu is off', async () => {
         await whatsapp('hello? what time is the next event?', '50379990000');
         expect(sent).toEqual([]);
@@ -1166,6 +1194,26 @@ describe('Staff → Buildy: the team’s tools', () => {
         await whatsapp('Hi! Is there an event in March?', late.waId!);
         expect(sent).toContainEqual(expect.objectContaining({ type: 'text', body: message }));
         expect(await prisma.explorerMessage.count({ where: { applicationId: late.id, delivery: 'held' } })).toBe(0);
+    });
+
+    it('drops a "not now" message still waiting when they are approved after all, and a second decline is a conflict', async () => {
+        const row = await waiting('scheduled', 30);
+        const message = 'Hi Tess, message us here when you’re ready to join.';
+        expect((await admin('/' + row.id + '/decline', json({ code: 'not_paying', message }))).status).toBe(200);
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id, delivery: 'held' } })).toBe(1);
+        // Someone else presses Not now too: already decided, whatever they filled in.
+        expect((await admin('/' + row.id + '/decline', json({ code: 'not_fit' }))).status).toBe(409);
+        expect((await admin('/' + row.id + '/decline', json({ reason: '' }))).status).toBe(409);
+        // A field that's wrong says which.
+        expect(await (await admin('/' + row.id + '/decline', json({ code: 'nope' }))).json()).toEqual({ error: 'Pick a reason from the list.' });
+        expect(await (await admin('/' + row.id + '/decline', json({ code: 'not_fit', followUp: { on: '2027-01-05', note: 'x'.repeat(301) } }))).json())
+            .toEqual({ error: 'Keep the note under 300 characters' });
+
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(200);
+        expect(await prisma.explorerMessage.count({ where: { applicationId: row.id, delivery: 'held' } })).toBe(0);
+        sent.length = 0;
+        await whatsapp('Hi! I just paid', row.waId!);
+        expect(sent.filter((m) => m.body === message)).toEqual([]);
     });
 
     it('approves after a decline when they come back ready to pay, and their follow-up is done', async () => {

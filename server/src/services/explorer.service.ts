@@ -564,15 +564,21 @@ const teamCall = (row: Scored) => row.status === 'declined' && !row.afterCallAt 
 const agrees = (row: Scored) => (row.buildyCall === 'approve') === (teamCall(row) === 'approve');
 
 export async function buildyScore() {
-    const scored = { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: { in: ['approve', 'decline'] } };
-    const [recent, total, noCall] = await Promise.all([
+    // Decisions the team took out of the score (a test, say) don't count.
+    const scored = { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: { in: ['approve', 'decline'] }, scoreRemovedAt: null };
+    const [recent, total, noCall, removedRows] = await Promise.all([
         prisma.explorerApplication.findMany({
             where: scored, orderBy: { decidedAt: 'desc' }, take: 150,
             select: { id: true, name: true, status: true, buildyCall: true, buildyReason: true, teamNote: true, decidedAt: true, afterCallAt: true },
         }),
         prisma.explorerApplication.count({ where: scored }),
-        prisma.explorerApplication.count({ where: { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: '' } }),
+        prisma.explorerApplication.count({ where: { status: { in: decidedStatuses }, decidedBy: { not: 'buildy' }, buildyCall: '', scoreRemovedAt: null } }),
+        prisma.explorerApplication.findMany({
+            where: { scoreRemovedAt: { not: null } }, orderBy: { scoreRemovedAt: 'desc' }, take: 50,
+            select: { id: true, name: true, status: true, buildyCall: true, decidedAt: true, afterCallAt: true, scoreRemovedAt: true, scoreRemovedById: true },
+        }),
     ]);
+    const removers = await senderNames(removedRows.map(r => r.scoreRemovedById));
     const rows = recent.slice(0, SCORE.window);
     const agreed = rows.filter(agrees).length;
     // The score after each decision, oldest first, for the report's chart and log.
@@ -601,7 +607,20 @@ export async function buildyScore() {
             id: r.id, name: r.name, call: r.buildyCall, reason: r.buildyReason, decision: r.status, afterCall: Boolean(r.afterCallAt), note: r.teamNote, decidedAt: r.decidedAt,
         })),
         history,
+        removed: removedRows.map(r => ({ id: r.id, name: r.name, call: r.buildyCall, decision: r.status, afterCall: Boolean(r.afterCallAt), decidedAt: r.decidedAt,
+            removedAt: r.scoreRemovedAt, removedBy: r.scoreRemovedById ? removers.get(r.scoreRemovedById) || '' : '' })),
     };
+}
+
+/** Take a decision out of Buildy's score (a test application, say), or put it back. The application itself doesn't change. */
+export async function setScoreRemoved(id: string, adminId: string, removed: boolean) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id }, select: { code: true, scoreRemovedAt: true } });
+    if (!app) return 404 as const;
+    if (Boolean(app.scoreRemovedAt) === removed) return 200 as const;
+    await prisma.explorerApplication.update({ where: { id }, data: removed ? { scoreRemovedAt: new Date(), scoreRemovedById: adminId } : { scoreRemovedAt: null, scoreRemovedById: null } });
+    await prisma.auditLog.create({ data: { userId: adminId, action: removed ? 'EXPLORER_SCORE_REMOVE' : 'EXPLORER_SCORE_RESTORE', resource: 'explorer:' + app.code } });
+    await checkReadiness().catch((err) => console.error('[explorer] score check failed', (err as Error)?.message));
+    return 200 as const;
 }
 
 /** Tell admins once when Buildy becomes ready, and again only after it slips and recovers. */
@@ -801,12 +820,12 @@ export async function decide(id: string, adminId: string, decision: Decision) {
     if (!app) return { status: 404 as const };
     // Declining after the call: the call was scheduled.
     if (app.status === 'scheduled') return decision.approve ? { status: 409 as const } : declineAfterCall(app, adminId, decision);
+    // Waiting for the team, or a chat staff took over from Buildy. Anything else was decided already (by someone else, say).
+    const open = [{ status: 'review' }, { status: 'interview', withStaff: true }];
+    if (app.status !== 'review' && !(app.status === 'interview' && app.withStaff)) return { status: 409 as const };
     if (!decision.approve && decision.reason.trim().length < 3) return { status: 400 as const, error: 'Give the applicant a reason (3–550 characters).' };
     // A reason from the list, a message of their own and a follow-up are for after the call.
     if (!decision.approve && (decision.code || decision.message !== undefined || decision.followUp)) return { status: 400 as const, error: 'Pick a reason from the list after the call.' };
-    // Waiting for the team, or a chat staff took over from Buildy.
-    const open = [{ status: 'review' }, { status: 'interview', withStaff: true }];
-    if (app.status !== 'review' && !(app.status === 'interview' && app.withStaff)) return { status: 409 as const };
     const settings = await explorerSettings();
     const approving = decision.approve;
     const quiet = decision.approve && Boolean(decision.quiet);
@@ -890,7 +909,11 @@ export async function approveAfterCall(id: string, adminId: string, options: { t
     } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id } });
-    const delivery = quiet ? { delivery: 'none', error: '' } : await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId));
+    const delivery = await inTurn(contactKey(updated), async () => {
+        // A "not now" message still waiting for their next message is no longer true: it never goes.
+        if (reopened) await prisma.explorerMessage.deleteMany({ where: { applicationId: id, direction: 'out', author: 'team', delivery: 'held', createdAt: { gte: app.afterCallAt! } } });
+        return quiet ? { delivery: 'none', error: '' } : deliverDecision(updated, body, adminId);
+    });
     // They're in: the follow-up the decline left is done.
     if (reopened) {
         const person = await prisma.crmPerson.findUnique({ where: { explorerApplicationId: id }, select: { id: true } });

@@ -419,7 +419,8 @@ function AfterCall({ app, outcome, lang, onDecide }) {
     const { t } = useTranslation();
     const first = app.preferredName || firstName(app.name);
     // Nothing went out when they were approved without a message.
-    const sent = outcome && outcome.delivery !== 'none' && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
+    // Nothing went out on a conflict either (someone else decided first): it has no delivery.
+    const sent = outcome?.delivery && outcome.delivery !== 'none' && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
     const delivery = sent && <div role="status">
         <p className="lks-delivery">{sent}</p>
         {outcome.delivery === 'held' && outcome.error && <p>{outcome.error}</p>}
@@ -445,8 +446,10 @@ function AfterCall({ app, outcome, lang, onDecide }) {
     </div>;
     if (app.status === 'declined' && app.afterCallAt) {
         // A "not now" with a message the team wrote: this decision's outcome, or the message itself once the page reloads.
-        const said = app.declineCode && (outcome && outcome.delivery !== 'none' ? outcome
-            : (app.messages || []).find((m) => m.direction === 'out' && m.author === 'team' && new Date(m.createdAt) >= new Date(app.afterCallAt)));
+        // Theirs is the team's message written with the decline (within a couple of minutes of it), not a later reply.
+        const said = app.declineCode && (outcome?.delivery && outcome.delivery !== 'none' ? outcome
+            : (app.messages || []).find((m) => m.direction === 'out' && m.author === 'team'
+                && Math.abs(new Date(m.createdAt) - new Date(app.afterCallAt)) < 2 * 60e3));
         return <>
         <div className="lks-decided lks-declined">
             <X strokeWidth={STROKE} aria-hidden="true" />
@@ -488,7 +491,8 @@ function Decision({ app, outcome, lang, onDecide }) {
     const called = app.status !== 'declined' || Boolean(app.afterCallAt);
     const who = called ? (app.decidedBy === 'buildy' ? 'approvedBuildy' : app.decidedQuietly ? 'approvedQuiet' : 'approvedTeam') : 'declinedTeam';
     const Icon = called ? Send : X;
-    const sent = outcome && outcome.delivery !== 'none' && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
+    // Nothing went out on a conflict either (someone else decided first): it has no delivery.
+    const sent = outcome?.delivery && outcome.delivery !== 'none' && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
     return <div className={'lks-decided ' + (called ? 'lks-approved' : 'lks-declined')}>
         <Icon strokeWidth={STROKE} aria-hidden="true" />
         <div>
@@ -591,6 +595,11 @@ function BuildyCall({ app }) {
 function BuildyScore() {
     const { t, i18n } = useTranslation();
     const [state, setState] = useState({ score: null, autoApprove: null, status: 'loading' });
+    // Taking a decision out of the score (a test application, say), and putting one back.
+    const [removing, setRemoving] = useState(null);
+    const [busy, setBusy] = useState('');
+    const [error, setError] = useState('');
+    const [done, setDone] = useState('');
     const load = useCallback(async () => {
         setState((s) => ({ ...s, status: 'loading' }));
         try {
@@ -613,9 +622,26 @@ function BuildyScore() {
     const status = short ? t('lks.explorer.score.needMore', { count: short })
         : s.ready ? t('lks.explorer.score.readyHint', { target }) : t('lks.explorer.score.belowHint', { target });
     const when = new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' });
+    const teamWord = (decision, afterCall) => t('lks.explorer.status.' + (decision === 'declined' && afterCall ? 'declinedAfterCall' : decision));
+
+    async function setRemoved(row, removed) {
+        setBusy(row.id);
+        setError('');
+        try {
+            await adminApi.setExplorerScoreRemoved(row.id, removed);
+            setRemoving(null);
+            setDone(t(removed ? 'lks.explorer.score.remove.done' : 'lks.explorer.score.remove.back', { name: row.name }));
+            await load();
+        } catch {
+            setError(t('lks.queue.failedAction'));
+        } finally {
+            setBusy('');
+        }
+    }
 
     return <>
         {title}
+        {done && <StaffNote role="status">{done}</StaffNote>}
         <div className="lk-groupbox lks-score">
             <div className="lks-score-top">
                 <div className="lks-score-big">
@@ -654,8 +680,26 @@ function BuildyScore() {
         </GroupBox> : <StaffNote>{t('lks.explorer.score.noDifferences')}</StaffNote>}
         {s.history?.length > 0 && <>
             <SectionHead title={t('lks.explorer.score.log.title')} />
-            <DecisionLog history={s.history} list={LIST} />
+            <DecisionLog history={s.history} list={LIST} onRemove={(row) => { setError(''); setDone(''); setRemoving(row); }} />
         </>}
+        {s.removed?.length > 0 && <>
+            <SectionHead title={t('lks.explorer.score.removed.title')} />
+            <GroupBox>
+                {s.removed.map((r) => <Row key={r.id} lead={<MemberAvatar person={{ name: r.name }} />} title={r.name}
+                    meta={[t('lks.explorer.score.versus', { buildy: t('lks.explorer.call.' + r.call), team: teamWord(r.decision, r.afterCall) }),
+                        t('lks.explorer.score.removed.by', { name: r.removedBy || t('lks.explorer.score.removed.someone'), date: when.format(new Date(r.removedAt)) })].join(' · ')}
+                    end={<Btn variant="secondary" disabled={busy === r.id} onClick={() => setRemoved(r, false)}>{t('lks.explorer.score.removed.putBack')}</Btn>} />)}
+            </GroupBox>
+            {!removing && error && <StaffError>{error}</StaffError>}
+        </>}
+        {removing && <BottomSheet title={t('lks.explorer.score.remove.title', { name: removing.name })} onClose={() => setRemoving(null)} className="lks-sheet">
+            <p className="lk-meta">{t('lks.explorer.score.remove.lede')}</p>
+            {error && <StaffError>{error}</StaffError>}
+            <div className="lk-actions">
+                <Btn variant="danger" icon={X} disabled={busy === removing.id} onClick={() => setRemoved(removing, true)}>{t('lks.explorer.score.remove.confirm')}</Btn>
+                <Btn variant="secondary" disabled={busy === removing.id} onClick={() => setRemoving(null)}>{t('lks.explorer.cancel')}</Btn>
+            </div>
+        </BottomSheet>}
     </>;
 }
 
@@ -940,7 +984,7 @@ function NotNowSheet({ app, onClose, onDone }) {
     };
     const noteNeeded = code === 'other' && note.trim().length < 3;
     const problem = sending ? messageProblem(t, text, '') : '';
-    const ready = Boolean(code) && !noteNeeded && !problem && (!following || followUpReady(followUp));
+    const ready = Boolean(code) && !noteNeeded && !problem && (!following || followUpReady(followUp, team));
     const score = app.profile?.score;
 
     async function submit(event) {

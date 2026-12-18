@@ -860,7 +860,21 @@
                     "team": "Team",
                     "score": "Score after",
                     "all": "Show all {{count}}",
-                    "fewer": "Show the latest 10"
+                    "fewer": "Show the latest 10",
+                    "remove": "Remove {{name}} from Buildy’s score"
+                },
+                "remove": {
+                    "title": "Remove {{name}} from Buildy’s score?",
+                    "lede": "Their decision stops counting toward Buildy’s score and leaves the decision log: for a test application, say. Their application doesn’t change, and you can put it back.",
+                    "confirm": "Remove from score",
+                    "done": "{{name}} no longer counts toward Buildy’s score.",
+                    "back": "{{name}} counts toward Buildy’s score again."
+                },
+                "removed": {
+                    "title": "Removed from the score",
+                    "by": "Removed by {{name}} · {{date}}",
+                    "someone": "someone",
+                    "putBack": "Put back"
                 }
             },
             "callLinkMissing": "[booking link]",
@@ -1456,6 +1470,7 @@
             "noteHint": "Shown in the reminder",
             "notePlaceholder": "e.g. Moves here in March and wants to come to an event first.",
             "who": "Buildy reminds",
+            "youOnly": "Buildy reminds you.",
             "me": "{{name}} (you)",
             "sheetTitle": "Follow up with {{name}}",
             "lede": "On the day, from 8:00 El Salvador time, Buildy sends a notification to whoever you pick.",

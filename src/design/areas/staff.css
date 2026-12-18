@@ -432,6 +432,15 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-log small { display: block; font-size: 13px; font-weight: 400; color: var(--lk-muted); }
 .lks-log .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lks-log tr.is-different td:nth-child(4) { font-weight: 600; }
+/* Buildy's call, readable on a phone: the table scrolls sideways rather than squeeze it a word a line. */
+.lks-log td:nth-child(3) { min-width: 6.5em; }
+/* Take a decision out of Buildy's score (a test application, say): beside the name. */
+.lks-log-who { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.lks-log-who > span { min-width: 5.5em; }
+.lks-log-remove { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -7px -6px -7px 0; border: 0; border-radius: 10px; background: none; color: var(--lk-muted); cursor: pointer; }
+.lks-log-remove svg { width: 18px; height: 18px; }
+.lks-log-remove:hover { background: var(--lk-wash); color: var(--lk-ink); }
+.lks-log-remove:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 1px; }
 .lks-more-link { border: 0; background: none; padding: 6px 2px; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--lk-ink); text-decoration: underline; cursor: pointer; }
 :root[data-theme='dark'] .lks-profile-signals .lks-down b { color: #f19b8c; }
 

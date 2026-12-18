@@ -860,7 +860,21 @@
                     "team": "Equipo",
                     "score": "Puntuación",
                     "all": "Ver las {{count}}",
-                    "fewer": "Ver las 10 más recientes"
+                    "fewer": "Ver las 10 más recientes",
+                    "remove": "Quitar a {{name}} de la puntuación de Buildy"
+                },
+                "remove": {
+                    "title": "¿Quitar a {{name}} de la puntuación de Buildy?",
+                    "lede": "Su decisión deja de contar para la puntuación de Buildy y sale del registro de decisiones: por ejemplo, si era una solicitud de prueba. Su solicitud no cambia, y puedes volver a incluirla.",
+                    "confirm": "Quitar de la puntuación",
+                    "done": "{{name}} ya no cuenta para la puntuación de Buildy.",
+                    "back": "{{name}} vuelve a contar para la puntuación de Buildy."
+                },
+                "removed": {
+                    "title": "Quitadas de la puntuación",
+                    "by": "Quitada por {{name}} · {{date}}",
+                    "someone": "alguien",
+                    "putBack": "Volver a incluir"
                 }
             },
             "callLinkMissing": "[enlace para agendar]",
@@ -1456,6 +1470,7 @@
             "noteHint": "Aparece en el recordatorio",
             "notePlaceholder": "p. ej. Se muda en marzo y quiere ir a un evento primero.",
             "who": "Buildy le recuerda a",
+            "youOnly": "Buildy te lo recuerda a ti.",
             "me": "{{name}} (tú)",
             "sheetTitle": "Seguimiento con {{name}}",
             "lede": "Ese día, desde las 8:00 hora de El Salvador, Buildy envía una notificación a quienes elijas.",
