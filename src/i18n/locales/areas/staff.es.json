@@ -1025,6 +1025,7 @@
                 "notePlaceholder": "p. ej. Se muda en marzo; quiere ir a un evento antes de pagar.",
                 "follow": "Recordar al equipo hacer seguimiento",
                 "send": "Enviar un mensaje a {{name}} por WhatsApp",
+                "waits": "Su último mensaje fue hace más de 24 horas, así que esto espera a que {{name}} vuelva a escribir a BIES. Mientras tanto no se le envía nada más.",
                 "noMessage": "No se le envía nada a {{name}}: se lo dijiste en la llamada.",
                 "keeps": "{{name}} sigue en el CRM.",
                 "keepsScore": "{{name}} conserva la puntuación de Buildy ({{score}}/100) y sigue en el CRM.",
@@ -1033,6 +1034,7 @@
                 "submit": "Rechazar por ahora",
                 "declined": "Rechazada después de la llamada: {{reason}}",
                 "kept": "No se envió nada. {{name}} sigue en el CRM con su puntuación.",
+                "held": "Se enviará cuando {{name}} vuelva a escribir a BIES. No se le envió nada más.",
                 "approveNow": "Aprobar ahora"
             },
             "details": {

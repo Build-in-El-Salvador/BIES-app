@@ -443,15 +443,21 @@ function AfterCall({ app, outcome, lang, onDecide }) {
             {delivery}
         </div>
     </div>;
-    if (app.status === 'declined' && app.afterCallAt) return <>
+    if (app.status === 'declined' && app.afterCallAt) {
+        // A "not now" with a message the team wrote: this decision's outcome, or the message itself once the page reloads.
+        const said = app.declineCode && (outcome && outcome.delivery !== 'none' ? outcome
+            : (app.messages || []).find((m) => m.direction === 'out' && m.author === 'team' && new Date(m.createdAt) >= new Date(app.afterCallAt)));
+        return <>
         <div className="lks-decided lks-declined">
             <X strokeWidth={STROKE} aria-hidden="true" />
             <div>
                 <strong>{app.declineCode ? t('lks.explorer.notNow.declined', { reason: t('lks.declineReasons.' + app.declineCode) }) : t('lks.explorer.afterCall.declined')}</strong>
                 <small>{by + fullDate(app.afterCallAt, lang)}</small>
                 {app.declineReason && <p>{app.declineReason}</p>}
-                {app.declineCode && !sent && <p>{t('lks.explorer.notNow.kept', { name: first })}</p>}
-                {delivery}
+                {!app.declineCode ? delivery : said ? <div role="status">
+                    <p className="lks-delivery">{deliveryText(t, said.delivery, said.error) || t('lks.explorer.delivery.sent')}</p>
+                    {said.delivery === 'held' && <p>{t('lks.explorer.notNow.held', { name: first })}</p>}
+                </div> : <p>{t('lks.explorer.notNow.kept', { name: first })}</p>}
                 {outcome?.followUpError && <p role="alert">{outcome.followUpError}</p>}
             </div>
         </div>
@@ -460,7 +466,8 @@ function AfterCall({ app, outcome, lang, onDecide }) {
         <div className="lk-actions lks-decide">
             <Btn variant="secondary" icon={Check} aria-haspopup="dialog" onClick={() => onDecide('invite')}>{t('lks.explorer.notNow.approveNow')}</Btn>
         </div>
-    </>;
+        </>;
+    }
     return null;
 }
 
@@ -984,7 +991,7 @@ function NotNowSheet({ app, onClose, onDone }) {
                     {message !== null && text !== standard && <button type="button" className="lk-textlink" disabled={busy} onClick={() => setMessage(null)}>{t('lks.explorer.message.reset')}</button>}
                 </div>
                 {!i18n.language?.startsWith('en') && <StaffNote>{t('lks.explorer.english')}</StaffNote>}
-                <StaffNote>{t(app.windowOpen ? 'lks.explorer.windowOpen' : 'lks.explorer.windowClosed')}</StaffNote>
+                <StaffNote>{app.windowOpen ? t('lks.explorer.windowOpen') : t('lks.explorer.notNow.waits', { name: first })}</StaffNote>
             </> : <p className="lk-meta">{t('lks.explorer.notNow.noMessage', { name: first })}</p>}
 
             <StaffNote>{[score != null ? t('lks.explorer.notNow.keepsScore', { name: first, score }) : t('lks.explorer.notNow.keeps', { name: first }),

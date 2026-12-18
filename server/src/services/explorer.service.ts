@@ -761,13 +761,18 @@ export function messageProblem(text: string, link = ''): string {
     return '';
 }
 
-/** Send a team decision now, or hold it for the applicant's next message. */
-async function deliverDecision(app: Application, body: string, sentById: string | null = null) {
+/**
+ * Send a team decision now, or hold it for the applicant's next message and
+ * nudge them to reply with the update template. Without `withNudge` it just waits:
+ * a "not now" after the call, which they already heard on the call.
+ */
+async function deliverDecision(app: Application, body: string, sentById: string | null = null, withNudge = true) {
     if (windowOpen(app.lastInboundAt)) {
         const result = await say(app, body, 'team', recipient(app), sentById);
         return { delivery: result.delivery, error: result.error || '' };
     }
     await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', sentById, body, delivery: 'held' } });
+    if (!withNudge) return { delivery: 'held', error: '' };
     const template = process.env.WHATSAPP_TEMPLATE_UPDATE;
     if (!template) return { delivery: 'held', error: 'Outside WhatsApp’s 24-hour window and no update template is set up. The message goes out when the applicant next writes.' };
     const nudge = await sendTemplate(recipient(app), template, process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en', [app.name.split(/\s+/)[0] || app.name]);
@@ -844,7 +849,7 @@ async function declineAfterCall(app: Application, adminId: string, d: Decline) {
     } });
     if (!count) return { status: 409 as const };
     const updated = await prisma.explorerApplication.findUniqueOrThrow({ where: { id: app.id } });
-    const delivery = body ? await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId)) : { delivery: 'none', error: '' };
+    const delivery = body ? await inTurn(contactKey(updated), () => deliverDecision(updated, body, adminId, !d.code)) : { delivery: 'none', error: '' };
     // The follow-up lives on their CRM record (made now if the sync hasn't yet).
     const followUp = d.followUp ? await followUpFor(app.id, adminId, d.followUp) : null;
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_DECLINE', resource: 'explorer:' + app.code,

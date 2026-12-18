@@ -1025,6 +1025,7 @@
                 "notePlaceholder": "e.g. Moves here in March; wants to come to an event before paying.",
                 "follow": "Remind the team to follow up",
                 "send": "Send {{name}} a message on WhatsApp",
+                "waits": "They last wrote more than 24 hours ago, so this waits until {{name}} next writes to BIES. Nothing else is sent to them before then.",
                 "noMessage": "Nothing is sent to {{name}}: you told them on the call.",
                 "keeps": "{{name}} stays in the CRM.",
                 "keepsScore": "{{name}} keeps Buildy’s score ({{score}}/100) and stays in the CRM.",
@@ -1033,6 +1034,7 @@
                 "submit": "Decline for now",
                 "declined": "Declined after the call: {{reason}}",
                 "kept": "Nothing was sent. {{name}} stays in the CRM with their score.",
+                "held": "It goes out when {{name}} next writes to BIES. Nothing else was sent.",
                 "approveNow": "Approve now"
             },
             "details": {

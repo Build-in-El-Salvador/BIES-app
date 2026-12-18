@@ -1156,6 +1156,16 @@ describe('Staff → Buildy: the team’s tools', () => {
         expect((await admin('/' + other.id + '/decline', json({ code: 'not_paying', message }))).status).toBe(200);
         expect(sent).toEqual([expect.objectContaining({ type: 'text', body: message })]);
         expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: other.id } })).declineCode).toBe('not_paying');
+
+        // After 24 hours it waits for them to write. No update template: they heard it on the call.
+        const late = await waiting('scheduled', 30);
+        sent.length = 0;
+        const held = await admin('/' + late.id + '/decline', json({ code: 'moving_later', message }));
+        expect(await held.json()).toEqual({ delivery: 'held', error: '' });
+        expect(sent).toEqual([]);
+        await whatsapp('Hi! Is there an event in March?', late.waId!);
+        expect(sent).toContainEqual(expect.objectContaining({ type: 'text', body: message }));
+        expect(await prisma.explorerMessage.count({ where: { applicationId: late.id, delivery: 'held' } })).toBe(0);
     });
 
     it('approves after a decline when they come back ready to pay, and their follow-up is done', async () => {
