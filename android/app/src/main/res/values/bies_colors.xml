@@ -7,4 +7,6 @@
          page itself (SystemBarColorsPlugin): the header colour. values-night has
          the dark-mode one. -->
     <color name="bies_bars">#0047AB</color>
+    <!-- Push notifications: the BIES mark's tint in the notification shade. -->
+    <color name="bies_notification">#FF5B00</color>
 </resources>

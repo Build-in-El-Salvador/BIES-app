@@ -130,7 +130,8 @@ const NotificationSettings = () => {
     ].filter(Boolean);
 
     // The Android app has no push yet: no switch there that does nothing.
-    const pushHere = !(native && getPlatform() === 'android' && !ANDROID_PUSH_ENABLED);
+    const android = native && getPlatform() === 'android';
+    const pushHere = !(android && !ANDROID_PUSH_ENABLED);
     const unavailableText = native && getPlatform() === 'android'
         ? t('notificationSettings.unavailableAndroid')
         : t('notificationSettings.unavailable');
@@ -154,8 +155,9 @@ const NotificationSettings = () => {
                 {t(native ? 'st.alerts.notAllowedPhone' : 'st.alerts.notAllowedBrowser')}</Notice>}
             {settings && pushHere && pushOn && device === 'unavailable' && <Notice>{unavailableText}</Notice>}
             {settings && pushHere && pushOn && device === 'denied' && <Notice
-                action={native && <button type="button" className="lk-textlink" onClick={openNativeAppSettings}>{t('notificationSettings.openPhoneSettings')}</button>}>
-                {t(native ? 'notificationSettings.deniedPhone' : 'notificationSettings.deniedBrowser')}</Notice>}
+                action={native && <button type="button" className="lk-textlink" onClick={openNativeAppSettings}>
+                    {t(android ? 'notificationSettings.openAndroidSettings' : 'notificationSettings.openPhoneSettings')}</button>}>
+                {t(android ? 'notificationSettings.deniedAndroid' : native ? 'notificationSettings.deniedPhone' : 'notificationSettings.deniedBrowser')}</Notice>}
             {MEMBER_TEST && user?.communityAccess && communityOn && <div className="st-links">
                 <Row icon={Volume2} tone="sand" title={t('lk.settings.communityAlerts')} to="/settings/community-notifications" />
             </div>}

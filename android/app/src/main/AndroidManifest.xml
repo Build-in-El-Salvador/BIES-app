@@ -11,6 +11,12 @@
         android:theme="@style/AppTheme">
 
         <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+        <!-- Push notifications (Firebase): the status bar's BIES mark, its tint, and the
+             channel they arrive on, which the app makes with high importance so they
+             pop up (pushService.js; the server names it too, fcm.service.ts). -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_bies" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/bies_notification" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="bies_alerts" />
 
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
@@ -67,6 +73,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+: asked for when the app turns on notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />

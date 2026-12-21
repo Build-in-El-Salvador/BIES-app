@@ -12,7 +12,10 @@ export const CUSTOM_BOTTOM_NAV_ENABLED = true; // Customizable mobile bottom nav
 export const COURSES_ENABLED = true; // Courses/LMS (catalog, authoring, enrollment)
 export const MARKETPLACE_ENABLED = true; // Shopstr-compatible NIP-99 marketplace (/market)
 export const BOUNTIES_ENABLED = true; // Bounty board (/bounties)
-export const ANDROID_PUSH_ENABLED = false; // Native push on Android (FCM). Leave off until android/app/google-services.json exists and the server can send FCM; registering without Firebase can crash the app.
+// Native push on Android (FCM): on only in builds made with the Firebase app
+// file (android/ship.sh sets VITE_ANDROID_PUSH=1 when it copies
+// google-services.json in). Registering without Firebase crashes the app.
+export const ANDROID_PUSH_ENABLED = import.meta.env?.VITE_ANDROID_PUSH === '1';
 
 // The simulator chat prototype has its own build mode and disposable data.
 export const CHAT_PILOT_ENABLED = import.meta.env?.MODE === 'chat-pilot';
