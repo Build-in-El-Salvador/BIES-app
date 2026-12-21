@@ -285,8 +285,10 @@ body .mobile-drawer {
 .luma-pin input {
     margin-inline-start: auto;
 }
+/* Not the rows of a list (Add a listing's sheet): those keep their dividers. */
 a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opportunities/new']):has(svg):not(
-        .md-option
+        .md-option,
+        .lk-row
     ) {
     background: transparent !important;
     color: var(--luma-ink) !important;
