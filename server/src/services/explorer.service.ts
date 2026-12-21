@@ -37,7 +37,7 @@ import { sendText, sendTemplate, chatLink, readWebhook, whatsappReady, whatsappS
 import type { BuildyChat } from '@prisma/client';
 import { readDesk, isAgreeTap, type Lang, type SignUpDetails } from './buildyDesk';
 import { bookingLink, calendlyConfigured, calendlyStatus, forgetCalendlyBookings, startCalendlySync } from './calendly';
-import { clearFollowUp, crmForExplorer, followUpProblem, personForExplorer, renameFromExplorer, setFollowUp, type DeclineCode, type FollowUpInput } from './crm.service';
+import { callScore, clearFollowUp, crmForExplorer, fitOfScore, followUpProblem, personForExplorer, renameFromExplorer, setFollowUp, type DeclineCode, type FollowUpInput } from './crm.service';
 
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
@@ -149,11 +149,16 @@ async function signUpOnWhatsApp(chat: BuildyChat, inbound: Inbound, details: Sig
         status: 'interview', interview: serialize(state), lastInboundAt: inbound.at,
         waId: inbound.waId ?? chat.waId, waUserId: inbound.waUserId ?? chat.waUserId,
     } });
+    if (lang === 'es') await tagSpanish(app.id);
     const spanish = lang === 'es' && settings.interviewAI && claudeReady();
     await say(app, signupGreeting(state, spanish ? 'es' : 'en'), 'buildy', recipient(app, inbound));
     await prisma.auditLog.create({ data: { action: 'EXPLORER_WHATSAPP_SIGNUP', resource: 'explorer:' + app.code, metadata: JSON.stringify({ agreed }) } });
     await alertWatchers(app.name, 'interview', '/admin/buildy/explorer/' + app.id);
     return app.id;
+}
+
+function tagSpanish(id: string) {
+    return prisma.explorerApplication.updateMany({ where: { id, language: '' }, data: { language: 'es' } });
 }
 
 // ─── WhatsApp ────────────────────────────────────────────────────────────────
@@ -394,6 +399,8 @@ async function handleInbound(inbound: Inbound) {
             ...(profile ? { buildyProfile: JSON.stringify(profile), paidInterest: turn.paidInterest } : {}),
             ...(status === 'scheduled' ? { decidedBy: 'buildy', decidedAt: new Date() } : {}),
         } });
+        // Spanish shows staff a tag, unless the team set the language themselves (maybe while Claude was answering).
+        if (turn.spanish && !app.language) await tagSpanish(app.id);
         const replies = turn.messages.slice();
         if (outcome === 'review' && turn.rulesApproved && replies.length) {
             const first = state.applicant.preferredName || app.name.split(/\s+/)[0] || app.name;
@@ -429,12 +436,14 @@ interface EngineTurn {
     version: string;
     /** The rules would approve: the closing line changes when the server sends it to the team instead. */
     rulesApproved: boolean;
+    /** They wrote in Spanish: staff see a Spanish tag. */
+    spanish?: boolean;
 }
 
 function ruleTurn(state: InterviewState, text: string, settings: Settings): EngineTurn {
     const r = runTurn(state, text, { autoApprove: settings.autoApprove, supportEmail: supportEmail(), callWith: settings.callWith });
     return { messages: r.messages, outcome: r.outcome, reviewReason: r.reviewReason, call: r.call, callReason: r.callReason,
-        paidInterest: r.paidInterest, profile: null, version: BUILDY_VERSION, rulesApproved: r.outcome === 'approve' };
+        paidInterest: r.paidInterest, profile: null, version: BUILDY_VERSION, rulesApproved: r.outcome === 'approve', spanish: r.spanish };
 }
 
 /**
@@ -505,8 +514,9 @@ async function claudeTurn(app: Application, state: InterviewState, text: string,
     state.lastPrompt = lastQuestion(reply) || state.lastPrompt;
     const paid = answer.paid_interest.trim() || paidInterest(state.answers);
     const version = 'claude:' + claudeModel();
+    const spanish = answer.language === 'es';
     if (answer.status === 'continue') {
-        return { messages: [reply], outcome: 'continue', reviewReason: '', call: '', callReason: '', paidInterest: paid, profile: null, version, rulesApproved: false };
+        return { messages: [reply], outcome: 'continue', reviewReason: '', call: '', callReason: '', paidInterest: paid, profile: null, version, rulesApproved: false, spanish };
     }
     state.phase = 'review';
     const profile = await claudeProfile(contact, [...turns, { from: 'buildy', text: reply }], app.name);
@@ -516,7 +526,7 @@ async function claudeTurn(app: Application, state: InterviewState, text: string,
         : (call === 'approve' ? 'Buildy recommends approving; auto-approval is off, so the team decides.' : 'Buildy finished the interview.') + (profile?.reason ? ' ' + profile.reason.trim() : '');
     return {
         messages: [reply], outcome: call === 'approve' && settings.autoApprove ? 'approve' : 'review', reviewReason: reason,
-        call, callReason: profile?.reason.trim() || '', paidInterest: paid, profile: profile ? claudeFitProfile(profile) : null, version, rulesApproved: false,
+        call, callReason: profile?.reason.trim() || '', paidInterest: paid, profile: profile ? claudeFitProfile(profile) : null, version, rulesApproved: false, spanish,
     };
 }
 
@@ -670,6 +680,11 @@ export async function listApplications(filter: ApplicationFilter, query: string)
         prisma.explorerApplication.count({ where: { archivedAt: { not: null } } }),
     ]);
     const count = (statuses: string[]) => counts.filter(c => statuses.includes(c.status)).reduce((n, c) => n + c._count._all, 0);
+    const people = await prisma.crmPerson.findMany({
+        where: { explorerApplicationId: { in: rows.map(r => r.id) } },
+        select: { explorerApplicationId: true, profile: true, _count: { select: { calls: { where: { status: { not: 'failed' } } } } } },
+    });
+    const crm = new Map(people.map(p => [p.explorerApplicationId, { score: callScore(p.profile)?.total, transcript: p._count.calls > 0 }]));
     // A search finds them by email and WhatsApp number too (never sent to the list).
     const emails = new Map(rows.map(r => [r.id, r.email + ' ' + r.phone + ' ' + r.phone.replace(/\D/g, '')]));
     return {
@@ -677,12 +692,20 @@ export async function listApplications(filter: ApplicationFilter, query: string)
         applications: rows.map(row => {
             const state = deserialize(row.interview, row.name);
             const facts = summarize(state);
+            const profile = profileOf(row);
+            const person = crm.get(row.id);
+            const after = person?.score ?? null;
             return { id: row.id, code: row.code, name: row.name, status: row.status, declineCode: row.declineCode, createdAt: row.createdAt, updatedAt: row.updatedAt,
-                score: profileOf(row)?.score ?? null, groupInvited: Boolean(row.groupInvitedAt),
+                // Decided after the call (else at review), and decided without a message.
+                afterCall: Boolean(row.afterCallAt), decidedQuietly: row.decidedQuietly,
+                score: after ?? profile?.score ?? null, fit: after !== null ? fitOfScore(after) : profile?.fit ?? null, scoredAfterCall: after !== null,
+                groupInvited: Boolean(row.groupInvitedAt),
                 // What the row's menu offers (Staff → Buildy, press and hold).
                 withStaff: row.withStaff, owesReply: owesReply(row, row.messages[0]), canHandBack: canHandBack(row, state), archived: Boolean(row.archivedAt),
-                // The call they booked on Calendly, if they have.
-                callStartAt: row.callStartAt, callCanceledAt: row.callCanceledAt,
+                // The call they booked on Calendly, if they have, and whether its transcript is in.
+                callStartAt: row.callStartAt, callEndAt: row.callEndAt, callCanceledAt: row.callCanceledAt, transcript: person?.transcript ?? false,
+                // "es": staff see a Spanish tag.
+                language: row.language,
                 summary: [facts.where, facts.venture || facts.work || facts.experience].filter(Boolean).join(' · ') };
         }).filter(row => !q || normal(row.name + ' ' + row.summary + ' ' + row.code + ' ' + (emails.get(row.id) ?? '')).includes(q)).slice(0, 300),
     };
@@ -746,17 +769,24 @@ export async function getApplication(id: string) {
 }
 
 /**
- * Staff correct the name or email they applied with (a typo on the form). Their
- * CRM record follows, and Calendly bookings are matched again by the new email.
+ * Staff correct the name or email they applied with (a typo on the form), or the
+ * language they'd rather speak. Their CRM record follows, and Calendly bookings
+ * are matched again by the new email.
  */
-export async function editDetails(id: string, adminId: string, input: { name?: string; email?: string }) {
-    const app = await prisma.explorerApplication.findUnique({ where: { id }, select: { id: true, code: true, name: true, email: true } });
+export async function editDetails(id: string, adminId: string, input: { name?: string; email?: string; language?: 'en' | 'es' }) {
+    const app = await prisma.explorerApplication.findUnique({ where: { id }, select: { id: true, code: true, name: true, email: true, language: true } });
     if (!app) return 404 as const;
     const next = { name: input.name?.trim() || app.name, email: input.email?.trim().toLowerCase() || app.email };
-    const fields = [next.name !== app.name && 'name', next.email !== app.email && 'email'].filter((f): f is string => Boolean(f));
+    // Once the team sets it (English too), Buildy no longer changes it. The app sends it only when they changed it.
+    const language = input.language && input.language !== app.language ? input.language : app.language;
+    const fields = [next.name !== app.name && 'name', next.email !== app.email && 'email', language !== app.language && 'language'].filter((f): f is string => Boolean(f));
     if (!fields.length) return 200 as const;
-    await prisma.explorerApplication.update({ where: { id }, data: next });
-    await renameFromExplorer(id, app, next);
+    await prisma.explorerApplication.update({ where: { id }, data: {
+        ...(fields.includes('name') && { name: next.name }),
+        ...(fields.includes('email') && { email: next.email }),
+        ...(fields.includes('language') && { language }),
+    } });
+    if (next.name !== app.name || next.email !== app.email) await renameFromExplorer(id, app, next);
     if (fields.includes('email')) forgetCalendlyBookings();
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_EDIT', resource: 'explorer:' + app.code, metadata: JSON.stringify({ fields }) } });
     void pingStaff('application', id);
@@ -807,13 +837,15 @@ async function deliverDecision(app: Application, body: string, sentById: string 
  */
 export type Decision = { approve: true; text?: string; quiet?: boolean } | Decline;
 /**
- * Declining. Before the call, `reason` is sent to them. After the call the team
- * picks why from the list (`code`) and may add a note (`reason`, required for
- * "other"); a message goes out only when they write one (they've usually been
- * told on the call), and a follow-up puts a reminder in the CRM. Without `code`
- * (an older app), the reason is sent as before.
+ * Declining. Before the call, `reason` is the team's note (never sent), and
+ * `message` the WhatsApp message they wrote, or `quiet` sends nothing (a
+ * screening that stopped early, say). After the call the team picks why from
+ * the list (`code`) and may add a note (`reason`, required for "other"); a
+ * message goes out only when they write one (they've usually been told on the
+ * call), and a follow-up puts a reminder in the CRM. An older app sends only
+ * `reason`, which goes to them in Buildy's words, as it did.
  */
-export type Decline = { approve: false; reason: string; code?: DeclineCode; message?: string; followUp?: FollowUpInput };
+export type Decline = { approve: false; reason: string; code?: DeclineCode; message?: string; followUp?: FollowUpInput; quiet?: boolean };
 
 export async function decide(id: string, adminId: string, decision: Decision) {
     const app = await prisma.explorerApplication.findUnique({ where: { id } });
@@ -823,17 +855,21 @@ export async function decide(id: string, adminId: string, decision: Decision) {
     // Waiting for the team, or a chat staff took over from Buildy. Anything else was decided already (by someone else, say).
     const open = [{ status: 'review' }, { status: 'interview', withStaff: true }];
     if (app.status !== 'review' && !(app.status === 'interview' && app.withStaff)) return { status: 409 as const };
-    if (!decision.approve && decision.reason.trim().length < 3) return { status: 400 as const, error: 'Give the applicant a reason (3–550 characters).' };
-    // A reason from the list, a message of their own and a follow-up are for after the call.
-    if (!decision.approve && (decision.code || decision.message !== undefined || decision.followUp)) return { status: 400 as const, error: 'Pick a reason from the list after the call.' };
+    // A reason from the list and a follow-up are for after the call.
+    if (!decision.approve && (decision.code || decision.followUp)) return { status: 400 as const, error: 'Pick a reason from the list after the call.' };
+    // An older app: the reason goes to them in Buildy's words, so it needs one.
+    const legacy = !decision.approve && decision.message === undefined && !decision.quiet;
+    if (legacy && decision.reason.trim().length < 3) return { status: 400 as const, error: 'Give the applicant a reason (3–550 characters).' };
+    if (!decision.approve && decision.quiet && decision.message !== undefined) return { status: 400 as const, error: 'Send a message, or decline without one.' };
     const settings = await explorerSettings();
     const approving = decision.approve;
-    const quiet = decision.approve && Boolean(decision.quiet);
-    const edited = decision.approve && Boolean(decision.text?.trim());
+    const quiet = Boolean(decision.quiet);
+    const edited = decision.approve ? Boolean(decision.text?.trim()) : !legacy && !quiet;
     const reason = approving ? '' : decision.reason.trim();
-    const body = !decision.approve ? declineText(app.name, reason) : quiet ? '' : decision.text?.trim() || callInviteText(app.name, bookingLink(settings.callLink, app));
+    const body = quiet ? '' : !decision.approve ? (legacy ? declineText(app.name, reason) : (decision.message ?? '').trim())
+        : decision.text?.trim() || callInviteText(app.name, bookingLink(settings.callLink, app));
     // The call link must stay (its name, email and code for Calendly may be taken out).
-    const problem = approving && !quiet ? messageProblem(body, settings.callLink) : '';
+    const problem = quiet || legacy ? '' : messageProblem(body, approving ? settings.callLink : '');
     if (problem) return { status: 400 as const, error: problem };
     const state = app.interview ? deserialize(app.interview, app.name) : null;
     // Only one decision goes through, however many admins press at once.
@@ -856,11 +892,16 @@ export async function decide(id: string, adminId: string, decision: Decision) {
  * message and a follow-up. They keep their score, and stay in the CRM.
  */
 async function declineAfterCall(app: Application, adminId: string, d: Decline) {
+    if (d.quiet && d.message !== undefined) return { status: 400 as const, error: 'Send a message, or decline without one.' };
+    // A review sheet may still be open when another admin schedules the call.
+    // Only the old reason-only request belongs to both stages.
+    if (!d.code && (d.message !== undefined || d.quiet !== undefined || d.followUp)) return { status: 409 as const };
     const note = d.reason.trim();
     if (d.code === 'other' && note.length < 3) return { status: 400 as const, error: 'Say why in the note.' };
     if (!d.code && note.length < 3) return { status: 400 as const, error: 'Give the applicant a reason (3–550 characters).' };
+
     // An older app sends the reason to them, as it did; with a reason from the list, only the message they wrote.
-    const body = d.code ? (d.message ?? '').trim() : declineText(app.name, note);
+    const body = d.quiet ? '' : d.code ? (d.message ?? '').trim() : declineText(app.name, note);
     const problem = (body ? messageProblem(body) : '') || (d.followUp ? followUpProblem(d.followUp.on) : '');
     if (problem) return { status: 400 as const, error: problem };
     const { count } = await prisma.explorerApplication.updateMany({ where: { id: app.id, status: 'scheduled' }, data: {
@@ -872,7 +913,7 @@ async function declineAfterCall(app: Application, adminId: string, d: Decline) {
     // The follow-up lives on their CRM record (made now if the sync hasn't yet).
     const followUp = d.followUp ? await followUpFor(app.id, adminId, d.followUp) : null;
     await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_DECLINE', resource: 'explorer:' + app.code,
-        metadata: JSON.stringify({ delivery: delivery.delivery, afterCall: true, ...(d.code ? { code: d.code } : {}), ...(followUp ? { followUp: followUp.ok ? d.followUp!.on : 'failed' } : {}) }) } });
+        metadata: JSON.stringify({ delivery: delivery.delivery, afterCall: true, ...(d.code ? { code: d.code } : {}), ...(d.quiet ? { quiet: true } : {}), ...(followUp ? { followUp: followUp.ok ? d.followUp!.on : 'failed' } : {}) }) } });
     void pingStaff('application', app.id);
     return { status: 200 as const, delivery, ...(followUp && !followUp.ok ? { followUpError: followUp.error } : {}) };
 }

@@ -7,7 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { notificationsApi } from '../services/api';
 import { pathAvailable } from '../utils/appPaths';
-import { noticeFeature, noticeShown } from '../utils/noticeKinds';
+import { newestNoticeAt, noticeFeature, noticeShown } from '../utils/noticeKinds';
 import { isNativePlatform } from '../utils/platform';
 import { usePageActions } from '../design/chrome';
 import { Badge, Btn, Empty, GroupBox, PageTitle, Row } from '../design/kit';
@@ -36,7 +36,9 @@ const PAGE = 20;
 /**
  * Your notifications (the design study's): one box of rows, each with its
  * kind's tile, what happened in one line and where under it, and a count
- * on the unread ones. More load as you scroll. Mark all read and Unread
+ * on the unread ones. More load as you scroll. Opening the page sets the
+ * bell and the app icon's badge back to zero (as on Facebook); each
+ * notification stays unread until it's opened or marked read. Mark all read and Unread
  * only are in the app bar's "…" sheet; press and hold a row to mark it
  * read or delete it. None about a feature that's switched off, retired or
  * not in this app (utils/noticeKinds.js).
@@ -44,7 +46,7 @@ const PAGE = 20;
 const Notifications = () => {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
-    const { user, refreshNotifications } = useAuth();
+    const { user, refreshNotifications, markNotificationsSeen } = useAuth();
     const { flags } = useFeatureFlags();
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -53,6 +55,8 @@ const Notifications = () => {
     const [filter, setFilter] = useState('all'); // all | unread
     const [chosen, setChosen] = useState(null); // a row held down: its sheet
     const end = useRef(null);
+    // Seen once its first page shows: the badge starts again from zero.
+    const seen = useRef(false);
 
     useEffect(() => {
         let active = true;
@@ -62,6 +66,7 @@ const Notifications = () => {
             if (!active) return;
             const list = Array.isArray(result?.data || result) ? (result?.data || result) : [];
             setNotifications((prev) => (page === 1 ? list : [...prev, ...list.filter((n) => !prev.some((p) => p.id === n.id))]));
+
             setTotalPages(result?.pagination?.totalPages || result?.totalPages || 1);
         }).catch(() => { if (active && page === 1) setNotifications([]); })
             .finally(() => { if (active) setLoading(false); });
@@ -103,6 +108,13 @@ const Notifications = () => {
     const previews = useDirectPreviews(user, notifications, true);
     const native = isNativePlatform();
     const shown = notifications.filter((n) => noticeShown(n, flags, native));
+    const newest = newestNoticeAt(shown);
+    useEffect(() => {
+        if (newest && !seen.current) {
+            seen.current = true;
+            markNotificationsSeen?.(newest);
+        }
+    }, [newest, markNotificationsSeen]);
     const unreadCount = shown.filter((n) => !n.isRead).length;
     // A page whose notices are all left out: the next one loads by itself.
     const more = page < totalPages;
@@ -192,4 +204,7 @@ const Notifications = () => {
     );
 };
 
-export default Notifications;
+export default function AccountNotifications() {
+    const { user } = useAuth();
+    return <Notifications key={user?.id} />;
+}

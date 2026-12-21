@@ -30,7 +30,7 @@ export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearc
                         title={r.title} meta={r.meta} to={r.to} onClick={r.onClick} className={r.className}
                         end={r.tag ? <Tag tone={r.tone}>{r.tag}</Tag> : undefined} aria-haspopup={r.onClick ? 'dialog' : undefined} />;
                     // A row with a menu (Staff → Buildy): press and hold, right-click or ⋯.
-                    return r.onMenu ? <MenuRow key={r.id} name={r.title} onMenu={r.onMenu}>{row}</MenuRow> : row;
+                    return r.onMenu ? <MenuRow key={r.id} name={r.name ?? r.title} onMenu={r.onMenu}>{row}</MenuRow> : row;
                 })}</div>
                     : <Empty icon={empty?.icon || Search} title={empty?.title || t('lks.queue.noMatch')}>{empty?.hint ?? t('lks.queue.noMatchHint')}</Empty>}
         {more}

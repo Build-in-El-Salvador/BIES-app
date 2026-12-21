@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, Bell, Bot, Check, Clock, Inbox, Send, Trash2, UserRound } from 'lucide-react';
+import { Archive, Bell, Bot, Check, Clock, Inbox, Send, Trash2, UserRound, X } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Field, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -14,7 +14,8 @@ export { MenuRow, RowMenuButton, MenuHint } from './staffParts';
  * The ⋯ menu on Staff → Buildy's rows and pages (Explorer applications and
  * the WhatsApp inbox): press and hold a row, right-click it, or tap ⋯.
  * Alert another admin, mark the call link as sent without a message (someone
- * sent the link from the phone), approve after the call without a message
+ * sent the link from the phone), decline at review without a message (a
+ * screening that stopped early), approve after the call without a message
  * (the team adds them to the group), send a reminder, hand the chat over or
  * back, archive, or delete for good (tests and spam).
  *
@@ -26,7 +27,7 @@ export { MenuRow, RowMenuButton, MenuHint } from './staffParts';
 function items(r) {
     const list = ['alert'];
     if (r.kind === 'application') {
-        if (r.status === 'review' || (r.status === 'interview' && r.withStaff)) list.push('approveQuiet');
+        if (r.status === 'review' || (r.status === 'interview' && r.withStaff)) list.push('approveQuiet', 'declineQuiet');
         if (r.status === 'scheduled') list.push('inviteQuiet');
         if (r.owesReply) list.push('remind');
         if (r.status === 'interview' && !r.withStaff) list.push('take');
@@ -38,9 +39,9 @@ function items(r) {
     list.push(r.archived ? 'unarchive' : 'archive', 'delete');
     return list;
 }
-const ICONS = { alert: Bell, approveQuiet: Check, inviteQuiet: Send, remind: Clock, take: UserRound, handBack: Bot, archive: Archive, unarchive: Inbox, delete: Trash2 };
+const ICONS = { alert: Bell, approveQuiet: Check, declineQuiet: X, inviteQuiet: Send, remind: Clock, take: UserRound, handBack: Bot, archive: Archive, unarchive: Inbox, delete: Trash2 };
 // Picking these asks first; the others happen at once.
-const STEPS = ['alert', 'approveQuiet', 'inviteQuiet', 'delete'];
+const STEPS = ['alert', 'approveQuiet', 'declineQuiet', 'inviteQuiet', 'delete'];
 
 /**
  * The menu for one record. `onDone({ notice, deleted, decided })` after
@@ -52,6 +53,8 @@ export function BuildyMenu({ record: r, onClose, onDone }) {
     const [step, setStep] = useState('list');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    // Declining without a message: the team's note on why (never sent).
+    const [note, setNote] = useState('');
     const first = String(r.name || '').trim().split(/\s+/)[0] || r.name;
     const app = r.kind === 'application';
     const link = app ? '/admin/buildy/explorer/' + encodeURIComponent(r.id) : '/admin/buildy/inbox/' + encodeURIComponent(r.id);
@@ -95,6 +98,17 @@ export function BuildyMenu({ record: r, onClose, onDone }) {
                 {back}
             </div>
         </div>;
+    } else if (step === 'declineQuiet') {
+        body = <div className="lks-menu-step">
+            <p>{t('lks.menu.declineQuiet.text', { name: first })}</p>
+            <Field label={t('lks.explorer.declineSheet.note')} hint={t('lks.explorer.declineSheet.noteHint', { name: first })} as="textarea" rows={2} maxLength={550}
+                value={note} disabled={busy} placeholder={t('lks.explorer.declineSheet.notePlaceholder')} onChange={(e) => { setNote(e.target.value); setError(''); }} />
+            <div className="lk-actions">
+                <Btn className="lks-stop" icon={X} disabled={busy} onClick={() => run(() => adminApi.declineExplorer(r.id, note.trim(), { quiet: true }),
+                    { notice: t('lks.menu.done.declineQuiet', { name: first }), decided: true })}>{t('lks.menu.declineQuiet.confirm')}</Btn>
+                {back}
+            </div>
+        </div>;
     } else if (step === 'delete') {
         body = <div className="lks-menu-step">
             <p>{t(app ? 'lks.menu.delete.application' : r.application ? 'lks.menu.delete.chatSignedUp' : 'lks.menu.delete.chat')}</p>
@@ -124,7 +138,7 @@ export function BuildyMenu({ record: r, onClose, onDone }) {
     const title = step === 'list' ? t('lks.menu.title', { name: r.name || first })
         : step === 'alert' ? t('lks.menu.alert.title')
             : step === 'delete' ? t('lks.menu.delete.title', { name: r.name || first })
-                : t(step === 'approveQuiet' ? 'lks.menu.approveQuiet.title' : 'lks.menu.inviteQuiet.title', { name: first });
+                : t('lks.menu.' + step + '.title', { name: first });
     return <BottomSheet title={title} onClose={onClose} className="lks-sheet lks-menu">
         {body}
         {error && <StaffError>{error}</StaffError>}

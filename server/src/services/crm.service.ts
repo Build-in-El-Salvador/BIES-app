@@ -46,6 +46,8 @@ const site = () => (process.env.BUILDY_SITE_URL || 'https://buildinelsalvador.co
 // Reading a call and writing a profile take Claude a minute: they run after
 // the request has answered. Tests wait for them with crmSettled().
 
+// New material invalidates the attempt that was reading the previous inputs.
+const queueProfile = { profileDue: true, profileTriedAt: null, profileError: '' };
 const pending = new Set<Promise<unknown>>();
 function later(task: () => Promise<unknown>) {
     const run = task().catch(err => console.error('[crm]', (err as Error)?.message?.slice(0, 200)));
@@ -192,7 +194,7 @@ export async function syncExplorer(force = false) {
         if (seen !== p.explorerSeen) {
             data.explorerSeen = seen;
             data.activeAt = new Date();
-            if (!interviewing(a)) data.profileDue = true;
+            if (!interviewing(a)) Object.assign(data, queueProfile);
         } else if (a.updatedAt.getTime() - p.activeAt.getTime() > DAY) {
             data.activeAt = a.updatedAt;  // still talking with Buildy
         }
@@ -287,7 +289,7 @@ async function fromWebsite(item: z.infer<typeof websiteItem>) {
         const match = await matchFor('website', email, phone, item.createdAt);
         if (match === 'older') return;
         p = match
-            ? await prisma.crmPerson.update({ where: { id: match.id }, data: { websiteApplicationId: item.applicationId, websiteApplication: json, profileDue: true, activeAt: new Date(),
+            ? await prisma.crmPerson.update({ where: { id: match.id }, data: { websiteApplicationId: item.applicationId, websiteApplication: json, ...queueProfile, activeAt: new Date(),
                 ...(match.email ? {} : { email }), ...(match.phone ? {} : { phone }) } })
             : await prisma.crmPerson.create({ data: { name: name || email || phone || 'Applicant', email, phone, source: 'website', websiteApplicationId: item.applicationId,
                 websiteApplication: json, activeAt: new Date(item.createdAt), profileDue: true } });
@@ -304,7 +306,8 @@ async function fromWebsite(item: z.infer<typeof websiteItem>) {
 // ─── Buildy's profile ────────────────────────────────────────────────────────
 
 const fmtDay = (d: Date | number) => new Date(d).toISOString().slice(0, 10);
-type Source = { kind: 'application' | 'interview' | 'call'; at: string; id?: string };
+type Source = { kind: 'application' | 'interview' | 'call'; at: string; id?: string; readAt?: string };
+type StoredCallReading = CallReading & { readAt?: string };
 
 /** Everything Buildy reads to write someone's profile, oldest first, and what it came from. */
 async function materialFor(p: { id: string; name: string; plan: string; explorerApplicationId: string | null; websiteApplication: string }) {
@@ -328,41 +331,66 @@ async function materialFor(p: { id: string; name: string; plan: string; explorer
     }
     const calls = await prisma.crmCall.findMany({ where: { personId: p.id, status: 'done' }, orderBy: { createdAt: 'asc' } });
     for (const call of calls) {
-        const r = readJson<CallReading>(call.reading);
+        const r = readJson<StoredCallReading>(call.reading);
         if (!r) continue;
         const at = call.heldOn || fmtDay(call.createdAt);
         parts.push('## A call with the BIES team, ' + at + '\n' + r.summary
             + (r.personal.length ? '\nWhat they shared: ' + r.personal.join('; ') : '')
             + (r.follow_ups.length ? '\nTo follow up: ' + r.follow_ups.join('; ') : ''));
-        from.push({ kind: 'call', at, id: call.id });
+        from.push({ kind: 'call', at, id: call.id, readAt: r.readAt });
     }
     return { text: parts.length ? 'Name: ' + p.name + (p.plan ? '\nApplied for: ' + p.plan : '') + '\n\n' + parts.join('\n\n') : '', from };
 }
 
 export type StoredProfile = CrmProfile & { total: number; from: Source[] };
 const total = (s: CrmProfile['scores']) => (s.builder.score + s.community.score + s.el_salvador.score + s.contributes.score) * 5;
+const AREAS = ['builder', 'community', 'el_salvador', 'contributes'] as const;
+/** The screening score's bands, for the CRM's score too. */
+export const fitOfScore = (score: number) => score >= 80 ? 'strong' : score >= 60 ? 'good' : score >= 40 ? 'unclear' : 'weak';
+/**
+ * Buildy's score once it has read a call with them: written from the screening
+ * and every call since, so it replaces the screening's score on the Explorer
+ * pages. null until the profile includes a call.
+ */
+export function callScore(profile: string): StoredProfile | null {
+    const p = readJson<StoredProfile>(profile);
+    if (!p || !Array.isArray(p.from) || !p.from.some(s => s?.kind === 'call')) return null;
+    const valid = AREAS.every(k => {
+        const part = p.scores?.[k];
+        return part && Number.isInteger(part.score) && part.score >= 0 && part.score <= 5 && typeof part.why === 'string';
+    });
+    return valid && p.total === total(p.scores) ? p : null;
+}
 
 const profiling = new Set<string>();
-/** Writes someone's profile now. Marked done before Claude answers, so material that arrives meanwhile asks for another. */
+/** Write a profile from one snapshot. New material and interrupted attempts stay queued. */
 export async function profilePerson(id: string) {
     if (profiling.has(id) || !claudeReady()) return;
     profiling.add(id);
+    const snapshot = { id, profileTriedAt: new Date(), profileDue: true };
     try {
+        const attempt = await prisma.crmPerson.updateMany({ where: { id }, data: { profileDue: true, profileTriedAt: snapshot.profileTriedAt, profileError: '' } });
+        if (!attempt.count) return;
         const p = await prisma.crmPerson.findUnique({ where: { id } });
         if (!p) return;
+        // Leave the work queued through the model call. Only acknowledge the snapshot
+        // we actually read, so a later change or a worker restart gets another pass.
         const material = await materialFor(p);
-        if (!material.text) { await prisma.crmPerson.update({ where: { id }, data: { profileDue: false } }); return; }
-        await prisma.crmPerson.update({ where: { id }, data: { profileDue: false, profileTriedAt: new Date() } });
+        if (!material.text) {
+            await prisma.crmPerson.updateMany({ where: snapshot, data: { profileDue: false, profile: '', profiledAt: null, profileError: '' } });
+            return;
+        }
         const answer = await claudeCrmProfile('crm:' + id, material.text, p.name);
-        const still = await prisma.crmPerson.findUnique({ where: { id }, select: { id: true } });
-        if (!still) return;
         if (!answer) {
-            await prisma.crmPerson.update({ where: { id }, data: { profileDue: true, profileError: 'unavailable' } });
+            await prisma.crmPerson.updateMany({ where: snapshot, data: { profileError: 'unavailable' } });
         } else {
             const profile: StoredProfile = { ...answer, total: total(answer.scores), from: material.from };
-            await prisma.crmPerson.update({ where: { id }, data: { profile: JSON.stringify(profile), profiledAt: new Date(), profileError: '' } });
+            await prisma.crmPerson.updateMany({ where: snapshot, data: { profile: JSON.stringify(profile), profiledAt: new Date(), profileDue: false, profileError: '' } });
         }
         void pingStaff('person', id);
+    } catch (error) {
+        await prisma.crmPerson.updateMany({ where: snapshot, data: { profileError: 'unavailable' } });
+        throw error;
     } finally {
         profiling.delete(id);
     }
@@ -405,17 +433,20 @@ export async function readCall(callId: string) {
             void pingStaff('person', call.personId);
             return;
         }
-        await prisma.crmCall.update({ where: { id: callId }, data: { status: 'done', reading: JSON.stringify(answer) } });
+        const now = new Date();
         const consent = callConsent(answer, call.transcript);
-        if (consent) {
-            const held = call.heldOn ? new Date(call.heldOn + 'T12:00:00Z') : call.createdAt;
-            const at = held.getTime() > Date.now() ? new Date() : held;
-            await prisma.crmPerson.updateMany({
-                where: { id: call.personId, OR: [{ emailUpdatesAt: null }, { emailUpdatesAt: { lte: at } }] },
-                data: { emailUpdates: consent.on, emailUpdatesBy: 'call', emailUpdatesAt: at, emailUpdatesNote: consent.note, emailUpdatesById: call.addedById },
-            });
-        }
-        await prisma.crmPerson.update({ where: { id: call.personId }, data: { profileDue: true, profileError: '', activeAt: new Date() } });
+        await prisma.$transaction(async tx => {
+            await tx.crmCall.update({ where: { id: callId }, data: { status: 'done', reading: JSON.stringify({ ...answer, readAt: now.toISOString() }) } });
+            if (consent) {
+                const held = call.heldOn ? new Date(call.heldOn + 'T12:00:00Z') : call.createdAt;
+                const at = held > now ? now : held;
+                await tx.crmPerson.updateMany({
+                    where: { id: call.personId, OR: [{ emailUpdatesAt: null }, { emailUpdatesAt: { lte: at } }] },
+                    data: { emailUpdates: consent.on, emailUpdatesBy: 'call', emailUpdatesAt: at, emailUpdatesNote: consent.note, emailUpdatesById: call.addedById },
+                });
+            }
+            await tx.crmPerson.update({ where: { id: call.personId }, data: { ...queueProfile, activeAt: now } });
+        });
         void pingStaff('person', call.personId);
         await profilePerson(call.personId);
     } finally {
@@ -647,10 +678,23 @@ export async function sendDueFollowUps(now = new Date()): Promise<number> {
 
 /** For the Buildy page: the CRM record of an application, its follow-up, email updates and what Buildy suggests. */
 export async function crmForExplorer(applicationId: string) {
-    const p = await prisma.crmPerson.findUnique({ where: { explorerApplicationId: applicationId }, include: { calls: { select: { status: true, reading: true, createdAt: true } } } });
+    const p = await prisma.crmPerson.findUnique({ where: { explorerApplicationId: applicationId }, include: { calls: { select: { id: true, status: true, reading: true, createdAt: true } } } });
     if (!p) return null;
     const names = await senderNames([p.followUpById, ...(readJson<string[]>(p.followUpTo) ?? [])]);
-    return { id: p.id, emailUpdates: p.emailUpdates, followUp: followUpOf(p, names), suggestion: suggestedFollowUp(p.calls) };
+    // The newest transcript in (one Buildy couldn't read doesn't count: the team adds it again).
+    const transcripts = p.calls.filter(c => c.status !== 'failed');
+    const transcriptAt = transcripts.reduce<Date | null>((latest, c) => (!latest || c.createdAt > latest ? c.createdAt : latest), null);
+    // The score after the call, and whether Buildy is still working a call into it:
+    // reading one, or writing the profile again with one it hasn't used yet.
+    const after = callScore(p.profile);
+    const sources = new Map(after?.from.filter(s => s?.kind === 'call').map(s => [s.id, s.readAt]));
+    const scoring = p.calls.some(c => c.status === 'reading') || (p.profileDue && !p.profileError && p.calls.some(c =>
+        c.status === 'done' && (!sources.has(c.id) || sources.get(c.id) !== readJson<StoredCallReading>(c.reading)?.readAt)));
+
+    return { id: p.id, emailUpdates: p.emailUpdates, followUp: followUpOf(p, names), suggestion: suggestedFollowUp(p.calls), calls: p.calls.length, transcriptCount: transcripts.length, transcriptAt,
+        score: after ? { score: after.total, fit: fitOfScore(after.total), at: p.profiledAt,
+            parts: AREAS.map(key => ({ key, score: after.scores[key]?.score ?? 0, why: after.scores[key]?.why ?? '' })) } : null,
+        scoring };
 }
 
 /** Staff corrected an Explorer applicant's name or email: the CRM record follows where it still had the old one. */
@@ -661,7 +705,7 @@ export async function renameFromExplorer(applicationId: string, before: { name: 
     if (after.name !== before.name && p.name === before.name.trim()) data.name = after.name.trim();
     if (lower(after.email) !== lower(before.email) && p.email === lower(before.email)) data.email = lower(after.email);
     if (!Object.keys(data).length) return;
-    await prisma.crmPerson.update({ where: { id: p.id }, data: { ...data, profileDue: true, profileError: '' } });
+    await prisma.crmPerson.update({ where: { id: p.id }, data: { ...data, ...queueProfile } });
     void pingStaff('person', p.id);
 }
 
@@ -737,7 +781,7 @@ export async function readCallAgain(adminId: string, personId: string, callId: s
 export async function deleteCall(adminId: string, personId: string, callId: string) {
     const { count } = await prisma.crmCall.deleteMany({ where: { id: callId, personId } });
     if (!count) return 404 as const;
-    await prisma.crmPerson.update({ where: { id: personId }, data: { profileDue: true, profileError: '' } });
+    await prisma.crmPerson.update({ where: { id: personId }, data: queueProfile });
     await audit(adminId, 'CRM_CALL_DELETE', personId, { call: callId });
     if (claudeReady()) later(() => profilePerson(personId));
     return 200 as const;
@@ -747,7 +791,7 @@ export async function profileAgain(adminId: string, id: string) {
     const found = await prisma.crmPerson.findUnique({ where: { id }, select: { id: true } });
     if (!found) return 404 as const;
     if (!claudeReady()) return 503 as const;
-    await prisma.crmPerson.update({ where: { id }, data: { profileDue: true, profileError: '', profileTriedAt: null } });
+    await prisma.crmPerson.update({ where: { id }, data: queueProfile });
     later(() => profilePerson(id));
     return 200 as const;
 }

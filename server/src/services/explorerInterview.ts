@@ -93,6 +93,8 @@ export interface TurnResult {
     call: Call; callReason: string;
     /** A paid offering the applicant asked about, e.g. "event sponsorship". */
     paidInterest: string;
+    /** They wrote in Spanish this turn (it goes to a person who speaks it). */
+    spanish: boolean;
 }
 
 // One turn runs synchronously against these; runTurn() sets them first.
@@ -854,6 +856,8 @@ function reAsk(lead: string, lower = true): void {push('Buildy',lead+(lower?lowe
 // Set once Buildy has answered a question of theirs this turn: the next
 // question then picks the interview back up with “So, …”.
 let afterAnswer=false;
+// They wrote in Spanish this turn.
+let wroteSpanish=false;
 // The line that put a question off this turn. If the interview ends on the
 // same turn there is no “after”, so runTurn() swaps it for where to ask.
 let putOff='';
@@ -915,7 +919,7 @@ function interviewTurn(txt: string): void {
   const gained=(Object.keys(p) as (keyof Profile)[]).some(k=>p[k]!==before.profile[k])||(['present','moving','localBusiness','project','give','venture','noPlans','noMove'] as (keyof Facts)[]).some(k=>f[k]!==before.facts[k])
     ||c.when!==before.when||c.considering!==before.considering||c.building!==before.building;
   // The interview runs in English; Spanish goes straight to a person.
-  if(spanish(full)||/\b(?:en|in) espanol\b|^espanol\b|\bhablas? espanol\b|\bespanol (?:por favor|porfa|pls|please)\b/.test(full)){state.phase='review';state.reviewReason='The applicant wrote in Spanish. A team member should continue the conversation in Spanish.';push('Buildy','¡Gracias! Le paso nuestra conversación al equipo de BIES para que una persona te responda en español por aquí.');return;}
+  if(spanish(full)||/\b(?:en|in) espanol\b|^espanol\b|\bhablas? espanol\b|\bespanol (?:por favor|porfa|pls|please)\b/.test(full)){state.phase='review';state.reviewReason='The applicant wrote in Spanish. A team member should continue the conversation in Spanish.';wroteSpanish=true;push('Buildy','¡Gracias! Le paso nuestra conversación al equipo de BIES para que una persona te responda en español por aquí.');return;}
   // Asking to stop ends it there, with no call on the application.
   if(optOut.test(full)){
     const erase=eraseAsk.test(full);
@@ -1210,7 +1214,7 @@ function contactAside(plain: string): boolean {
 
 /** Run one applicant message through the interview. Mutates and returns `s`. */
 export function runTurn(s: InterviewState, text: string, options: TurnOptions): TurnResult {
-    state = s; opts = options; out = []; afterAnswer = false; putOff = ''; aside = [];
+    state = s; opts = options; out = []; afterAnswer = false; putOff = ''; aside = []; wroteSpanish = false;
     const txt = text.trim().slice(0, 2000);
     const answered = s.question;
     if (txt && s.phase === 'interview') {
@@ -1235,7 +1239,7 @@ export function runTurn(s: InterviewState, text: string, options: TurnOptions): 
         }
     }
     const outcome = s.phase === 'approved' ? 'approve' : s.phase === 'review' ? 'review' : 'continue';
-    return { messages: out, answered, outcome, reviewReason: s.reviewReason, call: s.call, callReason: s.callReason, paidInterest: outcome !== 'continue' ? paidInterest(s.answers) : '' };
+    return { messages: out, answered, outcome, reviewReason: s.reviewReason, call: s.call, callReason: s.callReason, paidInterest: outcome !== 'continue' ? paidInterest(s.answers) : '', spanish: wroteSpanish };
 }
 
 /**

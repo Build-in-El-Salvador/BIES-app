@@ -64,6 +64,9 @@ model User {
   // and when. A missing or older version shows the app's terms gate.
   termsVersion     String?   @map("terms_version")
   termsAcceptedAt  DateTime? @map("terms_accepted_at")
+  // When they last opened their notifications: the app icon's badge counts the
+  // unread ones that came after it (null: every unread one, as before).
+  notificationsSeenAt DateTime? @map("notifications_seen_at")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
@@ -1998,6 +2001,10 @@ model ExplorerApplication {
   callBookedAt   DateTime? @map("call_booked_at")
   callHost       String    @default("") @map("call_host")
   callCanceledAt DateTime? @map("call_canceled_at")
+  // The language they'd rather speak: "es" when they wrote in Spanish (in the
+  // screening, or the menu in Spanish) or the team said so; "en" only when the
+  // team said so; "" not known (English). Staff see a Spanish tag.
+  language       String    @default("")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      ExplorerMessage[]

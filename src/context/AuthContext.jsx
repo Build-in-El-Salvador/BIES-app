@@ -39,6 +39,9 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
     const liveConnectionAllowed = (who) => Boolean(who?.id) && !membershipPair && hasCommunityAccess(who) && (MEMBER_TEST || who.role !== 'ATTENDEE');
     const [notifications, setNotifications] = useState([]);
     const [unreadCount, setUnreadCount] = useState(0);
+    // When they last opened their notifications (the server's): the bell and the
+    // app icon count the unread ones after it. null: every unread one.
+    const [notificationsSeenAt, setNotificationsSeenAt] = useState(null);
     const [showMigratePrompt, setShowMigratePrompt] = useState(false);
     const [showPushPrompt, setShowPushPrompt] = useState(false);
 
@@ -161,6 +164,7 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
             setUser(null);
             setNotifications([]);
             setUnreadCount(0);
+            setNotificationsSeenAt(null);
             setShowPushPrompt(false);
             setWsClient((prev) => { prev?.disconnect(); return null; });
         };
@@ -240,9 +244,22 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
                 setNotifications(list);
                 setUnreadCount(count);
                 setNativeBadge(count);
+                if (result && 'seenAt' in result) setNotificationsSeenAt(result.seenAt || null);
             }
         } catch { /* Keep the last confirmed count while offline. */ }
     }, []);
+
+    // They opened their notifications, showing those up to `upTo` (the newest
+    // on the list): the badge starts again from zero, as on Facebook. Each one
+    // stays unread (highlighted) until it's opened.
+    const markNotificationsSeen = useCallback(async (upTo) => {
+        const owner = userRef.current?.id;
+        if (!owner || !Number.isFinite(Date.parse(upTo))) return;
+        try {
+            await notificationsApi.seen(upTo);
+        } catch { /* Refresh from the server when marking seen fails. */ }
+        if (userRef.current?.id === owner) await fetchInitialNotifications();
+    }, [fetchInitialNotifications]);
 
     const memberId = hasCommunityAccess(user) ? user.id : null;
     useEffect(() => {
@@ -471,6 +488,7 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
         setShowPushPrompt(false);
         setNotifications([]);
         setUnreadCount(0);
+        setNotificationsSeenAt(null);
     };
 
     const updateRole = async (role) => {
@@ -507,6 +525,8 @@ export const AuthProvider = ({ children, membershipPair = false }) => {
             wsClient,
             notifications,
             unreadCount,
+            notificationsSeenAt,
+            markNotificationsSeen,
             clearNotificationCount,
             refreshNotifications: fetchInitialNotifications,
             loginWithNostr,
