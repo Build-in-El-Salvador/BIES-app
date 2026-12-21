@@ -549,10 +549,17 @@ export async function getListing(req: Request, res: Response): Promise<void> {
         const memberUser = nestedProfileForViewer(listing.memberUser, req.user?.id);
         const shown = { ...listing, memberUser, endorsements: reviews, team, trustedThreshold: TRUSTED_THRESHOLD, savedByMe, transfers };
 
-        // Fire-and-forget view count increment
-        prisma.directoryListing.update({
-            where: { id: listing.id },
-            data: { viewCount: { increment: 1 } },
+        // Fire-and-forget view count, at most one per viewer per listing per
+        // hour — a reload loop must not inflate the discovery signal.
+        const viewerKey = req.user?.id ?? req.ip ?? 'anon';
+        const viewKey = `dview:${listing.id}:${viewerKey}`;
+        cache.get(viewKey).then((seen) => {
+            if (seen) return;
+            cache.set(viewKey, '1', 3600).catch(() => {});
+            prisma.directoryListing.update({
+                where: { id: listing.id },
+                data: { viewCount: { increment: 1 } },
+            }).catch(() => {});
         }).catch(() => {});
 
         res.json(parseListing(shown));

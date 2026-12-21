@@ -103,9 +103,19 @@ export const emailVerifySchema = z.object({
 }).refine((b) => !!b.code !== !!b.signupTicket, { message: 'The code is 6 digits', path: ['code'] });
 
 export const nostrLoginSchema = z.object({
-    pubkey: z.string().min(64).max(64),
-    sig: z.string(),
-    challenge: z.string(),
+    pubkey: z.string().regex(/^[0-9a-fA-F]{64}$/, 'Invalid pubkey'),
+    // passthrough: the signature commits to the exact event bytes, so any
+    // key the frontend adds must survive validation untouched.
+    signedEvent: z.object({
+        id: z.string().regex(/^[0-9a-fA-F]{64}$/),
+        pubkey: z.string().regex(/^[0-9a-fA-F]{64}$/),
+        sig: z.string().regex(/^[0-9a-fA-F]{128}$/),
+        kind: z.literal(27235),
+        created_at: z.number().int().positive(),
+        content: z.string().max(8192),
+        tags: z.array(z.array(z.string().max(2048)).max(32)).max(64),
+    }).passthrough(),
+    voucherCode: z.string().max(64).optional(),
 });
 
 // Outstanding sign-in challenges, by challenge: several per pubkey, so asking

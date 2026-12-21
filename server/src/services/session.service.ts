@@ -33,6 +33,9 @@ import prisma from '../lib/prisma';
 import { config } from '../config';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// How many times one rotated-out refresh token may be redeemed inside the
+// grace window before the session is treated as compromised.
+const MAX_GRACE_USES = 5;
 
 // In production the cookie is `__Host-` prefixed: browsers then refuse it
 // unless it is Secure, host-only and on Path=/, so a sibling subdomain can't
@@ -247,7 +250,7 @@ export async function refreshSession(token: unknown): Promise<RefreshResult> {
         const session = await prisma.session.findUnique({
             where: { id: parsed.sessionId },
             select: {
-                id: true, salt: true, counter: true, rotatedAt: true, revokedAt: true,
+                id: true, salt: true, counter: true, rotatedAt: true, graceUses: true, revokedAt: true,
                 expiresAt: true, maxExpiresAt: true,
                 user: { select: { id: true, role: true, isAdmin: true, isBanned: true, deletedAt: true } },
             },
@@ -273,6 +276,21 @@ export async function refreshSession(token: unknown): Promise<RefreshResult> {
         }
 
         if (inGrace) {
+            // A just-replaced token may redeem the grace window a bounded
+            // number of times (a lost response, two tabs racing). Beyond
+            // that, treat it as a replay loop and kill the session. Counted
+            // per rotation; reset on every successful rotation below.
+            const uses = (session.graceUses ?? 0) + 1;
+            if (uses > MAX_GRACE_USES) {
+                console.warn(`[Auth] Refresh grace redeemed ${uses}x for session ${session.id} — revoking`);
+                await revokeSession(session.id, 'reuse');
+                return { ok: false, reason: 'session_ended' };
+            }
+            console.warn(`[Auth] Refresh grace redeemed (${uses}/${MAX_GRACE_USES}) for session ${session.id}`);
+            await prisma.session.updateMany({
+                where: { id: session.id },
+                data: { graceUses: uses, lastUsedAt: new Date() },
+            });
             return {
                 ok: true,
                 user,
@@ -288,7 +306,7 @@ export async function refreshSession(token: unknown): Promise<RefreshResult> {
         ));
         const { count } = await prisma.session.updateMany({
             where: { id: session.id, counter: session.counter, revokedAt: null },
-            data: { counter, rotatedAt: now, lastUsedAt: now, expiresAt },
+            data: { counter, rotatedAt: now, lastUsedAt: now, expiresAt, graceUses: 0 },
         });
         if (count === 1) {
             return {

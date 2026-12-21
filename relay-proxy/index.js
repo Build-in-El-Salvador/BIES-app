@@ -31,32 +31,30 @@ const writeRules = createWriteRules({ removedPath: REMOVED_PATH });
 setInterval(() => writeRules.prune(), 60 * 60 * 1000).unref();
 
 // ─── Whitelist check ─────────────────────────────────────────────────────────
+// Cached on file mtime — re-reading and re-splitting the file on every auth
+// and every 60s recheck is a cheap disk-DoS amplifier as the list grows.
+let whitelistCache = { mtimeMs: -1, set: new Set() };
 function isWhitelisted(pubkey) {
     try {
-        if (!fs.existsSync(WHITELIST_PATH)) return false;
-        const content = fs.readFileSync(WHITELIST_PATH, 'utf8');
-        return content.split('\n').map(l => l.trim()).filter(Boolean).includes(pubkey);
+        const stat = fs.statSync(WHITELIST_PATH);
+        if (stat.mtimeMs !== whitelistCache.mtimeMs) {
+            whitelistCache = {
+                mtimeMs: stat.mtimeMs,
+                set: new Set(fs.readFileSync(WHITELIST_PATH, 'utf8').split('\n').map(l => l.trim()).filter(Boolean)),
+            };
+        }
+        return whitelistCache.set.has(pubkey);
     } catch (err) {
         console.error('[Proxy] Whitelist read error:', err.message);
         return false;
     }
 }
 
-// ─── Derive the relay URL from the incoming HTTP upgrade request ─────────────
-// Supports both production (TLS nginx sets X-Forwarded-Proto: https) and local
-// access (no X-Forwarded-Proto → fall back to ws://).
-function resolveRelayUrl(req) {
-    const host = req.headers['host'] || new URL(RELAY_URL).host;
-    const proto = req.headers['x-forwarded-proto'];
-    let scheme;
-    if (proto) {
-        scheme = proto.trim().split(',')[0].trim() === 'https' ? 'wss' : 'ws';
-    } else {
-        // No forwarded proto: use wss only when the host matches the canonical URL
-        const canonicalHost = new URL(RELAY_URL).host;
-        scheme = host === canonicalHost ? new URL(RELAY_URL).protocol.replace(':', '') : 'ws';
-    }
-    return `${scheme}://${host}/relay`;
+// ─── The relay URL clients are expected to sign ──────────────────────────────
+// Pinned to config — never derived from the client's Host / X-Forwarded-Proto.
+// In local dev, set RELAY_URL to whatever URL your test client connects to.
+function resolveRelayUrl() {
+    return RELAY_URL;
 }
 
 // ─── NIP-42 AUTH verification ────────────────────────────────────────────────
@@ -155,7 +153,7 @@ console.log(`[Proxy] Relay URL for auth: ${RELAY_URL}`);
 
 wss.on('connection', (clientWs, req) => {
     // Derive the relay URL this connection is arriving on (handles prod TLS + local access)
-    const connectionRelayUrl = resolveRelayUrl(req);
+    const connectionRelayUrl = resolveRelayUrl();
 
     const ip = clientIp(req);
     if ((unauthedByIp.get(ip) || 0) >= MAX_UNAUTHED_PER_IP) {
@@ -265,9 +263,24 @@ wss.on('connection', (clientWs, req) => {
         }
     });
 
+    // Per-connection send rate: a whitelisted member may not flood the
+    // upstream relay (the relay has no per-pubkey write policy of its own).
+    let msgWindowStart = Date.now();
+    let msgCount = 0;
+    const MSG_RATE_PER_SEC = 20;
+
     function handleMessage(data) {
         // Ensure we work with a string (ws delivers Buffers by default)
         const text = typeof data !== 'string' ? data.toString() : data;
+
+        // Token bucket: 20 messages/second per connection once past the
+        // pre-auth buffering stage.
+        const now = Date.now();
+        if (now - msgWindowStart >= 1000) { msgWindowStart = now; msgCount = 0; }
+        if (++msgCount > MSG_RATE_PER_SEC) {
+            clientWs.close(4004, 'rate limit');
+            return;
+        }
 
         let msg;
         try {
