@@ -1,7 +1,8 @@
 /**
  * Positioning a cover photo: an event's, a farm's or business's, a talent's,
- * an opportunity's (its first photo) and a member's banner. The part of the
- * photo its member chose is saved with it ("x,y,w,h", in % of the photo);
+ * an opportunity's (its first photo) and a member's banner; and, but for the
+ * member's banner, the square lists show beside it (thumbFrame). The part of
+ * the photo its member chose is saved with it ("x,y,w,h", in % of the photo);
  * anything else is refused; a new photo sent without a position (an app from
  * before positioning) starts centred instead of taking the old photo's. Real
  * routes against a real SQLite database built from the repo's migrations.
@@ -254,6 +255,33 @@ describe("a talent's cover", () => {
         await call('PUT', `/api/talent/${id}`, { token: ana.token, body: { photo: await uploaded(ana) } });
         expect((await call('GET', `/api/talent/${id}`, { token: ana.token })).body.coverFrame).toBe('');
     });
+
+    it('keeps a square for lists beside the banner, and a new photo resets both', async () => {
+        const ana = await member();
+        const SQUARE = '30,10,40,64';
+        const created = await call('POST', '/api/talent', {
+            token: ana.token,
+            body: { title: 'Illustrator', category: 'media', workTypes: ['one-off'], photo: await uploaded(ana), coverFrame: TOP_PART, thumbFrame: SQUARE },
+        });
+        expect(created.status, JSON.stringify(created.body)).toBe(201);
+        const id = created.body.id;
+        const read = async () => (await call('GET', `/api/talent/${id}`, { token: ana.token })).body;
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: SQUARE });
+        // Lists and the shared preview carry it too.
+        const listed = (await call('GET', `/api/talent?userId=${ana.id}`, { token: ana.token })).body;
+        expect(listed.data.find((x: any) => x.id === id).thumbFrame).toBe(SQUARE);
+        expect((await call('GET', `/api/preview/talents/${id}`)).body.thumbFrame).toBe(SQUARE);
+        expect((await call('PUT', `/api/talent/${id}`, { token: ana.token, body: { thumbFrame: 'square' } })).status).toBe(400);
+        // The banner moves alone: the square stays.
+        await call('PUT', `/api/talent/${id}`, { token: ana.token, body: { coverFrame: WHOLE_FLYER } });
+        expect(await read()).toMatchObject({ coverFrame: WHOLE_FLYER, thumbFrame: SQUARE });
+        // A new photo with only the banner's position (an app from before the square): the square starts centred.
+        await call('PUT', `/api/talent/${id}`, { token: ana.token, body: { photo: await uploaded(ana), coverFrame: TOP_PART } });
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: '' });
+        // This app sends both with the new photo.
+        await call('PUT', `/api/talent/${id}`, { token: ana.token, body: { photo: await uploaded(ana), coverFrame: TOP_PART, thumbFrame: SQUARE } });
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: SQUARE });
+    });
 });
 
 describe("an opportunity's cover (its first photo)", () => {
@@ -275,6 +303,72 @@ describe("an opportunity's cover (its first photo)", () => {
         // The second photo moved first: a new cover, centred.
         await call('PUT', `/api/projects/${id}`, { token: owner.token, body: { photos: [second, first] } });
         expect((await call('GET', `/api/projects/${id}`, { token: owner.token })).body.coverFrame).toBe('');
+    });
+
+    it('keeps a square for lists beside the banner, and a new photo resets both', async () => {
+        const owner = await member();
+        const SQUARE = '30,10,40,64';
+        const [first, second] = [await uploaded(owner), await uploaded(owner)];
+        const created = await call('POST', '/api/projects', {
+            token: owner.token,
+            body: { type: 'job', title: 'Barista', kind: 'full-time', description: 'All the details.', whatsapp: '+503 7000 0000', photos: [first, second], coverFrame: TOP_PART, thumbFrame: SQUARE },
+        });
+        expect(created.status, JSON.stringify(created.body)).toBe(201);
+        const id = created.body.id;
+        const read = async () => (await call('GET', `/api/projects/${id}`, { token: owner.token })).body;
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: SQUARE });
+        // Lists and the shared preview carry it too.
+        const listed = (await call('GET', `/api/projects?ownerId=${owner.id}`, { token: owner.token })).body;
+        expect(listed.data.find((o: any) => o.id === id).thumbFrame).toBe(SQUARE);
+        expect((await call('GET', `/api/preview/opportunities/${id}`)).body.thumbFrame).toBe(SQUARE);
+        expect((await call('PUT', `/api/projects/${id}`, { token: owner.token, body: { thumbFrame: 'square' } })).status).toBe(400);
+        // The banner moves alone, and a photo added after the cover changes nothing: the square stays.
+        await call('PUT', `/api/projects/${id}`, { token: owner.token, body: { coverFrame: WHOLE_FLYER } });
+        await call('PUT', `/api/projects/${id}`, { token: owner.token, body: { photos: [first, second, await uploaded(owner)] } });
+        expect(await read()).toMatchObject({ coverFrame: WHOLE_FLYER, thumbFrame: SQUARE });
+        // Another photo first with only the banner's position (an app from before the square): the square starts centred.
+        await call('PUT', `/api/projects/${id}`, { token: owner.token, body: { photos: [second, first], coverFrame: TOP_PART } });
+        expect(await read()).toMatchObject({ coverFrame: TOP_PART, thumbFrame: '' });
+    });
+});
+
+describe('listing photo updates', () => {
+    it('validates the square on both forms and lets the owner replace or remove the display photo', async () => {
+        const owner = await member();
+        const other = await member();
+        const first = await uploaded(owner), second = await uploaded(owner);
+        const job = await call('POST', '/api/projects', { token: owner.token, body: {
+            type: 'job', title: 'Barista', kind: 'full-time', description: 'Morning shift', whatsapp: '+503 7000 0000',
+            photos: [first, second], coverFrame: TOP_PART, thumbFrame: TOP_PART,
+        } });
+        const talent = await call('POST', '/api/talent', { token: owner.token, body: {
+            title: 'Photographer', category: 'media', workTypes: ['one-off'], photo: first, coverFrame: TOP_PART, thumbFrame: TOP_PART,
+        } });
+        expect(job.status).toBe(201);
+        expect(talent.status).toBe(201);
+        for (const path of ['/api/projects/' + job.body.id, '/api/talent/' + talent.body.id]) {
+            for (const thumbFrame of ['1,2,3', '100,0,30,20', '0,0,-5,20', '9'.repeat(4096)]) {
+                expect((await call('PUT', path, { token: owner.token, body: { thumbFrame } })).status).toBe(400);
+            }
+            expect((await call('PUT', path, { token: other.token, body: { thumbFrame: '' } })).status).toBe(403);
+            expect((await call('GET', path, { token: owner.token })).body.thumbFrame).toBe(TOP_PART);
+        }
+        expect((await call('PUT', '/api/projects/' + job.body.id, { token: owner.token, body: { photos: [second] } })).body)
+            .toMatchObject({ thumbnail: second, coverFrame: '', thumbFrame: '' });
+        expect((await call('PUT', '/api/talent/' + talent.body.id, { token: owner.token, body: { photo: '' } })).body)
+            .toMatchObject({ photo: '', coverFrame: '', thumbFrame: '' });
+    });
+});
+
+describe('opportunity gallery photos', () => {
+    it('previews a gallery fallback without display-photo crops', async () => {
+        const owner = await member();
+        const photo = await uploaded(owner);
+        const p = await prisma.project.create({ data: {
+            ownerId: owner.id, type: 'job', title: 'Designer', description: 'Design work', category: 'other',
+            photos: JSON.stringify([photo]), thumbnail: '', coverFrame: TOP_PART, thumbFrame: TOP_PART, isPublished: true,
+        } });
+        expect((await call('GET', '/api/preview/opportunities/' + p.id)).body).toMatchObject({ photo, coverFrame: '', thumbFrame: '' });
     });
 });
 

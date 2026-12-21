@@ -20,6 +20,7 @@ import { useModerationDialogs } from '../../components/moderation/useModerationD
 import EmailSheet from '../../components/EmailSheet';
 import DeckPanel from '../../components/opportunities/DeckPanel';
 import { daysLeft, formatDay, fullDollars, hasField, industryOf, isKindHidden, isOpen, isTypeShown, plainText } from '../../components/opportunities/opportunityOptions';
+import { opportunityFrames } from '../../utils/coverFrame';
 import { isNativePlatform } from '../../utils/platform';
 import '../../components/moderation/Moderation.css';
 import { isAppleDevice } from '../../utils/mapApps';
@@ -252,7 +253,7 @@ const OpportunityDetail = () => {
     return (
         <div className="lk-page lkd-detail">
             {dialogs}
-            <ListingHero photo={cover} frame={o.coverFrame} alt={o.title} icon={Lightbulb} onOpen={() => lightbox.open(getAssetUrl(cover), photos.map(getAssetUrl))} />
+            <ListingHero photo={cover} frame={opportunityFrames(o, cover).banner} alt={o.title} icon={Lightbulb} onOpen={() => lightbox.open(getAssetUrl(cover), photos.map(getAssetUrl))} />
             <PlaceHeader credit={<CreditPill role={t('lkd.detail.postedBy')} person={{ profile: { name, avatar } }} to={profilePath} />}
                 title={o.title} lede={typeLabel} place={place} placeIcon={MapPin}>
                 <p className={'lkd-status' + (open ? (days !== null && days <= 7 ? ' lkd-soon' : '') : ' lkd-closed')}><Clock strokeWidth={STROKE} aria-hidden="true" />{status}</p>

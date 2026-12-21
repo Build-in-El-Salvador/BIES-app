@@ -313,6 +313,7 @@ model Project {
   closedAt     DateTime? @map("closed_at")
   thumbnail    String   @default("")      // the cover (its first photo), for older pages
   coverFrame   String   @default("") @map("cover_frame") // how the cover shows on its page: "x,y,w,h" in % of the photo (utils/coverFrame.js)
+  thumbFrame   String   @default("") @map("thumb_frame") // the same photo's square in lists, "x,y,w,h" as coverFrame; empty: centred
   deckKey      String?  @map("deck_key")
   requiresDeckApproval Boolean  @default(true) @map("requires_deck_approval")
   demoUrl      String   @default("") @map("demo_url")
@@ -1407,6 +1408,7 @@ model TalentListing {
   languages   String   @default("[]")
   photo       String   @default("")                      // cover (the app falls back to the first work's photo)
   coverFrame  String   @default("") @map("cover_frame") // how the cover shows on its page: "x,y,w,h" in % of the photo (utils/coverFrame.js)
+  thumbFrame  String   @default("") @map("thumb_frame") // the same photo's square in lists, "x,y,w,h" as coverFrame; empty: centred
   // Proof of work, JSON: [{ title, details, link, year, photos: [] }]
   works       String   @default("[]")
   whatsapp    String   @default("")

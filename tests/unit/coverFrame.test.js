@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     parseFrame, formatFrame, focusOf, placeFrame, leavesSpace,
-    zoomRange, keepInOutline, frameFromCrop, cropFromFrame, eventSquare,
+    zoomRange, keepInOutline, frameFromCrop, cropFromFrame, eventSquare, squareOf,
 } from '../../src/utils/coverFrame.js';
 
 const near = (actual, expected, label) => {
@@ -112,4 +112,21 @@ test("an event's square in lists: its own crop, else its banner's middle, and ne
     // A row that shows the cover anyway.
     assert.deepEqual(eventSquare({ ...event, cardImage: '/uploads/card.jpg' }, event.thumbnail), { frame: '30,10,40,64' });
     assert.deepEqual(eventSquare({ thumbnail: '' }), {});
+});
+
+test("a talent's or an opportunity's square in lists: its own crop, else its banner's middle, and only on the photo they were cropped on", () => {
+    // A talent: the frames belong to its photo; without one, lists show a work's picture, unframed.
+    const talent = { photo: '/uploads/me.jpg', coverFrame: '0,20,100,30', thumbFrame: '10,0,50,75' };
+    assert.deepEqual(squareOf(talent, talent.photo, talent.photo), { frame: '10,0,50,75' });
+    assert.deepEqual(squareOf({ ...talent, thumbFrame: '' }, talent.photo, talent.photo), { position: '50% 35%' });
+    assert.deepEqual(squareOf({ ...talent, photo: '' }, '/uploads/work.jpg', ''), {});
+    // An opportunity: its first photo (thumbnail) is the cover.
+    const opportunity = { thumbnail: '/uploads/a.jpg', photos: ['/uploads/a.jpg', '/uploads/b.jpg'], coverFrame: '', thumbFrame: '25,25,50,50' };
+    assert.deepEqual(squareOf(opportunity, opportunity.thumbnail, opportunity.thumbnail), { frame: '25,25,50,50' });
+    assert.deepEqual(squareOf(opportunity, '/uploads/b.jpg', opportunity.thumbnail), {});
+    // Neither crop (an older one), or one that makes no sense: the photo centred.
+    assert.deepEqual(squareOf({ ...opportunity, thumbFrame: '' }, opportunity.thumbnail, opportunity.thumbnail), {});
+    assert.deepEqual(squareOf({ ...opportunity, thumbFrame: '0,0,0,0' }, opportunity.thumbnail, opportunity.thumbnail), {});
+    assert.deepEqual(squareOf(null, '/uploads/a.jpg', '/uploads/a.jpg'), {});
+    assert.deepEqual(squareOf(opportunity, '', ''), {});
 });

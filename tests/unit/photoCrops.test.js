@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    COVER_ASPECT, MAX_CROP_ZOOM, cropStyle, dragCorner, largestCrop, moveCrop, resizeCrop, startCrop,
+    COVER_ASPECT, MAX_CROP_ZOOM, cropStyle, dragCorner, editedFrames, largestCrop, moveCrop, opportunityFrames, resizeCrop, startCrop,
 } from '../../src/utils/coverFrame.js';
 
 const near = (actual, expected, label = '') => {
@@ -20,6 +20,21 @@ const BANNER = COVER_ASPECT.listingBanner;
 // A crop's shape in pixels, whatever the photo's.
 const shape = (crop, natural) => ((crop.w / 100) * natural.width) / ((crop.h / 100) * natural.height);
 const inside = (crop) => crop.x >= -1e-9 && crop.y >= -1e-9 && crop.x + crop.w <= 100 + 1e-9 && crop.y + crop.h <= 100 + 1e-9;
+
+test('moving the banner preserves the stored thumbnail, including the automatic crop', () => {
+    const rects = { banner: { x: 5, y: 10, w: 50, h: 25 }, thumb: { x: 20, y: 0, w: 60, h: 100 } };
+    for (const thumb of ['', '-10,0,120,100']) {
+        const crops = [{ key: 'banner', frame: '' }, { key: 'thumb', frame: thumb }];
+        assert.deepEqual(editedFrames(crops, 'banner', rects), { banner: '5,10,50,25', thumb });
+    }
+});
+
+test('an opportunity keeps its frames only on the matching display photo', () => {
+    const item = { thumbnail: 'cover', coverFrame: '0,10,100,50', thumbFrame: '5,0,90,100' };
+    assert.deepEqual(opportunityFrames(item, 'cover'), { banner: item.coverFrame, thumb: item.thumbFrame });
+    assert.deepEqual(opportunityFrames(item, 'gallery'), { banner: '', thumb: '' });
+    assert.deepEqual(opportunityFrames({ ...item, thumbnail: '' }, ''), { banner: '', thumb: '' });
+});
 
 test('the largest crop of a shape fills the photo one way', () => {
     near(largestCrop(1, landscape), { w: 75, h: 100 });

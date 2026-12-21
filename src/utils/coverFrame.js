@@ -12,19 +12,23 @@
  * Pure module (no browser globals) so it runs under `node --test`.
  */
 
+// A listing's banner on its page in the app (design/areas/directory.css
+// .lkd-hero: a phone's width, min(35vw, 150.5px) tall).
+const LISTING_BANNER = 18 / 7;
+
 /** Each cover's shape on its page (width / height): the outline members position the photo in. */
 export const COVER_ASPECT = {
     event: 16 / 10,
     listing: 16 / 9,
-    talent: 16 / 9,
-    opportunity: 16 / 9,
+    // A talent's and an opportunity's pages show their banner as a listing's (listingParts.jsx ListingHero).
+    talent: LISTING_BANNER,
+    opportunity: LISTING_BANNER,
     // A member's banner: a strip about as wide as a phone (it stays 150px tall on wider screens).
     banner: 5 / 2,
     // A BIES event's highlight card on Events, as phones show it (4:3 on wide screens).
     card: 4 / 5,
-    // A listing's banner on its page in the app (design/areas/directory.css
-    // .lkd-hero: a phone's width, min(35vw, 150.5px) tall), and its square in lists.
-    listingBanner: 18 / 7,
+    // A listing's banner on its page, and (thumb) its square in lists.
+    listingBanner: LISTING_BANNER,
     // An event's banner on its page (design/areas/events.css .lke-art: 16:9 on a phone).
     eventBanner: 16 / 9,
     thumb: 1,
@@ -144,6 +148,17 @@ export function cropFromFrame(frame, media, outline) {
 // of the photo, as above; `aspect` is the outline's width / height in pixels,
 // `natural` the photo's own size.
 
+/** Frames reported by the crop editor after one outline moves. */
+export function editedFrames(crops, active, rects) {
+    return Object.fromEntries(crops.map(c => [c.key, c.key === active ? formatFrame(rects[active]) : c.frame || '']));
+}
+
+/** The crops belonging to an opportunity's display photo. */
+export function opportunityFrames(item, photo) {
+    if (!photo || photo !== item.thumbnail) return { banner: '', thumb: '' };
+    return { banner: item.coverFrame || '', thumb: item.thumbFrame || '' };
+}
+
 /** How far in a crop can go: this many times smaller than the largest. */
 export const MAX_CROP_ZOOM = 5;
 
@@ -228,14 +243,24 @@ export function cropStyle(frame) {
 }
 
 /**
+ * How a display photo fills a square in lists: the square chosen in its form
+ * (`item.thumbFrame`) as Avatar's `frame`, else its banner's middle
+ * (`item.coverFrame`) as `position`. Both belong to `cover`, the photo they
+ * were cropped on (a talent's `photo`, an opportunity's first photo, its
+ * `thumbnail`); a list that shows another one (`photo`: a talent's work, a
+ * BIES event's card) gets neither. Spread onto <Avatar>.
+ */
+export function squareOf(item, photo, cover) {
+    if (!item || !photo || photo !== cover) return {};
+    if (parseFrame(item.thumbFrame)) return { frame: item.thumbFrame };
+    const banner = parseFrame(item.coverFrame);
+    return banner ? { position: focusOf(banner) } : {};
+}
+
+/**
  * How an event's photo fills a square in lists (`photo`: the one the list
- * shows, its cover unless a BIES event's card has its own): the square
- * chosen in its form (thumbFrame) as Avatar's `frame`, else its banner's
- * middle as `position`. Spread onto <Avatar>.
+ * shows, its cover unless a BIES event's card has its own), as squareOf.
  */
 export function eventSquare(event, photo = event?.cardImage || event?.thumbnail) {
-    if (!event || !photo || photo !== event.thumbnail) return {};
-    if (parseFrame(event.thumbFrame)) return { frame: event.thumbFrame };
-    const cover = parseFrame(event.coverFrame);
-    return cover ? { position: focusOf(cover) } : {};
+    return squareOf(event, photo, event?.thumbnail);
 }
