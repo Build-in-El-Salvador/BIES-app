@@ -418,14 +418,77 @@ function stepLines(t, app, lang, transcript, stateOf) {
 }
 
 /** The bar at the top: where the application is, and a button for each step that scrolls to it. */
+/**
+ * On a phone, once the step bar is stuck and the page scrolls on, it shrinks
+ * to its six bars, floating just under the header with nothing behind them
+ * (staff.css, .is-mini). The whole bar comes back at the top of the page.
+ * Only a transform moves the bars, so the page under them doesn't shift.
+ */
+function useFloatingBar() {
+    const mark = useRef(null);
+    const bar = useRef(null);
+    const [mini, setMini] = useState(false);
+    useEffect(() => {
+        const nav = bar.current;
+        const spot = mark.current;
+        if (!nav || !spot) return undefined;
+        const phone = window.matchMedia('(max-width: 768px)');
+        let stickyTop = 0, gap = 0, small = false, frame = 0;
+        const set = (next) => { small = next; setMini(next); };
+        const measure = () => {
+            stickyTop = parseFloat(getComputedStyle(nav).top) || 0;
+            const header = document.querySelector('.lk-appbar-wrap');
+            const first = nav.querySelector('.lks-seg i');
+            if (!header || !first) return;
+            // offsetTop leaves out the transform, so this holds while the bars are moved.
+            const shift = header.getBoundingClientRect().bottom + 2 - (stickyTop + first.offsetTop);
+            nav.style.setProperty('--lks-shift', Math.round(shift) + 'px');
+        };
+        const check = () => {
+            frame = 0;
+            if (!phone.matches) { if (small) set(false); return; }
+            const top = nav.getBoundingClientRect().top;
+            const spotTop = spot.getBoundingClientRect().top;
+            // Not stuck yet: how far the bar sits below its mark (folded margins can make it 0).
+            if (top > stickyTop + 0.5) gap = top - spotTop;
+            // How far the page has scrolled since the bar stuck.
+            const past = top - spotTop - gap;
+            const next = small ? past > 2 : past > 12;
+            if (next !== small) set(next);
+        };
+        const onScroll = () => { if (!frame) frame = requestAnimationFrame(check); };
+        const refresh = () => { measure(); check(); };
+        refresh();
+        document.fonts?.ready.then(refresh).catch(() => {});
+        // The header grows with a call banner or a sub-menu.
+        const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(refresh) : null;
+        const header = document.querySelector('.lk-appbar-wrap');
+        if (sizes) { sizes.observe(nav); if (header) sizes.observe(header); }
+        // Capture: a scroll inside any scroller reaches here too.
+        document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+        window.addEventListener('resize', refresh);
+        phone.addEventListener?.('change', refresh);
+        return () => {
+            cancelAnimationFrame(frame);
+            sizes?.disconnect();
+            document.removeEventListener('scroll', onScroll, { capture: true });
+            window.removeEventListener('resize', refresh);
+            phone.removeEventListener?.('change', refresh);
+        };
+    }, []);
+    return { mark, bar, mini };
+}
+
 function StepBar({ app, transcript, stateOf, onGo }) {
     const { t } = useTranslation();
+    const { mark, bar, mini } = useFloatingBar();
     const current = currentStep(app, transcript);
     const name = (n) => t('lks.explorer.steps.names.' + n);
     const label = app.status === 'declined' ? t('lks.explorer.steps.declinedAt', { n: current, name: name(current) })
         : current > 6 ? t(transcriptMissing(app, transcript) ? 'lks.explorer.steps.allButTranscript' : 'lks.explorer.steps.allDone')
             : t('lks.explorer.steps.progress', { n: current, name: name(current) });
-    return <nav className="lks-stepbar" aria-label={t('lks.explorer.steps.label')}>
+    return <><div ref={mark} className="lks-stepbar-mark" aria-hidden="true" />
+    <nav ref={bar} className={cx('lks-stepbar', mini && 'is-mini')} aria-label={t('lks.explorer.steps.label')}>
         <p>{label}</p>
         <ol>
             {STEP_KEYS.map((_, i) => {
@@ -440,7 +503,7 @@ function StepBar({ app, transcript, stateOf, onGo }) {
                 </li>;
             })}
         </ol>
-    </nav>;
+    </nav></>;
 }
 
 /** One step: its number (a tick once done), title and line, and what to do in it. A step done can be folded open. */
