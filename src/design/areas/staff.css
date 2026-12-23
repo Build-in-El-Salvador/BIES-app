@@ -747,6 +747,40 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 :root[data-theme='dark'] .lks-seg-done span { color: #6ee7b7; }
 :root[data-theme='dark'] .lks-seg-done i, :root[data-theme='dark'] .lks-seg-skipped i { background: #34a36b; }
 
+/* On a phone, scrolled past it, the bar shrinks to the six bars floating just under the
+   header, nothing behind them (AdminExplorer.jsx, useFloatingBar). Its background is a layer
+   that fades; only transforms move, so the page doesn't shift. */
+@media (max-width: 768px) {
+    .lks-stepbar { background: none; border-bottom-color: transparent; box-shadow: none; }
+    .lks-stepbar::before {
+        content: ''; position: absolute; inset: 0 0 -1px; z-index: -1;
+        background: var(--lk-page); border-bottom: 1px solid var(--lk-divider); box-shadow: 0 6px 10px -10px #0000004d;
+        transition: opacity 0.22s ease;
+    }
+    .lks-stepbar p { transition: opacity 0.18s ease, transform 0.22s ease; }
+    .lks-stepbar ol { transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1); }
+    .lks-seg span { transition: opacity 0.18s ease; }
+    .lks-seg i { transition: box-shadow 0.22s ease, background-color 0.22s ease; }
+    /* Above the header's mist (99); only the bars take a tap. */
+    .lks-stepbar.is-mini { z-index: 100; pointer-events: none; }
+    .lks-stepbar.is-mini::before { opacity: 0; }
+    .lks-stepbar.is-mini p { opacity: 0; transform: translateY(-6px); }
+    .lks-stepbar.is-mini ol { transform: translateY(var(--lks-shift, -34px)); }
+    .lks-stepbar.is-mini .lks-seg span { opacity: 0; }
+    .lks-stepbar.is-mini .lks-seg:hover { background: none; }
+    .lks-stepbar.is-mini .lks-seg i { position: relative; pointer-events: auto; box-shadow: 0 0 0 2px #faf9f7e6, 0 2px 6px #27252638; }
+    .lks-stepbar.is-mini .lks-seg i::after { content: ''; position: absolute; inset: -3px 0 -12px; }
+    /* Steps still to come: a shade darker, to show over the page. */
+    .lks-stepbar.is-mini .lks-seg-next i { background: #d8d3cf; }
+    :root[data-theme='dark'] .lks-stepbar.is-mini .lks-seg i { box-shadow: 0 0 0 2px #0f172ae6, 0 2px 6px #00000080; }
+    :root[data-theme='dark'] .lks-stepbar.is-mini .lks-seg-next i { background: #475569; }
+    /* A step you go to lands under the floating bars. */
+    .lks-steps > .lks-step { scroll-margin-top: calc(var(--lk-page-top) + var(--call-banner-height, 0px) + 20px); }
+}
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+    .lks-stepbar::before, .lks-stepbar p, .lks-stepbar ol, .lks-seg span, .lks-seg i { transition: none; }
+}
+
 /* What Buildy learned: the score is a button that opens its breakdown. */
 .lks-learned { padding: 10px 12px; }
 .lks-score-btn {
