@@ -4,7 +4,7 @@ import { ZoomIn, ZoomOut } from 'lucide-react';
 import { STROKE } from '../design/kit';
 import { getAssetUrl } from '../utils/assets';
 import {
-    MAX_CROP_ZOOM, cropStyle, dragCorner, formatFrame, largestCrop, moveCrop, parseFrame, resizeCrop, startCrop,
+    MAX_CROP_ZOOM, cropStyle, dragCorner, editedFrames, largestCrop, moveCrop, parseFrame, resizeCrop, startCrop,
 } from '../utils/coverFrame';
 import './PhotoCrops.css';
 
@@ -82,7 +82,7 @@ export default function PhotoCrops({ src, crops, label, onChange }) {
     const set = (next) => setRects((r) => ({ ...r, [active]: next }));
     // What the form keeps: every crop, as stored.
     const report = (all = rectsRef.current) => {
-        if (all) onChange(Object.fromEntries(crops.map((c) => [c.key, formatFrame(all[c.key])])));
+        if (all) onChange(editedFrames(crops, active, all));
     };
     const toPhoto = (x, y) => {
         const r = photoRef.current.getBoundingClientRect();

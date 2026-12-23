@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Trash2 } from 'lucide-react';
+import { AlertCircle, ImagePlus, Trash2 } from 'lucide-react';
 import { talentApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { objectionableMessage } from '../../components/moderation/objectionable';
@@ -11,7 +11,9 @@ import {
 } from '../../components/talent/talentOptions';
 import { Btn, Empty, Field, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
-import { FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
+import { COVER_ASPECT } from '../../utils/coverFrame';
+import PhotoCrops from '../../components/PhotoCrops';
+import { ExtrasField, FieldError, ListingActionsFields } from '../directory/editorParts';
 import { DetailsGroup, listOf, listText, MoreDetailsPage, MoreDetailsRow, SwitchLine, useMoreDetails } from '../directory/moreDetails';
 import WorksField, { hasContent, newWork, untitledWork } from './WorksField';
 import '../../design/areas/directory.css';
@@ -21,9 +23,11 @@ const GROUP_OF = { whatsapp: 'contact', email: 'contact', location: 'location', 
 
 /**
  * Add or edit a talent: the design study's listing form (Mike's choice,
- * 1 Dec 2026): the name, its category and the kinds of work (both needed by
- * the server), skills, the description, the Listing actions (WhatsApp,
- * email, where, website) and the cover photo, then Save. More details
+ * 1 Dec 2026): its display photo first, cropped in the form for its page's
+ * banner and its square in lists (PhotoCrops, as a listing's: ListingEditor),
+ * then the name, its category and the kinds of work (both needed by the
+ * server), skills, the description and the Listing actions (WhatsApp,
+ * email, where, website), then Save. More details
  * (moreDetails.jsx) has the old form's other fields: the rate, taking on
  * work now, remote, languages, bitcoin and the proof of work. Talents have
  * no team.
@@ -40,8 +44,12 @@ export default function TalentEditor({ editMode = false }) {
     const [uploading, setUploading] = useState(null); // a work whose photos are uploading
     const [workError, setWorkError] = useState(null); // { key, message }: a work's title
     const more = useMoreDetails();
-    const [photo, setPhoto] = useState([]);
+    // The display photo (the talent's `photo`): its banner (`coverFrame`) and
+    // its square in lists (`thumbFrame`) are cropped in the form.
+    const [photo, setPhoto] = useState('');
     const [coverFrame, setCoverFrame] = useState('');
+    const [thumbFrame, setThumbFrame] = useState('');
+    const coverInput = useRef(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [atLimit, setAtLimit] = useState(false);
@@ -71,8 +79,9 @@ export default function TalentEditor({ editMode = false }) {
                         languages: listText(talent.languages), btcAccepted: !!talent.btcAccepted,
                     });
                     setWorks((Array.isArray(talent.works) ? talent.works : []).map(newWork));
-                    setPhoto(talent.photo ? [talent.photo] : []);
-                    setCoverFrame(talent.coverFrame || '');
+                    setPhoto(talent.photo || '');
+                    setCoverFrame(talent.photo ? talent.coverFrame || '' : '');
+                    setThumbFrame(talent.photo ? talent.thumbFrame || '' : '');
                 } else {
                     const mine = await talentApi.list({ userId: user.id, limit: 1 });
                     if (!cancelled) setAtLimit((mine?.pagination?.total ?? 0) >= MAX_TALENTS);
@@ -99,13 +108,20 @@ export default function TalentEditor({ editMode = false }) {
         setWorkTypes((list) => (list.includes(w) ? list.filter((x) => x !== w) : [...list, w]));
         if (errors.workTypes) setErrors((e) => ({ ...e, workTypes: '' }));
     };
-    const addPhoto = async ([file]) => {
-        setBusy('photos');
+    // A new display photo starts as its page and lists show an uncropped one.
+    const setDisplay = (url) => {
+        setPhoto(url);
+        setCoverFrame('');
+        setThumbFrame('');
+    };
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setBusy('cover');
         setSubmitError('');
         try {
-            const result = await uploadApi.media(file);
-            setPhoto([result.url]);
-            setCoverFrame('');
+            setDisplay((await uploadApi.media(file)).url);
         } catch (err) {
             setSubmitError(err.message || t('talent.form.uploadFailed'));
         } finally {
@@ -142,8 +158,9 @@ export default function TalentEditor({ editMode = false }) {
             whatsapp: form.whatsapp.trim(),
             email: form.email.trim(),
             website: asWebLink(form.website),
-            photo: photo[0] || '',
-            coverFrame: photo[0] ? coverFrame : '',
+            photo,
+            coverFrame: photo ? coverFrame : '',
+            thumbFrame: photo ? thumbFrame : '',
             rate: extra.rate.trim(),
             available: extra.available,
             remote: extra.remote,
@@ -222,6 +239,27 @@ export default function TalentEditor({ editMode = false }) {
     return <div className="lk-page lkd-form">
         <h1 className="lk-title">{t(editMode ? 'lkd.talent.edit' : 'lkd.talent.add')}</h1>
         <form className="lkd-editor" onSubmit={submit} noValidate>
+            {/* First: the photo it's known by, cropped for its page and for lists (as a listing's). */}
+            <ExtrasField title={t('lkd.crop.displayPhoto')} note={t('lkd.crop.displayHintTalent')} empty={!photo}
+                action={photo ? { label: t('lkd.crop.change'), icon: ImagePlus, busy: busy === 'cover', disabled: !!busy, onClick: () => coverInput.current?.click() } : null}>
+                <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} />
+                {photo
+                    ? <>
+                        <PhotoCrops key={photo} src={photo} label={t('lkd.crop.title')}
+                            crops={[
+                                // As its page shows them (ListingHero): the banner 17px round on a 351px-wide phone; the list's square 10px on 77px.
+                                { key: 'banner', label: t('lkd.crop.banner'), hint: t('lkd.crop.hintBanner'), aspect: COVER_ASPECT.talent, frame: coverFrame, radius: 17 / 351, focusY: 46 },
+                                { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lkd.crop.hintThumbnail'), aspect: COVER_ASPECT.thumb, frame: thumbFrame, radius: 10 / 77 },
+                            ]}
+                            onChange={(frames) => { setCoverFrame(frames.banner); setThumbFrame(frames.thumb); }} />
+                        <button type="button" className="lkd-cover-remove" onClick={() => setDisplay('')} disabled={!!busy}>
+                            <Trash2 strokeWidth={STROKE} aria-hidden="true" />{t('lkd.crop.remove')}</button>
+                    </>
+                    : <button type="button" className="lkd-cover-add" onClick={() => coverInput.current?.click()} disabled={!!busy}>
+                        <ImagePlus strokeWidth={STROKE} aria-hidden="true" />
+                        <span>{busy === 'cover' ? t('lkd.crop.uploading') : t('lkd.crop.add')}</span>
+                    </button>}
+            </ExtrasField>
             <Field label={t('lkd.form.serviceName')} maxLength={80} autoComplete="off" required placeholder={t('talent.form.titlePlaceholder')} {...fieldProps('title')} />
             <FieldError id="lkd-title-error">{errors.title}</FieldError>
             <Field label={t('lkd.list.category')}>
@@ -243,8 +281,6 @@ export default function TalentEditor({ editMode = false }) {
 
             <ListingActionsFields fields={ACTION_FIELDS} values={form} onChange={set} open={open} onToggle={toggleGroup} errors={errors} />
             <MoreDetailsRow more={more} count={moreCount} />
-            <PhotosField photos={photo} max={1} busy={busy === 'photos'} onAdd={addPhoto} note={t('lkd.talent.photoHint')}
-                onChange={(list) => { setPhoto(list); setCoverFrame(''); }} />
 
             {submitError && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{submitError}</p>}
             <Btn type="submit" block disabled={!!busy || !!uploading}>{busy === 'saving' ? t('lkd.form.saving') : t(editMode ? 'lkd.form.saveChanges' : 'lkd.form.save')}</Btn>

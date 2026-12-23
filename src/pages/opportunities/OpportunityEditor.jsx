@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, FileText, Trash2, X } from 'lucide-react';
+import { AlertCircle, FileText, ImagePlus, Trash2, X } from 'lucide-react';
 import { projectsApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { objectionableMessage } from '../../components/moderation/objectionable';
@@ -10,6 +10,8 @@ import {
     industryOf, isOpen, isTypeShown, kindsShown, parseDollars, plainText, typesShown,
 } from '../../components/opportunities/opportunityOptions';
 import { isNativePlatform } from '../../utils/platform';
+import { COVER_ASPECT, opportunityFrames } from '../../utils/coverFrame';
+import PhotoCrops from '../../components/PhotoCrops';
 import { Btn, Empty, Field, Seg, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { ExtrasField, FieldError, ListingActionsFields, PhotosField } from '../directory/editorParts';
@@ -35,8 +37,11 @@ const MORE_FIELDS = ['category', 'stage', 'pay', 'price', 'revenue', 'closesOn']
  * Add or edit an opportunity: the design study's listing form (Mike's
  * choice, 1 Dec 2026): the title, its type (and, for a job, partnership or
  * program, its kind, which the server needs), the description, the Listing
- * actions (one way to reach the poster is needed) and photos (the first is
- * the cover), then Save. An opportunity keeps the type it was posted as.
+ * actions (one way to reach the poster is needed) and photos, then Save. It
+ * starts with its display photo (the first of its photos), cropped in the
+ * form for its page's banner and its square in lists (PhotoCrops, as a
+ * listing's: ListingEditor); the rest are its gallery. An opportunity keeps
+ * the type it was posted as.
  * More details (moreDetails.jsx) has the old form's other fields: the
  * industry, what its type has (who a project is looking for and its stage,
  * a business's price and revenue, a job's pay, a program's amount, remote,
@@ -53,8 +58,12 @@ export default function OpportunityEditor({ editMode = false }) {
     const location = useLocation();
     const [type, setType] = useState(() => (TYPES.includes(params.get('type')) ? params.get('type') : ''));
     const [form, setForm] = useState({ title: '', kind: '', description: '', whatsapp: '', email: '', location: '', website: '' });
+    // Its photos: the first is the display photo, whose banner (`coverFrame`)
+    // and square in lists (`thumbFrame`) are cropped in the form; the rest, its gallery.
     const [photos, setPhotos] = useState([]);
     const [coverFrame, setCoverFrame] = useState('');
+    const [thumbFrame, setThumbFrame] = useState('');
+    const coverInput = useRef(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState('');
     const [atLimit, setAtLimit] = useState(false);
@@ -90,7 +99,9 @@ export default function OpportunityEditor({ editMode = false }) {
                     });
                     const saved = (Array.isArray(o.photos) && o.photos.length ? o.photos : [o.thumbnail]).filter(Boolean);
                     setPhotos(saved);
-                    setCoverFrame(o.coverFrame || '');
+                    const frames = opportunityFrames(o, saved[0]);
+                    setCoverFrame(frames.banner);
+                    setThumbFrame(frames.thumb);
                     setExtra({
                         category: o.category ? industryOf(o.category) : '', stage: o.stage || '', pay: o.pay || '',
                         price: asText(o.price), revenue: asText(o.revenue), remote: !!o.remote, btcAccepted: !!o.btcAccepted,
@@ -131,6 +142,29 @@ export default function OpportunityEditor({ editMode = false }) {
                 const result = await uploadApi.media(file);
                 setPhotos((list) => (list.length < MAX_PHOTOS ? [...list, result.url] : list));
             }
+        } catch (err) {
+            setSubmitError(err.message || t('lkd.form.uploadFailed'));
+        } finally {
+            setBusy('');
+        }
+    };
+    // Another display photo starts as its page and lists show an uncropped one.
+    const uncropped = () => { setCoverFrame(''); setThumbFrame(''); };
+    const setPhotoList = (list) => {
+        if (list[0] !== photos[0]) uncropped();
+        setPhotos(list);
+    };
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setBusy('cover');
+        setSubmitError('');
+        try {
+            const { url } = await uploadApi.media(file);
+            // In the display photo's place (the one there goes).
+            setPhotos((list) => [url, ...list.slice(1).filter((p) => p !== url)]);
+            uncropped();
         } catch (err) {
             setSubmitError(err.message || t('lkd.form.uploadFailed'));
         } finally {
@@ -186,6 +220,7 @@ export default function OpportunityEditor({ editMode = false }) {
             location: form.location.trim(),
             photos,
             coverFrame: photos[0] ? coverFrame : '',
+            thumbFrame: photos[0] ? thumbFrame : '',
             whatsapp: form.whatsapp.trim(),
             email: form.email.trim(),
             websiteUrl: asWebLink(form.website),
@@ -317,9 +352,33 @@ export default function OpportunityEditor({ editMode = false }) {
         </ExtrasField>}
     </MoreDetailsPage>;
 
+    const cover = photos[0] || '';
+    const gallery = photos.slice(1);
     return <div className="lk-page lkd-form">
         <h1 className="lk-title">{t(editMode ? 'lkd.opportunity.edit' : 'lkd.opportunity.add')}</h1>
         <form className="lkd-editor" onSubmit={submit} noValidate>
+            {/* First: the photo it's known by, cropped for its page and for lists (as a listing's). */}
+            <ExtrasField title={t('lkd.crop.displayPhoto')} note={t('lkd.crop.displayHintOpportunity')} empty={!cover}
+                action={cover ? { label: t('lkd.crop.change'), icon: ImagePlus, busy: busy === 'cover', disabled: !!busy, onClick: () => coverInput.current?.click() } : null}>
+                <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} />
+                {cover
+                    ? <>
+                        <PhotoCrops key={cover} src={cover} label={t('lkd.crop.title')}
+                            crops={[
+                                // As its page shows them (ListingHero): the banner 17px round on a 351px-wide phone; the list's square 10px on 77px.
+                                { key: 'banner', label: t('lkd.crop.banner'), hint: t('lkd.crop.hintBanner'), aspect: COVER_ASPECT.opportunity, frame: coverFrame, radius: 17 / 351, focusY: 46 },
+                                { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lkd.crop.hintThumbnail'), aspect: COVER_ASPECT.thumb, frame: thumbFrame, radius: 10 / 77 },
+                            ]}
+                            onChange={(frames) => { setCoverFrame(frames.banner); setThumbFrame(frames.thumb); }} />
+                        {/* The next photo, if there is one, becomes the display photo. */}
+                        <button type="button" className="lkd-cover-remove" onClick={() => setPhotoList(gallery)} disabled={!!busy}>
+                            <Trash2 strokeWidth={STROKE} aria-hidden="true" />{t('lkd.crop.remove')}</button>
+                    </>
+                    : <button type="button" className="lkd-cover-add" onClick={() => coverInput.current?.click()} disabled={!!busy}>
+                        <ImagePlus strokeWidth={STROKE} aria-hidden="true" />
+                        <span>{busy === 'cover' ? t('lkd.crop.uploading') : t('lkd.crop.add')}</span>
+                    </button>}
+            </ExtrasField>
             <Field label={t('lkd.opportunity.title')} maxLength={120} autoComplete="off" required {...fieldProps('title')} />
             <FieldError id="lkd-title-error">{errors.title}</FieldError>
             <Field label={t('lkd.opportunity.type')}>
@@ -345,8 +404,10 @@ export default function OpportunityEditor({ editMode = false }) {
             <ListingActionsFields fields={ACTION_FIELDS} values={form} onChange={set} open={open} onToggle={toggleGroup} errors={errors} />
             <FieldError id="lkd-contact-error">{errors.contact}</FieldError>
             <MoreDetailsRow more={more} count={moreCount} />
-            <PhotosField photos={photos} max={MAX_PHOTOS} busy={busy === 'photos'} onAdd={addPhotos}
-                onChange={(list) => { if (list[0] !== photos[0]) setCoverFrame(''); setPhotos(list); }} />
+            {/* The gallery: the photos after the display photo; any can take its place (the old one comes here). */}
+            <PhotosField photos={gallery} max={MAX_PHOTOS - (cover ? 1 : 0)} busy={busy === 'photos'} onAdd={addPhotos}
+                onChange={(list) => setPhotoList(cover ? [cover, ...list] : list)}
+                onCover={(i) => setPhotoList([gallery[i], cover, ...gallery.filter((_, j) => j !== i)])} />
 
             {submitError && <p className="lkd-form-error" role="alert"><AlertCircle strokeWidth={STROKE} aria-hidden="true" />{submitError}</p>}
             <Btn type="submit" block disabled={!!busy}>{busy === 'saving' ? t('lkd.form.saving') : t(editMode ? 'lkd.form.saveChanges' : 'lkd.form.save')}</Btn>

@@ -21,7 +21,7 @@ import http from 'http';
 import express from 'express';
 import prisma from '../lib/prisma';
 import crmAdmin from '../routes/crmAdmin';
-import { crmSettled, syncExplorer, syncWebsite, profileDuePeople, deleteOldCrmPeople, cleanTranscript, sendDueFollowUps, svDay } from '../services/crm.service';
+import { crmSettled, syncExplorer, syncWebsite, profileDuePeople, readCall, deleteOldCrmPeople, cleanTranscript, sendDueFollowUps, svDay } from '../services/crm.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
 
 const realFetch = globalThis.fetch;
@@ -229,6 +229,33 @@ describe('CRM (beta)', () => {
         expect(claudeAsked[0]!.text).not.toContain('70001111');
         expect(claudeAsked[0]!.system).toContain('Never record health, religion');
         expect((await json('/')).people[0]).toMatchObject({ score: 70, about: 'Volcán Coffee' });
+    });
+
+    it('finishes a second profile pass when another call arrives during the first snapshot', async () => {
+        await explorer({ status: 'review' }, ['I build software']);
+        await syncExplorer(true);
+        const person = await prisma.crmPerson.findFirstOrThrow();
+        let addCall = true;
+        prisma.$use(async (params, next) => {
+            const rows = await next(params);
+            if (addCall && params.model === 'CrmCall' && params.action === 'findMany' && params.args.where.personId === person.id) {
+                addCall = false;
+                const call = await prisma.crmCall.create({ data: { personId: person.id, status: 'reading', transcript: TRANSCRIPT } });
+                await readCall(call.id);
+            }
+            return rows;
+        });
+        try {
+            claude(callAnswer(), profileAnswer(), profileAnswer());
+            expect(await profileDuePeople()).toBe(1);
+            expect(addCall).toBe(false);
+            expect(await profileDuePeople()).toBe(1);
+            const saved = await prisma.crmPerson.findUniqueOrThrow({ where: { id: person.id } });
+            expect(saved.profileDue).toBe(false);
+            expect(JSON.parse(saved.profile).from).toContainEqual(expect.objectContaining({ kind: 'call' }));
+        } finally {
+            addCall = false;
+        }
     });
 
     it('a profile Claude can’t write waits half an hour, and Profile again asks now', async () => {

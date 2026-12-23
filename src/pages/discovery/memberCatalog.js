@@ -3,7 +3,7 @@ import { coverOf } from '../../components/talent/talentOptions';
 import { typesShown } from '../../components/opportunities/opportunityOptions';
 import { isNativePlatform } from '../../utils/platform';
 import { dayKey, venueName } from '../../utils/eventFormat';
-import { eventSquare } from '../../utils/coverFrame';
+import { eventSquare, squareOf } from '../../utils/coverFrame';
 import { categorySection } from '../../components/directory/categories';
 
 export const directoryCategories = ['business', 'food', 'health', 'farm', 'talent', 'opportunity'];
@@ -45,8 +45,10 @@ function listing(row, kind) {
         kind,
         title,
         photo,
-        // A listing's cover as its square in lists (src/components/PhotoCrops.jsx).
+        // A listing's cover as its square in lists (src/components/PhotoCrops.jsx);
+        // a talent's or an opportunity's as `frame`, else its banner's middle as `position`.
         thumbFrame: kind === 'listing' && row.photo ? row.thumbFrame || '' : '',
+        ...(kind === 'listing' ? {} : squareOf(row, photo, kind === 'talent' ? row.photo : row.thumbnail)),
         detail,
         place: row.location || '',
         tags,

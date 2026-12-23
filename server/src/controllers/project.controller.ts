@@ -67,7 +67,7 @@ export const MAX_PHOTOS = 6;
 export const MAX_OPEN_PER_MEMBER = 10;
 
 /** What every opportunity has. */
-const COMMON_FIELDS = ['title', 'description', 'category', 'kind', 'location', 'photos', 'coverFrame', 'whatsapp', 'email', 'websiteUrl', 'closesOn'];
+const COMMON_FIELDS = ['title', 'description', 'category', 'kind', 'location', 'photos', 'coverFrame', 'thumbFrame', 'whatsapp', 'email', 'websiteUrl', 'closesOn'];
 
 /**
  * What each type has as well; anything else sent for it is left out. A
@@ -116,6 +116,8 @@ const opportunityFields = z.object({
     photos: z.array(z.string().min(1).max(500)).max(MAX_PHOTOS),
     // How the first photo, the cover, shows on the page.
     coverFrame: coverFrameSchema,
+    // The same photo's square in lists.
+    thumbFrame: coverFrameSchema,
     whatsapp: z.string().trim().max(30).regex(phoneRegex),
     email: z.string().trim().max(254).email().or(z.literal('')),
     // A link to read more or to apply.
@@ -518,7 +520,7 @@ export async function updateProject(req: Request, res: Response): Promise<void> 
             return;
         }
 
-        frameNewCover(data, 'thumbnail', existing.thumbnail);
+        frameNewCover(data, 'thumbnail', existing.thumbnail, ['coverFrame', 'thumbFrame']);
 
         const before = parseJson<string[]>(existing.photos, []);
         const after = data.photos !== undefined ? parseJson<string[]>(data.photos, []) : before;

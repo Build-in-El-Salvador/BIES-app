@@ -550,6 +550,9 @@ export const notificationsApi = {
 
     markAllRead: () => put('/notifications/read-all', {}),
 
+    // They opened the list, showing those up to `upTo` (the newest): the badge starts again from zero.
+    seen: (upTo) => put('/notifications/seen', upTo ? { upTo } : {}),
+
     delete: (id) => del(`/notifications/${id}`),
 
     /**

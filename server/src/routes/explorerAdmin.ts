@@ -231,13 +231,15 @@ router.post('/:id/alert', sendAlert('application'));
 router.post('/:id/archive', setArchived(archiveApplication));
 router.delete('/:id', remove(deleteApplication));
 
-// Before the call: the reason they're sent. After it: why, from the list, a note for the team
-// (needed for "other"), a message only if the team wrote one, and a day to follow up.
+// Before the call: a note for the team, and the message the team wrote, or none (`quiet`).
+// After it: why, from the list, a note (needed for "other"), a message only if the team
+// wrote one, and a day to follow up. An older app sends only the reason they're sent.
 const REASON_NEEDED = 'Give the applicant a reason (3–550 characters).';
 const declineInput = z.object({
-    reason: z.string().trim().max(550, REASON_NEEDED).default(''),
+    reason: z.string().trim().max(550, 'Keep the note under 550 characters.').default(''),
     code: z.enum(DECLINE_CODES, { error: 'Pick a reason from the list.' }).optional(),
     message: z.string().max(5000, 'WhatsApp messages can be up to 4,096 characters.').optional(),
+    quiet: z.boolean().optional(),
     followUp: followUpInput.optional(),
 }).strict();
 
@@ -255,6 +257,7 @@ router.post('/:id/decline', route(async (req, res) => {
 const detailsInput = z.object({
     name: z.string().trim().min(1, 'Add their name').max(150).refine(v => !/[<>\n]/.test(v), 'Use a plain name').optional(),
     email: z.string().trim().max(254).refine(v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Check the email').optional(),
+    language: z.enum(['en', 'es'], { error: 'Pick English or Spanish.' }).optional(),
 }).strict();
 router.put('/:id/details', route(async (req, res) => {
     const parsed = detailsInput.safeParse(req.body);

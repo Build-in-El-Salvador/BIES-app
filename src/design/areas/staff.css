@@ -103,8 +103,10 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 }
 .lks-sheet .lk-tag { margin: 2px 0 4px; }
 .lks-sheet .lk-btn.lk-block { margin-top: 10px; }
-.lks-sheet .lk-actions .lk-btn { flex: 1 1 10em; min-height: 44px; }
+.lks-sheet .lk-actions .lk-btn { flex: 1 1 10em; min-height: 44px; white-space: nowrap; }
 .lks-sheet .lk-field { margin: 12px 0 0; }
+/* A message's label in a sheet: the size of the sheet's other labels. */
+.lks-sheet .lk-field.lks-message { font-size: 13.5px !important; }
 .lks-quiet {
     display: flex;
     justify-content: center;
@@ -248,7 +250,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* Approve and Decline, side by side. */
 .lks-decide { margin: 6px 0 4px; }
-.lks-decide .lk-btn { flex: 1 1 8em; min-height: 44px; }
+/* Buttons keep their words on one line: a row too narrow for two puts one under the other instead. */
+.lks-decide .lk-btn { flex: 1 1 auto; min-height: 44px; white-space: nowrap; }
 
 /* Who decided, when, and how the message went out. */
 .lks-decided {
@@ -382,6 +385,11 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-call-title strong { font-size: 15.5px; font-weight: 650; }
 .lks-call-head p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.45; color: var(--lk-muted); overflow-wrap: anywhere; }
 .lks-call form { display: grid; gap: 8px; }
+/* After the decision (step 2): the team went the other way; what should Buildy have noticed? */
+.lks-lesson { gap: 8px; }
+.lks-lesson .lk-field { margin: 0; }
+.lks-lesson-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: 15px; }
+.lks-lesson > .lk-btn { justify-self: start; }
 .lks-call form .lk-btn { justify-self: start; }
 .lks-score { padding: 14px; display: grid; gap: 12px; margin-bottom: 8px; }
 .lks-score-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -630,8 +638,6 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-crm-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .lks-crm-file:focus-within { outline: 2px solid var(--lk-focus); outline-offset: 2px; }
 .lks-crm-transcript { margin: 0; max-height: 60vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14.5px; line-height: 1.5; }
-.lks-crm-explorer { padding: 12px 14px; display: grid; gap: 8px; }
-.lks-crm-explorer p { margin: 0; font-size: 15px; line-height: 1.45; }
 
 /* Follow-ups (CRM and the Buildy page) and declining for now after the call. */
 .lks-followup-card { padding: 12px 14px; display: grid; gap: 10px; }
@@ -650,4 +656,162 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-crm-reasons { margin: 10px 0 0; }
 .lks-due-count { color: #a86b00; font-weight: 650; }
 :root[data-theme='dark'] .lks-due-count { color: #e8b84f; }
-.lks-crm-explorer .lk-actions { margin: 0; }
+
+/* ---------- Explorer applications: the six steps (design-review/2026-12-21-explorer-review-flow) ---------- */
+
+/* Send call link and Approve green, Decline red; the transcript's upload orange. */
+.lk-btn.lks-go { background: #387451; border-color: #387451; color: #fff; }
+.lk-btn.lks-stop { background: #a84132; border-color: #a84132; color: #fff; }
+.lk-btn.lks-flame { background: #c4491d; border-color: #c4491d; color: #fff; width: 100%; min-height: 50px; font-size: 15.5px; }
+.lk-btn.lks-go-outline { color: #2c6043; border-color: #9cc5ab; }
+:root[data-theme='dark'] .lk-btn.lks-go { background: #2f6a49; border-color: #2f6a49; }
+:root[data-theme='dark'] .lk-btn.lks-stop { background: #9b3a2d; border-color: #9b3a2d; }
+:root[data-theme='dark'] .lk-btn.lks-flame { background: #b2441c; border-color: #b2441c; }
+:root[data-theme='dark'] .lk-btn.lks-go-outline { color: #8fd3a8; border-color: #3f7a55; }
+
+/* ESP under their initials: they'd rather speak Spanish. */
+.lks-av { position: relative; display: inline-grid; flex: none; place-items: center; }
+.lks-esp {
+    position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+    padding: 3px 5px 2px; border: 2px solid var(--lk-page); border-radius: 6px;
+    background: #234f97; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; line-height: 1; white-space: nowrap;
+}
+:root[data-theme='dark'] .lks-esp { background: #3b6fc4; }
+
+/* A list row: the name and the day they applied, then the score and the call (or what they do), then a missing transcript. */
+.lks-app-row { min-width: 0; }
+.lks-app-row .lk-rowtext { min-width: 0; }
+.lks-row-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.lks-row-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lks-row-date { flex: none; font-size: 13.5px; font-weight: 500; color: var(--lk-muted); }
+.lks-app-row .lk-rowtext small { display: block; white-space: normal; }
+.lks-row-meta { display: grid; gap: 2px; margin-top: 2px; }
+.lks-row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lks-row-info { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lks-pill {
+    flex: none; display: inline-grid; place-items: center; min-width: 28px; height: 20px; padding: 0 6px;
+    border-radius: 10px; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.lks-pill-good { background: #e8f3e9; color: #375d44; }
+.lks-pill-warm { background: #fcf0dc; color: #7e5928; }
+.lks-pill-declined { background: #f9e5e1; color: #a84132; }
+:root[data-theme='dark'] .lks-pill-good { background: #064e3b; color: #6ee7b7; }
+:root[data-theme='dark'] .lks-pill-warm { background: #422006; color: #fde68a; }
+:root[data-theme='dark'] .lks-pill-declined { background: #4c1d1d; color: #fca5a5; }
+.lks-row-warn { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; font-size: 13.5px; color: #9a3a10; font-weight: 600; }
+.lks-row-warn svg { flex: none; width: 15px; height: 15px; }
+.lks-row-warn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root[data-theme='dark'] .lks-row-warn { color: #fdba8c; }
+
+/* The applicant's code and when they applied: one line, under the name and the ⋯ both, so the time fits. */
+.lks-applicant-head { flex-wrap: wrap; }
+.lks-applicant-head > div { flex: 1 1 0; }
+.lks-applicant .lks-applicant-code { flex: 1 0 calc(100% - 68px); order: 9; margin: -6px 0 0 68px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lks-applicant .lks-av .lk-avatar { width: 56px; height: 56px; }
+
+/* Where the application is: stays at the top as you scroll; each step a button that goes to it. */
+.lks-stepbar {
+    position: sticky;
+    top: calc(var(--lk-page-top) + var(--call-banner-height, 0px) - 6px);
+    z-index: 3;
+    margin: 10px calc(-1 * var(--lk-gutter)) 6px;
+    padding: 8px var(--lk-gutter) 2px;
+    background: var(--lk-page);
+    border-bottom: 1px solid var(--lk-divider);
+    box-shadow: 0 6px 10px -10px #0000004d;
+}
+/* The website's admin: a box in the column (the page scrolls under a fixed navbar there). */
+@media (min-width: 769px) {
+    .lks-stepbar { top: calc(70px + var(--call-banner-height, 0px)); margin-inline: 0; padding-inline: 12px; border: 1px solid var(--lk-divider); border-radius: 12px; }
+    .lks-step { scroll-margin-top: calc(70px + var(--call-banner-height, 0px) + 96px); }
+}
+.lks-stepbar p { margin: 0; font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lks-stepbar ol { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.lks-seg {
+    display: grid; gap: 5px; align-content: center; width: 100%; min-height: 44px; padding: 5px 0 7px;
+    background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; font: inherit;
+}
+.lks-seg:hover { background: var(--lk-divider); }
+.lks-seg span { font-size: 13px; font-weight: 700; line-height: 1; color: var(--lk-muted); }
+.lks-seg i { display: block; height: 7px; border-radius: 4px; background: var(--lk-rule); }
+.lks-seg-done span { color: #387451; }
+.lks-seg-done i, .lks-seg-skipped i { background: #387451; }
+.lks-seg-skipped i { opacity: 0.45; }
+.lks-seg-now span { color: var(--lk-ink); }
+.lks-seg-now i { background: var(--lk-ink); }
+.lks-seg-alert span { color: #c4491d; }
+.lks-seg-alert i { background: #c4491d; }
+.lks-seg-declined span { color: #a84132; }
+.lks-seg-declined i { background: #a84132; }
+.lks-seg-off i { opacity: 0.5; }
+:root[data-theme='dark'] .lks-seg-done span { color: #6ee7b7; }
+:root[data-theme='dark'] .lks-seg-done i, :root[data-theme='dark'] .lks-seg-skipped i { background: #34a36b; }
+
+/* What Buildy learned: the score is a button that opens its breakdown. */
+.lks-learned { padding: 10px 12px; }
+.lks-score-btn {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; width: 100%;
+    margin: 2px 0 4px; padding: 10px 12px; border: 1px solid var(--lk-divider); border-radius: 12px;
+    background: var(--lk-page); color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.lks-score-side { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.lks-score-more { display: flex; align-items: center; gap: 2px; color: #234f97; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.lks-score-more svg { width: 16px; height: 16px; }
+:root[data-theme='dark'] .lks-score-more { color: #93c5fd; }
+.lks-learned > .lk-meta { margin: 4px 0; }
+.lks-profile-signals .lks-total span, .lks-profile-signals .lks-total b { font-weight: 700; }
+/* The score after the call: each of the four things, its name over Buildy's reason. */
+.lks-profile-signals .lks-part { display: block; font-weight: 650; }
+.lks-score-when { font-size: 13.5px; white-space: nowrap; }
+
+/* The steps: a box each; the one to do now in a darker outline, those to come dashed. */
+.lks-steps { display: grid; gap: 10px; margin: 14px 0 18px; }
+.lks-step { border: 1px solid var(--lk-border); border-radius: 16px; background: var(--lk-panel); scroll-margin-top: calc(var(--lk-page-top) + var(--call-banner-height, 0px) + 84px); }
+.lks-step-head {
+    display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%;
+    padding: 11px 12px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left;
+}
+button.lks-step-head { cursor: pointer; }
+.lks-step-num {
+    display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--lk-divider); color: var(--lk-muted); font-size: 14.5px; font-weight: 700;
+}
+.lks-step-num svg { width: 17px; height: 17px; }
+.lks-step-text { display: grid; min-width: 0; }
+.lks-step-text strong { font-size: 16px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lks-step-text small { font-size: 13.5px; line-height: 1.35; color: var(--lk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lks-step-end { display: flex; align-items: center; gap: 6px; color: var(--lk-muted); }
+.lks-step-end svg { width: 18px; height: 18px; }
+.lks-step-body { padding: 0 14px 14px; }
+.lks-step-body > p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; text-wrap: pretty; }
+.lks-step-body .lk-section-head:first-child { margin-top: 4px; }
+.lks-step-body .lks-step-aside { margin-top: 10px; }
+.lks-step-done .lks-step-num { background: #e8f3e9; color: #375d44; }
+.lks-step-now { border: 2px solid var(--lk-ink); box-shadow: 0 6px 18px -10px #27252655; }
+.lks-step-now .lks-step-num { background: var(--lk-ink); color: var(--lk-panel); }
+.lks-step-next, .lks-step-skipped { background: transparent; border-style: dashed; }
+.lks-step-off { background: transparent; border-style: dashed; opacity: 0.62; }
+.lks-step-declined { border: 2px solid #e3b4ab; }
+.lks-step-declined .lks-step-num { background: #a84132; color: #fff; }
+/* The transcript, missing once the call is over: orange until it's in. */
+.lks-step-alert { border: 2px solid #ec9a72; background: #fff6f0; }
+.lks-step-alert .lks-step-num { background: #c4491d; color: #fff; }
+.lks-step-alert .lks-step-text small { color: #8a3510; font-weight: 600; }
+.lk-tag.lk-missing { background: #fde3d4; color: #8a3510; }
+:root[data-theme='dark'] .lks-step-done .lks-step-num { background: #064e3b; color: #6ee7b7; }
+:root[data-theme='dark'] .lks-step-declined { border-color: #7a3328; }
+:root[data-theme='dark'] .lks-step-alert { border-color: #b2441c; background: #3a1f12; }
+:root[data-theme='dark'] .lks-step-alert .lks-step-text small { color: #fdba8c; }
+:root[data-theme='dark'] .lk-tag.lk-missing { background: #5a2a14; color: #fdba8c; }
+
+.lks-transcript-card { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; margin-bottom: 10px; }
+.lks-transcript-card p { margin: 0; font-size: 14.5px; line-height: 1.5; text-wrap: pretty; }
+.lks-transcript-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #fde3d4; color: #a3401a; }
+.lks-transcript-icon svg { width: 22px; height: 22px; }
+:root[data-theme='dark'] .lks-transcript-icon { background: #5a2a14; color: #fdba8c; }
+.lks-warnline { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 !important; padding: 8px 10px; border-radius: 10px; background: #fff1e8; color: #7a3512; font-size: 14px; line-height: 1.45; }
+.lks-warnline svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+:root[data-theme='dark'] .lks-warnline { background: #3a1f12; color: #fdba8c; }
+.lks-step-body .lks-call-booking { display: grid; gap: 2px; margin: 0 0 8px; }
+.lks-step-body .lks-call-booking strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lks-step-body .lks-call-booking small { color: var(--lk-muted); }

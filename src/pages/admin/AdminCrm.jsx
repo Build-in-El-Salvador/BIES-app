@@ -644,29 +644,3 @@ function EmailsOnSheet({ person: p, onClose, onDone }) {
         </form>
     </BottomSheet>;
 }
-
-/**
- * On an Explorer application's page (Staff → Buildy): its calls with the team,
- * Add call transcript, and the way to the person in the CRM.
- */
-export function ExplorerCalls({ applicationId, name }) {
-    const { t } = useTranslation();
-    const [crm, setCrm] = useState(null);
-    const [adding, setAdding] = useState(false);
-    const [notice, setNotice] = useNotice();
-    const load = useCallback(() => adminApi.crmForExplorer(applicationId).then(setCrm).catch(() => setCrm(null)), [applicationId]);
-    useEffect(() => { load(); }, [load]);
-    return <>
-        <SectionHead title={t('lks.crm.explorerCalls.title')} />
-        <div className="lk-groupbox lks-crm-explorer">
-            <p>{t(crm?.calls ? 'lks.crm.explorerCalls.some' : 'lks.crm.explorerCalls.none', { count: crm?.calls || 0 })}</p>
-            <Notice text={notice} />
-            <div className="lk-actions">
-                <Btn variant="secondary" icon={Upload} aria-haspopup="dialog" onClick={() => setAdding(true)}>{t('lks.crm.call.add')}</Btn>
-                {crm?.id && <Btn variant="secondary" to={LIST + '/' + encodeURIComponent(crm.id)}>{t('lks.crm.explorerCalls.open')}</Btn>}
-            </div>
-        </div>
-        {adding && <CallSheet explorerId={applicationId} name={name} onClose={() => setAdding(false)}
-            onDone={() => { setAdding(false); setNotice(t('lks.crm.call.added')); load(); }} />}
-    </>;
-}

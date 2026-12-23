@@ -237,7 +237,6 @@
             "noMatchesHint": "Try another search or filter.",
             "none": "No talents yet",
             "edit": "Edit talent",
-            "photoHint": "Add a photo of your work. It's the cover of your talent.",
             "deleteYes": "Delete talent"
         },
         "opportunity": {
@@ -252,6 +251,7 @@
             "none": "No opportunities yet",
             "problem": "Problem to solve",
             "edit": "Edit opportunity",
+            "galleryHint": "Up to {{max}} more photos for its page. Tap the star on one to make it the display photo.",
             "title": "Opportunity title",
             "typeRequired": "Choose an opportunity type",
             "deleteYes": "Delete opportunity",
@@ -294,6 +294,8 @@
             "outline": "{{label}} outline. Arrow keys move it; plus and minus resize it.",
             "displayPhoto": "Display photo",
             "displayHint": "The photo your listing is known by: the banner at the top of its page and the thumbnail in lists.",
+            "displayHintOpportunity": "The photo your opportunity is known by: the banner at the top of its page and the thumbnail in lists.",
+            "displayHintTalent": "The photo your talent is known by: the banner at the top of its page and the thumbnail in lists. Without one, it shows the first photo of your proof of work.",
             "add": "Add a display photo",
             "change": "Change photo",
             "remove": "Remove display photo",

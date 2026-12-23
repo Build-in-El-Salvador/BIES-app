@@ -658,10 +658,6 @@
             "approveSend": "Send call link",
             "declineSend": "Decline and send",
             "cancel": "Cancel",
-            "reason": "Reason for the applicant",
-            "reasonHint": "3–550 characters",
-            "reasonPlaceholder": "Explain why Explorer isn’t a fit right now.",
-            "reasonEmpty": "[Your reason will appear here.]",
             "inviteMissing": "[community group invite link]",
             "preview": "WhatsApp message preview",
             "english": "Buildy writes to applicants in English.",
@@ -694,7 +690,8 @@
                 "email": "Email",
                 "whatsapp": "WhatsApp",
                 "events": "Email updates",
-                "terms": "Terms"
+                "terms": "Terms",
+                "language": "Language"
             },
             "followUp": {
                 "none": "{{offer}}",
@@ -891,7 +888,6 @@
                 "introOff": "Automatic introductions are off: introduce {{name}} yourself, or use Post it now on this page once they’ve joined."
             },
             "profile": {
-                "title": "Buildy’s profile",
                 "short": "{{score}}/100",
                 "scoreLabel": "Compatibility score: {{score}} out of 100",
                 "lede": "How well Buildy thinks they fit BIES, from the interview. You decide.",
@@ -1002,15 +998,13 @@
                 "unavailable": "Claude didn’t answer. Try again in a minute."
             },
             "afterCall": {
-                "title": "After the call",
-                "hint": "Once you’ve had the call with {{name}}, add its transcript above, then approve or decline.",
+                "hint": "After the call with {{name}}: approve to send the invite to Builders in El Salvador, or decline for now.",
                 "approve": "Approve",
                 "approved": "Approved",
                 "by": "By {{name}}",
                 "inviteSent": "Group invite sent on WhatsApp.",
                 "addedByTeam": "No message sent: the team adds them to Builders in El Salvador.",
-                "declined": "Declined after the call",
-                "declineTitle": "Decline {{name}} after the call"
+                "declined": "Declined after the call"
             },
             "terms": {
                 "agreed": "Agreed {{date}}",
@@ -1053,10 +1047,125 @@
             },
             "details": {
                 "edit": "Edit",
-                "title": "Name and email",
-                "lede": "Fix a typo from their application. Their CRM record follows, and Calendly bookings are matched again with the new email.",
+                "title": "Contact details",
+                "lede": "Fix a typo from their application, or the language they’d rather speak. Their CRM record follows, and Calendly bookings are matched again with a new email.",
                 "save": "Save",
-                "saved": "Name and email saved."
+                "saved": "Contact details saved."
+            },
+            "steps": {
+                "label": "Application steps",
+                "names": {
+                    "1": "Screening",
+                    "2": "Review",
+                    "3": "Interview call",
+                    "4": "Interview transcript",
+                    "5": "Final decision",
+                    "6": "Welcome"
+                },
+                "progress": "Step {{n}} of 6 · {{name}}",
+                "declinedAt": "Declined at step {{n}} · {{name}}",
+                "allDone": "All 6 steps done",
+                "allButTranscript": "All done but the transcript",
+                "goTo": "Step {{n}}, {{name}}: {{state}}",
+                "state": {
+                    "done": "done",
+                    "now": "to do now",
+                    "next": "still to come",
+                    "declined": "declined here",
+                    "off": "not reached",
+                    "skipped": "skipped"
+                },
+                "notReached": "Not reached",
+                "missing": "Missing",
+                "notFinished": "Not finished",
+                "line": {
+                    "screeningWaiting": "Waiting for them on WhatsApp",
+                    "screeningNow": "Buildy is interviewing on WhatsApp",
+                    "screeningScored": "Scored {{score}}/100",
+                    "screeningUnscored": "No score yet",
+                    "screeningStaff": "Handed to the team before the end",
+                    "review": "Send the call link, or decline",
+                    "reviewDeclined": "Declined · {{when}}",
+                    "reviewSent": "Call link sent · {{when}}",
+                    "reviewSentBuildy": "Call link sent by Buildy · {{when}}",
+                    "callNext": "They book a time on Calendly",
+                    "callWaiting": "Waiting for {{name}} to book",
+                    "callNoBooking": "No Calendly booking",
+                    "callBooked": "Booked: {{when}}",
+                    "callWas": "Was {{when}}",
+                    "callCanceled": "Call canceled",
+                    "transcriptNext": "Upload it after the call",
+                    "transcriptNow": "The call was {{when}}",
+                    "transcriptAdded": "Added {{when}}",
+                    "transcriptSkipped": "No transcript added",
+                    "final": "Approve, or decline for now",
+                    "finalApproved": "Approved · {{when}}",
+                    "welcomeNext": "Their introduction in the group",
+                    "welcomeNow": "Introduce {{name}} in the group",
+                    "welcomeDone": "Introduced · {{when}}"
+                },
+                "screeningNow": "When the screening is done, it comes to step 2 for review.",
+                "screeningDone": "The whole screening is in the WhatsApp conversation below.",
+                "otherWay": "Had the call another way?",
+                "uploadLink": "Upload the transcript",
+                "finalEarly": "Before the call, approve or decline only if you’ve already spoken with {{name}}."
+            },
+            "learnedCard": {
+                "pending": "Buildy is still interviewing {{name}}. The score and what Buildy learned show here once the screening is done.",
+                "breakdown": "Score breakdown",
+                "open": "Buildy’s score: {{score}} out of 100, {{fit}}. Go to the breakdown",
+                "total": "Score",
+                "screening": "Screening score",
+                "afterCall": "After the call",
+                "openAfter": "Buildy’s score after the call: {{score}} out of 100, {{fit}}. Go to the breakdown"
+            },
+            "transcript": {
+                "lede": "The call with {{name}} was {{when}}. Upload the transcript: Buildy reads it into {{name}}’s CRM profile, updates the score, notes the answer about email updates, and suggests when to follow up.",
+                "ledeNoCall": "After the call, upload its transcript: Buildy reads it into {{name}}’s CRM profile, updates the score, notes the answer about email updates, and suggests when to follow up.",
+                "upload": "Upload interview transcript",
+                "another": "Add another transcript",
+                "added": "Buildy read it into {{name}}’s CRM profile.",
+                "addedSome": "{{count}} transcripts in {{name}}’s CRM profile.",
+                "open": "Open in the CRM",
+                "listMissing": "Transcript missing",
+                "warn": "No interview transcript yet. Add it in step 4 first, so Buildy can update {{name}}’s score and CRM profile."
+            },
+            "declineSheet": {
+                "note": "Note for the team",
+                "noteHint": "Optional. Not sent to {{name}}.",
+                "notePlaceholder": "e.g. Stopped the screening and asked for a person; not a fit.",
+                "send": "Send {{name}} a message on WhatsApp",
+                "messageHint": "A template to start from. Change any of it.",
+                "quiet": "Nothing is sent to {{name}}. Use this when the screening stopped early, or when {{name}} has already been told.",
+                "keeps": "{{name}} stays in the CRM.",
+                "keepsScore": "{{name}} stays in the CRM with Buildy’s score ({{score}}/100).",
+                "submitQuiet": "Decline",
+                "declinedQuiet": "No message was sent."
+            },
+            "list": {
+                "notBooked": "Call not booked yet",
+                "callWas": "Call was {{when}}",
+                "interviewing": "Buildy is interviewing",
+                "declinedEarly": "Declined before the call",
+                "declinedQuiet": "Declined before the call · no message"
+            },
+            "language": {
+                "tag": "ESP",
+                "prefers": "Prefers Spanish",
+                "unknown": "Not set yet",
+                "en": "English",
+                "es": "Spanish",
+                "label": "Language",
+                "hint": "Buildy sets Spanish when they write in it. Change it if they’d rather speak the other language.",
+                "esOption": "Spanish (shows the ESP tag)",
+                "auto": "English, unless they write in Spanish"
+            },
+            "close": "Close",
+            "callScore": {
+                "title": "Score after the call",
+                "lede": "From the screening and the call: the same score as in the CRM. You decide.",
+                "reading": "Buildy is reading the call. The score updates here when it’s done.",
+                "readingMore": "Buildy is reading the new call. The score updates when it’s done."
             }
         },
         "inbox": {
@@ -1217,7 +1326,15 @@
                 "handBack": "Buildy has the chat again.",
                 "archive": "Archived. It’s under Archived at the bottom of the list, and comes back if they write again.",
                 "unarchive": "Back in the lists.",
-                "delete": "{{name}} was deleted."
+                "delete": "{{name}} was deleted.",
+                "declineQuiet": "{{name}} is declined. Nothing was sent to them."
+            },
+            "declineQuiet": {
+                "label": "Decline without a message",
+                "help": "For a screening that stopped early, or someone you’ve already told. Nothing is sent.",
+                "title": "Decline {{name}} without a message?",
+                "text": "Nothing is sent to {{name}}. The application moves to Decided, and {{name}} stays in the CRM.",
+                "confirm": "Decline"
             }
         },
         "crm": {
@@ -1429,13 +1546,6 @@
                 "deleteApplied": "Their record, calls and notes are deleted. Their application stays in Buildy or on the website, and doesn’t come back here.",
                 "deleteConfirm": "Remove",
                 "deleted": "{{name}} was removed from the CRM."
-            },
-            "explorerCalls": {
-                "title": "Call with the team",
-                "none": "After the call, add its transcript: Buildy adds what you talked about to their CRM profile.",
-                "some_one": "{{count}} call in their CRM profile.",
-                "some_other": "{{count}} calls in their CRM profile.",
-                "open": "Open in the CRM"
             },
             "followUpShort": "Follow up {{date}}",
             "followUpDueShort": "Follow up now",

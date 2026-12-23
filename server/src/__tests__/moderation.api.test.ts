@@ -134,6 +134,25 @@ async function listing(owner: Member, name: string, extra: { memberUserId?: stri
 
 const names = (rows: { name?: string }[]) => rows.map((r) => r.name);
 
+describe('Explorer staff actions', () => {
+    it('uses the staff role for the queue, detail, contact edit, and decision', async () => {
+        const staff = await member('Explorer admin', { admin: true });
+        const mod = await member('Explorer moderator', { role: 'MOD' });
+        const ordinary = await member('Explorer member');
+        const record = await prisma.explorerApplication.create({ data: {
+            code: 'EXP-STAFF1', status: 'review', name: 'Test Applicant', email: 'test@example.test', phone: '+50370001234', consentAt: new Date(),
+        } });
+        const path = '/api/admin/explorer';
+        const detail = path + '/' + record.id;
+        for (const [token, status] of [[undefined, 401], [ordinary.token, 403], [mod.token, 403], [staff.token, 200]] as const) {
+            expect((await call('GET', path, { token })).status).toBe(status);
+            expect((await call('GET', detail, { token })).status).toBe(status);
+            expect((await call('PUT', detail + '/details', { token, body: { language: 'en' } })).status).toBe(status);
+            expect((await call('POST', detail + '/decline', { token, body: { quiet: true } })).status).toBe(status);
+        }
+    });
+});
+
 // ─── Terms of use ─────────────────────────────────────────────────────────────
 
 describe('terms of use', () => {
