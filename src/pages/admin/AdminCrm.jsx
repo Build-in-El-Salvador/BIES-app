@@ -1,20 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bot, CalendarClock, FileText, Inbox, Mail, Pencil, Plus, RotateCcw, Search, Trash2, Upload, UserRound } from 'lucide-react';
+import { ArrowLeftRight, Bell, Bot, CalendarClock, Clock, FileText, Inbox, Mail, Pencil, Plus, RotateCcw, Search, Trash2, Upload, UserRound } from 'lucide-react';
 import { adminApi } from '../../services/api';
-import { Btn, Empty, Field, Row, SectionHead, Switch, Tag } from '../../design/kit';
+import { Btn, Empty, Field, Row, SectionHead, STROKE, Switch, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { MemberAvatar } from '../directory/listingParts';
-import { StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
-import { Notice, RowMenuButton, useNotice } from './BuildyMenu';
+import { SegLabel, StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
+import { AlertSheet, Notice, RowMenuButton, StatusChoices, shortName, useNotice } from './BuildyMenu';
+import { AlertBoxes, TeamActions } from './TeamActions';
+import { NOT_YET_REASONS } from './DecisionSheets';
+import { isClosed } from './explorerSteps';
 import { useBuildyLive } from './BuildyChatParts';
 import { DECLINE_REASONS, FollowUpCard, FollowUpSheet, followUpDay, followUpShortDay } from './FollowUpParts';
 
 const LIST = '/admin/crm';
-const SHOWS = ['all', 'active', 'members', 'declined'];
-export const CRM_STAGES = ['applied', 'interview', 'review', 'call', 'approved', 'member', 'declined', 'contact'];
-const STAGE_TONES = { applied: 'warm', interview: 'ongoing', review: 'warm', call: 'ongoing', approved: 'good', member: 'good', declined: 'declined' };
+const SHOWS = ['all', 'active', 'members', 'not_yet', 'declined'];
+// The filters that narrow to one reason: its codes, their words, and how many each (counts.*).
+const REASONS = {
+    not_yet: { codes: NOT_YET_REASONS, words: 'lks.notYet.short.', counts: 'notYetReasons', label: 'lks.crm.notYetFilter' },
+    declined: { codes: DECLINE_REASONS, words: 'lks.declineReasons.', counts: 'reasons', label: 'lks.crm.reasonFilter' },
+};
+export const CRM_STAGES = ['applied', 'interview', 'review', 'call', 'approved', 'member', 'not_yet', 'declined', 'contact'];
+const STAGE_TONES = { applied: 'warm', interview: 'ongoing', review: 'warm', call: 'ongoing', approved: 'good', member: 'good', not_yet: 'notyet', declined: 'declined' };
 const METRICS = ['builder', 'community', 'el_salvador', 'contributes'];
 const FACTS = ['work', 'venture', 'sector', 'place', 'looking_for', 'can_offer', 'heard_from', 'knows'];
 // A transcript file: plain text, or captions (WebVTT, SubRip) from a recording app.
@@ -51,11 +59,12 @@ function CrmList() {
     const show = SHOWS.includes(params.get('show')) ? params.get('show') : 'all';
     const emails = params.get('emails') === '1';
     const followUps = params.get('followups') === '1';
-    // Declined, for one reason.
-    const reason = show === 'declined' && DECLINE_REASONS.includes(params.get('reason')) ? params.get('reason') : '';
+    // "Not yet" or declined, for one reason.
+    const reasons = REASONS[show];
+    const reason = reasons?.codes.includes(params.get('reason')) ? params.get('reason') : '';
     const [search, setSearch] = useState(params.get('q') || '');
     const q = useDebounced(search.trim());
-    const [data, setData] = useState({ people: [], counts: null, website: null, claude: true, status: 'loading' });
+    const [data, setData] = useState({ people: [], counts: null, bells: null, website: null, claude: true, status: 'loading' });
     const [adding, setAdding] = useState(false);
     const [notice, setNotice] = useNotice();
     useEffect(() => { if (location.state?.notice) setNotice(location.state.notice); }, [location.state]);
@@ -66,12 +75,14 @@ function CrmList() {
         setData((d) => ({ ...d, status: 'loading' }));
         try {
             const res = await adminApi.crmPeople({ show, ...(emails ? { emails: '1' } : {}), ...(followUps ? { followups: '1' } : {}), ...(reason ? { reason } : {}), ...(q ? { q } : {}) });
-            if (n === ask.current) setData({ people: res?.people || [], counts: res?.counts || null, website: res?.website || null, claude: res?.claude !== false, status: 'ready' });
+            if (n === ask.current) setData({ people: res?.people || [], counts: res?.counts || null, bells: res?.bells || null, website: res?.website || null, claude: res?.claude !== false, status: 'ready' });
         } catch {
             if (n === ask.current) setData((d) => ({ ...d, status: 'error' }));
         }
     }, [show, emails, followUps, reason, q]);
     useEffect(() => { load(); }, [load]);
+    // A bell for me, or a profile Buildy just wrote.
+    useBuildyLive(load, (event) => event.kind === 'person');
 
     const remember = (changes) => setParams((prev) => {
         const next = new URLSearchParams(prev);
@@ -82,7 +93,8 @@ function CrmList() {
     }, { replace: true });
     useEffect(() => { if ((params.get('q') || '') !== q) remember({ q }); }, [q]);
 
-    const count = (key) => data.counts?.[key];
+    const count = (key) => data.counts?.[key === 'not_yet' ? 'notYet' : key];
+    const tally = reasons && data.counts?.[reasons.counts];
     const website = data.website;
     const empty = q ? { icon: Search, title: t('lks.crm.empty.match'), hint: t('lks.crm.empty.matchHint') }
         : followUps ? { icon: CalendarClock, title: t('lks.crm.empty.followUps'), hint: t('lks.crm.empty.followUpsHint') }
@@ -101,22 +113,24 @@ function CrmList() {
         </>}
         search={search} onSearch={setSearch} searchLabel={t('lks.crm.search')}
         seg={{
-            items: SHOWS.map((key) => [key, <>{t('lks.crm.shows.' + key)}{count(key) != null && <span className="lks-seg-count">{count(key)}</span>}</>]),
-            value: show, onChange: (key) => remember({ show: key === 'all' ? '' : key, reason: '' }),
+            items: SHOWS.map((key) => [key, <SegLabel key={key} label={t('lks.crm.shows.' + key)} count={count(key)} bell={data.bells?.[key]} />]),
+            value: show, onChange: (key) => remember({ show: key === 'all' ? '' : key, reason: '' }), className: 'lks-seg-many',
         }}
-        afterSeg={show === 'declined' && Object.keys(data.counts?.reasons || {}).length > 0 && <div className="lk-chips lks-crm-reasons" role="group" aria-label={t('lks.crm.reasonFilter')}>
-        <button type="button" className="lk-chip" aria-pressed={!reason} onClick={() => remember({ reason: '' })}>{t('lks.crm.allReasons')}</button>
-        {DECLINE_REASONS.filter((code) => data.counts.reasons[code]).map((code) => <button key={code} type="button" className="lk-chip" aria-pressed={reason === code}
-            onClick={() => remember({ reason: reason === code ? '' : code })}>{t('lks.declineReasons.' + code)} · {data.counts.reasons[code]}</button>)}
-    </div>}
+        afterSeg={tally && Object.keys(tally).length > 0 && <div className="lk-chips lks-crm-reasons" role="group" aria-label={t(reasons.label)}>
+            <button type="button" className="lk-chip" aria-pressed={!reason} onClick={() => remember({ reason: '' })}>{t('lks.crm.allReasons')}</button>
+            {reasons.codes.filter((code) => tally[code]).map((code) => <button key={code} type="button" className="lk-chip" aria-pressed={reason === code}
+                onClick={() => remember({ reason: reason === code ? '' : code })}>{t(reasons.words + code)} · {tally[code]}</button>)}
+        </div>}
         state={data.status} onRetry={load} empty={empty}
         rows={data.people.map((p) => {
             const [tag, tone] = stageTag(t, p.stage);
-            // A follow-up first (due ones say so), then why they were declined.
-            const followUp = p.followUpOn ? t(p.followUpDue ? 'lks.crm.followUpDueShort' : 'lks.crm.followUpShort', { date: followUpShortDay(p.followUpOn, i18n.language) }) : '';
-            const declined = p.declineCode ? t('lks.declineReasons.' + p.declineCode) : '';
-            const meta = [followUp, declined, p.score != null ? t('lks.crm.scoreShort', { score: p.score }) : '', p.about, p.plan].filter(Boolean).join(' · ');
-            return { id: p.id, title: p.name, meta: meta || t('lks.crm.source.' + p.source), tag, tone, className: 'lks-oneline',
+            const later = p.stage === 'not_yet';
+            // Moved to "Not yet" by hand after a decline: why they were declined isn't why.
+            const why = p.declineCode ? t((later ? 'lks.notYet.short.' : 'lks.declineReasons.') + p.declineCode, { defaultValue: '' }) : '';
+            const followUp = p.followUpOn ? t(later ? 'lks.notYet.checkInShort.' + (p.followUpDue ? 'due' : 'day') : p.followUpDue ? 'lks.crm.followUpDueShort' : 'lks.crm.followUpShort', { date: followUpShortDay(p.followUpOn, i18n.language) }) : '';
+            // "Not yet": why, then the day to check in. Otherwise a follow-up first (due ones say so), then why they were declined.
+            const meta = [...(later ? [why, followUp] : [followUp, why]), p.score != null ? t('lks.crm.scoreShort', { score: p.score }) : '', p.about, p.plan].filter(Boolean).join(' · ');
+            return { id: p.id, title: p.name, meta: meta || t('lks.crm.source.' + p.source), tag, tone, className: 'lks-oneline', bell: p.bell,
                 lead: <MemberAvatar person={{ name: p.name }} />, to: LIST + '/' + encodeURIComponent(p.id) };
         })}>
         <label className="lks-crm-filter">
@@ -198,8 +212,10 @@ function Person({ id }) {
             <RowMenuButton name={p.name} onClick={() => setSheet('menu')} />
         </div>
         {status === 'error' && <StaffError onRetry={load}>{t('lks.crm.loadFailed')}</StaffError>}
-        <Notice text={notice} />
+        <Notice text={notice} onUndone={(next) => { setNotice(next || ''); load(); }} />
+        <AlertBoxes actions={p.actions} lang={lang} onChange={load} setNotice={setNotice} />
         {p.stageSetBy !== null && <StaffNote>{t('lks.crm.stageSet', { name: p.stageSetBy || t('lks.crm.someone') })}</StaffNote>}
+        {p.explorer?.notYet && p.stage === 'not_yet' && <NotYet person={p} lang={lang} onStatus={() => setSheet('status')} />}
         <FollowUp person={p} lang={lang} onSet={() => setSheet('followUp')} onDone={async () => {
             try { await adminApi.clearCrmFollowUp(p.id); done(t('lks.followUp.cleared')); } catch { setNotice(t('lks.queue.failedAction')); }
         }} />
@@ -213,9 +229,14 @@ function Person({ id }) {
             <div><dt>{t('lks.crm.fields.whatsapp')}</dt><dd>{p.phone || '—'}</dd></div>
             <div><dt>{t('lks.crm.fields.account')}</dt><dd>{p.account ? (p.account.name || t('lks.crm.accountYes')) : t('lks.crm.accountNo')}</dd></div>
         </dl>
+        <TeamActions actions={p.actions} record={{ kind: 'person', id: p.id, name: p.name, applied: Boolean(p.explorer) }} first={shortName(p.name)} lang={lang} onChange={load} />
         <TeamNotes person={p} onSaved={load} />
         {sheet === 'menu' && <PersonMenu person={p} onClose={() => setSheet('')} onPick={setSheet}
             onDeleted={(text) => navigate(LIST, { replace: true, state: { notice: text } })} onDone={done} />}
+        {sheet === 'alert' && <AlertSheet record={{ kind: 'person', id: p.id, name: p.name, applied: Boolean(p.explorer) }} onClose={() => setSheet('')} onDone={done} />}
+        {sheet === 'status' && p.explorer && isClosed(p.explorer) && <BottomSheet title={t('lks.menu.status.title', { name: shortName(p.name) })} onClose={() => setSheet('')} className="lks-sheet lks-menu">
+            <StatusChoices applicationId={p.explorer.id} status={p.explorer.status} onPicked={() => setSheet('')} />
+        </BottomSheet>}
         {sheet === 'edit' && <PersonSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.edit.saved'))} />}
         {sheet === 'stage' && <StageSheet person={p} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.stageSheet.saved'))} />}
         {sheet === 'call' && <CallSheet personId={p.id} name={p.name} onClose={() => setSheet('')} onDone={() => done(t('lks.crm.call.added'))} />}
@@ -231,6 +252,21 @@ function Person({ id }) {
             setNotice(t('lks.queue.failedAction'));
         }
     }
+}
+
+/** "Not yet", on their Explorer application: why, by whom and the team's note, with Change status. The day to check in is their follow-up. */
+function NotYet({ person: p, lang, onStatus }) {
+    const { t } = useTranslation();
+    const { code, note, at, by } = p.explorer.notYet;
+    return <div className="lks-decided lks-notyet lks-crm-decided">
+        <Clock strokeWidth={STROKE} aria-hidden="true" />
+        <div>
+            <strong>{t('lks.notYet.reasons.' + code, { defaultValue: t('lks.explorer.status.not_yet') })}</strong>
+            <small>{[by && t('lks.explorer.afterCall.by', { name: by }), shortDay(at, lang)].filter(Boolean).join(' · ')}</small>
+            {note && <p>{note}</p>}
+            <div className="lk-actions"><Btn variant="secondary" icon={ArrowLeftRight} aria-haspopup="dialog" onClick={onStatus}>{t('lks.menu.status.label')}</Btn></div>
+        </div>
+    </div>;
 }
 
 /** Buildy's profile: who they are, the four scores out of 100, and the facts it found. */
@@ -407,6 +443,7 @@ function Applications({ person: p, lang }) {
                     // Declined before reasons were picked from a list.
                     : t('lks.explorer.afterCall.declined') + ' · ' + shortDay(p.explorer.declined.at, lang),
                     p.explorer.declined.note].filter(Boolean).join(' · ')
+                    : p.explorer.notYet ? [t('lks.explorer.status.not_yet'), p.explorer.notYet.code && t('lks.notYet.short.' + p.explorer.notYet.code), shortDay(p.explorer.notYet.at, lang)].filter(Boolean).join(' · ')
                     : t('lks.explorer.status.' + p.explorer.status, { defaultValue: p.explorer.status })}
                 to={'/admin/buildy/explorer/' + encodeURIComponent(p.explorer.id)} />
         </div>}
@@ -460,8 +497,10 @@ function PersonMenu({ person: p, onClose, onPick, onDeleted, onDone }) {
     }
     return <BottomSheet title={p.name} onClose={onClose} className="lks-sheet">
         <div className="lk-list lks-links">
+            <Row icon={Bell} tone="rose" title={t('lks.menu.alert.label')} onClick={() => onPick('alert')} />
+            {p.explorer && isClosed(p.explorer) && <Row icon={ArrowLeftRight} tone="rose" title={t('lks.menu.status.label')} meta={t('lks.menu.status.help')} onClick={() => onPick('status')} />}
             <Row icon={Pencil} tone="rose" title={t('lks.crm.menu.edit')} onClick={() => onPick('edit')} />
-            <Row icon={UserRound} tone="rose" title={t('lks.crm.menu.stage')} onClick={() => onPick('stage')} />
+            <Row icon={UserRound} tone="rose" title={t('lks.crm.menu.stage')} meta={t('lks.crm.menu.stageHelp')} onClick={() => onPick('stage')} />
             <Row icon={Upload} tone="rose" title={t('lks.crm.call.add')} onClick={() => onPick('call')} />
             {p.claude && <Row icon={RotateCcw} tone="rose" title={t('lks.crm.profile.again')} onClick={profile} />}
             <Row icon={Trash2} tone="rose" title={t('lks.crm.menu.delete')} onClick={() => setConfirm(true)} />

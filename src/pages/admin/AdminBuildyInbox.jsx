@@ -5,11 +5,12 @@ import { Archive, Inbox, MessageCircle, Search } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, GroupBox, Tag } from '../../design/kit';
 import { MemberAvatar } from '../directory/listingParts';
-import { StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
+import { SegLabel, StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
 import { ChatThread, Composer, Handling, LeadCard, RequestCard, useBuildyLive } from './BuildyChatParts';
 import { SwitchRow } from './AdminExplorerSettings';
 import { statusTag } from './AdminExplorer';
-import { AlertedNotes, BuildyMenu, MenuHint, Notice, RowMenuButton, useNotice } from './BuildyMenu';
+import { BuildyMenu, MenuHint, Notice, RowMenuButton, handBackNotice, shortName, useNotice } from './BuildyMenu';
+import { AlertBoxes, TeamActions } from './TeamActions';
 
 const FILTERS = ['reply', 'buildy', 'enquiries', 'all'];
 /** A WhatsApp number as people dial it: "+503 7000 0000". */
@@ -20,7 +21,9 @@ const LIST = '/admin/buildy/inbox';
 const menuRecord = (t, chat, sub) => ({
     kind: chat.kind || 'enquiry', id: chat.id, name: shownNumber(chat.name) || t('lks.inbox.noName'), sub,
     status: chat.status || '', withStaff: chat.withStaff, groupInvited: Boolean(chat.groupInvited), owesReply: Boolean(chat.owesReply),
+    needsReply: Boolean(chat.needsReply), replied: chat.replied || null, canRemindCall: Boolean(chat.canRemindCall),
     canHandBack: Boolean(chat.canHandBack), archived: Boolean(chat.archived), application: chat.application || '',
+    lastId: chat.lastId ?? chat.messages?.at(-1)?.id,
 });
 
 /**
@@ -49,20 +52,20 @@ function InboxList() {
     useEffect(() => { if (location.state?.notice) setNotice(location.state.notice); }, [location.state]);
     const [search, setSearch] = useState(params.get('q') || '');
     const q = useDebounced(search.trim());
-    const [data, setData] = useState({ chats: [], counts: null, liveAlerts: null, status: 'loading' });
+    const [data, setData] = useState({ chats: [], counts: null, bells: null, liveAlerts: null, status: 'loading' });
     const [alertsBusy, setAlertsBusy] = useState(false);
     const [alertsError, setAlertsError] = useState('');
     const ask = useRef(0);
 
-    // A live update reloads quietly, without the loading line.
+    // A live update reloads quietly, without the loading line; after an action ('after'), it still says when it couldn't.
     const load = useCallback(async (quiet = false) => {
         const n = ++ask.current;
         if (!quiet) setData((d) => ({ ...d, status: 'loading' }));
         try {
             const res = await adminApi.explorerInbox({ filter, q });
-            if (n === ask.current) setData({ chats: res?.chats || [], counts: res?.counts || null, liveAlerts: Boolean(res?.liveAlerts), status: 'ready' });
+            if (n === ask.current) setData({ chats: res?.chats || [], counts: res?.counts || null, bells: res?.bells || null, liveAlerts: Boolean(res?.liveAlerts), status: 'ready' });
         } catch {
-            if (n === ask.current && !quiet) setData((d) => ({ ...d, status: 'error' }));
+            if (n === ask.current && quiet !== true) setData((d) => ({ ...d, status: 'error' }));
         }
     }, [filter, q]);
     useEffect(() => { load(); }, [load]);
@@ -98,6 +101,7 @@ function InboxList() {
         : { icon: archivedView ? Archive : Inbox, title: t('lks.inbox.empty.' + filter), hint: t('lks.inbox.empty.' + filter + 'Hint') };
     const archived = count('archived');
 
+    const undone = (next) => { setNotice(next || ''); load('after'); };
     const alerts = data.liveAlerts === null ? null : <div className="lks-inbox-alerts">
         <GroupBox>
             <SwitchRow label={t('lks.inbox.liveAlerts')} hint={t('lks.inbox.liveAlertsHint')} checked={data.liveAlerts} disabled={alertsBusy} onChange={setAlerts} />
@@ -108,11 +112,11 @@ function InboxList() {
     return <StaffQueue title={t(archivedView ? 'lks.inbox.archivedTitle' : 'lks.inbox.title')}
         before={archivedView ? <>
             <button type="button" className="lk-textlink lks-back-link" onClick={() => { setNotice(''); remember({ show: '' }); }}>{t('lks.inbox.backToList')}</button>
-            <Notice text={notice} />
-        </> : <>{alerts}<Notice text={notice} /></>}
+            <Notice text={notice} onUndone={undone} />
+        </> : <>{alerts}<Notice text={notice} onUndone={undone} /></>}
         search={search} onSearch={setSearch} searchLabel={t('lks.inbox.search')}
         seg={archivedView ? undefined : {
-            items: FILTERS.map((key) => [key, <>{t('lks.inbox.filters.' + key)}{count(key) != null && <span className="lks-seg-count">{count(key)}</span>}</>]),
+            items: FILTERS.map((key) => [key, <SegLabel key={key} label={t('lks.inbox.filters.' + key)} count={count(key)} bell={data.bells?.[key]} />]),
             value: filter, onChange: (key) => remember({ show: key === 'reply' ? '' : key }),
         }}
         state={data.status} onRetry={() => load()} empty={empty}
@@ -127,8 +131,9 @@ function InboxList() {
                 : chat.teamTopic ? t('lks.inbox.request.topics.' + chat.teamTopic) : '';
             const preview = (chat.unread ? '● ' : '') + chat.preview;
             return { id: chat.kind + chat.id, title: shownNumber(chat.name) || t('lks.inbox.noName'),
-                meta: [dayLabel(chat.lastAt, t, i18n.language), topic, preview].filter(Boolean).join(' · '),
-                tag, tone, className: 'lks-oneline',
+                // A message that never reached them says so first: the end of the line is cut off on a phone.
+                meta: [chat.undelivered && t('lks.inbox.undelivered'), dayLabel(chat.lastAt, t, i18n.language), topic, preview].filter(Boolean).join(' · '),
+                tag, tone, className: 'lks-oneline', bell: chat.bell,
                 lead: <MemberAvatar person={{ name: chat.name || '?' }} />,
                 to: chat.kind === 'application' ? '/admin/buildy/explorer/' + encodeURIComponent(chat.id) : LIST + '/' + encodeURIComponent(chat.id),
                 onMenu: () => setMenu(menuRecord(t, chat, chat.kind === 'application' ? kindTag : chat.withStaff ? t('lks.inbox.enquiry') : t('lks.inbox.withBuildy'))) };
@@ -136,7 +141,7 @@ function InboxList() {
         {data.chats.length > 0 && <MenuHint />}
         {!archivedView && archived > 0 && <button type="button" className="lk-textlink lks-archived-link" onClick={() => { setNotice(''); remember({ show: 'archived' }); }}>
             {t('lks.inbox.archivedLink', { count: archived })}</button>}
-        {menu && <BuildyMenu record={menu} onClose={() => setMenu(null)} onDone={(result) => { setMenu(null); setNotice(result?.notice || ''); load(true); }} />}
+        {menu && <BuildyMenu record={menu} onClose={() => setMenu(null)} onDone={(result) => { setMenu(null); setNotice(result?.notice || ''); load('after'); }} />}
     </StaffQueue>;
 }
 
@@ -183,6 +188,7 @@ function EnquiryChat({ id }) {
     const buildyTalking = !chat.withStaff;
     const record = menuRecord(t, { ...chat, kind: 'enquiry', name: chat.name || chat.number, archived: Boolean(chat.archivedAt), application: chat.application?.id || '' },
         [buildyTalking ? t('lks.inbox.withBuildy') : t('lks.inbox.enquiry'), chat.name ? number : ''].filter(Boolean).join(' · '));
+    const first = chat.name ? shortName(chat.name) : name;
     const menuDone = (result) => {
         setMenu(false);
         if (result?.deleted) { navigate(LIST, { replace: true, state: { notice: result.notice } }); return; }
@@ -202,9 +208,9 @@ function EnquiryChat({ id }) {
             <RowMenuButton name={name} onClick={() => setMenu(true)} />
         </div>
         {status === 'error' && <StaffError onRetry={load}>{t('lks.inbox.loadFailed')}</StaffError>}
-        <Notice text={notice} />
+        <Notice text={notice} onUndone={(next) => { setNotice(next || ''); load(); }} />
+        <AlertBoxes actions={chat.actions} lang={i18n.language} onChange={load} setNotice={setNotice} />
         {chat.archivedAt && <StaffNote>{t('lks.inbox.archivedNote')}</StaffNote>}
-        <AlertedNotes alerts={chat.alerts} lang={i18n.language} />
         <LeadCard lead={chat.lead} />
         <RequestCard request={chat.request} />
         {chat.application && <div className="lks-callout lks-signed-up">
@@ -215,11 +221,13 @@ function EnquiryChat({ id }) {
         {/* Once they've signed up, the chat carries on with the application: staff answer from there. */}
         {!chat.application && <Handling buildyTalking={buildyTalking} showStaff={chat.canHandBack} withStaffBy={chat.withStaffBy} canHandBack={chat.canHandBack}
             buildyText={t('lks.inbox.buildyAnswering')} onChange={load}
-            take={() => adminApi.takeOverExplorerChat(chat.id)} back={() => adminApi.handBackExplorerChat(chat.id)} />}
+            take={() => adminApi.takeOverExplorerChat(chat.id)} back={() => adminApi.handBackExplorerChat(chat.id)} onHandedBack={(res) => setNotice(handBackNotice(t, res, first))} />}
         <ChatThread messages={chat.messages} contactName={name} lang={i18n.language} />
         {!chat.application && <Composer windowOpen={chat.windowOpen} blocked closed={t('lks.inbox.windowClosedPhone')}
-            hint={buildyTalking ? t('lks.inbox.takesOver') : undefined}
+            hint={buildyTalking ? t('lks.inbox.takesOver') : undefined} last={chat.messages.at(-1)} needsReply={chat.needsReply} replied={chat.replied}
+            onReplied={async (replied, seen) => { try { await adminApi.setReplied('enquiry', chat.id, replied, seen); setNotice(''); } finally { await load(); } }}
             onSend={async (text) => { const res = await adminApi.replyExplorerChat(chat.id, text); load(); return res; }} />}
+        <TeamActions actions={chat.actions} record={{ kind: 'enquiry', id: chat.id, name }} first={first} lang={i18n.language} onChange={load} />
         {menu && <BuildyMenu record={record} onClose={() => setMenu(false)} onDone={menuDone} />}
     </>;
 }

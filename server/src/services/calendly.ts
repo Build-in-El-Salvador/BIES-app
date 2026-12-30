@@ -10,7 +10,7 @@
 // Without the token nothing runs, and the admin page shows no booking line.
 
 import prisma from '../lib/prisma';
-import { pingStaff } from './buildyInbox.service';
+import { pingStaff } from './staffTeam.service';
 
 const API = 'https://api.calendly.com';
 const CODE = /^EXP-[0-9A-F]{6}$/;
@@ -179,7 +179,7 @@ async function membershipCallTypes(callLink: string, where: Record<string, strin
 
 /** The application a booking belongs to: by its code, else by email for a booking of the membership call. */
 async function applicationFor(b: Booking, callTypeUris: Set<string>) {
-    const select = { id: true, code: true, callInvitee: true, callStartAt: true, callEndAt: true, callBookedAt: true, callHost: true, callCanceledAt: true } as const;
+    const select = { id: true, code: true, callInvitee: true, callStartAt: true, callEndAt: true, callBookedAt: true, callHost: true, callCanceledAt: true, callSince: true } as const;
     if (b.code) {
         const app = await prisma.explorerApplication.findUnique({ where: { code: b.code }, select });
         if (app) return app;
@@ -206,7 +206,8 @@ export async function syncCalendlyBookings(since: Date, callLink: string): Promi
         const bookings = invitees.map(i => readBooking(event, i)).filter((b): b is Booking => Boolean(b)).sort((a, b) => a.bookedAt.getTime() - b.bookedAt.getTime());
         for (const b of bookings) {
             const app = await applicationFor(b, types);
-            if (!app) continue;
+            // The call link went again after an earlier call: that call's booking isn't the new one.
+            if (!app || app.callSince && b.bookedAt < app.callSince) continue;
             const next = bookingUpdate(app, b);
             if (!next) continue;
             // Only if nothing changed it meanwhile (the next check tries again).

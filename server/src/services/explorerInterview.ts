@@ -68,6 +68,8 @@ export interface InterviewState {
     call: Call; callReason: string;
     /** Set once Claude runs the interview (buildyClaude.ts): the group introduction it wrote. */
     ai?: { introduction?: string };
+    /** The team handed the chat back and Buildy sent nothing: its next reply says it's back. */
+    back?: boolean;
 }
 /**
  * Buildy's call when an interview ends. It never declines anyone itself: a
@@ -1165,11 +1167,6 @@ export function newInterview(name: string): InterviewState {
     };
 }
 
-/** Buildy picking the interview up again after staff hand the chat back. */
-export function resumeMessage(s: InterviewState): string {
-    return 'Buildy here again! Picking up where we left off: ' + lowerLead(s.lastPrompt.replace(/^(?:And|Great!|Nice!) /, ''));
-}
-
 /** Buildy's first message, sent when the applicant messages their code. */
 export function greeting(s: InterviewState, callWith = ''): string { return introMessage(firstName(s.applicant), callWith); }
 
@@ -1271,6 +1268,23 @@ export function reminderText(name: string, lastPrompt: string): string {
 export function reminderTemplateText(name: string): string {
     return 'Hi ' + firstName({ name }) + ', you started your Explorer application with Build in El Salvador, but we didn’t finish our chat. '
         + 'Reply here whenever you’re ready and we’ll pick up where we left off.';
+}
+
+// ─── A reminder to book the call ─────────────────────────────────────────────
+
+/**
+ * For someone sent the call link who hasn't booked: the team's wording, in
+ * their language. Within WhatsApp's 24 hours the team can edit it. After that
+ * it goes as the template Meta approved with exactly these words
+ * (WHATSAPP_TEMPLATE_CALL_REMINDER: {{1}} the first name, {{2}} the link).
+ */
+export function callReminderText(name: string, callLink: string, lang: 'en' | 'es'): string {
+    const first = firstName({ name });
+    return lang === 'es'
+        ? '¡Hola, ' + first + '! Le escribimos para dar seguimiento a su solicitud de Explorer con Build in El Salvador. Vimos que aún no ha reservado su llamada de presentación, y nos encantaría conocerle.\n\n'
+            + 'Puede reservar una hora aquí:\n' + callLink + '\n\nSi ninguna de las horas disponibles le funciona, responda aquí y buscamos una que sí.\n\n¡Esperamos hablar pronto con usted!'
+        : 'Hi ' + first + '! Just following up on your Explorer application with Build in El Salvador. We noticed you haven’t scheduled your introductory call yet, and we’d love to connect.\n\n'
+            + 'You can book a time here:\n' + callLink + '\n\nIf none of the available times work for you, just reply here and we’ll find a time that does.\n\nLooking forward to getting to know you!';
 }
 
 // ─── Buildy's own follow-ups ─────────────────────────────────────────────────

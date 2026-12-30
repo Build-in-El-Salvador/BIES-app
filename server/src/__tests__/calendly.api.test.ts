@@ -210,6 +210,16 @@ describe('reading Calendly', () => {
         expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: dana.id } })).callStartAt).toEqual(new Date('2026-12-20T15:00:00Z'));
     });
 
+    it('leaves an earlier call’s booking out once the call link went again', async () => {
+        const eve = await apply('EXP-EEEEEE', 'Eve Again', 'eve@example.org', 'scheduled');
+        await prisma.explorerApplication.update({ where: { id: eve.id }, data: { callSince: new Date('2026-12-15T00:00:00Z') } });
+        event('E1', CALL_TYPE, '2026-12-14T15:00:00Z', { email: 'eve@example.org', created_at: '2026-12-10T10:00:00Z', tracking: { utm_content: 'EXP-EEEEEE' } });
+        expect(await syncCalendlyBookings(SINCE, DEFAULT_CALL_LINK)).toBe(0);
+        event('E2', CALL_TYPE, '2026-12-22T15:00:00Z', { email: 'eve@example.org', created_at: '2026-12-16T10:00:00Z', tracking: { utm_content: null } });
+        expect(await syncCalendlyBookings(SINCE, DEFAULT_CALL_LINK)).toBe(1);
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: eve.id } })).callStartAt).toEqual(new Date('2026-12-22T15:00:00Z'));
+    });
+
     it('shows the booking on the application and in the list, with their own call link', async () => {
         const ana = await apply('EXP-AAAAAA', 'Ana Rivera', 'ana@example.org', 'scheduled');
         event('E1', CALL_TYPE, '2026-12-20T15:00:00Z', { email: 'ana@example.org', created_at: '2026-12-10T10:00:00Z', tracking: { utm_content: 'EXP-AAAAAA' } });

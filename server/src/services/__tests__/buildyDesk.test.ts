@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { deskTurn, storedBody, menuRows, teamTopicRows, backReply, readDesk, readEmail, languageOf, choiceId, wantsDesk, type DeskState, type DeskResult, type DeskOptions } from '../buildyDesk';
+import { deskTurn, storedBody, menuRows, teamTopicRows, againLine, readDesk, readEmail, languageOf, choiceId, wantsDesk, type DeskState, type DeskResult, type DeskOptions } from '../buildyDesk';
 import { normal } from '../explorerInterview';
 
 const withLink: DeskOptions = { partnerLink: 'https://calendly.com/example/partners', partnerWith: '', callWith: 'Michael Ruiz' };
@@ -347,8 +347,10 @@ describe('Buildy at the front desk', () => {
         expect(chat(['Hello'], withLink, '')[0]!.replies[0]!.body).toMatch(/^Hi! 👋/);
     });
 
-    it('comes back with the menu when the team hands the chat back', () => {
-        expect(storedBody(backReply('en'))).toMatch(/^Buildy here again! Anything else I can help with\? Tap Menu to pick a topic\.\n\n☰ Menu: Join BIES · Ask a question · Español$/);
+    it('says it’s back after the team had the chat, and reads what it stored', () => {
+        expect(againLine('en', 'Rachel')).toBe('Hi Rachel, it’s Buildy again! ');
+        expect(againLine('en', '')).toBe('Hi, it’s Buildy again! ');
+        expect(againLine('es', 'Sofía')).toBe('¡Hola, Sofía! Soy Buildy otra vez. ');
         expect(readDesk('{"lang":"es","step":"done","topic":"media"}')).toMatchObject({ lang: 'es', step: 'done', topic: 'media', misses: 0, linkSent: false });
         expect(readDesk('not json')).toBeNull();
     });

@@ -37,10 +37,11 @@ import { deleteOldExplorerApplications, sendDueFollowUps, webhooksHandled } from
 import { deleteOldBuildyChats } from '../services/buildyInbox.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
 import { svDay, syncExplorer as syncCrm } from '../services/crm.service';
+import { notFromHiddenMembers } from '../services/notification.service';
 
 // What Buildy sent through the Cloud API.
 // Menus and buttons: `interactive` is list | button, `options` their ids.
-const sent: { to?: string; type: string; body?: string; template?: string; interactive?: string; options?: string[] }[] = [];
+const sent: { to?: string; type: string; body?: string; template?: string; params?: string[]; interactive?: string; options?: string[] }[] = [];
 // Kapso's answers when Buildy asks for a voice note's transcript, in order (the last one repeats).
 const kapsoMessages = new Map<string, Record<string, unknown>[]>();
 // Messages Buildy marked read with "typing…", and where that came among the messages sent.
@@ -52,6 +53,12 @@ const claudeAnswers: unknown[] = [];
 const claudeAsked: { body: Record<string, any>; beta: string }[] = [];
 const SITE_TEXT = '# Build in El Salvador (BIES): test profile\nBIES is a network for builders in El Salvador. We do not rent office space.';
 let outCount = 0;
+// WhatsApp refuses what's sent while this is on.
+let refuseSends = false;
+// What happens while Claude is thinking, or before WhatsApp has answered a send (each runs once).
+let whileThinking: (() => Promise<unknown>) | null = null;
+let whileSending: ((id: string) => Promise<unknown>) | null = null;
+const once = async <T extends unknown[]>(task: ((...args: T) => Promise<unknown>) | null, forget: () => void, ...args: T) => { forget(); await task?.(...args); };
 let base = '';
 let server: http.Server;
 let adminId = '';
@@ -74,6 +81,7 @@ beforeAll(async () => {
         if (String(url).startsWith('https://api.anthropic.com/v1/messages')) {
             const headers = new Headers(init?.headers);
             claudeAsked.push({ body: JSON.parse(String(init?.body)), beta: headers.get('anthropic-beta') || '' });
+            await once(whileThinking, () => { whileThinking = null; });
             const json = { 'Content-Type': 'application/json' };
             if (!claudeAnswers.length) return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'no answer queued' } }), { status: 400, headers: json });
             return new Response(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5', stop_reason: 'end_turn', stop_sequence: null,
@@ -86,10 +94,14 @@ beforeAll(async () => {
                 typingShown.push({ id: body.message_id, after: sent.length, ...(body.typing_indicator?.type === 'text' ? {} : { plain: true }) });
                 return new Response(JSON.stringify({ success: true }), { status: 200 });
             }
+            if (refuseSends) return new Response(JSON.stringify({ error: { message: 'Message undeliverable' } }), { status: 400 });
             const options = body.interactive && (body.interactive.action.sections?.[0]?.rows ?? body.interactive.action.buttons.map((b: { reply: unknown }) => b.reply));
             sent.push({ to: body.to, type: body.type, body: body.text?.body ?? body.interactive?.body?.text, template: body.template?.name,
+                ...(body.template?.components?.[0]?.parameters.length > 1 ? { params: body.template.components[0].parameters.map((p: { text: string }) => p.text) } : {}),
                 ...(options ? { interactive: body.interactive.type, options: options.map((o: { id: string }) => o.id) } : {}) });
-            return new Response(JSON.stringify({ messages: [{ id: 'wamid.out' + (++outCount) }] }), { status: 200 });
+            const id = 'wamid.out' + (++outCount);
+            await once(whileSending, () => { whileSending = null; }, id);
+            return new Response(JSON.stringify({ messages: [{ id }] }), { status: 200 });
         }
         return realFetch(url, init);
     }) as typeof fetch;
@@ -114,7 +126,7 @@ afterAll(async () => {
 const autoApprove = (on: boolean) => prisma.explorerSettings.upsert({ where: { id: 'explorer' }, create: { id: 'explorer', autoApprove: on }, update: { autoApprove: on } });
 
 beforeEach(async () => {
-    sent.length = 0; typingShown.length = 0;
+    sent.length = 0; typingShown.length = 0; refuseSends = false; whileThinking = null; whileSending = null;
     await autoApprove(false);
     // Buildy's enquiry menu is off unless a test switches it on.
     await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { enquiryMenu: false, partnerCallLink: '', partnerCallWith: '', deskAI: false, interviewAI: false, buildyNotes: '', autoIntroductions: false } });
@@ -195,7 +207,8 @@ async function echo(id: string, to: string, text: string, after = 0) {
     await webhooksHandled();
 }
 
-const admin = (route: string, init?: RequestInit) => realFetch(base + '/api/admin/explorer' + route, { ...init, headers: { 'Content-Type': 'application/json' } });
+const admin = (route: string, init?: RequestInit, client = 'luma health notyet') => realFetch(base + '/api/admin/explorer' + route, { ...init, headers: { 'Content-Type': 'application/json', 'X-BIES-Client': client } });
+const handBackAnswer = (fields: Record<string, unknown>) => ({ open: 'nothing', about: '', question: '', reply: '', language: 'en', ...fields });
 
 describe('Explorer applications', () => {
     it('answers Meta’s webhook handshake only with the verify token', async () => {
@@ -802,15 +815,22 @@ describe('Explorer applications', () => {
         sent.length = 0;
         await whatsapp('Thanks, can someone call me?', '50379990104');
         expect(sent).toEqual([]);
-        // Hand back: Buildy offers the menu again.
+        // Hand back with Claude off: Buildy can't read the chat, so it waits for them, and says it's back once.
         const back = await admin('/chats/' + id + '/hand-back', { method: 'POST' });
-        expect(await back.json()).toEqual({ withStaff: false, delivery: 'sent' });
-        expect(sent).toEqual([expect.objectContaining({ interactive: 'list', body: 'Buildy here again! Anything else I can help with? Tap Menu to pick a topic.' })]);
+        expect(await back.json()).toEqual({ withStaff: false, outcome: 'waits', delivery: '', about: '', question: '' });
+        expect(sent).toEqual([]);
+        await whatsapp('menu', '50379990104');
+        expect(sent).toEqual([expect.objectContaining({ interactive: 'list', body: expect.stringMatching(/^Hi Applicant, it’s Buildy again! What else can I help with\?/) })]);
+        sent.length = 0;
+        await whatsapp('menu', '50379990104');
+        expect(sent[0]!.body).toMatch(/^What else can I help with\?/);
+        await admin('/chats/' + id + '/take-over', { method: 'POST' });
+        expect((await admin('/chats/' + id + '/hand-back', { method: 'POST' })).status).toBe(200);
         expect((await admin('/chats/' + id + '/hand-back', { method: 'POST' })).status).toBe(409);
         // Writing from the app takes it over again.
         await admin('/chats/' + id + '/reply', { method: 'POST', body: JSON.stringify({ text: 'I’ll call you at 3.' }) });
         expect(await (await admin('/chats/' + id)).json()).toMatchObject({ withStaff: true, canHandBack: true, live: false });
-        expect(await prisma.auditLog.count({ where: { resource: 'buildy-chat:' + id, action: { in: ['BUILDY_CHAT_TAKE_OVER', 'BUILDY_CHAT_HAND_BACK'] } } })).toBe(2);
+        expect(await prisma.auditLog.count({ where: { resource: 'buildy-chat:' + id, action: { in: ['BUILDY_CHAT_TAKE_OVER', 'BUILDY_CHAT_HAND_BACK'] } } })).toBe(4);
 
         // An Explorer interview starting is live too.
         const { code } = await (await apply({ name: 'Lia Campos', email: 'lia@example.test', phone: '+503 7000 7171' })).json();
@@ -1018,13 +1038,15 @@ describe('Explorer applications', () => {
         expect(detail.messages.at(-1)).toMatchObject({ author: 'team', body: 'Yes! Ana from BIES here.', sentBy: '' });
         // A staff-held interview can be decided straight away, with Buildy's profile so far.
         expect(detail.profile).toMatchObject({ fit: expect.any(String) });
-        // Handing back: Buildy says it's back and asks its question again, then carries on.
+        // Handing back: nothing goes out. Buildy says it's back when they next write, and carries on.
         sent.length = 0;
-        expect(await (await admin('/' + row.id + '/hand-back', { method: 'POST' })).json()).toEqual({ withStaff: false, delivery: 'sent' });
-        expect(sent[0]!.body).toBe('Buildy here again! Picking up where we left off: tell me a bit about yourself — are you living in El Salvador, getting ready to move here, or building something here?');
-        sent.length = 0;
+        expect(await (await admin('/' + row.id + '/hand-back', { method: 'POST' })).json()).toMatchObject({ withStaff: false, outcome: 'waits' });
+        expect(sent).toEqual([]);
         await whatsapp('I live in Santa Ana and run a bakery', '50370006161');
-        expect(sent[0]!.body).toBe('A bakery — nice. How long has your bakery been running?');
+        expect(sent[0]!.body).toBe('Hi Hugo, it’s Buildy again! A bakery — nice. How long has your bakery been running?');
+        sent.length = 0;
+        await whatsapp('Three years', '50370006161');
+        expect(sent[0]!.body).not.toMatch(/Buildy again/);
     });
 
     it('takes the interview over when staff write to someone Buildy is interviewing', async () => {
@@ -1456,7 +1478,7 @@ describe('Staff → Buildy: the team’s tools', () => {
         expect(await (await admin('/' + row.id + '/decline', json({ code: 'not_fit', followUp: { on: '2027-01-05', note: 'x'.repeat(301) } }))).json())
             .toEqual({ error: 'Keep the note under 300 characters' });
 
-        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(200);
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true, from: 'declined' }))).status).toBe(200);
         expect(await prisma.explorerMessage.count({ where: { applicationId: row.id, delivery: 'held' } })).toBe(0);
         sent.length = 0;
         await whatsapp('Hi! I just paid', row.waId!);
@@ -1467,15 +1489,17 @@ describe('Staff → Buildy: the team’s tools', () => {
         const row = await waiting('scheduled');
         const soon = svDay(new Date(Date.now() + 10 * 864e5));
         expect((await admin('/' + row.id + '/decline', json({ code: 'not_paying', followUp: { on: soon } }))).status).toBe(200);
-        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(200);
+        // This app says which status it saw; an older one doesn't, and can still approve.
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }))).status).toBe(409);
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true }), 'luma health')).status).toBe(200);
         expect(await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'approved', invitedQuietly: true, groupInvitedAt: expect.any(Date) });
         expect((await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: row.id } })).followUpOn).toBe('');
         const log = await prisma.auditLog.findFirstOrThrow({ where: { resource: 'explorer:' + row.code, action: 'EXPLORER_GROUP_INVITE' } });
-        expect(JSON.parse(log.metadata!)).toMatchObject({ afterDecline: true });
+        expect(JSON.parse(log.metadata!)).toMatchObject({ from: 'declined' });
         // Declined before any call: not this way.
         const early = await waiting();
         expect((await admin('/' + early.id + '/decline', json({ reason: 'Not a fit for now.' }))).status).toBe(200);
-        expect((await admin('/' + early.id + '/invite', json({ quiet: true }))).status).toBe(409);
+        expect((await admin('/' + early.id + '/invite', json({ quiet: true }), 'luma health')).status).toBe(409);
     });
 
     it('staff correct a typo in the name or email; the CRM follows, and search finds them by email or number', async () => {
@@ -1707,5 +1731,511 @@ describe('Staff → Buildy: the team’s tools', () => {
         expect(app).toMatchObject({ status: 'interview', withStaff: false, owesReply: true, canHandBack: false, archived: false, groupInvited: false });
         const chat = ((await (await admin('/inbox?filter=all')).json()).chats as { id: string }[]).find(c => c.id === row.id);
         expect(chat).toMatchObject({ kind: 'application', owesReply: true, archived: false });
+    });
+
+    // ─── Mark as replied, hand back, reminders to book, Not yet, team actions (2026-12-30) ───
+
+    /** They wrote `text`, `hoursAgo` hours ago, to an application waiting for the team. */
+    async function wrote(status: string, text: string, hoursAgo = 1, fields: Record<string, unknown> = {}) {
+        const row = await waiting(status, hoursAgo, fields);
+        await prisma.explorerMessage.create({ data: { applicationId: row.id, direction: 'in', author: 'applicant', body: text, createdAt: new Date(Date.now() - hoursAgo * 3600e3) } });
+        return row;
+    }
+    /** Mark as replied, as someone looking at the chat's latest message. */
+    const markReplied = async (id: string, chat = '') => admin(chat + '/' + id + '/replied', json({ replied: true, seen: (await (await admin(chat + '/' + id)).json()).messages.at(-1).id }));
+    const page = async (id: string) => (await admin('/' + id)).json();
+    const inboxRow = async (id: string, filter = 'all') => (await (await admin('/inbox?filter=' + filter)).json()).chats.find((c: { id: string }) => c.id === id);
+    const listRow = async (id: string, filter = 'all') => (await (await admin('/?filter=' + filter)).json()).applications.find((a: { id: string }) => a.id === id);
+
+    it('marks a chat as replied: out of Needs reply, still under All, back when they write or on Undo', async () => {
+        const row = await wrote('scheduled', 'Thanks, I booked it!');
+        expect(await inboxRow(row.id, 'reply')).toMatchObject({ needsReply: true, replied: false });
+        const before = (await (await admin('/inbox')).json()).counts.reply;
+        expect((await admin('/' + row.id + '/replied', json({}))).status).toBe(400);
+        expect((await admin('/' + row.id + '/replied', json({ replied: true }))).status).toBe(400);
+        expect(await (await markReplied(row.id)).json()).toEqual({ replied: true });
+        expect(sent).toEqual([]);
+        expect(await inboxRow(row.id, 'reply')).toBeUndefined();
+        expect((await (await admin('/inbox')).json()).counts.reply).toBe(before - 1);
+        expect(await inboxRow(row.id)).toMatchObject({ needsReply: false, replied: true });
+        expect(await listRow(row.id)).toMatchObject({ needsReply: false, replied: true });
+        expect(await page(row.id)).toMatchObject({ needsReply: false, replied: { by: '', at: expect.any(String) } });
+        // Undo.
+        expect((await admin('/' + row.id + '/replied', json({ replied: false }))).status).toBe(200);
+        expect(await page(row.id)).toMatchObject({ needsReply: true, replied: null });
+        // One arrived since the page loaded: it hasn't been read, so nothing is marked.
+        const [seen] = (await page(row.id)).messages.slice(-1);
+        await whatsapp('Wait, can I move it?', row.waId!);
+        expect((await admin('/' + row.id + '/replied', json({ replied: true, seen: seen.id }))).status).toBe(409);
+        expect(await inboxRow(row.id, 'reply')).toMatchObject({ needsReply: true });
+        // They write again: it needs a reply again.
+        await markReplied(row.id);
+        await whatsapp('One more thing', row.waId!);
+        expect(await inboxRow(row.id, 'reply')).toMatchObject({ needsReply: true });
+        // Once we've replied there's nothing to mark.
+        await admin('/' + row.id + '/reply', json({ text: 'Sure!' }));
+        expect((await markReplied(row.id)).status).toBe(409);
+        expect(await page(row.id)).toMatchObject({ needsReply: false, replied: null });
+        expect((await admin('/nope/replied', json({ replied: true, seen: 'x' }))).status).toBe(404);
+
+        // An enquiry the same way, and one Buildy has needs no reply from the team.
+        await whatsapp('Do you have an office?', '50379991201');
+        const chat = await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379991201' } });
+        expect((await markReplied(chat.id, '/chats')).status).toBe(200);
+        expect(await inboxRow(chat.id, 'reply')).toBeUndefined();
+        expect(await (await admin('/chats/' + chat.id)).json()).toMatchObject({ needsReply: false, replied: { at: expect.any(String) } });
+        await whatsapp('Hello?', '50379991201');
+        expect(await inboxRow(chat.id, 'reply')).toMatchObject({ needsReply: true });
+        await prisma.buildyChat.update({ where: { id: chat.id }, data: { withStaff: false } });
+        expect((await markReplied(chat.id, '/chats')).status).toBe(409);
+    });
+
+    it('keeps a chat in Needs reply when the reply never reached them', async () => {
+        const row = await wrote('scheduled', 'Can I bring a friend?');
+        // WhatsApp refuses it at once.
+        refuseSends = true;
+        expect((await (await admin('/' + row.id + '/reply', json({ text: 'Of course.' }))).json()).delivery).toBe('failed');
+        expect(await inboxRow(row.id, 'reply')).toMatchObject({ needsReply: true, undelivered: true, preview: 'Of course.' });
+        expect(await listRow(row.id)).toMatchObject({ needsReply: true });
+        expect(await page(row.id)).toMatchObject({ needsReply: true, replied: null });
+        // The team can answer another way and mark it as replied.
+        expect((await markReplied(row.id)).status).toBe(200);
+        expect(await inboxRow(row.id, 'reply')).toBeUndefined();
+        // Another that fails brings it back; one that goes settles it.
+        await admin('/' + row.id + '/reply', json({ text: 'Yes!' }));
+        expect(await page(row.id)).toMatchObject({ needsReply: true, replied: null });
+        refuseSends = false;
+        await admin('/' + row.id + '/reply', json({ text: 'Yes, do.' }));
+        expect(await inboxRow(row.id)).toMatchObject({ needsReply: false, undelivered: false });
+        // Accepted, then reported as failed a moment later.
+        const last = await prisma.explorerMessage.findFirstOrThrow({ where: { applicationId: row.id, body: 'Yes, do.' } });
+        await statuses([last.waMessageId!, 'failed']);
+        expect(await inboxRow(row.id, 'reply')).toMatchObject({ needsReply: true, undelivered: true });
+
+        // An enquiry the same way, whoever wrote: here Buildy has the chat.
+        await whatsapp('Do you have an office?', '50379991208');
+        const chat = await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379991208' } });
+        await admin('/chats/' + chat.id + '/reply', json({ text: 'We do.' }));
+        expect(await inboxRow(chat.id, 'reply')).toBeUndefined();
+        const reply = await prisma.buildyChatMessage.findFirstOrThrow({ where: { chatId: chat.id, body: 'We do.' } });
+        await statuses([reply.waMessageId!, 'failed']);
+        expect(await inboxRow(chat.id, 'reply')).toMatchObject({ needsReply: true, undelivered: true });
+        await prisma.buildyChat.update({ where: { id: chat.id }, data: { withStaff: false } });
+        expect(await inboxRow(chat.id, 'reply')).toMatchObject({ needsReply: true });
+        expect((await markReplied(chat.id, '/chats')).status).toBe(200);
+        expect(await inboxRow(chat.id, 'reply')).toBeUndefined();
+    });
+
+    it('answers what the team missed when an enquiry is handed back, in one message', async () => {
+        await enquiryMenu();
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { deskAI: true } });
+        const max = await prisma.user.create({ data: { nostrPubkey: '7'.repeat(64), isAdmin: true, profile: { create: { name: 'Max Demo' } } } });
+        const chat = await prisma.buildyChat.create({ data: { waId: '50379991202', name: 'Rachel Kim', withStaff: true, lastInboundAt: new Date(), lastMessageAt: new Date() } });
+        const line = (direction: string, author: string, body: string, minutesAgo: number, sentById: string | null = null) =>
+            prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction, author, body, sentById, createdAt: new Date(Date.now() - minutesAgo * 60e3) } });
+        await line('out', 'buildy', 'I’ve passed this to the team.', 30);
+        await line('in', 'contact', 'Can I bring a friend? And is there parking?', 20);
+        await line('out', 'team', 'Yes, bring them! See you Thursday.', 10, max.id);
+        // It never reached them, so Buildy doesn't read it as said.
+        const lost = await line('out', 'team', 'And yes, there’s parking.', 9, max.id);
+        await prisma.buildyChatMessage.update({ where: { id: lost.id }, data: { delivery: 'failed' } });
+        claude(handBackAnswer({ open: 'answer', about: 'parking at the event', question: 'Is there parking?', reply: 'While you were chatting with Max, you also asked about parking. Yes, it’s free: https://evil.test/x https://buildinelsalvador.com/events Is there anything else I can help you with?' }));
+        expect(await (await admin('/chats/' + chat.id + '/hand-back', json({}))).json())
+            .toEqual({ withStaff: false, outcome: 'answered', delivery: 'sent', about: 'parking at the event', question: 'Is there parking?' });
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({ interactive: 'list', body: 'Hi Rachel, it’s Buildy again! While you were chatting with Max, you also asked about parking. Yes, it’s free: https://buildinelsalvador.com/events Is there anything else I can help you with?' });
+        const asked = claudeAsked[0]!.body;
+        expect(asked.messages[0].content).toContain('Them: Can I bring a friend? And is there parking?\nBIES team: Yes, bring them! See you Thursday.');
+        expect(asked.messages[0].content).not.toContain('there’s parking');
+        expect(asked.system.at(-1).text).toContain('writing with: Max.');
+        // It greeted them already: the next answer doesn't.
+        sent.length = 0;
+        claude(deskAnswer({ reply: 'It starts at 6 pm.' }));
+        await whatsapp('What time does it start?', '50379991202');
+        expect(sent[0]!.body).toBe('It starts at 6 pm.');
+    });
+
+    it('sends nothing on hand-back when everything was answered, and says it’s back once when they next write', async () => {
+        await enquiryMenu();
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { deskAI: true } });
+        const chat = await prisma.buildyChat.create({ data: { waId: '50379991203', name: 'Rachel Kim', withStaff: true, lastInboundAt: new Date(), lastMessageAt: new Date(), repliedAt: new Date(), repliedById: adminId } });
+        await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'out', author: 'buildy', body: 'Hi!' } });
+        await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'in', author: 'contact', body: 'Thanks!' } });
+        claude(handBackAnswer({}));
+        expect(await (await admin('/chats/' + chat.id + '/hand-back', json({}))).json()).toMatchObject({ withStaff: false, outcome: 'nothing' });
+        expect(claudeAsked[0]!.body.system.at(-1).text).toContain('marked their last message as dealt with');
+        expect(sent).toEqual([]);
+        expect(await prisma.buildyChat.findUniqueOrThrow({ where: { id: chat.id } })).toMatchObject({ withStaff: false, repliedAt: null });
+        claude(deskAnswer({ reply: 'Yes, there’s free parking.' }), deskAnswer({ reply: 'At 6 pm.' }));
+        await whatsapp('Is there parking?', '50379991203');
+        expect(claudeAsked[1]!.body.system.at(-1).text).toContain('has just handed the chat back to you');
+        expect(sent[0]!.body).toBe('Hi Applicant, it’s Buildy again! Yes, there’s free parking.');
+        await whatsapp('And what time?', '50379991203');
+        expect(claudeAsked[2]!.body.system.at(-1).text).not.toContain('handed the chat back');
+        expect(sent[1]!.body).toBe('At 6 pm.');
+    });
+
+    it('keeps a chat with the team when Buildy can’t answer what’s open, or can’t read the chat', async () => {
+        await enquiryMenu();
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { deskAI: true } });
+        const chat = await prisma.buildyChat.create({ data: { waId: '50379991204', name: 'Rachel Kim', withStaff: true, lastInboundAt: new Date(), lastMessageAt: new Date() } });
+        await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'in', author: 'contact', body: 'Can I get a refund?' } });
+        claude(handBackAnswer({ open: 'team', about: 'a refund', question: 'Can I get a refund?' }));
+        expect(await (await admin('/chats/' + chat.id + '/hand-back', json({}))).json()).toMatchObject({ withStaff: true, outcome: 'cannot', question: 'Can I get a refund?' });
+        // Claude doesn't answer: an error, and nothing changes.
+        const failed = await admin('/chats/' + chat.id + '/hand-back', json({}));
+        expect(failed.status).toBe(503);
+        expect(await failed.json()).toEqual({ error: 'claude_unavailable' });
+        expect(sent).toEqual([]);
+        expect(await inboxRow(chat.id, 'reply')).toMatchObject({ withStaff: true, needsReply: true });
+        // After 24 hours nothing can go: it answers when they next write, without asking Claude now.
+        await prisma.buildyChat.update({ where: { id: chat.id }, data: { lastInboundAt: new Date(Date.now() - 30 * 3600e3) } });
+        const asked = claudeAsked.length;
+        expect(await (await admin('/chats/' + chat.id + '/hand-back', json({}))).json()).toMatchObject({ withStaff: false, outcome: 'late' });
+        expect(claudeAsked).toHaveLength(asked);
+    });
+
+    it('hands an unfinished interview back the same way, with its question again', async () => {
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { interviewAI: true } });
+        const { code } = await (await apply({ name: 'Ines Mora', email: 'ines@example.test', phone: '+503 7000 7575' })).json();
+        await whatsapp(code, '50370007575');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        await admin('/' + row.id + '/reply', json({ text: 'Hi Ines, saying hello!' }));
+        await whatsapp('Hello! Do members get discounts?', '50370007575');
+        sent.length = 0;
+        claude(handBackAnswer({ open: 'answer', language: 'es', about: 'discounts', question: '¿Hay descuentos?', reply: 'Mientras hablaba con nuestro equipo, también preguntó por los descuentos. Sí, los hay. ¿Vive en El Salvador?' }));
+        expect(await (await admin('/' + row.id + '/hand-back', json({}))).json()).toMatchObject({ withStaff: false, outcome: 'answered', delivery: 'sent' });
+        expect(claudeAsked[0]!.body.system.at(-1).text).toMatch(/The question you had asked: “Tell me a bit about yourself/);
+        expect(sent).toEqual([expect.objectContaining({ body: '¡Hola, Ines! Soy Buildy otra vez. Mientras hablaba con nuestro equipo, también preguntó por los descuentos. Sí, los hay. ¿Vive en El Salvador?' })]);
+        // The question in it is the one Buildy waits on now; the next turn doesn't greet.
+        expect(JSON.parse((await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).interview).lastPrompt).toBe('¿Vive en El Salvador?');
+        sent.length = 0;
+        claude(interviewAnswer({ reply: '¡Qué bien! ¿En qué trabaja?', language: 'es' }));
+        await whatsapp('Sí, en Santa Tecla', '50370007575');
+        expect(sent[0]!.body).toBe('¡Qué bien! ¿En qué trabaja?');
+        // Handed back with nothing open: the next reply greets, in their language.
+        await admin('/' + row.id + '/take-over', json({}));
+        claude(handBackAnswer({ language: 'es' }), interviewAnswer({ reply: 'Suena interesante. ¿A quién le gustaría conocer?', language: 'es' }));
+        expect(await (await admin('/' + row.id + '/hand-back', json({}))).json()).toMatchObject({ outcome: 'nothing' });
+        sent.length = 0;
+        await whatsapp('Soy arquitecta', '50370007575');
+        expect(sent[0]!.body).toBe('¡Hola, Ines! Soy Buildy otra vez. Suena interesante. ¿A quién le gustaría conocer?');
+    });
+
+    it('doesn’t follow up on its own once someone on the team has written to them', async () => {
+        const { code } = await (await apply({ name: 'Nora Nudge', email: 'nora@example.test', phone: '+503 7000 7676' })).json();
+        await whatsapp(code, '50370007676');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        const at = new Date(Date.UTC(2027, 1, 1, 16)); // 10:00 in El Salvador
+        const quiet = () => prisma.explorerApplication.update({ where: { code }, data: { status: 'interview', withStaff: false, lastInboundAt: at, remindedAt: null } });
+        await admin('/' + row.id + '/reply', json({ text: 'Hi Nora, Leo here.' }));
+        await admin('/' + row.id + '/hand-back', json({}));
+        await quiet();
+        await prisma.explorerMessage.updateMany({ where: { applicationId: row.id }, data: { createdAt: at } });
+        sent.length = 0;
+        expect(await sendDueFollowUps(new Date(at.getTime() + 3 * 3600e3))).toBe(0);
+        // Only Buildy has written: it does.
+        await prisma.explorerApplication.update({ where: { code }, data: { teamSpokeAt: null } });
+        expect(await sendDueFollowUps(new Date(at.getTime() + 3 * 3600e3))).toBe(1);
+        // A reply from the phone counts too.
+        await echo('wamid.echo-nora', '50370007676', 'Hi Nora, calling you now', 60);
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { code } })).teamSpokeAt).toEqual(expect.any(Date));
+    });
+
+    it('reminds someone sent the call link to book: any words inside 24 hours, the approved ones after', async () => {
+        const row = await wrote('scheduled', 'Great, thanks!', 1, { decidedAt: new Date() });
+        const link = 'https://calendly.com/buildinelsalvador/bies-membership-interview';
+        const text = 'Hi Tess! Just following up on your Explorer application with Build in El Salvador. We noticed you haven’t scheduled your introductory call yet, and we’d love to connect.\n\n'
+            + 'You can book a time here:\n' + link + '\n\nIf none of the available times work for you, just reply here and we’ll find a time that does.\n\nLooking forward to getting to know you!';
+        const detail = await page(row.id);
+        expect(detail).toMatchObject({ canRemindCall: true, callReminder: { count: 0, at: null, language: 'en', link, en: text, es: expect.stringMatching(/^¡Hola, Tess! /) } });
+        expect(await listRow(row.id)).toMatchObject({ canRemindCall: true });
+        expect(await inboxRow(row.id)).toMatchObject({ canRemindCall: true, needsReply: true });
+        expect((await admin('/' + row.id + '/remind-call', json({}))).status).toBe(400);
+        expect(await (await admin('/' + row.id + '/remind-call', json({ language: 'en', text: 'Hi Tess, still up for a call?' }))).json()).toEqual({ delivery: 'sent', error: '', template: false });
+        expect(sent.at(-1)).toMatchObject({ type: 'text', body: 'Hi Tess, still up for a call?' });
+        // It's a reply: out of Needs reply, and counted.
+        expect(await page(row.id)).toMatchObject({ needsReply: false, callReminder: { count: 1, at: expect.any(String) } });
+        await admin('/' + row.id + '/remind-call', json({ language: 'es' }));
+        expect(sent.at(-1)!.body).toMatch(/Vimos que aún no ha reservado su llamada/);
+
+        // After 24 hours: no template yet, then the approved one, which can't be edited.
+        await prisma.explorerApplication.update({ where: { id: row.id }, data: { lastInboundAt: new Date(Date.now() - 30 * 3600e3) } });
+        sent.length = 0;
+        const none = await admin('/' + row.id + '/remind-call', json({ language: 'en' }));
+        expect([none.status, await none.json()]).toEqual([422, { error: 'no_template' }]);
+        process.env.WHATSAPP_TEMPLATE_CALL_REMINDER = 'explorer_call_reminder';
+        try {
+            const edited = await admin('/' + row.id + '/remind-call', json({ language: 'en', text: 'My own words' }));
+            expect([edited.status, await edited.json()]).toEqual([409, { error: 'window_closed' }]);
+            expect(await (await admin('/' + row.id + '/remind-call', json({ language: 'en' }))).json()).toMatchObject({ delivery: 'sent', template: true });
+        } finally { delete process.env.WHATSAPP_TEMPLATE_CALL_REMINDER; }
+        expect(sent).toEqual([expect.objectContaining({ type: 'template', template: 'explorer_call_reminder', params: ['Tess', link] })]);
+        expect((await page(row.id)).messages.at(-1)).toMatchObject({ author: 'team', body: text });
+        expect((await page(row.id)).callReminder.count).toBe(3);
+
+        // Booked (unless it's canceled), or already talked: nothing to remind them of.
+        await prisma.explorerApplication.update({ where: { id: row.id }, data: { lastInboundAt: new Date(), callInvitee: 'i1', callStartAt: new Date(Date.now() + 864e5) } });
+        expect((await admin('/' + row.id + '/remind-call', json({ language: 'en' }))).status).toBe(409);
+        expect((await page(row.id)).canRemindCall).toBe(false);
+        await prisma.explorerApplication.update({ where: { id: row.id }, data: { callCanceledAt: new Date() } });
+        expect((await page(row.id)).canRemindCall).toBe(true);
+        const other = await wrote('review', 'Hi');
+        expect((await admin('/' + other.id + '/remind-call', json({ language: 'en' }))).status).toBe(409);
+    });
+
+    it('says "Not yet" at review: their own tag, a message, and every admin reminded on the day', async () => {
+        const row = await wrote('review', 'I move in March', 1, { buildyCall: 'decline' });
+        const on = svDay(new Date(Date.now() + 90 * 864e5));
+        const message = 'Hi Tess, thanks for telling us about yourself! Message us once you’re settled. 🇸🇻';
+        expect(await (await admin('/' + row.id + '/not-yet', json({ code: 'not_fit', quiet: true }))).json()).toEqual({ error: 'Pick a reason from the list.' });
+        expect(await (await admin('/' + row.id + '/not-yet', json({ code: 'other', quiet: true }))).json()).toEqual({ error: 'Say why in the note.' });
+        expect((await admin('/' + row.id + '/not-yet', json({ code: 'moving_later' }))).status).toBe(400);
+        expect(await (await admin('/' + row.id + '/not-yet', json({ code: 'moving_later', message, followUp: { on } }))).json()).toEqual({ delivery: 'sent', error: '' });
+        expect(sent).toEqual([expect.objectContaining({ body: message })]);
+        expect(await page(row.id)).toMatchObject({ status: 'not_yet', declineCode: 'moving_later', decidedBy: adminId, afterCallAt: null, buildy: { agreed: true }, crm: { followUp: { on, note: 'Moving to El Salvador later' } } });
+        const person = await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: row.id } });
+        const admins = await prisma.user.count({ where: { isAdmin: true, isBanned: false, deletedAt: null } });
+        expect(JSON.parse(person.followUpTo)).toHaveLength(admins);
+        await syncCrm(true);
+        expect((await prisma.crmPerson.findUniqueOrThrow({ where: { id: person.id } })).stage).toBe('not_yet');
+        expect(await listRow(row.id, 'decided')).toMatchObject({ status: 'not_yet', declineCode: 'moving_later' });
+        expect((await admin('/' + row.id + '/not-yet', json({ code: 'moving_later', quiet: true }))).status).toBe(409);
+        // An app from before "Not yet" sees them as declined, as they were.
+        expect(await (await admin('/' + row.id, {}, 'luma health')).json()).toMatchObject({ status: 'declined' });
+    });
+
+    it('says "Not yet" after the call, and holds the message when they last wrote over 24 hours ago', async () => {
+        const row = await waiting('scheduled', 30);
+        expect(await (await admin('/' + row.id + '/not-yet', json({ code: 'event_first', message: 'See you at an event!', note: 'Lovely call' }))).json()).toEqual({ delivery: 'held', error: '' });
+        expect(sent).toEqual([]);
+        expect(await page(row.id)).toMatchObject({ status: 'not_yet', declineReason: 'Lovely call', afterCallAt: expect.any(String) });
+        // Ready after all: approved, and that message never goes.
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true, from: 'declined' }))).status).toBe(409);
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true, from: 'not_yet' }))).status).toBe(200);
+        expect(await page(row.id)).toMatchObject({ status: 'approved' });
+        await whatsapp('Hi!', row.waId!);
+        expect(sent).toEqual([]);
+    });
+
+    it('changes the status of someone declined: Not yet, the call link again, or approved', async () => {
+        const decline = async (id: string) => expect((await admin('/' + id + '/decline', json({ quiet: true, reason: 'Not a fit' }))).status).toBe(200);
+        // To Not yet, only when the page knew they were declined.
+        const a = await wrote('review', 'Hi');
+        await decline(a.id);
+        expect((await admin('/' + a.id + '/not-yet', json({ code: 'not_paying', quiet: true }))).status).toBe(409);
+        expect((await admin('/' + a.id + '/not-yet', json({ code: 'not_paying', quiet: true, from: 'review' }))).status).toBe(409);
+        expect((await admin('/' + a.id + '/not-yet', json({ code: 'not_paying', quiet: true, from: 'declined' }))).status).toBe(200);
+        expect(await page(a.id)).toMatchObject({ status: 'not_yet', declineCode: 'not_paying', declineReason: '', afterCallAt: null });
+        // And back to declined.
+        expect((await admin('/' + a.id + '/decline', json({ quiet: true, from: 'not_yet' }))).status).toBe(200);
+        expect(await page(a.id)).toMatchObject({ status: 'declined', declineCode: '' });
+
+        // The call link again after an old call: a clean step 3, whose reminders and booking start over.
+        const b = await waiting('scheduled', 1, { decidedAt: new Date(Date.now() - 9e8), callInvitee: 'old', callStartAt: new Date(Date.now() - 8e8), callEndAt: new Date(Date.now() - 8e8), callReminders: 2, callRemindedAt: new Date() });
+        await syncCrm(true);
+        const person = await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: b.id } });
+        await prisma.crmCall.create({ data: { personId: person.id, transcript: 'x', status: 'done', createdAt: new Date(Date.now() - 7e8) } });
+        const on = svDay(new Date(Date.now() + 30 * 864e5));
+        await admin('/' + b.id + '/decline', json({ code: 'not_fit', followUp: { on } }));
+        await prisma.crmPerson.update({ where: { id: person.id }, data: { stage: 'contact', stageSetById: adminId } });
+        expect((await admin('/' + b.id + '/approve', json({}))).status).toBe(409);
+        expect((await admin('/' + b.id + '/approve', json({ from: 'declined' }))).status).toBe(200);
+        expect(sent.at(-1)!.body).toMatch(/book a short call/);
+        expect(await page(b.id)).toMatchObject({ status: 'scheduled', afterCallAt: null, declineCode: '', declineReason: '', callStartAt: null, canRemindCall: true, callReminder: { count: 0, at: null }, crm: { transcriptCount: 0, followUp: null } });
+        // The CRM says the same at once, over a stage set by hand.
+        expect(await prisma.crmPerson.findUniqueOrThrow({ where: { id: person.id } })).toMatchObject({ stage: 'call', stageSetById: null, followUpOn: '' });
+        // A decision after the second call is one after the call.
+        expect((await admin('/' + b.id + '/not-yet', json({ code: 'event_first', quiet: true }))).status).toBe(200);
+        expect((await admin('/' + b.id + '/decline', json({ code: 'not_fit', from: 'not_yet' }))).status).toBe(200);
+        expect(await page(b.id)).toMatchObject({ status: 'declined', declineCode: 'not_fit', afterCallAt: expect.any(String) });
+
+        // A call still ahead stays booked.
+        const c = await waiting('scheduled', 1, { callInvitee: 'new', callStartAt: new Date(Date.now() + 864e5), callEndAt: new Date(Date.now() + 9e7) });
+        await admin('/' + c.id + '/decline', json({ code: 'not_fit' }));
+        await admin('/' + c.id + '/approve', json({ from: 'declined', quiet: true }));
+        expect(await page(c.id)).toMatchObject({ status: 'scheduled', callStartAt: expect.any(String), callSince: null });
+
+        // Straight to approved, though they were declined before any call.
+        const d = await wrote('review', 'Hi');
+        await decline(d.id);
+        expect((await admin('/' + d.id + '/invite', json({ from: 'declined' }))).status).toBe(200);
+        expect(sent.at(-1)!.body).toMatch(/^Welcome to Explorer, Tess!/);
+        const approved = await page(d.id);
+        expect(approved).toMatchObject({ status: 'approved', groupInvitedAt: expect.any(String) });
+        // No call link ever went: the page can tell, by both decisions being this one.
+        expect(approved.decidedAt).toBe(approved.afterCallAt);
+    });
+
+    it('keeps an answer that was lost in Needs reply, though Buildy’s next question got through', async () => {
+        const row = await wrote('interview', 'Is there parking?', 1, { withStaff: true });
+        refuseSends = true;
+        await admin('/' + row.id + '/reply', json({ text: 'Yes, it’s free.' }));
+        refuseSends = false;
+        await prisma.explorerMessage.create({ data: { applicationId: row.id, direction: 'out', author: 'buildy', body: 'Where do you live?', delivery: 'sent' } });
+        await prisma.explorerApplication.update({ where: { id: row.id }, data: { withStaff: false } });
+        expect(await inboxRow(row.id, 'reply')).toMatchObject({ needsReply: true, undelivered: true, preview: 'Yes, it’s free.' });
+        expect(await listRow(row.id)).toMatchObject({ needsReply: true });
+        // Marked: settled for good, until they write.
+        expect((await markReplied(row.id)).status).toBe(200);
+        expect(await page(row.id)).toMatchObject({ needsReply: false, replied: { at: expect.any(String) } });
+    });
+
+    it('hears that a message failed even before the message is stored', async () => {
+        const row = await wrote('scheduled', 'Can I bring a friend?');
+        whileSending = (id) => statuses([id, 'failed']);
+        await admin('/' + row.id + '/reply', json({ text: 'Of course.' }));
+        expect((await page(row.id)).messages.at(-1)).toMatchObject({ body: 'Of course.', delivery: 'failed' });
+        expect(await inboxRow(row.id, 'reply')).toMatchObject({ undelivered: true });
+        await whatsapp('Do you have an office?', '50379991209');
+        const chat = await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379991209' } });
+        whileSending = (id) => statuses([id, 'failed']);
+        await admin('/chats/' + chat.id + '/reply', json({ text: 'We do.' }));
+        expect(await inboxRow(chat.id, 'reply')).toMatchObject({ undelivered: true });
+    });
+
+    it('lets the team’s decision stand when it comes while Buildy is thinking', async () => {
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { interviewAI: true } });
+        const { code } = await (await apply({ name: 'Rae Race', email: 'rae@example.test', phone: '+503 7000 7878' })).json();
+        await whatsapp(code, '50370007878');
+        const row = await prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+        sent.length = 0;
+        claude(interviewAnswer({ reply: 'And what do you do?' }), interviewAnswer({ reply: 'And what do you do?' }));
+        whileThinking = () => admin('/' + row.id + '/take-over', json({}));
+        await whatsapp('I live in El Zonte', '50370007878');
+        expect(await page(row.id)).toMatchObject({ status: 'interview', withStaff: true, needsReply: true });
+        await prisma.explorerApplication.update({ where: { code }, data: { withStaff: false } });
+        whileThinking = async () => { await admin('/' + row.id + '/take-over', json({})); await admin('/' + row.id + '/decline', json({ quiet: true, from: 'interview' })); };
+        await whatsapp('I make furniture', '50370007878');
+        expect(await page(row.id)).toMatchObject({ status: 'declined' });
+        expect(sent).toEqual([]);
+    });
+
+    it('takes a decision only from the status the admin was looking at', async () => {
+        const row = await wrote('review', 'Hi');
+        expect((await admin('/' + row.id + '/decline', json({ quiet: true, from: 'review' }))).status).toBe(200);
+        for (const [route, body] of [['approve', {}], ['not-yet', { code: 'not_paying', quiet: true }], ['decline', { quiet: true }], ['invite', { quiet: true }]] as const)
+            expect([route, (await admin('/' + row.id + '/' + route, json({ ...body, from: 'review' }))).status]).toEqual([route, 409]);
+        // A note about them is never sent as the message.
+        const other = await wrote('review', 'Hi');
+        expect((await admin('/' + other.id + '/decline', json({ reason: 'Seems like a scammer', from: 'review' }))).status).toBe(400);
+        const called = await wrote('scheduled', 'Hi');
+        expect((await admin('/' + called.id + '/decline', json({ reason: 'Seems like a scammer', from: 'scheduled' }))).status).toBe(400);
+        expect(sent).toEqual([]);
+        expect(await page(called.id)).toMatchObject({ status: 'scheduled' });
+        expect((await admin('/' + called.id + '/decline', json({ code: 'not_fit', quiet: true, from: 'scheduled' }))).status).toBe(200);
+    });
+
+    it('drops a changed decision’s message, and keeps the team’s own replies waiting', async () => {
+        const row = await waiting('scheduled', 30);
+        await admin('/' + row.id + '/reply', json({ text: 'I’ll send you the address.' }));
+        await admin('/' + row.id + '/not-yet', json({ code: 'event_first', message: 'See you at an event!', from: 'scheduled' }));
+        const held = () => prisma.explorerMessage.findMany({ where: { applicationId: row.id, delivery: 'held' }, orderBy: { createdAt: 'asc' } });
+        const before = await held();
+        expect(before.at(-1)).toMatchObject({ body: 'See you at an event!', decision: true });
+        expect((await admin('/' + row.id + '/invite', json({ quiet: true, from: 'not_yet' }))).status).toBe(200);
+        expect((await held()).map(m => m.body)).toEqual(before.slice(0, -1).map(m => m.body));
+        await whatsapp('Hi!', row.waId!);
+        expect(sent.map(m => m.body)).not.toContain('See you at an event!');
+    });
+
+    it('sends one reminder to book when two admins press it together, and none once there was a call', async () => {
+        const row = await wrote('scheduled', 'Thanks!', 1, { decidedAt: new Date() });
+        const press = () => admin('/' + row.id + '/remind-call', json({ language: 'en', seen: 0 }));
+        expect((await Promise.all([press(), press()])).map(r => r.status).sort()).toEqual([200, 409]);
+        expect(sent).toHaveLength(1);
+        // One that didn't go doesn't count.
+        refuseSends = true;
+        expect(await (await admin('/' + row.id + '/remind-call', json({ language: 'en', seen: 1 }))).json()).toMatchObject({ delivery: 'failed' });
+        refuseSends = false;
+        expect((await page(row.id)).callReminder.count).toBe(1);
+        // Buildy hasn't read the call yet, or couldn't: they still had it.
+        await syncCrm(true);
+        const person = await prisma.crmPerson.findUniqueOrThrow({ where: { explorerApplicationId: row.id } });
+        await prisma.crmCall.create({ data: { personId: person.id, transcript: 'x', status: 'failed' } });
+        expect(await page(row.id)).toMatchObject({ canRemindCall: false });
+        expect(await listRow(row.id)).toMatchObject({ canRemindCall: false });
+        expect(await inboxRow(row.id)).toMatchObject({ canRemindCall: false });
+        expect((await admin('/' + row.id + '/remind-call', json({ language: 'en', seen: 1 }))).status).toBe(409);
+    });
+
+    it('sends an answer to whoever wrote the message it answers, though someone else wrote since', async () => {
+        const me = adminId;
+        const person = (key: string, name: string) => prisma.user.create({ data: { nostrPubkey: key.repeat(64), isAdmin: true, profile: { create: { name } } } });
+        const [ana, ben] = [await person('4', 'Ana Demo'), await person('3', 'Ben Demo')];
+        const as = async <T>(who: string, task: () => Promise<T>) => { adminId = who; try { return await task(); } finally { adminId = me; } };
+        const row = await wrote('review', 'Hi');
+        await as(ana.id, () => admin('/' + row.id + '/alert', json({ to: [me, ben.id], note: 'Is he a fit?' })));
+        const asked = (await page(row.id)).actions[0].mine;
+        await prisma.staffAlert.create({ data: { threadId: asked, applicationId: row.id, byId: ben.id, note: 'I think so', createdAt: new Date(Date.now() + 1000), to: { create: [{ userId: me }] } } });
+        expect((await admin('/team-actions/' + asked + '/reply', json({ note: 'Yes' }))).status).toBe(200);
+        const [thread] = (await page(row.id)).actions;
+        expect(thread.items.find((i: { note: string }) => i.note === 'Yes').to).toEqual([{ name: 'Ana Demo', me: false }]);
+        // Ben's is still to be read.
+        expect(thread.mine).toBe(thread.items.find((i: { note: string }) => i.note === 'I think so').id);
+        await prisma.user.update({ where: { id: ben.id }, data: { isAdmin: false } });
+        const gone = await admin('/team-actions/' + thread.mine + '/reply', json({ note: 'Thanks' }));
+        expect([gone.status, await gone.json()]).toEqual([400, { error: 'no_admin' }]);
+    });
+
+    it('hides the team’s notifications from someone who isn’t an admin any more', async () => {
+        const user = await prisma.user.create({ data: { nostrPubkey: '5'.repeat(64), isAdmin: true } });
+        const row = await wrote('review', 'Hi');
+        await admin('/' + row.id + '/alert', json({ to: [user.id], note: 'Is he a fit?' }));
+        await prisma.notification.create({ data: { userId: user.id, type: 'SYSTEM', title: 'Welcome', body: 'x', data: '{}' } });
+        const titles = async () => (await prisma.notification.findMany({ where: { userId: user.id, ...(await notFromHiddenMembers(user.id)) } })).map(n => n.title);
+        expect(await titles()).toHaveLength(2);
+        await prisma.user.update({ where: { id: user.id }, data: { isAdmin: false } });
+        expect(await titles()).toEqual(['Welcome']);
+    });
+
+    it('keeps alerts and their answers as team actions, with a bell only for whoever is asked', async () => {
+        const me = adminId;
+        const milo = await prisma.user.create({ data: { nostrPubkey: '6'.repeat(64), isAdmin: true, profile: { create: { name: 'Milo Demo' } } } });
+        const row = await wrote('review', 'Hi');
+        const as = async <T>(who: string, task: () => Promise<T>) => { adminId = who; try { return await task(); } finally { adminId = me; } };
+        const bells = async (who: string) => as(who, async () => {
+            const [list, inbox] = [await (await admin('/?filter=review')).json(), await (await admin('/inbox')).json()];
+            const find = (rows: { id: string; bell: string | null }[]) => rows.find(r => r.id === row.id)!.bell;
+            return { list: find(list.applications), inbox: find(inbox.chats), dots: [list.bells.review, list.bells.scheduled, inbox.bells.reply] };
+        });
+        expect((await admin('/' + row.id + '/alert', json({ to: [milo.id], note: 'Is he a fit?' }))).status).toBe(200);
+        expect(await bells(milo.id)).toEqual({ list: '', inbox: '', dots: [true, false, true] });
+        expect((await bells(me)).list).toBeNull();
+        const mine = (await page(row.id)).actions;
+        expect(mine).toEqual([expect.objectContaining({ mine: null, waiting: [{ name: 'Milo Demo', me: false }], done: null, replyTo: [{ name: 'Milo Demo', me: false }] })]);
+        const his = await as(milo.id, async () => (await page(row.id)).actions[0]);
+        expect(his).toMatchObject({ mine: his.items[0].id, waiting: [{ name: 'Milo Demo', me: true }], replyTo: [{ name: '', me: false }] });
+        // Someone who wasn't asked can't mark it as done.
+        expect((await admin('/team-actions/' + his.mine + '/done', json({ done: true }))).status).toBe(404);
+
+        // The tick, and Undo.
+        await as(milo.id, async () => {
+            expect((await admin('/team-actions/' + his.mine + '/done', json({ done: true }))).status).toBe(200);
+            expect((await page(row.id)).actions[0]).toMatchObject({ mine: null, waiting: [], done: { by: { name: 'Milo Demo', me: true }, at: expect.any(String) } });
+        });
+        expect((await bells(milo.id)).list).toBeNull();
+        await as(milo.id, () => admin('/team-actions/' + his.mine + '/done', json({ done: false })));
+        expect((await bells(milo.id)).list).toBe('');
+
+        // A reply clears his and rings mine.
+        await as(milo.id, async () => {
+            expect((await admin('/team-actions/' + his.mine + '/reply', json({ note: '' }))).status).toBe(400);
+            expect((await admin('/team-actions/' + his.mine + '/reply', json({ note: 'Yes, approve him' }))).status).toBe(200);
+        });
+        expect((await bells(milo.id)).list).toBeNull();
+        expect((await bells(me)).list).toBe('Milo Demo');
+        const note = await prisma.notification.findFirstOrThrow({ where: { userId: me, title: 'Milo Demo replied about ' + row.name } });
+        expect(note.body).toBe('“Yes, approve him”');
+        const [thread] = (await page(row.id)).actions;
+        expect(thread.items.map((i: { note: string }) => i.note)).toEqual(['Is he a fit?', 'Yes, approve him']);
+        expect(thread.mine).toBe(thread.items[1].id);
+        expect(thread.replyTo).toEqual([{ name: 'Milo Demo', me: false }]);
+        // Older apps still get the flat list.
+        expect((await page(row.id)).alerts).toHaveLength(2);
+        // Deleting the application takes them with it.
+        await admin('/' + row.id, { method: 'DELETE' });
+        expect(await prisma.staffAlert.count({ where: { applicationId: row.id } })).toBe(0);
+        expect(await prisma.staffAlertTo.count({ where: { alertId: thread.mine } })).toBe(0);
     });
 });

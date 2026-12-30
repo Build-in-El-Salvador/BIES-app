@@ -3,6 +3,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { route } from './chatValidation';
+import { notYetForOlderApps, sendAlert } from './staffShared';
 import {
     STAGES, SHOWS, DECLINE_CODES, type Show, type DeclineCode, listPeople, getPerson, addPerson, editPerson, setEmailUpdates, addCall, personForExplorer,
     getCall, readCallAgain, deleteCall, profileAgain, deletePerson, cleanTranscript, setFollowUp, clearFollowUp,
@@ -10,6 +11,7 @@ import {
 
 const router = Router();
 router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
+router.use(notYetForOlderApps);
 
 const status = (res: import('express').Response, code: 200 | 404 | 503, body: Record<string, unknown> = { ok: true }) => {
     if (code === 200) res.json(body); else res.sendStatus(code);
@@ -19,7 +21,7 @@ const problem = (error: z.ZodError) => error.issues[0]?.message || 'Check the de
 router.get('/', route(async (req, res) => {
     const show = (SHOWS as readonly string[]).includes(String(req.query.show)) ? req.query.show as Show : 'all';
     const reason = (DECLINE_CODES as readonly string[]).includes(String(req.query.reason)) ? req.query.reason as DeclineCode : '';
-    res.json(await listPeople(show, req.query.emails === '1', String(req.query.q || '').trim().slice(0, 100), { followUps: req.query.followups === '1', reason }));
+    res.json(await listPeople(show, req.query.emails === '1', String(req.query.q || '').trim().slice(0, 100), req.user!.id, { followUps: req.query.followups === '1', reason }));
 }));
 
 const contact = {
@@ -60,7 +62,7 @@ router.post('/explorer/:applicationId/calls', route(async (req, res) => {
 }));
 
 router.get('/:id', route(async (req, res) => {
-    const person = await getPerson(String(req.params.id));
+    const person = await getPerson(String(req.params.id), req.user!.id);
     if (!person) { res.sendStatus(404); return; }
     res.json(person);
 }));
@@ -118,6 +120,7 @@ router.get('/:id/calls/:callId', route(async (req, res) => {
 router.post('/:id/calls/:callId/read', route(async (req, res) => { status(res, await readCallAgain(req.user!.id, String(req.params.id), String(req.params.callId))); }));
 router.delete('/:id/calls/:callId', route(async (req, res) => { status(res, await deleteCall(req.user!.id, String(req.params.id), String(req.params.callId))); }));
 
+router.post('/:id/alert', sendAlert('person'));
 router.post('/:id/profile', route(async (req, res) => { status(res, await profileAgain(req.user!.id, String(req.params.id))); }));
 router.delete('/:id', route(async (req, res) => { status(res, await deletePerson(req.user!.id, String(req.params.id))); }));
 

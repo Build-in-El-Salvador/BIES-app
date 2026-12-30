@@ -41,6 +41,8 @@ export interface DeskState {
     teamTopic?: '' | TeamTopic; teamDetails?: string;
     signup?: { name: string; email: string; phone: string };
     applicationId?: string;
+    /** The team handed the chat back and Buildy sent nothing: its next reply says it's back. */
+    back?: boolean;
 }
 
 export interface Option { id: string; title: string; description?: string }
@@ -124,7 +126,6 @@ const COPY = {
         hi: (first: string) => (first ? 'Hi ' + first + '! 👋' : 'Hi! 👋') + ' I’m Buildy, BIES’s AI assistant.',
         greet: 'How can we help? Tap Menu, or type your question. You can also send me a voice message.',
         again: 'What else can I help with? Tap Menu to pick a topic.',
-        back: 'Buildy here again! Anything else I can help with? Tap Menu to pick a topic.',
         missed: 'Sorry, I didn’t quite catch that. Tap Menu to pick a topic, or type your question another way.',
         passOn: 'Thanks! I’ve passed your message to the team, and someone will reply here soon.',
         file: 'Thanks! I’ve passed this to the team, and someone will reply here soon.',
@@ -179,7 +180,6 @@ const COPY = {
         hi: (first: string) => (first ? '¡Hola, ' + first + '! 👋' : '¡Hola! 👋') + ' Soy Buildy, el asistente de IA de BIES.',
         greet: '¿En qué le podemos ayudar? Toque Menú, o escriba su pregunta. También puede enviarme un mensaje de voz.',
         again: '¿En qué más le puedo ayudar? Toque Menú para elegir un tema.',
-        back: '¡Aquí Buildy de nuevo! ¿Le puedo ayudar en algo más? Toque Menú para elegir un tema.',
         missed: 'Disculpe, no le entendí bien. Toque Menú para elegir un tema, o escriba su pregunta de otra forma.',
         passOn: '¡Gracias! Le pasé su mensaje al equipo y alguien le responderá por aquí pronto.',
         file: '¡Gracias! Se lo pasé al equipo y alguien le responderá por aquí pronto.',
@@ -264,7 +264,6 @@ export function storedBody(reply: Reply): string {
 }
 
 /** What Buildy says when the team hands a chat back. */
-export function backReply(lang: Lang): Reply { return { kind: 'menu', body: COPY[lang].back, lang }; }
 
 export function newDesk(lang: Lang = 'en'): DeskState { return { lang, step: 'menu', topic: '', company: '', idea: '', linkSent: false, misses: 0 }; }
 
@@ -336,6 +335,10 @@ export function wantsDesk(prev: DeskState | null, text: string): boolean {
 
 /** The line that opens Buildy's first reply in a conversation. */
 export const hiLine = (lang: Lang, name: string) => COPY[lang].hi(firstName(name));
+
+/** How Buildy starts its first message after the team hands a chat back to it. `first`: their first name, if known. */
+export const againLine = (lang: Lang, first: string) => lang === 'es'
+    ? '¡Hola' + (first ? ', ' + first : '') + '! Soy Buildy otra vez. ' : 'Hi' + (first ? ' ' + first : '') + ', it’s Buildy again! ';
 
 /** Their first name, if their WhatsApp name starts with one. */
 export function firstName(name: string): string {

@@ -6,28 +6,42 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, MoreHorizontal, RotateCcw, Search } from 'lucide-react';
+import { AlertCircle, Bell, MoreHorizontal, RotateCcw, Search } from 'lucide-react';
 import { Empty, PageTitle, Row, SearchField, SectionHead, Seg, STROKE, Tag } from '../../design/kit';
 
 /**
  * A staff list. `rows`: { id, title, meta, tag, tone (good | warm), onClick,
  * to, lead (a picture in place of the icon), onMenu (the row's menu: press and hold, right-click or ⋯) }. `state`: loading, error or ready. `filter`: the ListFilter key's
- * { label, onClick, active, expanded }. `seg`: { items, value, onChange }.
+ * { label, onClick, active, expanded }. `seg`: { items, value, onChange,
+ * className }. A row's `date` sits beside its title, then `bell`: who on the
+ * team is waiting for me there.
  */
 export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearch, searchLabel, seg, afterSeg, section, rows, state, onRetry, empty, more, before, children }) {
     const { t } = useTranslation();
+    const segBox = useRef(null);
+    const segValue = seg?.value;
+    // Filters that scroll sideways on a phone: the one in use is in view.
+    useEffect(() => {
+        const row = segBox.current?.querySelector('.lks-seg-many');
+        const on = row?.querySelector('[aria-pressed="true"]');
+        if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+    }, [segValue, state]);
     return <>
         <PageTitle title={title} filter={filter} />
         {before}
         {onSearch && <SearchField value={search} onChange={onSearch} placeholder={searchLabel} />}
-        {seg && <Seg label={title} items={seg.items} value={seg.value} onChange={seg.onChange} />}
+        {seg && <div ref={segBox}><Seg label={title} items={seg.items} value={seg.value} onChange={seg.onChange} className={seg.className} /></div>}
         {afterSeg}
         {section && <SectionHead title={section} />}
         {state === 'loading' && !rows.length ? <p className="lk-meta lks-status" role="status">{t('lks.queue.loading')}</p>
             : state === 'error' ? <StaffError onRetry={onRetry}>{t('lks.queue.failed')}</StaffError>
                 : rows.length ? <div className="lk-list lks-list">{rows.map((r) => {
+                    // Someone needs me there: a bell beside the name, and the tag on the line below, so the name fits.
+                    const bell = r.bell != null;
+                    const title = r.date || bell ? <span className="lks-row-title"><span className="lks-row-name">{r.title}</span>
+                        {r.date && <span className="lks-row-date">{r.date}</span>}{bell && <BellMark name={r.bell} />}</span> : r.title;
                     const row = <Row key={r.id} icon={r.icon || icon} tone={tone} lead={r.lead}
-                        title={r.title} meta={r.meta} to={r.to} onClick={r.onClick} className={r.className}
+                        title={title} meta={r.meta} to={r.to} onClick={r.onClick} className={[r.className, bell && 'lks-hasbell'].filter(Boolean).join(' ') || undefined}
                         end={r.tag ? <Tag tone={r.tone}>{r.tag}</Tag> : undefined} aria-haspopup={r.onClick ? 'dialog' : undefined} />;
                     // A row with a menu (Staff → Buildy): press and hold, right-click or ⋯.
                     return r.onMenu ? <MenuRow key={r.id} name={r.name ?? r.title} onMenu={r.onMenu}>{row}</MenuRow> : row;
@@ -36,6 +50,19 @@ export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearc
         {more}
         {children}
     </>;
+}
+
+/** The bell on a row: someone on the team is waiting for me there. */
+export function BellMark({ name }) {
+    const { t } = useTranslation();
+    return <span className="lks-bell" role="img" aria-label={t('lks.team.bell', { name: name || t('lks.menu.alert.someone') })}><Bell strokeWidth={2.2} aria-hidden="true" /></span>;
+}
+
+/** A filter with its count, and a dot when something in it waits for me. */
+export function SegLabel({ label, count, bell }) {
+    const { t } = useTranslation();
+    return <>{label}{count != null && <span className="lks-seg-count">{count}</span>}
+        {bell && <span className="lks-seg-bell" role="img" aria-label={t('lks.team.segBell')} />}</>;
 }
 
 // ─── Row menus (Staff → Buildy, BuildyMenu.jsx) ───────────────────────────────
@@ -138,6 +165,15 @@ export function dayLabel(value, t, lang) {
     if (days === 1) return t('lks.dates.yesterday');
     const sameYear = date.getFullYear() === new Date().getFullYear();
     return new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }).format(date);
+}
+
+/** When something happened, short: "Today, 3:04 PM", "Dec 15, 3:04 PM" ("today, 3:04 PM" mid-sentence). */
+export function stamp(value, t, lang, midSentence = false) {
+    const date = new Date(value);
+    if (!value || Number.isNaN(date.getTime())) return '';
+    const day = dayLabel(value, t, lang);
+    const lower = midSentence && [t('lks.dates.today'), t('lks.dates.yesterday')].includes(day);
+    return (lower ? day.toLowerCase() : day) + ', ' + new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(date);
 }
 
 /** "14 min ago", "3 h ago", "2 d ago". */
