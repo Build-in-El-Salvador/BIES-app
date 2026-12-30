@@ -7,6 +7,8 @@ test('a lead’s tag says where it is', () => {
     assert.deepEqual(leadTag({ status: 'screening', withStaff: false }), ['buildy', 'ongoing']);
     assert.deepEqual(leadTag({ status: 'screening', withStaff: true }), ['withStaff', 'warm']);
     assert.equal(leadTag({ status: 'scheduled' })[0], 'linkSent');
+    assert.deepEqual(leadTag({ status: 'scheduled', linkPending: 'held' }), ['linkHeld', 'warm']);
+    assert.deepEqual(leadTag({ status: 'scheduled', linkPending: 'failed' }), ['linkFailed', 'declined']);
     assert.equal(leadTag({ status: 'scheduled', callStartAt: '2027-01-05T15:00:00Z' })[0], 'booked');
     assert.equal(leadTag({ status: 'scheduled', callStartAt: '2027-01-05T15:00:00Z', callCanceledAt: '2027-01-04T15:00:00Z' })[0], 'linkSent');
     assert.deepEqual(leadTag({ status: 'won' }), ['won', 'good']);

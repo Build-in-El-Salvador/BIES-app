@@ -144,7 +144,7 @@ function InboxList() {
         rows={data.chats.map((chat) => {
             const isLead = chat.kind === 'lead';
             const [leadKey, leadTone] = isLead ? leadTag(chat) : [];
-            const [kindTag, kindTone] = isLead ? [t('lks.leads.status.' + leadKey), leadTone] : chat.kind === 'application' ? statusTag(t, chat.status, false, chat.status === 'interview' && chat.withStaff)
+            const [kindTag, kindTone] = isLead ? [t('lks.leads.status.' + leadKey), leadTone] : chat.kind === 'application' ? statusTag(t, chat.status, false, chat.status === 'interview' && chat.withStaff, chat.linkPending)
                 : [t('lks.inbox.enquiry'), undefined];
             // One tag: what needs doing first, then whether Buildy has it.
             const [tag, tone] = chat.needsReply ? [t('lks.inbox.needsReply'), 'warm']

@@ -22,7 +22,7 @@ import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import {
     newInterview, greeting, signupGreeting, runTurn, serialize, deserialize, summarize, introduction, introductionFrom, fitProfile,
-    callInviteText, groupInviteText, declineText, reviewMessage, reminderText, reminderTemplateText, callReminderText, followUpDue, followUpText, normal, paidInterest, BUILDY_VERSION,
+    callInviteText, groupInviteText, declineText, reviewMessage, reminderText, reminderTemplateText, callReminderText, followUpDue, followUpText, wantsPerson, ASKED_FOR_PERSON, normal, paidInterest, BUILDY_VERSION,
     type FitProfile, type InterviewState, type Call,
 } from './explorerInterview';
 import {
@@ -31,7 +31,7 @@ import {
 } from './buildyClaude';
 import {
     findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, notifyEnquiry, answerEnquiry, buildyAnswers, alertWatchers,
-    staffFirstName, chatTranscript, settled, lost, lostIn, stored, newerThan, callTranscripts, canRemindCall, windowOpen, inTurn, contactKey, messageProblem, REACHED, WINDOW_MS, type HandBackOutcome, type HandedBack,
+    staffFirstName, chatTranscript, settled, lost, lostIn, stored, newerThan, callTranscripts, canRemindCall, applicationWaits, latest, linkPending, linksPending, windowOpen, inTurn, contactKey, messageProblem, NOT_AUTO, REACHED, WINDOW_MS, type HandBackOutcome, type HandedBack,
 } from './buildyInbox.service';
 import { everyAdmin, pingStaff, senderNames } from './staffTeam.service';
 import { bellsFor, flatAlerts, teamActions } from './teamActions.service';
@@ -152,7 +152,7 @@ async function signUpOnWhatsApp(chat: BuildyChat, inbound: Inbound, details: Sig
     const saved = await saveApplication(contact, agreed === 'typed' ? 'whatsapp_typed' : 'whatsapp_button', ['awaiting']);
     const state = newInterview(saved.name);
     const app = await prisma.explorerApplication.update({ where: { id: saved.id }, data: {
-        status: 'interview', interview: serialize(state), lastInboundAt: inbound.at,
+        status: 'interview', interview: serialize(state), lastInboundAt: latest(chat.lastInboundAt, inbound.at),
         waId: inbound.waId ?? chat.waId, waUserId: inbound.waUserId ?? chat.waUserId,
     } });
     if (lang === 'es') await tagSpanish(app.id);
@@ -328,7 +328,7 @@ async function handleEcho(echo: Echo) {
     if (lead) { await handleLeadEcho(await prisma.mediaLead.findUniqueOrThrow({ where: { id: lead.id } }), echo, byItself); return; }
     // Not an applicant: the team's reply joins the enquiry's chat in the inbox.
     if (!app) { await recordEnquiryEcho(echo, byItself); return; }
-    await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', body: echo.text, waMessageId: echo.id, delivery: 'sent' } });
+    await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: byItself ? 'auto' : 'team', body: echo.text, waMessageId: echo.id, delivery: 'sent' } });
     void pingStaff('application', app.id);
     if (byItself) return;
     await prisma.explorerApplication.update({ where: { id: app.id }, data: {
@@ -377,7 +377,7 @@ async function handleInbound(inbound: Inbound) {
     const arrived = await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'in', author: 'applicant', body: inbound.text || '[' + (inbound.type || 'message') + ']', waMessageId: inbound.id } });
     void pingStaff('application', app.id);
     app = await prisma.explorerApplication.update({ where: { id: app.id }, data: {
-        lastInboundAt: inbound.at, waUserId: app.waUserId ?? inbound.waUserId, waId: app.waId ?? inbound.waId, archivedAt: null, repliedAt: null, repliedById: null,
+        lastInboundAt: latest(app.lastInboundAt, inbound.at), waUserId: app.waUserId ?? inbound.waUserId, waId: app.waId ?? inbound.waId, archivedAt: null, repliedAt: null, repliedById: null,
     } });
     // Another tap on I agree or Not now from signing up: not an answer to the interview.
     const agreeTap = isAgreeTap(inbound.choice) && app.status !== 'awaiting';
@@ -385,7 +385,7 @@ async function handleInbound(inbound: Inbound) {
     if (!agreeTap && (app.status === 'awaiting' || (app.status === 'interview' && !app.withStaff))) startTyping(recipient(app, inbound), inbound.id);
 
     // Decisions made outside the 24-hour window go out now that it's open.
-    const held = await prisma.explorerMessage.findMany({ where: { applicationId: app.id, delivery: 'held' }, orderBy: { createdAt: 'asc' } });
+    const held = windowOpen(app.lastInboundAt) ? await prisma.explorerMessage.findMany({ where: { applicationId: app.id, delivery: 'held' }, orderBy: { createdAt: 'asc' } }) : [];
     for (const message of held) {
         // A decision changed since never goes; one another delivery has taken goes once.
         const now = await prisma.explorerApplication.findUniqueOrThrow({ where: { id: app.id } });
@@ -422,6 +422,15 @@ async function handleInbound(inbound: Inbound) {
             return;
         }
         const state = deserialize(app.interview, app.name);
+        // Buildy's question never reached them, so this isn't an answer to it: the question again.
+        const again = await questionAgain(app, state, text, settings);
+        if (again) {
+            delete state.back;
+            const { count } = await prisma.explorerApplication.updateMany({ where: { id: app.id, status: 'interview', withStaff: false }, data: { interview: serialize(state) } });
+            if (count) await say(app, again, 'buildy', recipient(app, inbound));
+            else void pingStaff('application', app.id);
+            return;
+        }
         // The team handed the chat back and Buildy has said nothing since: it says it's back, once.
         const back = Boolean(state.back);
         // Claude runs the interview when it's on. An interview Claude started
@@ -468,7 +477,7 @@ async function handleInbound(inbound: Inbound) {
         }
         for (const text of replies) await say(app, text, 'buildy', recipient(app, inbound));
         if (status === 'scheduled') {
-            await say(app, callInviteText(app.name, bookingLink(settings.callLink, app)), 'buildy', recipient(app, inbound));
+            await say(app, callInviteText(app.name, bookingLink(settings.callLink, app)), 'buildy', recipient(app, inbound), null, true);
             await prisma.auditLog.create({ data: { action: 'EXPLORER_AUTO_APPROVE', resource: 'explorer:' + app.code } });
         }
         if (status === 'review' && settings.notifyAdmins) await notifyAdmins(app, undefined, profile);
@@ -499,6 +508,28 @@ interface EngineTurn {
     /** They wrote in Spanish: staff see a Spanish tag. */
     spanish?: boolean;
 }
+
+/** Buildy's question as it's kept, whichever way it was put: asked again, it starts in lower case and without its "And". */
+const plainQuestion = (question: string) => question.trim().replace(/^(?:And|Great!|Nice!) /, '').toLowerCase();
+
+/**
+ * What to put to them again when Buildy's question never reached them: the
+ * first message as it was, when nothing of Buildy's did, or its last question.
+ * '' when it got there, or when what they wrote needs no question: they want a
+ * person, to stop, or Spanish. Claude reads only what reached them, so once
+ * they've met Buildy it carries on by itself.
+ */
+async function questionAgain(app: Application, state: InterviewState, text: string, settings: Settings): Promise<string> {
+    const buildys = await prisma.explorerMessage.findMany({ where: { applicationId: app.id, author: 'buildy' }, orderBy: { createdAt: 'asc' }, select: { body: true, delivery: true } });
+    const met = buildys.some(m => m.delivery !== 'failed'), claude = Boolean(state.ai) || settings.interviewAI && claudeReady();
+    if (!buildys.length || met && claude) return '';
+    const question = plainQuestion(state.lastPrompt), asks = buildys.filter(m => m.body.toLowerCase().includes(question));
+    if (met && !(question && asks.length && asks.every(m => m.delivery === 'failed'))) return '';
+    if (claude ? wantsPerson(text) : endsWithoutAnswer(ruleTurn(deserialize(app.interview, app.name), text, settings))) return '';
+    return met ? againLine('en', state.applicant.preferredName || firstWord(app.name)) + state.lastPrompt.trim() : buildys[0]!.body;
+}
+/** They asked for a person, to stop, or for Spanish: it went to the team, with no view on the application. */
+const endsWithoutAnswer = (turn: EngineTurn) => turn.outcome === 'review' && !turn.call;
 
 function ruleTurn(state: InterviewState, text: string, settings: Settings): EngineTurn {
     const r = runTurn(state, text, { autoApprove: settings.autoApprove, supportEmail: supportEmail(), callWith: settings.callWith });
@@ -582,7 +613,7 @@ async function claudeTurn(app: Application, state: InterviewState, text: string,
     const profile = await claudeProfile(contact, [...turns, { from: 'buildy', text: reply }], app.name);
     if (profile?.introduction.trim()) state.ai.introduction = profile.introduction.trim();
     const call: Call = answer.status === 'done' && profile ? (profile.recommendation === 'approve' ? 'approve' : profile.recommendation === 'decline' ? 'decline' : '') : '';
-    const reason = answer.status === 'hand_to_team' ? answer.team_reason.trim() || 'Buildy passed the interview to the team.'
+    const reason = answer.status === 'hand_to_team' ? [wantsPerson(text) && ASKED_FOR_PERSON, answer.team_reason.trim()].filter(Boolean).join(' ') || 'Buildy passed the interview to the team.'
         : (call === 'approve' ? 'Buildy recommends approving; auto-approval is off, so the team decides.' : 'Buildy finished the interview.') + (profile?.reason ? ' ' + profile.reason.trim() : '');
     return {
         messages: [reply], outcome: call === 'approve' && settings.autoApprove ? 'approve' : 'review', reviewReason: reason,
@@ -721,17 +752,12 @@ export async function saveTeamNote(id: string, note: string) {
 
 export type ApplicationFilter = 'review' | 'scheduled' | 'decided' | 'all' | 'archived';
 
+/** The last message anyone wrote: the WhatsApp Business app's automatic ones answer nobody. */
+const lastSaid = <T extends { author: string }>(messages: T[]) => messages.filter(m => m.author !== 'auto').at(-1);
+
 /** Buildy asked them something in an interview it's running, and they haven't answered: the team can send a reminder. */
 const owesReply = (app: { status: string; withStaff: boolean }, last: { direction: string } | undefined) =>
     app.status === 'interview' && !app.withStaff && last?.direction === 'out';
-
-/**
- * The applicant wrote last, and Buildy isn't the one answering: the team
- * should, unless they marked it as replied. Or what they were last sent, by
- * the team or Buildy, never reached them (`gone`: lost, buildyInbox.service.ts).
- */
-const waitsForTeam = (app: { status: string; withStaff: boolean }, last: { direction: string } | undefined, gone: unknown) =>
-    app.status !== 'awaiting' && (Boolean(gone) || !(app.status === 'interview' && !app.withStaff) && last?.direction === 'in');
 
 /** `me`: whose bells to show. */
 export async function listApplications(filter: ApplicationFilter, query: string, me: string) {
@@ -743,9 +769,9 @@ export async function listApplications(filter: ApplicationFilter, query: string,
     // A search looks further back than the list shows (a year of applications).
     const rows = await prisma.explorerApplication.findMany({
         where, orderBy: { updatedAt: 'desc' }, take: q ? 5000 : 300,
-        include: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, direction: true } } },
+        include: { messages: { where: NOT_AUTO, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, direction: true, author: true } } },
     });
-    const [gone, talked] = await Promise.all([lostIn('application', rows.map(r => r.id)), callTranscripts(rows.filter(canRemindCall))]);
+    const [gone, talked, links] = await Promise.all([lostIn('application', rows.map(r => r.id)), callTranscripts(rows.filter(canRemindCall)), linksPending('application', rows)]);
     const [counts, archived] = await Promise.all([
         prisma.explorerApplication.groupBy({ by: ['status'], where: { archivedAt: null }, _count: { _all: true } }),
         prisma.explorerApplication.count({ where: { archivedAt: { not: null } } }),
@@ -772,7 +798,7 @@ export async function listApplications(filter: ApplicationFilter, query: string,
             const profile = profileOf(row);
             const person = crm.get(row.id);
             const after = person?.score ?? null;
-            const waits = waitsForTeam(row, row.messages[0], gone.get(row.id));
+            const waits = applicationWaits(row, row.messages[0], gone.get(row.id));
             return { id: row.id, code: row.code, name: row.name, status: row.status, declineCode: row.declineCode, createdAt: row.createdAt, updatedAt: row.updatedAt,
                 // Decided after the call (else at review), and decided without a message.
                 afterCall: Boolean(row.afterCallAt), decidedQuietly: row.decidedQuietly,
@@ -780,6 +806,8 @@ export async function listApplications(filter: ApplicationFilter, query: string,
                 groupInvited: Boolean(row.groupInvitedAt),
                 // What the row's menu offers (Staff → Buildy, press and hold).
                 withStaff: row.withStaff, owesReply: owesReply(row, row.messages[0]), canRemindCall: canRemindCall(row) && !talked.has(row.id),
+                // The call link is still waiting for them to write, or WhatsApp couldn't deliver it.
+                linkPending: links.get(row.id) ?? '',
                 needsReply: waits && !settled(row.repliedAt, gone.get(row.id)), replied: waits && settled(row.repliedAt, gone.get(row.id)), lastId: row.messages[0]?.id ?? '',
                 // Someone on the team is waiting for me here: their name.
                 bell: bells.applications.get(row.id) ?? null, canHandBack: canHandBack(row, state), archived: Boolean(row.archivedAt),
@@ -809,7 +837,7 @@ export async function getApplication(id: string, me: string) {
     const profile = profileOf(app);
     const draft = introStatuses.includes(app.status) ? draftIntroduction(app, state) : '';
     const [actions, crm] = await Promise.all([teamActions('application', id, me), crmForExplorer(id)]);
-    const gone = lost(messages), waits = waitsForTeam(app, messages.at(-1), gone), marked = settled(repliedAt, gone);
+    const last = lastSaid(messages), gone = lost(messages), waits = applicationWaits(app, last, gone), marked = settled(repliedAt, gone);
     return {
         ...rest,
         messages: messages.map(({ sentById, ...m }) => ({ ...m, sentBy: sentById ? names.get(sentById) || '' : '' })),
@@ -823,6 +851,7 @@ export async function getApplication(id: string, me: string) {
         replied: waits && marked ? { by: names.get(repliedById ?? '') || '', at: repliedAt } : null,
         // The call link went and no call is booked: a reminder, in either language, and the ones sent so far.
         canRemindCall: canRemindCall(app) && !(await callTranscripts([app])).size,
+        linkPending: linkPending(app, messages.filter(m => m.direction === 'out')),
         callReminder: { count: callReminders, at: callRemindedAt, language: app.language === 'es' ? 'es' : 'en', link: settings.callLink,
             en: callReminderText(app.name, settings.callLink, 'en'), es: callReminderText(app.name, settings.callLink, 'es') },
         // Staff can hand an unfinished interview back to Buildy.
@@ -847,7 +876,7 @@ export async function getApplication(id: string, me: string) {
         // Whether the bot posts it on its own when they join (Staff → Buildy → WhatsApp settings).
         autoIntroductions: settings.autoIntroductions,
         // The reminder a stalled interview can get.
-        owesReply: owesReply(app, messages[messages.length - 1]),
+        owesReply: owesReply(app, last),
         reminder: reminderText(app.name, state.lastPrompt),
         reminderTemplate: reminderTemplateText(app.name),
         // Team actions: who asked whom to look at this, their answers, and what's waiting for me.
@@ -1159,22 +1188,27 @@ export async function approveAfterCall(id: string, adminId: string, options: { t
  * over: when they reply, Buildy carries on with the interview.
  */
 export async function remind(id: string, adminId: string, text?: string) {
-    const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { direction: true } } } });
-    if (!app) return { status: 404 as const };
-    if (!owesReply(app, app.messages[0])) return { status: 409 as const };
-    const state = deserialize(app.interview, app.name);
-    const open = windowOpen(app.lastInboundAt);
-    const template = process.env.WHATSAPP_TEMPLATE_REMINDER || '';
-    if (!open && !template) return { status: 422 as const, error: 'no_template' };
-    const body = open ? text?.trim() || reminderText(app.name, state.lastPrompt) : reminderTemplateText(app.name);
-    const problem = open ? messageProblem(body) : '';
-    if (problem) return { status: 400 as const, error: problem };
-    const result = await inTurn(contactKey(app), () => open ? say(app, body, 'team', recipient(app), adminId)
-        : sayTemplate(app, adminId, template, process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en', [firstWord(app.name)], body));
-    await prisma.explorerApplication.update({ where: { id }, data: { reminders: { increment: 1 }, remindedAt: new Date() } });
-    await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_REMINDER', resource: 'explorer:' + app.code,
-        metadata: JSON.stringify({ delivery: result.delivery, template: !open, ...(open && text?.trim() ? { edited: true } : {}) }) } });
-    return { status: 200 as const, delivery: { delivery: result.delivery, error: result.error || '', template: !open } };
+    const found = await prisma.explorerApplication.findUnique({ where: { id } });
+    if (!found) return { status: 404 as const };
+    // In turn, and as things are by then: they may have answered, or the 24 hours run out, while it waited.
+    return inTurn(contactKey(found), async () => {
+        const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { where: NOT_AUTO, orderBy: { createdAt: 'desc' }, take: 1, select: { direction: true } } } });
+        if (!app) return { status: 404 as const };
+        if (!owesReply(app, app.messages[0])) return { status: 409 as const };
+        const state = deserialize(app.interview, app.name);
+        const open = windowOpen(app.lastInboundAt);
+        const template = process.env.WHATSAPP_TEMPLATE_REMINDER || '';
+        if (!open && !template) return { status: 422 as const, error: 'no_template' };
+        const body = open ? text?.trim() || reminderText(app.name, state.lastPrompt) : reminderTemplateText(app.name);
+        const problem = open ? messageProblem(body) : '';
+        if (problem) return { status: 400 as const, error: problem };
+        const result = open ? await say(app, body, 'team', recipient(app), adminId)
+            : await sayTemplate(app, adminId, template, process.env.WHATSAPP_TEMPLATE_LANGUAGE || 'en', [firstWord(app.name)], body);
+        await prisma.explorerApplication.update({ where: { id }, data: { reminders: { increment: 1 }, remindedAt: new Date() } });
+        await prisma.auditLog.create({ data: { userId: adminId, action: 'EXPLORER_REMINDER', resource: 'explorer:' + app.code,
+            metadata: JSON.stringify({ delivery: result.delivery, template: !open, ...(open && text?.trim() ? { edited: true } : {}) }) } });
+        return { status: 200 as const, delivery: { delivery: result.delivery, error: result.error || '', template: !open } };
+    });
 }
 
 const firstWord = (name: string) => name.trim().split(/\s+/)[0] || name;
@@ -1232,8 +1266,10 @@ export async function remindCall(id: string, adminId: string, language: 'en' | '
 export async function markReplied(id: string, adminId: string, replied: boolean, seen?: string) {
     const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
     if (!app) return 404 as const;
-    const last = app.messages.at(-1);
-    if (replied && !(last && last.id === seen && waitsForTeam(app, last, lost(app.messages)))) return 409 as const;
+    const last = app.messages.at(-1), at = app.messages.findIndex(m => m.id === seen);
+    // The phone may have answered by itself after what they saw.
+    const read = at >= 0 && app.messages.slice(at + 1).every(m => m.author === 'auto');
+    if (replied && !(read && applicationWaits(app, lastSaid(app.messages), lost(app.messages)))) return 409 as const;
     // Not if they wrote again meanwhile: that message hasn't been read.
     const { count } = await prisma.explorerApplication.updateMany({ where: { id, ...(replied ? { messages: { none: newerThan(last!) } } : {}) }, data: replied ? { repliedAt: new Date(), repliedById: adminId } : { repliedAt: null, repliedById: null } });
     if (!count) return 409 as const;
@@ -1265,7 +1301,7 @@ export async function sendDueFollowUps(now = new Date()): Promise<number> {
 }
 
 async function followUp(id: string, now: Date): Promise<boolean> {
-    const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { direction: true, createdAt: true } } } });
+    const app = await prisma.explorerApplication.findUnique({ where: { id }, include: { messages: { where: NOT_AUTO, orderBy: { createdAt: 'desc' }, take: 1, select: { direction: true, createdAt: true } } } });
     const last = app?.messages[0];
     // What they were asked never reached them: the team has it, in Needs reply.
     if ((await lostIn('application', [id])).size) return false;
@@ -1356,10 +1392,11 @@ export async function handBack(id: string, adminId: string) {
         let outcome: HandBackOutcome = windowOpen(app.lastInboundAt) ? 'waits' : 'late', about = '', question = '', reply = '';
         if (outcome === 'waits' && settings.interviewAI && claudeReady()) {
             const messages = app.messages.filter(m => m.delivery !== 'held');
+            const asks = messages.filter(m => m.author === 'buildy' && m.body.toLowerCase().includes(plainQuestion(state.lastPrompt)));
             const read = await claudeHandBack(contactKey(app), chatTranscript(messages), {
                 name: state.applicant.preferredName || app.name, staff: staffFirstName(messages, await senderNames(messages.map(m => m.sentById))), settled: settled(app.repliedAt, lost(messages)),
                 // Only a question that reached them.
-                interviewQuestion: messages.some(m => undelivered(m) && m.author === 'buildy' && m.body.includes(state.lastPrompt.trim())) ? '' : state.lastPrompt.trim(), notes: settings.buildyNotes, links: [settings.callLink],
+                interviewQuestion: asks.length && asks.every(undelivered) ? '' : state.lastPrompt.trim(), notes: settings.buildyNotes, links: [settings.callLink],
             });
             if (!read) return { status: 503 as const };
             about = read.about; question = read.question;

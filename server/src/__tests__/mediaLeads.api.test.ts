@@ -795,6 +795,22 @@ describe('the team', () => {
         await says('Sent this morning', undefined, undefined, ago(5));
         expect((await lead(id)).lastInboundAt).toEqual(latest);
     });
+    it('says when the call link hasn’t reached them, on the lead, in the lists and in the CRM', async () => {
+        const { id } = await screened();
+        const pending = async () => {
+            const page = (await admin('/' + id)).data;
+            return [page.linkPending, (await admin('?filter=all')).data.leads[0].linkPending, (await staff('/explorer/inbox?filter=all')).data.chats[0].linkPending, (await staff('/crm/' + page.crm.id)).data.media[0].linkPending];
+        };
+        refuseSends = true;
+        expect((await admin('/' + id + '/approve', {})).data.delivery).toBe('failed');
+        refuseSends = false;
+        expect(await pending()).toEqual(['failed', 'failed', 'failed', 'failed']);
+        await prisma.mediaLead.update({ where: { id }, data: { status: 'review', decidedAt: null, lastInboundAt: ago(30) } });
+        expect((await admin('/' + id + '/approve', {})).data.delivery).toBe('held');
+        expect(await pending()).toEqual(['held', 'held', 'held', 'held']);
+        await says('Any news?');
+        expect(await pending()).toEqual(['', '', '', '']);
+    });
     it('makes room for a new call when the link goes out again after a call that’s over', async () => {
         const { id } = await screened();
         await prisma.mediaLead.update({ where: { id }, data: { callInvitee: 'inv0', callStartAt: ago(48), callEndAt: ago(47.5), callReminders: 1 } });

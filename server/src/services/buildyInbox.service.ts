@@ -21,7 +21,7 @@ import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import { pingStaff, senderNames } from './staffTeam.service';
 import { bellsFor, flatAlerts, teamActions } from './teamActions.service';
-import { normal } from './explorerInterview';
+import { ASKED_FOR_PERSON, normal } from './explorerInterview';
 import { deskTurn, readDesk, newDesk, storedBody, listParts, isRoutine, isTap, wantsDesk, hiLine, againLine, firstName, choiceId, type DeskOptions, type DeskResult, type DeskState, type Lang, type Reply, type SignUpDetails, type TeamTopic } from './buildyDesk';
 import { claudeReady, claudeDeskAnswer, claudeHandBack, deskReplyText, type DeskAnswer, type Turn } from './buildyClaude';
 import { sendText, sendMenu, sendButtons, startTyping, voiceTranscript, type Echo, type Inbound, type SendResult, takeFailure, undelivered } from './whatsappCloud';
@@ -33,6 +33,8 @@ const NOTIFY_EVERY_MS = 60 * 60 * 1000;
 const NEW_CONVERSATION_MS = 14 * 864e5;
 /** Buildy's chat counts as live while its last message is this recent. */
 const LIVE_MS = 10 * 60 * 1000;
+/** The later of when they last wrote, as stored, and a message that just came in: WhatsApp may deliver an older one late, and the 24 hours run from the latest. */
+export const latest = (stored: Date | null | undefined, at: Date) => (stored && stored > at ? stored : at);
 /** Sent the call link, and no call booked: the team can remind them to book. */
 export const canRemindCall = (app: { status: string; callStartAt: Date | null; callCanceledAt: Date | null }) =>
     app.status === 'scheduled' && !(app.callStartAt && !app.callCanceledAt);
@@ -56,10 +58,47 @@ export async function leadTranscripts(leads: { id: string; crmPersonId: string |
     const calls = people.length ? await prisma.crmCall.findMany({ where: { personId: { in: people } }, select: { personId: true, createdAt: true } }) : [];
     return new Set(leads.filter(l => calls.some(c => c.personId === l.crmPersonId && (!l.decidedAt || c.createdAt >= l.decidedAt))).map(l => l.id));
 }
+/** What became of a call link that hasn't reached them: waiting for their next message, or refused by WhatsApp. '' when it has. */
+export type LinkPending = '' | 'held' | 'failed';
+type LinkMessage = { decision: boolean; delivery: string; body: string; createdAt: Date };
+/** The link is there once a message with it got through: the decision's own, or one after it (a reminder, or the team's). */
+export function linkPending(row: { status: string; callStartAt: Date | null; callCanceledAt: Date | null; decidedAt: Date | null }, messages: LinkMessage[]): LinkPending {
+    if (!canRemindCall(row) || !row.decidedAt) return '';
+    const since = messages.filter(m => m.createdAt >= row.decidedAt!), sent = since.find(m => m.decision);
+    if (!sent || sent.delivery !== 'held' && !undelivered(sent)) return '';
+    const link = /https?:\/\/[^\s?]+/.exec(sent.body)?.[0];
+    if (link && since.some(m => m.delivery && m.delivery !== 'held' && !undelivered(m) && m.body.includes(link))) return '';
+    return sent.delivery === 'held' ? 'held' : 'failed';
+}
+/** The same for a list, by id (few have one, so only those are read). */
+export async function linksPending(kind: 'application' | 'lead', rows: ({ id: string } & Parameters<typeof linkPending>[0])[]): Promise<Map<string, LinkPending>> {
+    const ids = rows.filter(r => canRemindCall(r) && r.decidedAt).map(r => r.id), out = new Map<string, LinkPending>();
+    const stuck = { decision: true, delivery: { in: ['held', 'failed', 'not_sent'] } }, order = { orderBy: { createdAt: 'asc' as const } };
+    const byChat = new Map<string, LinkMessage[]>();
+    const add = (id: string, m: LinkMessage) => byChat.set(id, [...(byChat.get(id) ?? []), m]);
+    if (kind === 'lead') {
+        const found = [...new Set((await prisma.mediaLeadMessage.findMany({ where: { leadId: { in: ids }, ...stuck }, select: { leadId: true } })).map(m => m.leadId))];
+        if (found.length) for (const m of await prisma.mediaLeadMessage.findMany({ where: { leadId: { in: found }, direction: 'out' }, ...order })) add(m.leadId, m);
+    } else {
+        const found = [...new Set((await prisma.explorerMessage.findMany({ where: { applicationId: { in: ids }, ...stuck }, select: { applicationId: true } })).map(m => m.applicationId))];
+        if (found.length) for (const m of await prisma.explorerMessage.findMany({ where: { applicationId: { in: found }, direction: 'out' }, ...order })) add(m.applicationId, m);
+    }
+    for (const row of rows) { const state = linkPending(row, byChat.get(row.id) ?? []); if (state) out.set(row.id, state); }
+    return out;
+}
 /** Messages that got to the other side, or that they wrote (`delivery` is '' then). */
 export const REACHED = { delivery: { notIn: ['held', 'failed', 'not_sent'] } };
 /** Without the WhatsApp Business app's own greeting and away messages: they answer nobody. */
 export const NOT_AUTO = { author: { not: 'auto' } };
+/**
+ * An applicant's chat needs the team: they wrote last and Buildy isn't the
+ * one answering, or they asked for a person and only Buildy has said so since.
+ * Or a message to them never got there (`gone`: lost). `last` leaves out
+ * automatic ones.
+ */
+export const applicationWaits = (app: { status: string; withStaff: boolean; reviewReason: string }, last: { direction: string; author: string } | undefined, gone: unknown) =>
+    app.status !== 'awaiting' && (Boolean(gone) || !(app.status === 'interview' && !app.withStaff) && last?.direction === 'in'
+        || app.status === 'review' && app.reviewReason.startsWith(ASKED_FOR_PERSON) && last?.author === 'buildy');
 /**
  * A media lead's chat needs the team: they wrote last and Buildy isn't the one
  * answering, or they asked for a person and only Buildy has said so since. Or
@@ -156,10 +195,10 @@ export async function recordEnquiry(inbound: Inbound, buildyAnswers?: (chat: Bui
     const fresh = !found || Date.now() - found.lastMessageAt.getTime() > NEW_CONVERSATION_MS;
     const chat = found
         ? await prisma.buildyChat.update({ where: { id: found.id }, data: {
-            lastInboundAt: inbound.at, lastMessageAt: new Date(), name: inbound.name || found.name,
+            lastInboundAt: latest(found.lastInboundAt, inbound.at), lastMessageAt: new Date(), name: inbound.name || found.name,
             waUserId: found.waUserId ?? inbound.waUserId, waId: found.waId ?? inbound.waId, archivedAt: null,
         } })
-        : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId ?? current?.waUserId, waId: inbound.waId ?? current?.waId, name: inbound.name || current?.name || '', lastInboundAt: inbound.at, lastMessageAt: new Date() } });
+        : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId ?? current?.waUserId, waId: inbound.waId ?? current?.waId, name: inbound.name || current?.name || '', lastInboundAt: latest(current?.lastInboundAt, inbound.at), lastMessageAt: new Date() } });
     if (buildyAnswers?.(chat, fresh)) startTyping({ waId: chat.waId, waUserId: chat.waUserId }, inbound.id);
     // Stored before a voice note's transcript is in, so the team sees it's there.
     const message = await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'in', author: 'contact', body: inbound.text || '[' + (inbound.type || 'message') + ']', waMessageId: inbound.id } });
@@ -374,8 +413,10 @@ export async function replyToChat(id: string, adminId: string, text: string) {
     if (!windowOpen(chat.lastInboundAt)) return { status: 409 as const };
     const result = await inTurn(contactKey(chat), async () => {
         // It became a media lead (maybe just now, before its turn came): the lead has the chat.
-        const lead = (await prisma.buildyChat.findUnique({ where: { id }, select: { mediaLeadId: true } }))?.mediaLeadId;
-        if (lead) return { lead };
+        const now = await prisma.buildyChat.findUnique({ where: { id }, select: { mediaLeadId: true, lastInboundAt: true } });
+        if (now?.mediaLeadId) return { lead: now.mediaLeadId };
+        // The 24 hours may have run out while it waited.
+        if (!windowOpen(now?.lastInboundAt)) return null;
         await prisma.buildyChat.updateMany({ where: { id, withStaff: false }, data: { withStaff: true, withStaffById: adminId } });
         const sent = await sendText({ waId: chat.waId, waUserId: chat.waUserId }, text);
         const data = { chatId: chat.id, direction: 'out', author: 'team', sentById: adminId, body: text, waMessageId: sent.id ?? null, delivery: sent.delivery, error: sent.error || '' };
@@ -386,6 +427,7 @@ export async function replyToChat(id: string, adminId: string, text: string) {
         await prisma.buildyChat.update({ where: { id }, data: { lastMessageAt: new Date(), seenAt: new Date() } });
         return sent;
     });
+    if (!result) return { status: 409 as const };
     if ('lead' in result) return { status: 'lead' as const, lead: result.lead };
     void pingStaff('enquiry', id);
     await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_REPLY', resource: 'buildy-chat:' + id, metadata: JSON.stringify({ delivery: result.delivery }) } });
@@ -597,13 +639,13 @@ export async function listInbox(filter: InboxFilter, query: string, me: string, 
     const notALead = media ? { mediaLeadId: null } : {};
     const [chats, apps, leads, archivedChats, archivedApps, archivedLeads] = await Promise.all([
         prisma.buildyChat.findMany({ where: { ...shelf, ...notALead }, orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
-        filter === 'enquiries' ? [] : prisma.explorerApplication.findMany({ where: { ...shelf, status: { not: 'awaiting' } }, orderBy: { updatedAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
+        filter === 'enquiries' ? [] : prisma.explorerApplication.findMany({ where: { ...shelf, status: { not: 'awaiting' } }, orderBy: { updatedAt: 'desc' }, take: 300, include: { messages: { where: NOT_AUTO, orderBy: { createdAt: 'desc' }, take: 1 } } }),
         filter === 'enquiries' || !media ? [] : prisma.mediaLead.findMany({ where: { ...shelf, lastMessageAt: { not: null } }, orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { where: NOT_AUTO, orderBy: { createdAt: 'desc' }, take: 1 } } }),
         prisma.buildyChat.count({ where: { archivedAt: { not: null }, ...notALead } }),
         prisma.explorerApplication.count({ where: { archivedAt: { not: null }, status: { not: 'awaiting' }, messages: { some: {} } } }),
         media ? prisma.mediaLead.count({ where: { archivedAt: { not: null }, lastMessageAt: { not: null } } }) : 0,
     ]);
-    const [gone, goneApps, goneLeads, talked, leadsTalked] = await Promise.all([lostIn('enquiry', chats.map(c => c.id)), lostIn('application', apps.map(a => a.id)), lostIn('lead', leads.map(l => l.id)), callTranscripts(apps.filter(canRemindCall)), leadTranscripts(leads.filter(canRemindCall))]);
+    const [gone, goneApps, goneLeads, talked, leadsTalked, appLinks, leadLinks] = await Promise.all([lostIn('enquiry', chats.map(c => c.id)), lostIn('application', apps.map(a => a.id)), lostIn('lead', leads.map(l => l.id)), callTranscripts(apps.filter(canRemindCall)), leadTranscripts(leads.filter(canRemindCall)), linksPending('application', apps), linksPending('lead', leads)]);
     const rows = [
         ...chats.map(chat => {
             const last = chat.messages[0];
@@ -623,9 +665,9 @@ export async function listInbox(filter: InboxFilter, query: string, me: string, 
             const buildyTalking = app.status === 'interview' && !app.withStaff;
             const phase = (() => { try { return (JSON.parse(app.interview || '{}') as { phase?: string }).phase; } catch { return ''; } })();
             return { kind: 'application' as const, type: 'membership' as InboxType, business: '', id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
-                lastAt: last.createdAt, lastId: last.id, preview: (never ?? last).body, waiting: Boolean(never) || !buildyTalking && last.direction === 'in', live: isLive(!buildyTalking, last.createdAt),
+                lastAt: last.createdAt, lastId: last.id, preview: (never ?? last).body, waiting: applicationWaits(app, last, never), live: isLive(!buildyTalking, last.createdAt),
                 unread: !buildyTalking && Boolean(app.lastInboundAt && (!app.seenAt || app.lastInboundAt > app.seenAt)), windowOpen: windowOpen(app.lastInboundAt),
-                application: '', owesReply: buildyTalking && last.direction === 'out', canRemindCall: canRemindCall(app) && !talked.has(app.id), groupInvited: Boolean(app.groupInvitedAt), archived: Boolean(app.archivedAt),
+                application: '', owesReply: buildyTalking && last.direction === 'out', canRemindCall: canRemindCall(app) && !talked.has(app.id), linkPending: appLinks.get(app.id) ?? '', groupInvited: Boolean(app.groupInvitedAt), archived: Boolean(app.archivedAt),
                 marked: settled(app.repliedAt, never), undelivered: Boolean(never), bell: bells.applications.get(app.id) ?? null,
                 canHandBack: phase === 'interview' && (app.status === 'interview' && app.withStaff || app.status === 'review' && !app.decidedBy && /team member replied/.test(app.reviewReason)) };
         }),
@@ -635,7 +677,7 @@ export async function listInbox(filter: InboxFilter, query: string, me: string, 
             return { kind: 'lead' as const, type: 'media' as InboxType, business: lead.business, callStartAt: lead.callStartAt, callEndAt: lead.callEndAt, callCanceledAt: lead.callCanceledAt, closedAt: lead.closedAt, id: lead.id, name: lead.name, status: lead.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
                 lastAt: last.createdAt, lastId: last.id, preview: (never ?? last).body, waiting: leadWaits(lead, last, never), live: isLive(!buildyTalking, last.createdAt),
                 unread: !buildyTalking && Boolean(lead.lastInboundAt && (!lead.seenAt || lead.lastInboundAt > lead.seenAt)), windowOpen: windowOpen(lead.lastInboundAt),
-                application: '', canHandBack: canHandBackLead(lead), owesReply: false, canRemindCall: canRemindCall(lead) && !leadsTalked.has(lead.id), groupInvited: false, archived: Boolean(lead.archivedAt),
+                application: '', canHandBack: canHandBackLead(lead), owesReply: false, canRemindCall: canRemindCall(lead) && !leadsTalked.has(lead.id), linkPending: leadLinks.get(lead.id) ?? '', groupInvited: false, archived: Boolean(lead.archivedAt),
                 marked: settled(lead.repliedAt, never), undelivered: Boolean(never), bell: bells.leads.get(lead.id) ?? null };
         }),
     ].map(row => ({ ...row, needsReply: row.waiting && !row.marked, replied: row.waiting && row.marked, preview: row.preview.slice(0, 140) }))
