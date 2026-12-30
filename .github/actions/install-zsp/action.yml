@@ -9,7 +9,7 @@ runs:
   steps:
     # zsp publishes GitHub Releases only up to v0.4.17 (Aug 2026); v0.5.x, the
     # line that adds the certificate proof the relay checks, ships as source.
-    - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: '1.25.1' # zsp v0.5.13 go.mod: `go 1.25`
         cache: false
