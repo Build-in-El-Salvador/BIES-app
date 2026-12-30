@@ -28,7 +28,7 @@ const db = vi.hoisted(() => {
         return Object.entries(where).every(([key, cond]) => {
             if (key === 'OR') return (cond as Row[]).some((w) => matches(row, w));
             if (cond && typeof cond === 'object' && !(cond instanceof Date) && 'lt' in cond) {
-                return row[key] instanceof Date && row[key] < cond.lt;
+                return (row[key] instanceof Date || typeof row[key] === 'number') && row[key] < cond.lt;
             }
             if (cond && typeof cond === 'object' && !(cond instanceof Date) && 'not' in cond) return row[key] !== cond.not;
             return row[key] === cond || (cond === null && row[key] == null);
@@ -40,7 +40,7 @@ const db = vi.hoisted(() => {
             await io();
             const now = new Date();
             const row = {
-                id: `sess-${++state.seq}`, counter: 0, rotatedAt: null, revokedAt: null, revokedReason: null,
+                id: `sess-${++state.seq}`, counter: 0, graceUses: 0, rotatedAt: null, revokedAt: null, revokedReason: null,
                 createdAt: now, lastUsedAt: now, ...data,
             };
             state.sessions.push(row);
@@ -62,7 +62,9 @@ const db = vi.hoisted(() => {
             let count = 0;
             for (const row of state.sessions) {
                 if (matches(row, where)) {
-                    Object.assign(row, data);
+                    for (const [key, value] of Object.entries(data as Row)) {
+                        row[key] = value && typeof value === 'object' && 'increment' in value ? row[key] + value.increment : value;
+                    }
                     count++;
                 }
             }
@@ -286,6 +288,29 @@ describe('refresh', () => {
         expect(new Set(results.map((r) => r.body.refreshToken)).size).toBe(1);
         expect(sessionRow(first.sessionId).counter).toBe(1);
         expect(sessionRow(first.sessionId).revokedAt).toBeNull();
+    });
+
+    it('keeps a browser with many tabs signed in, but not a token used over and over', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const first = await signIn();
+        const again = () => refresh({ refreshToken: first.refreshToken });
+        // One of them renews the session; the other twenty bring the token just replaced.
+        const tabs = await Promise.all(Array.from({ length: 21 }, again));
+        expect(tabs.map((r) => r.status)).toEqual(Array(21).fill(200));
+        expect(sessionRow(first.sessionId).revokedAt).toBeNull();
+
+        expect((await again()).status).toBe(401);
+        expect(sessionRow(first.sessionId)).toMatchObject({ revokedReason: 'reuse' });
+        expect((await refresh({ refreshToken: tabs[0].body.refreshToken })).status).toBe(401);
+    });
+
+    it('counts afresh after each renewal', async () => {
+        const first = await signIn();
+        const second = (await refresh({ refreshToken: first.refreshToken })).body.refreshToken;
+        await refresh({ refreshToken: first.refreshToken });
+        expect(sessionRow(first.sessionId).graceUses).toBe(1);
+        await refresh({ refreshToken: second });
+        expect(sessionRow(first.sessionId).graceUses).toBe(0);
     });
 
     it('ends the session when a replaced token comes back after the grace period', async () => {

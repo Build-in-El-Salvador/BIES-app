@@ -6,7 +6,7 @@ dotenv.config();
 const nodeEnv = process.env.NODE_ENV || 'development';
 const isProduction = nodeEnv === 'production';
 
-// ─── Security: refuse to start in production with default secrets ───────
+// ─── Security: refuse to start in production with weak secrets ──────────
 if (isProduction) {
     if (!process.env.JWT_SECRET) {
         throw new Error('FATAL: JWT_SECRET environment variable must be set in production');
@@ -14,6 +14,25 @@ if (isProduction) {
     if (!process.env.ENCRYPTION_SECRET) {
         throw new Error('FATAL: ENCRYPTION_SECRET environment variable must be set in production');
     }
+    // Presence is not enough: ENCRYPTION_SECRET wraps every hosted Nostr
+    // private key (AES-256-GCM), JWT_SECRET signs every session. Require
+    // real entropy, not a placeholder like "x" or "changeme".
+    for (const [name, value] of [['JWT_SECRET', process.env.JWT_SECRET], ['ENCRYPTION_SECRET', process.env.ENCRYPTION_SECRET]] as const) {
+        const v = value as string;
+        const distinct = new Set(v).size;
+        if (v.length < 32 || distinct < 10) {
+            throw new Error(`FATAL: ${name} is too weak (min 32 chars, ≥10 distinct characters). Generate one with: openssl rand -base64 48`);
+        }
+    }
+}
+
+const parsedTrustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+if (isProduction && process.env.TRUST_PROXY === undefined) {
+    console.error('[config] WARNING: TRUST_PROXY is not set — every visitor will share one per-IP rate-limit bucket (the ingress proxy). Set TRUST_PROXY=2 for the YunoHost nginx → container nginx chain.');
+}
+if (isProduction && parsedTrustProxy === true) {
+    // 'true' hands X-Forwarded-For to the client: every per-IP limiter becomes spoofable.
+    throw new Error('FATAL: TRUST_PROXY=true is not allowed in production — set an explicit hop count (e.g. TRUST_PROXY=2) or a proxy subnet list.');
 }
 
 // Public origin of the web app; see appPublicUrl below.
@@ -32,7 +51,7 @@ export const config = {
     corsNativeOrigin: process.env.CORS_NATIVE_ORIGIN || 'capacitor://localhost,https://localhost',
     // Proxies between the visitor and this server (see utils/trustProxy.ts).
     // Production runs behind YunoHost nginx and the container nginx: TRUST_PROXY=2.
-    trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
+    trustProxy: parsedTrustProxy,
 
     // ─── Auth ───────────────────────────────────────────────────────────────
     jwtSecret: process.env.JWT_SECRET || devJwtSecret,

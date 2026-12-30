@@ -349,7 +349,8 @@ The NIP-42 auth proxy sits between Nginx and strfry:
 | `PROXY_PORT` | `7778` | Proxy listen port |
 | `UPSTREAM_RELAY` | `ws://bies-relay:7777` | strfry address |
 | `WHITELIST_PATH` | `/app/data/whitelist.txt` | Pubkey whitelist file |
-| `RELAY_URL` | `wss://relay.buildinelsalvador.com` | Public relay URL (for NIP-42 challenge) |
+| `RELAY_URL` | `wss://relay.buildinelsalvador.com` | Public relay URL, accepted in NIP-42 sign-ins |
+| `RELAY_URLS` | `wss://app.buildinelsalvador.com/relay` | Other addresses accepted in NIP-42 sign-ins, comma-separated. Must include the one the app and website connect to, or no member can use the relay |
 | `AUTH_TIMEOUT_MS` | `60000` | Auth challenge timeout |
 
 ## File Storage
@@ -511,7 +512,7 @@ docker compose logs bies-auth-proxy
 
 Common causes:
 - Whitelist file empty or missing
-- `RELAY_URL` doesn't match the actual public URL
+- Neither `RELAY_URL` nor `RELAY_URLS` has the address the client connects to
 - Clock skew between client and server (NIP-42 challenges are time-bound)
 
 ### LibreTranslate Slow to Start

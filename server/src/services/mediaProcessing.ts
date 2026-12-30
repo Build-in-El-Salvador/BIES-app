@@ -37,6 +37,8 @@ export const MAX_SIDE = 1600;
 // at once can't take the server past its memory limit.
 export const MAX_INPUT_PIXELS = 50_000_000;
 const MAX_GIF_BYTES = 15 * 1024 * 1024;
+// A GIF may hold at most this many frames (≈20s at 30fps).
+export const MAX_GIF_FRAMES = 600;
 sharp.cache(false);
 
 /** The longest side of a stored video, in pixels: 720p. */
@@ -136,11 +138,12 @@ export async function prepareMedia(input: Buffer, mimeType: string, options: Med
     switch (mimeType) {
         case 'image/gif': {
             if (input.toString('latin1', 0, 4) !== 'GIF8') throw new UnreadableMediaError();
-            // Kept as sent, so it's held to a size: 15 MB, and its frames
-            // together no bigger than a photo may be.
+            // Kept as sent, so it's held to a size: 15 MB, each frame no
+            // bigger than a photo may be, and so many frames.
             if (input.length > MAX_GIF_BYTES) throw new UnreadableMediaError();
-            const { width, height, pageHeight } = await readMetadata(input);
+            const { width, height, pageHeight, pages = 1 } = await readMetadata(input);
             if (!width || !height || width * height > MAX_INPUT_PIXELS) throw new UnreadableMediaError();
+            if (pages > MAX_GIF_FRAMES) throw new UnreadableMediaError();
             return { buffer: input, mimeType, width, height: pageHeight ?? height };
         }
         case 'video/mp4':

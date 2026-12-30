@@ -71,6 +71,8 @@ services:
       UPSTREAM_RELAY: "ws://bies-relay:7777"
       WHITELIST_PATH: "/app/data/whitelist.txt"
       RELAY_URL: "wss://relay.buildinelsalvador.com"
+      # Where the app and the website reach it (/relay); their sign-in names this address.
+      RELAY_URLS: "wss://app.buildinelsalvador.com/relay"
       AUTH_TIMEOUT_MS: "60000"
     ports:
       - "127.0.0.1:7778:7778"

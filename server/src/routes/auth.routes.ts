@@ -14,6 +14,7 @@ import {
     refresh,
     logout,
     logoutOthers,
+    nostrLoginSchema,
 } from '../controllers/auth.controller';
 
 import { membershipIdentity } from '../controllers/membershipIdentity.controller';
@@ -30,7 +31,7 @@ router.post('/membership-identity', requireKnownOrigin, authenticate, membership
 router.post('/email/start', requireKnownOrigin, authLimiter, validate(emailStartSchema), startEmailLogin);
 router.post('/email/verify', requireKnownOrigin, authLimiter, validate(emailVerifySchema), verifyEmailLogin);
 router.get('/nostr-challenge', authLimiter, getNostrChallenge);
-router.post('/nostr-login', requireKnownOrigin, authLimiter, nostrLogin);
+router.post('/nostr-login', requireKnownOrigin, authLimiter, validate(nostrLoginSchema), nostrLogin);
 
 // Session renewal and sign-out. Neither needs a live access token: refresh
 // runs because it has just expired, and logout must work regardless. The

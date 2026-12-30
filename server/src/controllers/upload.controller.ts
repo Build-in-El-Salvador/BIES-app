@@ -39,8 +39,34 @@ const onDisk = multer.diskStorage({
     filename: (_req, _file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.upload`),
 });
 const storageFor = (file: Express.Multer.File) => (file.mimetype.startsWith('video/') ? onDisk : inMemory);
+
+// What all photos and decks may take of the server's memory together; more are
+// asked to try again in a moment. Videos are on disk, so a few long ones don't
+// keep everyone's photos waiting.
+const MAX_BYTES_IN_MEMORY = 150 * 1024 * 1024;
+let bytesInMemory = 0;
+
+/** Count this upload until its answer is sent. False when there's no room for it now. */
+function holdInMemory(req: Request): boolean {
+    const res = req.res;
+    if (!res || res.destroyed) return false; // already gone: nothing would count it out again
+    const size = Math.min(Number(req.headers['content-length']) || limits.fileSize, limits.fileSize);
+    if (bytesInMemory + size > MAX_BYTES_IN_MEMORY) return false;
+    bytesInMemory += size;
+    res.once('close', () => { bytesInMemory -= size; });
+    return true;
+}
+
 const storage: multer.StorageEngine = {
-    _handleFile: (req, file, cb) => storageFor(file)._handleFile(req, file, cb),
+    _handleFile: (req, file, cb) => {
+        if (storageFor(file) === inMemory && !holdInMemory(req)) {
+            const err: any = new Error('The server is busy with other uploads. Try again in a moment.');
+            err.statusCode = 429;
+            cb(err);
+            return;
+        }
+        storageFor(file)._handleFile(req, file, cb);
+    },
     _removeFile: (req, file, cb) => storageFor(file)._removeFile(req, file, cb),
 };
 
@@ -286,6 +312,16 @@ export async function uploadDeck(req: Request, res: Response): Promise<void> {
         ];
         if (!allowedDecks.includes(req.file.mimetype)) {
             res.status(400).json({ error: 'Only PDF and PowerPoint files are allowed for deck upload' });
+            return;
+        }
+        // The client-declared MIME type is a hint, not proof: check the bytes.
+        const head = req.file.buffer.subarray(0, 8);
+        const isPdf = head.length >= 5 && head.toString('latin1', 0, 5) === '%PDF-';
+        const isOle = head.length >= 8 && head.equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])); // .ppt, and a .pptx with a password
+        const isZip = head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && (head[2] === 3 || head[2] === 5 || head[2] === 7) && (head[3] === 4 || head[3] === 6 || head[3] === 8); // .pptx
+        const signatureOk = req.file.mimetype === 'application/pdf' ? isPdf : isOle || isZip;
+        if (!signatureOk) {
+            res.status(400).json({ error: 'The file contents do not match a PDF or PowerPoint file' });
             return;
         }
 

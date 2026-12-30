@@ -85,6 +85,24 @@ describe('photos', () => {
         expect(out.buffer.equals(gif)).toBe(true);
         expect({ width: out.width, height: out.height }).toEqual({ width: 40, height: 30 });
     });
+
+    /** A GIF of this many frames, black and white in turn (equal ones become one). */
+    async function moving(width: number, height: number, frames: number) {
+        const raw = Buffer.alloc(width * height * 3 * frames);
+        for (let i = 0; i < frames; i++) raw.fill(i % 2 ? 255 : 0, i * width * height * 3, (i + 1) * width * height * 3);
+        return sharp(raw, { raw: { width, height: height * frames, channels: 3, pageHeight: height }, limitInputPixels: false }).gif({ effort: 1 }).toBuffer();
+    }
+
+    it('a moving GIF is measured by one frame, and has a limit to how many', async () => {
+        const long = await moving(600, 600, 150); // more than a photo's pixels in all its frames together
+        expect((await sharp(long).metadata()).pages).toBe(150);
+        expect(await prepareMedia(long, 'image/gif')).toMatchObject({ width: 600, height: 600 });
+        await expect(prepareMedia(await moving(8, 8, 601), 'image/gif')).rejects.toBeInstanceOf(UnreadableMediaError);
+    });
+
+    it('a GIF cut short is turned away as one that can\'t be read', async () => {
+        await expect(prepareMedia(Buffer.from('GIF89a, and then nothing'), 'image/gif')).rejects.toBeInstanceOf(UnreadableMediaError);
+    });
 });
 
 // ─── Videos ───────────────────────────────────────────────────────────────────

@@ -154,7 +154,7 @@ async function emailSignUp(email: string, inviteCode?: string) {
     return call('POST', '/api/auth/email/verify', { body: { email, code, ...(inviteCode !== undefined ? { inviteCode } : {}) } });
 }
 
-async function nostrSignIn(secret: Uint8Array, inviteCode?: string) {
+async function nostrSignIn(secret: Uint8Array, inviteCode?: string, more: Record<string, unknown> = {}) {
     const pubkey = getPublicKey(secret);
     const { body: { challenge } } = await call('GET', `/api/auth/nostr-challenge?pubkey=${pubkey}`);
     const signedEvent = finalizeEvent({
@@ -163,7 +163,7 @@ async function nostrSignIn(secret: Uint8Array, inviteCode?: string) {
         tags: [['u', `${ORIGIN}/api/auth/nostr-login`], ['method', 'POST']],
         content: challenge,
     }, secret);
-    return call('POST', '/api/auth/nostr-login', { body: { pubkey, signedEvent, ...(inviteCode !== undefined ? { inviteCode } : {}) } });
+    return call('POST', '/api/auth/nostr-login', { body: { pubkey, signedEvent, ...(inviteCode !== undefined ? { inviteCode } : {}), ...more } });
 }
 
 const userByEmail = (email: string) => prisma.user.findUnique({ where: { email } });
@@ -196,6 +196,25 @@ describe('invite-only sign-up, retired on 1 Dec 2026', () => {
         expect(normalizeInviteCode('BIES-K7M4-Q9T0')).toBeNull();
         expect(normalizeInviteCode('x'.repeat(65))).toBeNull();
         expect(normalizeInviteCode(12345678)).toBeNull();
+    });
+});
+
+describe('signing in with a Nostr key', () => {
+    it('someone applying for membership gets an applicant’s account, not a member’s', async () => {
+        const applicant = generateSecretKey(), member = generateSecretKey();
+        expect((await nostrSignIn(applicant, undefined, { membershipApplicant: true })).status).toBe(200);
+        expect((await nostrSignIn(member)).status).toBe(200);
+        const made = (key: Uint8Array) => prisma.user.findUnique({ where: { nostrPubkey: getPublicKey(key) } });
+        expect(await made(applicant)).toMatchObject({ websiteApplicant: true, role: 'ATTENDEE' });
+        expect(await made(member)).toMatchObject({ websiteApplicant: false, role: 'MEMBER' });
+    });
+
+    it('turns away a request that isn’t a sign-in, whatever its shape', async () => {
+        const pubkey = getPublicKey(generateSecretKey());
+        const event = { id: 'a'.repeat(64), pubkey, sig: 'b'.repeat(128), kind: 27235, created_at: 1, content: '', tags: [] };
+        for (const signedEvent of [undefined, null, 'x', {}, { ...event, kind: 1 }, { ...event, created_at: 'now' }, { ...event, tags: [1] }]) {
+            expect((await call('POST', '/api/auth/nostr-login', { body: { pubkey, signedEvent } })).status).toBe(400);
+        }
     });
 });
 

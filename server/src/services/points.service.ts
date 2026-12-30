@@ -81,6 +81,11 @@ const LENGTH_BONUS_THRESHOLD = 120;
 const NOTE_RATE_LIMIT_MS = 60_000; // 1 scored note per minute
 const DAILY_POINT_CAP = 100;
 const DAILY_REACTIONS_GIVEN_CAP = 20;
+// Live-scoring freshness bound. Events from the future, or older than a week,
+// score nothing. A week, so members keep their points when the scorer was down
+// for some days and catches up. Backfill passes opts.silent and is exempt.
+const MAX_LIVE_EVENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
 
 // ─── Levels ──────────────────────────────────────────────────────────────────
 
@@ -240,6 +245,33 @@ export async function processEvent(
         select: { id: true, isBanned: true, deletedAt: true },
     });
     if (!user || user.isBanned || user.deletedAt) return;
+
+    // Freshness gate: the per-minute rate limit, daily caps and streak math
+    // all key off event.created_at, which is attacker-controlled. Without
+    // this, notes could collect points for any number of past days. Applies
+    // only to live scoring — the silent backfill replays real history by design.
+    if (!opts.silent) {
+        const ageMs = Date.now() - event.created_at * 1000;
+        if (ageMs > MAX_LIVE_EVENT_AGE_MS || ageMs < -MAX_FUTURE_SKEW_MS) {
+            // The scorer resumes from the newest row (points.indexer.ts), so
+            // no row may be dated later than now.
+            const loggedAt = new Date(Math.min(event.created_at * 1000, Date.now()));
+            await writeAuditRow(
+                user.id,
+                {
+                    nostrEventId: event.id,
+                    kind: event.kind,
+                    reason: classification.type === 'REACTION' ? 'REACTION_GIVEN' : classification.type,
+                    points: 0,
+                    month: monthOf(loggedAt),
+                    targetEventId: classification.type === 'REACTION' ? classification.targetEventId : null,
+                    eventCreatedAt: loggedAt,
+                },
+                { staleEvent: true },
+            );
+            return;
+        }
+    }
 
     const eventDate = new Date(event.created_at * 1000);
     const month = monthOf(eventDate);

@@ -11,6 +11,8 @@ const LISTEN_PORT    = parseInt(process.env.PROXY_PORT || '7778', 10);
 const UPSTREAM_URL   = process.env.UPSTREAM_RELAY || 'ws://bies-relay:7777';
 const WHITELIST_PATH = process.env.WHITELIST_PATH || '/app/data/whitelist.txt';
 const RELAY_URL      = process.env.RELAY_URL || 'wss://relay.buildinelsalvador.com';
+// Other addresses the relay is reached at, comma-separated: the app and the website use this one.
+const RELAY_URLS     = process.env.RELAY_URLS || 'wss://app.buildinelsalvador.com/relay';
 const AUTH_TIMEOUT   = parseInt(process.env.AUTH_TIMEOUT_MS || '30000', 10);
 // The largest message a client may send (an event or a REQ), and how many it
 // may send before signing in; past either, the connection closes.
@@ -18,6 +20,9 @@ const MAX_PAYLOAD    = 512 * 1024;
 const MAX_PENDING    = 50;
 // And how much, in all, before signing in.
 const MAX_PENDING_BYTES = 256 * 1024;
+// Messages a signed-in connection may send at once, and how many a second after that.
+const MSG_BURST      = 200;
+const MSG_PER_SEC    = 20;
 // Connections not yet signed in, per address at once: enough for a room on
 // one venue Wi-Fi opening the app together, not for one machine opening
 // thousands to hold memory.
@@ -31,36 +36,35 @@ const writeRules = createWriteRules({ removedPath: REMOVED_PATH });
 setInterval(() => writeRules.prune(), 60 * 60 * 1000).unref();
 
 // ─── Whitelist check ─────────────────────────────────────────────────────────
+// Cached on file mtime — re-reading and re-splitting the file on every auth
+// and every 60s recheck is a cheap disk-DoS amplifier as the list grows.
+let whitelistCache = { mtimeMs: -1, set: new Set() };
 function isWhitelisted(pubkey) {
     try {
-        if (!fs.existsSync(WHITELIST_PATH)) return false;
-        const content = fs.readFileSync(WHITELIST_PATH, 'utf8');
-        return content.split('\n').map(l => l.trim()).filter(Boolean).includes(pubkey);
+        const stat = fs.statSync(WHITELIST_PATH);
+        if (stat.mtimeMs !== whitelistCache.mtimeMs) {
+            whitelistCache = {
+                mtimeMs: stat.mtimeMs,
+                set: new Set(fs.readFileSync(WHITELIST_PATH, 'utf8').split('\n').map(l => l.trim()).filter(Boolean)),
+            };
+        }
+        return whitelistCache.set.has(pubkey);
     } catch (err) {
         console.error('[Proxy] Whitelist read error:', err.message);
         return false;
     }
 }
 
-// ─── Derive the relay URL from the incoming HTTP upgrade request ─────────────
-// Supports both production (TLS nginx sets X-Forwarded-Proto: https) and local
-// access (no X-Forwarded-Proto → fall back to ws://).
-function resolveRelayUrl(req) {
-    const host = req.headers['host'] || new URL(RELAY_URL).host;
-    const proto = req.headers['x-forwarded-proto'];
-    let scheme;
-    if (proto) {
-        scheme = proto.trim().split(',')[0].trim() === 'https' ? 'wss' : 'ws';
-    } else {
-        // No forwarded proto: use wss only when the host matches the canonical URL
-        const canonicalHost = new URL(RELAY_URL).host;
-        scheme = host === canonicalHost ? new URL(RELAY_URL).protocol.replace(':', '') : 'ws';
-    }
-    return `${scheme}://${host}/relay`;
-}
+// ─── The relay URLs clients may sign ─────────────────────────────────────────
+// From the settings, never from the request's Host or X-Forwarded-Proto. nginx
+// serves the relay at /relay, so an address given without a path counts with
+// that one too. In local dev, set RELAY_URL to the address the client connects to.
+const trimSlashes = (url) => url.trim().replace(/\/+$/, '');
+const ACCEPTED_RELAY_URLS = new Set([RELAY_URL, ...RELAY_URLS.split(',')].map(trimSlashes).filter(Boolean)
+    .flatMap((url) => (/^wss?:\/\/[^/]+$/.test(url) ? [url, `${url}/relay`] : [url])));
 
 // ─── NIP-42 AUTH verification ────────────────────────────────────────────────
-function verifyAuthEvent(event, challenge, expectedRelayUrl) {
+function verifyAuthEvent(event, challenge) {
     // A well-formed event first.
     if (!event || typeof event !== 'object' || Array.isArray(event)) return 'invalid event';
     if (typeof event.pubkey !== 'string' || !Array.isArray(event.tags)
@@ -80,10 +84,9 @@ function verifyAuthEvent(event, challenge, expectedRelayUrl) {
     const challengeTag = event.tags.find(t => t[0] === 'challenge');
     if (!challengeTag || challengeTag[1] !== challenge) return 'challenge mismatch';
 
-    // Check relay tag — normalise trailing slashes before comparing
+    // Check relay tag, whatever its trailing slashes
     const relayTag = event.tags.find(t => t[0] === 'relay');
-    const normalise = (u) => u.replace(/\/+$/, '');
-    if (!relayTag || normalise(relayTag[1]) !== normalise(expectedRelayUrl)) return 'relay URL mismatch';
+    if (!relayTag?.[1] || !ACCEPTED_RELAY_URLS.has(trimSlashes(relayTag[1]))) return 'relay URL mismatch';
 
     // Check created_at is within 10 minutes
     const now = Math.floor(Date.now() / 1000);
@@ -151,12 +154,9 @@ setInterval(() => {
 
 console.log(`[Proxy] NIP-42 auth proxy listening on :${LISTEN_PORT}`);
 console.log(`[Proxy] Upstream relay: ${UPSTREAM_URL}`);
-console.log(`[Proxy] Relay URL for auth: ${RELAY_URL}`);
+console.log(`[Proxy] Relay URLs for auth: ${[...ACCEPTED_RELAY_URLS].join(', ')}`);
 
 wss.on('connection', (clientWs, req) => {
-    // Derive the relay URL this connection is arriving on (handles prod TLS + local access)
-    const connectionRelayUrl = resolveRelayUrl(req);
-
     const ip = clientIp(req);
     if ((unauthedByIp.get(ip) || 0) >= MAX_UNAUTHED_PER_IP) {
         clientWs.close(1013, 'too many connections');
@@ -265,9 +265,24 @@ wss.on('connection', (clientWs, req) => {
         }
     });
 
+    // Per-connection send rate, so one member can't flood the relay: opening
+    // the Feed sends many messages at once, which a full allowance covers; a
+    // client that keeps sending faster than it refills is cut off.
+    let allowance = MSG_BURST;
+    let refilledAt = Date.now();
+
     function handleMessage(data) {
         // Ensure we work with a string (ws delivers Buffers by default)
         const text = typeof data !== 'string' ? data.toString() : data;
+
+        const now = Date.now();
+        allowance = Math.min(MSG_BURST, allowance + ((now - refilledAt) / 1000) * MSG_PER_SEC);
+        refilledAt = now;
+        if (allowance < 1) {
+            clientWs.close(4004, 'rate limit');
+            return;
+        }
+        allowance -= 1;
 
         let msg;
         try {
@@ -281,7 +296,7 @@ wss.on('connection', (clientWs, req) => {
         // Handle AUTH response
         if (msg[0] === 'AUTH' && !authenticated) {
             const event = msg[1];
-            const error = verifyAuthEvent(event, challenge, connectionRelayUrl);
+            const error = verifyAuthEvent(event, challenge);
 
             if (error) {
                 const who = typeof event?.pubkey === 'string' ? event.pubkey.substring(0, 8) : '?';
