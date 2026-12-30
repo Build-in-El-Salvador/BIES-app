@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ChatMediaStore.class);
         registerPlugin(CallAudioRoutes.class);
         registerPlugin(SystemBarColorsPlugin.class);
+        registerPlugin(NotificationSettingsPlugin.class);
         super.onCreate(savedInstanceState);
         // Android 12+ stretches the whole web view at the top and bottom of a
         // page, the fixed header and bottom bar with it. Pages stop at their

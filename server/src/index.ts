@@ -26,6 +26,7 @@ import { startCardSweep } from './services/shareCard.service';
 import { startTwitterRefreshLoop } from './services/twitter.service';
 import { initWebPush, cleanupStaleSubscriptions } from './services/webpush.service';
 import { initApns } from './services/apns.service';
+import { initFcm } from './services/fcm.service';
 import { startPointsScorer, startPointsMaintenanceLoop } from './services/points.indexer';
 import { startBountyMaintenanceLoop } from './services/bounty.service';
 import { publishBadgeDefinitions } from './services/badges.publisher';
@@ -429,8 +430,9 @@ server.listen(config.port, () => {
 ╚══════════════════════════════════════════════════════════════════╝
   `);
 
-    // Both the store app and the isolated member service register iPhones.
+    // Both the store app and the isolated member service register iPhones and Android phones.
     initApns();
+    initFcm();
     if (memberTestServer()) {
         startBuildyJobs(); startChatDeliverySweep(); startMembershipVerification();
         if (!liveMemberServer()) { startMemberTestRelay(); return; }

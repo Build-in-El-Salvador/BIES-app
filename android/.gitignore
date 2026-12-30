@@ -63,7 +63,9 @@ keystore.properties
 .cxx/
 
 # Google Services (e.g. APIs or Firebase)
-# google-services.json
+# Firebase's app file stays out of the public repo: android/ship.sh copies it
+# in from ~/.bies-android at build time.
+google-services.json
 
 # Freeline
 freeline.py
