@@ -248,6 +248,12 @@ nav.mobile-bottom-nav,
 nav.navbar .navbar-orange-line {
     display: none;
 }
+/* Desktop's bar is dark blue. */
+@media (min-width: 1024px) {
+    .luma-header-back {
+        color: white;
+    }
+}
 body .mobile-drawer {
     left: 0;
     right: auto;
