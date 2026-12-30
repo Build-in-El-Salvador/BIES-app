@@ -31,18 +31,20 @@ import {
 } from './buildyClaude';
 import {
     findChat, recordEnquiry, recordEnquiryEcho, recordBuildyNote, notifyNewMessage, notifyEnquiry, answerEnquiry, buildyAnswers, alertWatchers,
-    staffFirstName, chatTranscript, settled, lost, lostIn, stored, newerThan, callTranscripts, canRemindCall, windowOpen, inTurn, contactKey, WINDOW_MS, type HandBackOutcome, type HandedBack,
+    staffFirstName, chatTranscript, settled, lost, lostIn, stored, newerThan, callTranscripts, canRemindCall, windowOpen, inTurn, contactKey, messageProblem, REACHED, WINDOW_MS, type HandBackOutcome, type HandedBack,
 } from './buildyInbox.service';
 import { everyAdmin, pingStaff, senderNames } from './staffTeam.service';
 import { bellsFor, flatAlerts, teamActions } from './teamActions.service';
 import { sendText, sendTemplate, chatLink, readWebhook, whatsappReady, whatsappStatus, voiceTranscript, startTyping, stopTyping, type Echo, type Inbound, type Recipient, type SendResult, noteFailure, takeFailure, undelivered } from './whatsappCloud';
 import type { BuildyChat } from '@prisma/client';
 import { readDesk, isAgreeTap, againLine, type Lang, type SignUpDetails } from './buildyDesk';
+import { awaitingLeadByNumber, enquirySince, handleLeadEcho, handleLeadInbound, leadByCode, leadCode, leadFromChat, leadHasMessage, leadOfSender } from './mediaLeads.service';
 import { bookingLink, calendlyConfigured, calendlyStatus, forgetCalendlyBookings, startCalendlySync } from './calendly';
 import { callScore, clearFollowUp, crmForExplorer, fitOfScore, followUpProblem, personForExplorer, renameFromExplorer, setFollowUp, stageFromApplication, talkedSince, type DeclineCode, type FollowUpInput, type NotYetCode } from './crm.service';
 
 const supportEmail = () => process.env.EXPLORER_SUPPORT_EMAIL || 'info@buildinelsalvador.com';
 const applyUrl = () => process.env.EXPLORER_APPLY_URL || 'https://buildinelsalvador.com/memberships';
+const mediaUrl = 'https://buildinelsalvador.com/media';
 const codePattern = /\bEXP-([0-9A-F]{6})\b/i;
 // The BIES membership interview, as booked from the website (public).
 export const DEFAULT_CALL_LINK = 'https://calendly.com/buildinelsalvador/bies-membership-interview';
@@ -235,14 +237,17 @@ async function handleDelivery(payload: unknown) {
         const update = { where: { waMessageId: s.id, delivery: earlier }, data: { delivery: s.status, ...(s.error ? { error: s.error } : {}) } };
         // It may not be stored yet: whoever stores it finds the failure (stored).
         if (s.status === 'failed') noteFailure(s.id, s.error || '');
-        const found = (await prisma.explorerMessage.updateMany(update)).count + (await prisma.buildyChatMessage.updateMany(update)).count;
+        const found = (await prisma.explorerMessage.updateMany(update)).count + (await prisma.buildyChatMessage.updateMany(update)).count
+            + (await prisma.mediaLeadMessage.updateMany(update)).count;
         // It needs a reply again (lost): the lists staff have open show it.
         if (s.status === 'failed' && found) {
             takeFailure(s.id);
             const lost = await prisma.explorerMessage.findUnique({ where: { waMessageId: s.id }, select: { applicationId: true } });
             const inChat = lost ? null : await prisma.buildyChatMessage.findUnique({ where: { waMessageId: s.id }, select: { chatId: true } });
+            const media = lost || inChat ? null : await prisma.mediaLeadMessage.findUnique({ where: { waMessageId: s.id }, select: { leadId: true } });
             if (lost) void pingStaff('application', lost.applicationId);
             else if (inChat) void pingStaff('enquiry', inChat.chatId);
+            else if (media) void pingStaff('lead', media.leadId);
         }
     }
     await Promise.all(work);
@@ -252,6 +257,13 @@ async function findForSender(inbound: Pick<Inbound, 'waId' | 'waUserId'>) {
     const who = [inbound.waUserId ? { waUserId: inbound.waUserId } : null, inbound.waId ? { waId: inbound.waId } : null].filter(Boolean) as object[];
     if (!who.length) return null;
     return prisma.explorerApplication.findFirst({ where: { OR: who, status: { not: 'awaiting' } }, orderBy: { updatedAt: 'desc' } });
+}
+
+/** The sender's media lead, when that chat is more recent than their Explorer one (any of them, counting what got through). */
+async function mediaLeadFor(sender: Pick<Inbound, 'waId' | 'waUserId'>, app: Application | null) {
+    const who = [sender.waUserId ? { waUserId: sender.waUserId } : null, sender.waId ? { waId: sender.waId } : null].filter(Boolean) as object[];
+    const last = app && await prisma.explorerMessage.findFirst({ where: { application: { OR: who }, ...REACHED }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } });
+    return leadOfSender(sender, app ? last?.createdAt ?? app.createdAt : null);
 }
 
 // Echoes that aren't a person taking over. Meta doesn't say whether the
@@ -298,13 +310,22 @@ const echoSettleMs = () => Number(process.env.EXPLORER_ECHO_SETTLE_MS ?? 3000);
  * the team.
  */
 async function handleEcho(echo: Echo) {
-    const app = await findForSender(echo);
-    const chat = app ? null : await findChat(echo);
-    if (app || chat) await new Promise((resolve) => setTimeout(resolve, echoSettleMs()));
+    let app = await findForSender(echo);
+    // A media lead's chat (mediaLeads.service.ts), unless the team is writing to them about an enquiry.
+    let lead = await mediaLeadFor(echo, app);
+    if (lead) app = null;
+    if (lead && await enquirySince(lead, echo)) lead = null;
+    // The team writing first to someone whose Media Engine form is waiting.
+    const waiting = app || lead ? null : await awaitingLeadByNumber(echo.waId);
+    const chat = app || lead ? null : await findChat(echo);
+    if (app || lead || waiting || chat) await new Promise((resolve) => setTimeout(resolve, echoSettleMs()));
     // Buildy's own or the app's own message, or a retried webhook.
     if (await prisma.explorerMessage.findUnique({ where: { waMessageId: echo.id } })) return;
     if (await prisma.buildyChatMessage.findUnique({ where: { waMessageId: echo.id } })) return;
-    const byItself = automatic(echo, app ?? chat);
+    if (await leadHasMessage(echo.id)) return;
+    const byItself = automatic(echo, app ?? lead ?? chat);
+    if (!byItself) lead ??= waiting;
+    if (lead) { await handleLeadEcho(await prisma.mediaLead.findUniqueOrThrow({ where: { id: lead.id } }), echo, byItself); return; }
     // Not an applicant: the team's reply joins the enquiry's chat in the inbox.
     if (!app) { await recordEnquiryEcho(echo, byItself); return; }
     await prisma.explorerMessage.create({ data: { applicationId: app.id, direction: 'out', author: 'team', body: echo.text, waMessageId: echo.id, delivery: 'sent' } });
@@ -317,28 +338,38 @@ async function handleEcho(echo: Echo) {
 }
 
 async function handleInbound(inbound: Inbound) {
-    if (await prisma.explorerMessage.findUnique({ where: { waMessageId: inbound.id } })) return; // a retried webhook
+    // A retried webhook, whichever chat it was in: they may be in another one by now.
+    if (await prisma.explorerMessage.findUnique({ where: { waMessageId: inbound.id } })) return;
+    if (await prisma.buildyChatMessage.findUnique({ where: { waMessageId: inbound.id } })) return;
+    if (await leadHasMessage(inbound.id)) return;
     heard(inbound);
     const settings = await explorerSettings();
-    const code = codePattern.exec(inbound.text)?.[0]?.toUpperCase();
-    let app = code ? await prisma.explorerApplication.findUnique({ where: { code } }) : await findForSender(inbound);
+    const mediaCode = leadCode(inbound.text);
+    const code = codePattern.exec(inbound.text)?.[0]?.toUpperCase() ?? mediaCode;
+    let app = mediaCode ? null : code ? await prisma.explorerApplication.findUnique({ where: { code } }) : await findForSender(inbound);
+    // A Media Engine application (mediaLeads.service.ts): its code, or the chat they're in now.
+    let lead = mediaCode ? await leadByCode(mediaCode, inbound) : code ? null : await mediaLeadFor(inbound, app);
+    // Unless the team has just written to them about an enquiry: they're answering that.
+    if (lead && !mediaCode && await enquirySince(lead, inbound)) lead = app = null;
+    // A button or a menu row they tapped: Buildy's media questions have none, so it's from signing up for Explorer or from an enquiry.
+    if (lead && !mediaCode && inbound.choice && (isAgreeTap(inbound.choice) || (await findChat(inbound))?.mediaLeadId === null)) lead = null;
+    if (lead) { await handleLeadInbound(lead, inbound); return; }
     const sameSender = (a: Application) => (inbound.waUserId && a.waUserId === inbound.waUserId) || (inbound.waId && a.waId === inbound.waId);
 
     if (!app || (code && app.status !== 'awaiting' && !sameSender(app))) {
         // Not an applicant: a general enquiry, kept in the inbox. With the
         // menu on, Buildy answers it until the team has it; otherwise the
         // team answers from the app or the phone.
-        if (await prisma.buildyChatMessage.findUnique({ where: { waMessageId: inbound.id } })) return; // a retried webhook
         const { chat, text, fresh } = await recordEnquiry(inbound, code ? undefined : (c, isNew) => buildyAnswers(c, isNew, settings));
         if (code) {
             if (settings.notifyAdmins) await notifyEnquiry(chat);
             const key = inbound.waUserId || inbound.waId || inbound.id;
             if (!firstTimeToday(key)) return;
-            const note = 'I couldn’t match that application code. Please check it, or apply again at ' + applyUrl() + '. For help, email ' + supportEmail() + '.';
+            const note = 'I couldn’t match that application code. Please check it, or apply again at ' + (mediaCode ? mediaUrl : applyUrl()) + '. For help, email ' + supportEmail() + '.';
             await recordBuildyNote(chat.id, note, await sendText({ waId: inbound.waId, waUserId: inbound.waUserId }, note));
             return;
         }
-        if (await answerEnquiry(chat, inbound, text, fresh, settings, (c, details, lang) => signUpOnWhatsApp(c, inbound, details, lang, settings))) return;
+        if (await answerEnquiry(chat, inbound, text, fresh, settings, (c, details, lang) => signUpOnWhatsApp(c, inbound, details, lang, settings), (c) => leadFromChat(c))) return;
         if (settings.notifyAdmins) await notifyEnquiry(chat);
         return;
     }
@@ -861,18 +892,6 @@ function canHandBack(app: { status: string; withStaff: boolean; decidedBy: strin
 }
 
 /**
- * A message the team rewrote before it goes: what's wrong with it, or ''.
- * The link it carries (the call booking, the group invitation) must stay in it.
- */
-export function messageProblem(text: string, link = ''): string {
-    const body = text.trim();
-    if (!body) return 'Write the message first.';
-    if (body.length > 4096) return 'WhatsApp messages can be up to 4,096 characters.';
-    if (link && !body.includes(link)) return 'Keep the link in the message: ' + link;
-    return '';
-}
-
-/**
  * Send a team decision now, or hold it for the applicant's next message and
  * nudge them to reply with the update template. Without `withNudge` it just waits:
  * a "not now" after the call, which they already heard on the call.
@@ -1251,6 +1270,8 @@ async function followUp(id: string, now: Date): Promise<boolean> {
     // What they were asked never reached them: the team has it, in Needs reply.
     if ((await lostIn('application', [id])).size) return false;
     if (!app || !last || app.archivedAt || app.teamSpokeAt || !owesReply(app, last)) return false;
+    // They're answering Buildy about the Media Engine now: a question here would mix the two up.
+    if (await mediaLeadFor(app, app)) return false;
     const which = followUpDue({ now, lastInboundAt: app.lastInboundAt, lastOutAt: last.createdAt, remindedAt: app.remindedAt, windowMs: WINDOW_MS });
     if (!which) return false;
     // Claimed before it goes, so it can't go twice.

@@ -56,8 +56,9 @@ async function sendAuthorized(path, init) {
         const options = {
             ...init,
             // X-BIES-Client: this client knows the dining ("luma") and health
-            // categories (server index.ts), and "Not yet" (server staffShared.ts).
-            headers: { 'X-BIES-Client': 'luma health notyet', ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            // categories (server index.ts), and "Not yet" and media leads in
+            // the inbox and the CRM (server staffShared.ts).
+            headers: { 'X-BIES-Client': 'luma health notyet media', ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         };
         if (isNativePlatform()) {
             const { canSendNatively, nativeFetch } = await loadNativeHttp();
@@ -755,7 +756,7 @@ export const searchApi = {
 // ─── Admin ────────────────────────────────────────────────────────────────────
 
 // Where each kind of page's Team actions live.
-const ALERT_PATHS = { application: '/admin/explorer/', enquiry: '/admin/explorer/chats/', person: '/admin/crm/' };
+const ALERT_PATHS = { application: '/admin/explorer/', enquiry: '/admin/explorer/chats/', person: '/admin/crm/', lead: '/admin/media-leads/' };
 export const adminApi = {
     buildyJobs: () => get('/admin/buildy/jobs'),
     saveBuildyJob: (id, revision, job) => post('/admin/buildy/jobs/save',{id,revision,job}),
@@ -813,6 +814,31 @@ export const adminApi = {
     explorerScore: () => get('/admin/explorer/score'),
     setExplorerScoreRemoved: (id, removed) => put('/admin/explorer/' + encodeURIComponent(id) + '/score-removed', { removed }),
     saveExplorerNote: (id, note) => put('/admin/explorer/' + encodeURIComponent(id) + '/note', { note }),
+    // Media Leads: Media Engine applicants Buildy screens on WhatsApp. filter: review | open | scheduled | all | archived.
+    mediaLeads: (params = {}) => get('/admin/media-leads', params),
+    mediaLead: (id) => get('/admin/media-leads/' + encodeURIComponent(id)),
+    // An enquiry in the inbox that's about the Media Engine goes on as a lead: { id }.
+    mediaLeadFromChat: (chatId, business) => post('/admin/media-leads/from-chat', { chatId, business }),
+    // `decision`: { text } as the team rewrote it, or { quiet: true } to send nothing; `note` for the
+    // team; `from`, the status it was when they opened the sheet. "Not yet" adds { code, checkIn: { on, note, to } }.
+    approveMediaLead: (id, decision = {}) => post('/admin/media-leads/' + encodeURIComponent(id) + '/approve', decision),
+    declineMediaLead: (id, decision = {}) => post('/admin/media-leads/' + encodeURIComponent(id) + '/decline', decision),
+    notYetMediaLead: (id, decision) => post('/admin/media-leads/' + encodeURIComponent(id) + '/not-yet', decision),
+    setMediaLeadCheckIn: (id, checkIn) => put('/admin/media-leads/' + encodeURIComponent(id) + '/check-in', checkIn),
+    clearMediaLeadCheckIn: (id) => del('/admin/media-leads/' + encodeURIComponent(id) + '/check-in'),
+    // A reminder to book their call: `text` only while WhatsApp's 24 hours are open; `seen`: how many had gone.
+    remindMediaLeadCall: (id, language, text, seen) => post('/admin/media-leads/' + encodeURIComponent(id) + '/remind-call', { language, seen, ...(text ? { text } : {}) }),
+    // After the call: won | lost. review reopens it. `from`: the status they were looking at.
+    setMediaLeadOutcome: (id, status, from) => post('/admin/media-leads/' + encodeURIComponent(id) + '/outcome', { status, from }),
+    scoreMediaLead: (id) => post('/admin/media-leads/' + encodeURIComponent(id) + '/score', {}),
+    saveMediaLeadNote: (id, note) => put('/admin/media-leads/' + encodeURIComponent(id) + '/note', { note }),
+    replyMediaLead: (id, text) => post('/admin/media-leads/' + encodeURIComponent(id) + '/reply', { text }),
+    takeOverMediaLead: (id) => post('/admin/media-leads/' + encodeURIComponent(id) + '/take-over', {}),
+    handBackMediaLead: (id) => post('/admin/media-leads/' + encodeURIComponent(id) + '/hand-back', {}),
+    archiveMediaLead: (id, archived) => post('/admin/media-leads/' + encodeURIComponent(id) + '/archive', { archived }),
+    deleteMediaLead: (id) => del('/admin/media-leads/' + encodeURIComponent(id)),
+    mediaLeadSettings: () => get('/admin/media-leads/settings'),
+    saveMediaLeadSettings: (settings) => put('/admin/media-leads/settings', settings),
     // Staff → CRM (beta)
     crmPeople: (params = {}) => get('/admin/crm', params),
     crmPerson: (id) => get('/admin/crm/' + encodeURIComponent(id)),

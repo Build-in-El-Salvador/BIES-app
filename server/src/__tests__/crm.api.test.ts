@@ -465,7 +465,7 @@ describe('CRM (beta)', () => {
         try {
             const list = await json('/');
             expect(Object.fromEntries(list.people.map((p: { name: string; bell: string }) => [p.name, p.bell]))).toEqual({ 'Ana Rivera': 'Staff Test', 'Walk In': 'Staff Test' });
-            expect(list.bells).toEqual({ all: true, active: true, members: false, not_yet: false, declined: false });
+            expect(list.bells).toEqual({ all: true, active: true, clients: false, members: false, not_yet: false, declined: false });
         } finally { adminId = me; }
         expect((await json('/')).people.every((p: { bell: null }) => p.bell === null)).toBe(true);
     });

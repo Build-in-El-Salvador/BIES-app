@@ -3,15 +3,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { route } from './chatValidation';
-import { notYetForOlderApps, sendAlert } from './staffShared';
+import { mediaForOlderApps, notYetForOlderApps, sendAlert } from './staffShared';
 import {
-    STAGES, SHOWS, DECLINE_CODES, type Show, type DeclineCode, listPeople, getPerson, addPerson, editPerson, setEmailUpdates, addCall, personForExplorer,
+    STAGES, SHOWS, CLIENTS, DECLINE_CODES, type Show, type DeclineCode, listPeople, getPerson, addPerson, editPerson, setEmailUpdates, addCall, personForExplorer,
     getCall, readCallAgain, deleteCall, profileAgain, deletePerson, cleanTranscript, setFollowUp, clearFollowUp,
 } from '../services/crm.service';
 
 const router = Router();
 router.use((_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
-router.use(notYetForOlderApps);
+router.use(notYetForOlderApps, mediaForOlderApps);
 
 const status = (res: import('express').Response, code: 200 | 404 | 503, body: Record<string, unknown> = { ok: true }) => {
     if (code === 200) res.json(body); else res.sendStatus(code);
@@ -21,7 +21,7 @@ const problem = (error: z.ZodError) => error.issues[0]?.message || 'Check the de
 router.get('/', route(async (req, res) => {
     const show = (SHOWS as readonly string[]).includes(String(req.query.show)) ? req.query.show as Show : 'all';
     const reason = (DECLINE_CODES as readonly string[]).includes(String(req.query.reason)) ? req.query.reason as DeclineCode : '';
-    res.json(await listPeople(show, req.query.emails === '1', String(req.query.q || '').trim().slice(0, 100), req.user!.id, { followUps: req.query.followups === '1', reason }));
+    res.json(await listPeople(show, req.query.emails === '1', String(req.query.q || '').trim().slice(0, 100), req.user!.id, { followUps: req.query.followups === '1', reason, client: CLIENTS.find(c => c === req.query.client) }));
 }));
 
 const contact = {

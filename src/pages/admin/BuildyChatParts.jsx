@@ -66,6 +66,10 @@ export function Composer({ windowOpen, closed, blocked = false, hint, onSend, la
     const off = blocked && !windowOpen;
     // It was accepted, and then it failed: its bubble says so, and this no longer says it went.
     const lost = last?.direction === 'out' && last.delivery === 'failed';
+    // Nor once they've written again: how it went is on its bubble from then on.
+    useEffect(() => { if (lost || last?.direction === 'in') setResult(''); }, [lost, last?.id]);
+    // The 24 hours ran out while they were writing: the line under the box says so now.
+    useEffect(() => { if (off) setError(''); }, [off]);
 
     async function submit(event) {
         event.preventDefault();

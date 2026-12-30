@@ -6,14 +6,15 @@
 // the BIES Calendly account's recent and upcoming events (read-only, with the
 // personal access token in CALENDLY_TOKEN) and records each booking on its
 // application: by the code, else by the invitee's email for a booking of the
-// membership call. A reschedule moves the time; a cancellation is kept as one.
+// membership call. Media Leads (mediaLeads.service.ts) work the same way, by
+// the lead's code only. A reschedule moves the time; a cancellation is kept as one.
 // Without the token nothing runs, and the admin page shows no booking line.
 
 import prisma from '../lib/prisma';
 import { pingStaff } from './staffTeam.service';
 
 const API = 'https://api.calendly.com';
-const CODE = /^EXP-[0-9A-F]{6}$/;
+const CODE = /^(?:EXP|MED)-[0-9A-F]{6}$/;
 const MINUTE = 60_000;
 
 export const calendlyConfigured = () => Boolean(process.env.CALENDLY_TOKEN?.trim());
@@ -25,12 +26,12 @@ export const calendlyConfigured = () => Boolean(process.env.CALENDLY_TOKEN?.trim
  * Calendly's form, and their application code to find the booking by. Only
  * for Calendly links: another scheduler gets the link as it is.
  */
-export function bookingLink(base: string, app: { code: string; name: string; email: string }): string {
+export function bookingLink(base: string, app: { code: string; name: string; email?: string }): string {
     let url: URL;
     try { url = new URL(base); } catch { return base; }
     if (url.protocol !== 'https:' || !/(^|\.)calendly\.com$/i.test(url.hostname)) return base;
     if (app.name.trim()) url.searchParams.set('name', app.name.trim());
-    if (app.email.trim()) url.searchParams.set('email', app.email.trim());
+    if (app.email?.trim()) url.searchParams.set('email', app.email.trim());
     url.searchParams.set('utm_source', 'buildy');
     url.searchParams.set('utm_content', app.code);
     return url.toString();
@@ -177,9 +178,11 @@ async function membershipCallTypes(callLink: string, where: Record<string, strin
     return uris;
 }
 
+const bookingFields = { id: true, code: true, callInvitee: true, callStartAt: true, callEndAt: true, callBookedAt: true, callHost: true, callCanceledAt: true, callSince: true } as const;
+
 /** The application a booking belongs to: by its code, else by email for a booking of the membership call. */
 async function applicationFor(b: Booking, callTypeUris: Set<string>) {
-    const select = { id: true, code: true, callInvitee: true, callStartAt: true, callEndAt: true, callBookedAt: true, callHost: true, callCanceledAt: true, callSince: true } as const;
+    const select = bookingFields;
     if (b.code) {
         const app = await prisma.explorerApplication.findUnique({ where: { code: b.code }, select });
         if (app) return app;
@@ -187,6 +190,20 @@ async function applicationFor(b: Booking, callTypeUris: Set<string>) {
     // Calendly's other event types (a sponsor call, say) aren't the membership call. Unknown call type: any.
     if (!b.email || callTypeUris.size && !callTypeUris.has(b.eventType)) return null;
     return prisma.explorerApplication.findFirst({ where: { email: b.email, createdAt: { lte: b.bookedAt } }, orderBy: { createdAt: 'desc' }, select });
+}
+
+/** A media lead's booking, by its code. */
+async function recordLeadBooking(b: Booking): Promise<boolean> {
+    const lead = await prisma.mediaLead.findUnique({ where: { code: b.code }, select: bookingFields });
+    if (!lead || lead.callSince && b.bookedAt < lead.callSince) return false;
+    const next = bookingUpdate(lead, b);
+    if (!next) return false;
+    const { count } = await prisma.mediaLead.updateMany({ where: { id: lead.id, callInvitee: lead.callInvitee, callCanceledAt: lead.callCanceledAt }, data: next });
+    if (!count) return false;
+    await prisma.auditLog.create({ data: { action: next.callCanceledAt ? 'MEDIA_LEAD_CALL_CANCELED' : 'MEDIA_LEAD_CALL_BOOKED', resource: 'media-lead:' + lead.code,
+        metadata: JSON.stringify({ start: next.callStartAt?.toISOString() ?? null }) } });
+    void pingStaff('lead', lead.id);
+    return true;
 }
 
 /**
@@ -205,6 +222,7 @@ export async function syncCalendlyBookings(since: Date, callLink: string): Promi
         // Oldest first, so a reschedule lands after the booking it replaces.
         const bookings = invitees.map(i => readBooking(event, i)).filter((b): b is Booking => Boolean(b)).sort((a, b) => a.bookedAt.getTime() - b.bookedAt.getTime());
         for (const b of bookings) {
+            if (b.code.startsWith('MED-')) { if (await recordLeadBooking(b)) changed++; continue; }
             const app = await applicationFor(b, types);
             // The call link went again after an earlier call: that call's booking isn't the new one.
             if (!app || app.callSince && b.bookedAt < app.callSince) continue;

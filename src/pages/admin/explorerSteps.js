@@ -1,5 +1,5 @@
 /**
- * The six steps of an Explorer application (Staff → Buildy → Explorer
+ * The six steps of an Explorer application (Staff → Buildy → Membership
  * applications): 1 screening (Buildy's interview on WhatsApp), 2 review (send
  * the call link, "Not yet", or decline), 3 the interview call they book on Calendly,
  * 4 its transcript, 5 the final decision after the call, and 6 their welcome

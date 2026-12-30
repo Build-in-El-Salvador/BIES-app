@@ -5,6 +5,8 @@
 //   - Explorer applicants, from Buildy's WhatsApp interviews (explorer_applications);
 //   - paid-plan applicants, from the website's applications, every 10 minutes,
 //     with MEMBERSHIP_REVIEW_KEY (the reviewer key of the website's /admin/memberships/);
+//   - businesses that applied for the BIES Media Engine (media_leads), tagged as
+//     potential clients, or clients once won, beside the membership stage;
 // and staff add anyone else by hand. The same person is matched by email or
 // WhatsApp number, so an Explorer who later applies for a paid plan stays one record.
 //
@@ -30,8 +32,11 @@ import { createNotification } from './notification.service';
 export const STAGES = ['applied', 'interview', 'review', 'call', 'approved', 'member', 'not_yet', 'declined', 'contact'] as const;
 export type Stage = typeof STAGES[number];
 const IN_PROGRESS: Stage[] = ['applied', 'interview', 'review', 'call', 'approved'];
-export const SHOWS = ['all', 'active', 'members', 'not_yet', 'declined'] as const;
+export const SHOWS = ['all', 'active', 'members', 'clients', 'not_yet', 'declined'] as const;
 export type Show = typeof SHOWS[number];
+// From their media leads, beside the stage (CrmPerson.client). "Clients" shows the first two.
+export const CLIENTS = ['potential', 'client', 'past'] as const;
+export type Client = typeof CLIENTS[number];
 // Why someone was declined after the call (explorer_applications.decline_code). Since
 // "Not yet" (2026-12-30) the app sends only not_fit; the others are on older declines.
 export const DECLINE_CODES = ['not_paying', 'event_first', 'moving_later', 'not_fit', 'other'] as const;
@@ -220,19 +225,77 @@ export async function syncExplorer(force = false) {
 }
 
 /** Applications of this kind staff removed from the CRM. */
-async function skips(kind: 'explorer' | 'website') {
+async function skips(kind: 'explorer' | 'website' | 'media') {
     const rows = await prisma.crmSkip.findMany({ where: { key: { startsWith: kind + ':' } }, select: { key: true } });
     return new Set(rows.map(r => r.key.slice(kind.length + 1)));
 }
 
 async function unlink(id: string, kind: 'explorer' | 'website') {
-    const p = await prisma.crmPerson.update({ where: { id }, data: kind === 'explorer' ? { explorerApplicationId: null, explorerSeen: '' } : { websiteApplicationId: null }, include: { _count: { select: { calls: true } } } });
-    if (p.source !== 'manual' && !p.explorerApplicationId && !p.websiteApplicationId && !p._count.calls && !p.notes.trim()) {
+    const p = await prisma.crmPerson.update({ where: { id }, data: kind === 'explorer' ? { explorerApplicationId: null, explorerSeen: '' } : { websiteApplicationId: null }, include: { _count: { select: { calls: true, mediaLeads: true, staffAlerts: true } } } });
+    // Someone who came in as a media lead: what the team set by hand keeps them, as when the lead goes (bringLeads).
+    const byHand = p.source === 'media' && (p.stageSetById || p.followUpOn || p.emailUpdatesById || p._count.staffAlerts);
+    if (!byHand && p.source !== 'manual' && !p.explorerApplicationId && !p.websiteApplicationId && !p._count.mediaLeads && !p._count.calls && !p.notes.trim()) {
         await prisma.crmPerson.delete({ where: { id } });
         return;
     }
     await restage(id);
 }
+
+// ─── Media leads ─────────────────────────────────────────────────────────────
+
+const clientOf = (leads: { status: string }[]): Client | '' => !leads.length ? ''
+    : leads.some(l => l.status === 'won') ? 'client' : leads.some(l => l.status !== 'lost' && l.status !== 'declined') ? 'potential' : 'past';
+
+let mediaMark = '', mediaSync: Promise<void> = Promise.resolve();
+/**
+ * Brings media leads in: every minute, and when a screen that shows them opens,
+ * if any lead changed. The person is matched by WhatsApp number; someone may
+ * have several leads. One at a time, so two screens don't make the same person twice.
+ */
+export function syncMedia(): Promise<void> {
+    mediaSync = mediaSync.then(bringLeads, bringLeads);
+    return mediaSync;
+}
+const leadsMark = async () => {
+    const seen = await prisma.mediaLead.aggregate({ _count: { _all: true }, _max: { updatedAt: true } });
+    return seen._count._all + ':' + (seen._max.updatedAt?.getTime() ?? 0);
+};
+async function bringLeads() {
+    // As they are now: one that arrives while this runs is brought in next time.
+    const mark = await leadsMark();
+    if (mark === mediaMark) return;
+    const skipped = await skips('media');
+    for (const l of await prisma.mediaLead.findMany({ where: { crmPersonId: null }, orderBy: { createdAt: 'asc' } })) {
+        if (skipped.has(l.id)) continue;
+        const phones = [...new Set([phoneOf(l.phone), phoneOf(l.waId)].filter(Boolean))];
+        const match = phones.length ? await prisma.crmPerson.findFirst({ where: { phone: { in: phones } }, orderBy: { createdAt: 'asc' } }) : null;
+        // Buildy's profile is about joining BIES: it isn't written for someone who only applied for the Media Engine.
+        const person = match ?? await prisma.crmPerson.create({ data: { name: l.name.trim() || l.business.trim() || phones[0] || 'Media lead', phone: phones[0] ?? '', source: 'media', activeAt: l.createdAt, profileDue: false } });
+        await prisma.mediaLead.update({ where: { id: l.id }, data: { crmPersonId: person.id } });
+    }
+    for (const p of await prisma.crmPerson.findMany({ where: { OR: [{ mediaLeads: { some: {} } }, { client: { not: '' } }] }, include: { mediaLeads: { select: { status: true, updatedAt: true } } } })) {
+        // Their leads were deleted (by staff, or after 12 months): the person stays only if something else holds them, or the team made them more than that.
+        if (!p.mediaLeads.length && (await prisma.crmPerson.deleteMany({ where: {
+            id: p.id, source: 'media', mediaLeads: { none: {} }, explorerApplicationId: null, websiteApplicationId: null, calls: { none: {} }, staffAlerts: { none: {} },
+            notes: '', stageSetById: null, email: '', emailUpdatesById: null, followUpOn: '',
+        } })).count) continue;
+        const client = clientOf(p.mediaLeads), at = Math.max(0, ...p.mediaLeads.map(l => l.updatedAt.getTime()));
+        if (client === p.client && at - p.activeAt.getTime() <= DAY) continue;
+        await prisma.crmPerson.update({ where: { id: p.id }, data: { client, activeAt: client === p.client ? new Date(at) : new Date() } });
+        void pingStaff('person', p.id);
+    }
+    mediaMark = mark;
+}
+
+/** The CRM record of a media lead, for the lead's page; null when staff deleted it from the CRM. */
+export async function personForLead(leadId: string) {
+    await syncMedia();
+    const lead = await prisma.mediaLead.findUnique({ where: { id: leadId }, select: { crmPerson: { select: { id: true, stage: true, client: true } } } });
+    return lead?.crmPerson ?? null;
+}
+
+const LEAD_FIELDS = { id: true, code: true, business: true, status: true, withStaff: true, score: true, closeCode: true, followUpOn: true, callStartAt: true, callCanceledAt: true, createdAt: true } as const;
+const NEWEST_LEADS = { select: LEAD_FIELDS, orderBy: { createdAt: 'desc' as const } };
 
 // ─── The website's paid-plan applications ────────────────────────────────────
 
@@ -318,7 +381,7 @@ async function fromWebsite(item: z.infer<typeof websiteItem>) {
 // ─── Buildy's profile ────────────────────────────────────────────────────────
 
 const fmtDay = (d: Date | number) => new Date(d).toISOString().slice(0, 10);
-type Source = { kind: 'application' | 'interview' | 'call'; at: string; id?: string; readAt?: string };
+type Source = { kind: 'application' | 'interview' | 'media' | 'call'; at: string; id?: string; readAt?: string };
 type StoredCallReading = CallReading & { readAt?: string };
 
 /** Everything Buildy reads to write someone's profile, oldest first, and what it came from. */
@@ -340,6 +403,13 @@ async function materialFor(p: { id: string; name: string; plan: string; explorer
                 + (app.publicBio.trim() ? 'Their bio: ' + app.publicBio.trim() + '\n\n' : '') + lines.join('\n').slice(-40_000));
             from.push({ kind: 'interview', at: fmtDay(app.createdAt) });
         }
+    }
+    for (const l of await prisma.mediaLead.findMany({ where: { crmPersonId: p.id }, orderBy: { createdAt: 'asc' } })) {
+        const seen = readJson<{ summary?: string; about?: string }>(l.profile), said = readJson<{ answers?: Record<string, string> }>(l.interview)?.answers ?? {};
+        const lines = [seen?.about, seen?.summary || l.summary, ...Object.values(said).map(a => 'They said: ' + a)].filter(Boolean);
+        if (!lines.length) continue;
+        parts.push('## Their application for the BIES Media Engine (BIES filming and marketing for their business), for ' + l.business + ', ' + fmtDay(l.createdAt) + '\n' + lines.join('\n').slice(0, 6000));
+        from.push({ kind: 'media', at: fmtDay(l.createdAt) });
     }
     const calls = await prisma.crmCall.findMany({ where: { personId: p.id, status: 'done' }, orderBy: { createdAt: 'asc' } });
     for (const call of calls) {
@@ -481,6 +551,7 @@ async function tick() {
     try {
         await syncExplorer(true);
         await syncWebsite();
+        await syncMedia();
         await sendDueFollowUps();
         if (claudeReady()) { await readStuckCalls(); await profileDuePeople(); }
     } catch (err) {
@@ -495,9 +566,9 @@ export function startCrm() {
     setInterval(() => { void tick(); }, 60_000).unref();
 }
 
-/** Privacy notice: not a member, and nothing has happened for 12 months. */
+/** Privacy notice: not a member or a client, and nothing has happened for 12 months. */
 export async function deleteOldCrmPeople(): Promise<number> {
-    const { count } = await prisma.crmPerson.deleteMany({ where: { stage: { not: 'member' }, activeAt: { lt: new Date(Date.now() - 365 * DAY) } } });
+    const { count } = await prisma.crmPerson.deleteMany({ where: { stage: { not: 'member' }, client: { not: 'client' }, activeAt: { lt: new Date(Date.now() - 365 * DAY) } } });
     // Every application a skip names is gone by then (both are kept 12 months).
     await prisma.crmSkip.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 395 * DAY) } } });
     return count;
@@ -519,20 +590,29 @@ async function declineCodes(ids: (string | null)[]) {
     return new Map(rows.map(r => [r.id, r.declineCode]));
 }
 
-export async function listPeople(show: Show, emailsOnly: boolean, q: string, me: string, options: { followUps?: boolean; reason?: DeclineCode | '' } = {}) {
+/** A day to follow up on: theirs, or the day to check in on one of their media leads. */
+const toFollowUp = (by?: string) => {
+    const due = { followUpOn: { not: '', ...(by ? { lte: by } : {}) } };
+    return { OR: [due, { mediaLeads: { some: due } }] };
+};
+
+export async function listPeople(show: Show, emailsOnly: boolean, q: string, me: string, options: { followUps?: boolean; reason?: DeclineCode | ''; client?: Client | '' } = {}) {
     await syncExplorer();
+    await syncMedia();
     const bells = await bellsFor(me);
-    const search = q ? [{ name: { contains: q } }, { email: { contains: q.toLowerCase() } }, { phone: { contains: q.replace(/[^\d+]/g, '') || q } }] : null;
-    const stageWhere = show === 'active' ? { stage: { in: IN_PROGRESS } } : show === 'members' ? { stage: 'member' } : show === 'not_yet' || show === 'declined' ? { stage: show } : {};
+    const search = q ? [{ name: { contains: q } }, { email: { contains: q.toLowerCase() } }, { phone: { contains: q.replace(/[^\d+]/g, '') || q } }, { mediaLeads: { some: { business: { contains: q } } } }] : null;
+    const stageWhere = show === 'active' ? { stage: { in: IN_PROGRESS } } : show === 'members' ? { stage: 'member' } : show === 'clients' ? { client: options.client ? options.client : { in: ['potential', 'client'] } } : show === 'not_yet' || show === 'declined' ? { stage: show } : {};
     // Not yet or declined, for one reason: the people whose Explorer application has it.
     const reason = (show === 'declined' || show === 'not_yet') && options.reason ? options.reason : '';
     const forReason = reason ? (await prisma.explorerApplication.findMany({ where: { status: show, declineCode: reason }, select: { id: true } })).map(a => a.id) : null;
     const people = await prisma.crmPerson.findMany({
-        where: { ...stageWhere, ...(emailsOnly ? { emailUpdates: true } : {}), ...(options.followUps ? { followUpOn: { not: '' } } : {}),
+        where: { ...stageWhere, ...(emailsOnly ? { emailUpdates: true } : {}), ...(options.followUps ? { AND: [toFollowUp()] } : {}),
             ...(forReason ? { explorerApplicationId: { in: forReason } } : {}), ...(search ? { OR: search } : {}) },
-        // Follow-ups: the soonest first.
-        orderBy: options.followUps ? [{ followUpOn: 'asc' }, { activeAt: 'desc' }] : { activeAt: 'desc' }, take: 300, include: { _count: { select: { calls: true } } },
+        // Follow-ups: the soonest first, whatever happened last (sorted below, by their own day or a media lead's).
+        orderBy: { activeAt: 'desc' }, ...(options.followUps ? {} : { take: 300 }), include: { mediaLeads: NEWEST_LEADS, _count: { select: { calls: true } } },
     });
+    const dayFor = (p: { followUpOn: string; mediaLeads: { followUpOn: string }[] }) => [p.followUpOn, ...p.mediaLeads.map(l => l.followUpOn)].filter(Boolean).sort()[0] ?? '';
+    if (options.followUps) people.sort((a, b) => dayFor(a).localeCompare(dayFor(b))).splice(300);
     const byStage = await prisma.crmPerson.groupBy({ by: ['stage'], _count: { _all: true } });
     const n = (stages: readonly string[]) => byStage.filter(g => stages.includes(g.stage)).reduce((sum, g) => sum + g._count._all, 0);
     const codes = await declineCodes(people.map(p => p.explorerApplicationId));
@@ -545,25 +625,30 @@ export async function listPeople(show: Show, emailsOnly: boolean, q: string, me:
     };
     const [reasons, notYetReasons] = [await reasonsFor('declined'), await reasonsFor('not_yet')];
     // Which filters hold something waiting for me: a dot beside their count.
-    const ringing = (await prisma.crmPerson.findMany({ where: { id: { in: [...bells.people.keys()] } }, select: { stage: true } })).map(p => p.stage as Stage);
+    const ringing = (await prisma.crmPerson.findMany({ where: { id: { in: [...bells.people.keys()] } }, select: { stage: true, client: true } }));
+    const ringingAt = (stages: readonly string[]) => ringing.some(p => stages.includes(p.stage));
     const today = svDay();
+    const clients = await prisma.crmPerson.groupBy({ by: ['client'], _count: { _all: true } });
+    const clientCount = (tag: Client) => clients.find(c => c.client === tag)?._count._all ?? 0;
     return {
-        people: people.map(p => ({ id: p.id, name: p.name, stage: p.stage, plan: p.plan, source: p.source, emailUpdates: p.emailUpdates,
+        people: people.map(p => ({ id: p.id, client: p.client, business: p.mediaLeads[0]?.business ?? '', name: p.name, stage: p.stage, plan: p.plan, source: p.source, emailUpdates: p.emailUpdates,
             activeAt: p.activeAt, calls: p._count.calls, ...short(p),
             bell: bells.people.get(p.id) ?? null,
             declineCode: CLOSED.includes(p.stage) && p.explorerApplicationId ? codes.get(p.explorerApplicationId) || '' : '',
-            followUpOn: p.followUpOn, followUpDue: Boolean(p.followUpOn) && p.followUpOn <= today })),
+            followUpOn: dayFor(p), followUpDue: Boolean(dayFor(p)) && dayFor(p) <= today })),
         counts: { all: n(STAGES), active: n(IN_PROGRESS), members: n(['member']), notYet: n(['not_yet']), declined: n(['declined']), emailUpdates: await prisma.crmPerson.count({ where: { emailUpdates: true } }),
-            followUps: await prisma.crmPerson.count({ where: { followUpOn: { not: '' } } }),
-            followUpsDue: await prisma.crmPerson.count({ where: { followUpOn: { not: '', lte: today } } }), reasons, notYetReasons },
-        bells: { all: ringing.length > 0, active: ringing.some(s => IN_PROGRESS.includes(s)), members: ringing.includes('member'), not_yet: ringing.includes('not_yet'), declined: ringing.includes('declined') },
+            clients: clientCount('potential') + clientCount('client'), clientTags: { potential: clientCount('potential'), client: clientCount('client') },
+            followUps: await prisma.crmPerson.count({ where: toFollowUp() }),
+            followUpsDue: await prisma.crmPerson.count({ where: toFollowUp(today) }), reasons, notYetReasons },
+        bells: { all: ringing.length > 0, active: ringingAt(IN_PROGRESS), members: ringingAt(['member']), clients: ringing.some(p => p.client === 'potential' || p.client === 'client'), not_yet: ringingAt(['not_yet']), declined: ringingAt(['declined']) },
         website: websiteState(),
         claude: claudeReady(),
     };
 }
 
 export async function getPerson(id: string, me: string) {
-    const p = await prisma.crmPerson.findUnique({ where: { id }, include: { calls: { orderBy: { createdAt: 'desc' } } } });
+    await syncMedia();
+    const p = await prisma.crmPerson.findUnique({ where: { id }, include: { calls: { orderBy: { createdAt: 'desc' } }, mediaLeads: NEWEST_LEADS } });
     if (!p) return null;
     const explorer = p.explorerApplicationId ? await prisma.explorerApplication.findUnique({ where: { id: p.explorerApplicationId },
         select: { id: true, code: true, status: true, groupInvitedAt: true, declineCode: true, declineReason: true, afterCallAt: true, afterCallById: true, decidedAt: true, decidedBy: true } }) : null;
@@ -589,7 +674,10 @@ export async function getPerson(id: string, me: string) {
             ...(explorer.status === 'not_yet' ? { notYet: { code: explorer.declineCode, note: explorer.declineReason, at: explorer.afterCallAt ?? explorer.decidedAt,
                 by: nameOf(explorer.afterCallAt ? explorer.afterCallById : explorer.decidedBy) } } : {}),
             afterCall: Boolean(explorer.afterCallAt) } : null,
-        // Team actions: the same threads as on their Explorer application.
+        // Media Engine: potential client, client or past, and their leads, the newest first.
+        client: p.client,
+        media: p.mediaLeads.map(({ followUpOn, ...l }) => ({ ...l, fit: l.score == null ? null : fitOfScore(l.score), checkIn: followUpOn ? { on: followUpOn, due: followUpOn <= svDay() } : null })),
+        // Team actions: the same threads as on their Explorer application and their media leads.
         actions, alerts: flatAlerts(actions),
         followUp: followUpOf(p, names),
         suggestion: suggestedFollowUp(p.calls),
@@ -605,8 +693,8 @@ export async function getPerson(id: string, me: string) {
 // or want to come to an event before they pay. On that day, from 8:00 in El
 // Salvador, Buildy notifies the admins the team chose, once.
 
-const SV_OFFSET = 6 * 3600e3; // El Salvador: UTC−6, no daylight saving
-const REMIND_FROM_HOUR = 8;
+export const SV_OFFSET = 6 * 3600e3; // El Salvador: UTC−6, no daylight saving
+export const REMIND_FROM_HOUR = 8;
 /** The day in El Salvador, yyyy-mm-dd. */
 export const svDay = (at = new Date()) => new Date(at.getTime() - SV_OFFSET).toISOString().slice(0, 10);
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v + 'T12:00:00Z')) && new Date(v + 'T12:00:00Z').toISOString().slice(0, 10) === v;
@@ -662,7 +750,7 @@ export async function clearFollowUp(adminId: string, id: string, why: 'done' | '
     return 200 as const;
 }
 
-const dayText = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
+export const dayText = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
 
 /** The follow-ups due today (or missed while the server was down): a notification each, once, from 8:00 in El Salvador. */
 export async function sendDueFollowUps(now = new Date()): Promise<number> {
@@ -830,9 +918,9 @@ export async function profileAgain(adminId: string, id: string) {
  * (Buildy, the website), and aren't brought back into the CRM.
  */
 export async function deletePerson(adminId: string, id: string) {
-    const p = await prisma.crmPerson.findUnique({ where: { id }, select: { explorerApplicationId: true, websiteApplicationId: true } });
+    const p = await prisma.crmPerson.findUnique({ where: { id }, select: { explorerApplicationId: true, websiteApplicationId: true, mediaLeads: { select: { id: true } } } });
     if (!p) return 404 as const;
-    const keys = [p.explorerApplicationId && 'explorer:' + p.explorerApplicationId, p.websiteApplicationId && 'website:' + p.websiteApplicationId].filter((k): k is string => Boolean(k));
+    const keys = [p.explorerApplicationId && 'explorer:' + p.explorerApplicationId, p.websiteApplicationId && 'website:' + p.websiteApplicationId, ...p.mediaLeads.map(l => 'media:' + l.id)].filter((k): k is string => Boolean(k));
     await prisma.$transaction([
         // What the team was told about them goes too.
         prisma.notification.deleteMany({ where: { data: { contains: '"/admin/crm/' + id + '"' } } }),

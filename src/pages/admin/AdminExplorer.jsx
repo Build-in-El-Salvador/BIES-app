@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, ArrowLeftRight, Archive, Bell, Check, ChevronDown, ChevronRight, Clock, FileText, Inbox, Pencil, Search, Send, Upload, X } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight, Archive, Bell, Check, ChevronRight, Clock, FileText, Inbox, Pencil, Search, Send, Upload, X } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, Field, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -15,7 +15,8 @@ import { AgreementChart, DecisionLog } from './BuildyScoreReport';
 import { ChatThread, Composer, Handling, deliveryText, useBuildyLive } from './BuildyChatParts';
 import { CallSheet } from './AdminCrm';
 import { FollowUpCard } from './FollowUpParts';
-import { CallReminderSheet, DeclineSheet, NotYetSheet, messageProblem } from './DecisionSheets';
+import { Step, StepBar, scrollToStep } from './StepParts';
+import { CallReminderSheet, DeclineSheet, NotYetSheet, callReminderNotice, messageProblem, notYetNotice } from './DecisionSheets';
 import { STEP_KEYS, approvedDirectly, callOver, canToggleStep, currentStep, decidedAfterCall, decisionMessage, decisionProfile, detailsChanges, isClosed, languageLabel, statusChoices, stepState, transcriptMissing } from './explorerSteps';
 
 const FILTERS = ['review', 'scheduled', 'decided', 'all'];
@@ -44,8 +45,6 @@ export function callTime(value, lang) {
     const sameYear = date.getFullYear() === new Date().getFullYear();
     return new Intl.DateTimeFormat(lang, { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }).format(date);
 }
-
-const cx = (...names) => names.filter(Boolean).join(' ');
 
 // What the server sends (server/src/services/explorerInterview.ts callInviteText,
 // groupInviteText and declineText), as the message staff can rewrite or preview. Buildy writes to applicants in English.
@@ -79,7 +78,7 @@ const menuRecord = (t, app) => {
 
 
 /**
- * Staff → Buildy → Explorer applications: the applicants Buildy interviewed
+ * Staff → Buildy → Membership applications: the Explorer applicants Buildy interviewed
  * on WhatsApp. The queue is /admin/buildy/explorer (?show=review|decided|all,
  * &q=), and each application a page of its own, /admin/buildy/explorer/:id,
  * which admins' notifications link to. /admin/buildy/explorer/score is how
@@ -297,8 +296,7 @@ function ExplorerApplication({ id }) {
     const toggle = (n) => setOpened((o) => ({ ...o, [n]: !isOpen(n) }));
     const goTo = (n) => {
         if (canOpen(n)) setOpened((o) => ({ ...o, [n]: true }));
-        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        requestAnimationFrame(() => document.getElementById('lks-step-' + n)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+        scrollToStep(n);
     };
     const decided = (result) => {
         setOutcome({ ...result, kind: deciding });
@@ -309,28 +307,15 @@ function ExplorerApplication({ id }) {
         load();
     };
     // "Not yet" says at the top what was sent; its card keeps the reason and the day.
-    const saidNotYet = (result) => {
-        setDeciding('');
-        setOutcome(null);
-        const sent = result.delivery === 'none' || !result.delivery ? t('lks.notYet.saved.none') : result.delivery === 'held' ? t('lks.notYet.saved.held')
-            : ['not_sent', 'failed'].includes(result.delivery) ? deliveryText(t, result.delivery, result.error) + '.' : t('lks.notYet.saved.sent');
-        setNotice(result.conflict ? { text: t('lks.explorer.conflict'), warn: true }
-            : { text: [t('lks.notYet.saved.done'), sent, result.followUpError].filter(Boolean).join(' '), warn: Boolean(result.followUpError) || ['not_sent', 'failed'].includes(result.delivery) });
-        load();
-    };
-    const reminded = (result) => {
-        setDeciding('');
-        const problem = result?.conflict ? t(result.already ? 'lks.callReminder.already' : 'lks.callReminder.changed') : deliveryText(t, result?.delivery, result?.error);
-        setNotice(problem ? { text: problem, warn: true } : t('lks.callReminder.sent', { name: first }));
-        load();
-    };
+    const saidNotYet = (result) => { setDeciding(''); setOutcome(null); setNotice(notYetNotice(t, result, t('lks.explorer.conflict'))); load(); };
+    const reminded = (result) => { setDeciding(''); setNotice(callReminderNotice(t, result, first)); load(); };
     const menuDone = (result) => {
         setMenu(false);
         if (result?.deleted) { navigate(LIST, { replace: true, state: { notice: result.notice } }); return; }
         setNotice(result?.notice || '');
         load();
     };
-    const step = (n, line, body, extra = {}) => <Step key={n} n={n} state={stateOf(n)} line={line} tag={extra.tag} alert={extra.alert}
+    const step = (n, line, body, extra = {}) => <Step key={n} n={n} name={t('lks.explorer.steps.names.' + n)} state={stateOf(n)} line={line} tag={extra.tag} alert={extra.alert}
         open={isOpen(n)} canOpen={canOpen(n) && !['now', 'notyet', 'declined'].includes(stateOf(n))} onToggle={() => toggle(n)}>{body}</Step>;
     const lines = stepLines(t, app, lang, transcript, stateOf);
     const transcriptAlert = stateOf(4) === 'now';
@@ -360,7 +345,7 @@ function ExplorerApplication({ id }) {
         <AlertBoxes actions={app.actions} lang={lang} onChange={load} setNotice={setNotice} />
         {app.archivedAt && <StaffNote>{t('lks.explorer.archivedNote')}</StaffNote>}
         {outcome?.conflict && <StaffNote role="status">{t('lks.explorer.conflict')}</StaffNote>}
-        <StepBar app={app} transcript={transcript} stateOf={stateOf} onGo={goTo} />
+        <ApplicationBar app={app} transcript={transcript} stateOf={stateOf} onGo={goTo} />
         <LearnedCard app={app} onScore={() => goTo(app.crm?.score ? 4 : 1)} />
         <ScoreAgain app={app} onScored={load} />
 
@@ -468,110 +453,16 @@ function stepLines(t, app, lang, transcript, stateOf) {
     };
 }
 
-/** The bar at the top: where the application is, and a button for each step that scrolls to it. */
-/**
- * On a phone, once the step bar is stuck and the page scrolls on, it shrinks
- * to its six bars, floating just under the header with nothing behind them
- * (staff.css, .is-mini). The whole bar comes back at the top of the page.
- * Only a transform moves the bars, so the page under them doesn't shift.
- */
-function useFloatingBar() {
-    const mark = useRef(null);
-    const bar = useRef(null);
-    const [mini, setMini] = useState(false);
-    useEffect(() => {
-        const nav = bar.current;
-        const spot = mark.current;
-        if (!nav || !spot) return undefined;
-        const phone = window.matchMedia('(max-width: 768px)');
-        let stickyTop = 0, gap = 0, small = false, frame = 0;
-        const set = (next) => { small = next; setMini(next); };
-        const measure = () => {
-            stickyTop = parseFloat(getComputedStyle(nav).top) || 0;
-            const header = document.querySelector('.lk-appbar-wrap');
-            const first = nav.querySelector('.lks-seg i');
-            if (!header || !first) return;
-            // offsetTop leaves out the transform, so this holds while the bars are moved.
-            const shift = header.getBoundingClientRect().bottom + 2 - (stickyTop + first.offsetTop);
-            nav.style.setProperty('--lks-shift', Math.round(shift) + 'px');
-        };
-        const check = () => {
-            frame = 0;
-            if (!phone.matches) { if (small) set(false); return; }
-            const top = nav.getBoundingClientRect().top;
-            const spotTop = spot.getBoundingClientRect().top;
-            // Not stuck yet: how far the bar sits below its mark (folded margins can make it 0).
-            if (top > stickyTop + 0.5) gap = top - spotTop;
-            // How far the page has scrolled since the bar stuck.
-            const past = top - spotTop - gap;
-            const next = small ? past > 2 : past > 12;
-            if (next !== small) set(next);
-        };
-        const onScroll = () => { if (!frame) frame = requestAnimationFrame(check); };
-        const refresh = () => { measure(); check(); };
-        refresh();
-        document.fonts?.ready.then(refresh).catch(() => {});
-        // The header grows with a call banner or a sub-menu.
-        const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(refresh) : null;
-        const header = document.querySelector('.lk-appbar-wrap');
-        if (sizes) { sizes.observe(nav); if (header) sizes.observe(header); }
-        // Capture: a scroll inside any scroller reaches here too.
-        document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-        window.addEventListener('resize', refresh);
-        phone.addEventListener?.('change', refresh);
-        return () => {
-            cancelAnimationFrame(frame);
-            sizes?.disconnect();
-            document.removeEventListener('scroll', onScroll, { capture: true });
-            window.removeEventListener('resize', refresh);
-            phone.removeEventListener?.('change', refresh);
-        };
-    }, []);
-    return { mark, bar, mini };
-}
-
-function StepBar({ app, transcript, stateOf, onGo }) {
+/** The bar at the top (StepParts.jsx): where the application is. */
+function ApplicationBar({ app, transcript, stateOf, onGo }) {
     const { t } = useTranslation();
-    const { mark, bar, mini } = useFloatingBar();
     const current = currentStep(app, transcript);
-    const name = (n) => t('lks.explorer.steps.names.' + n);
-    const label = isClosed(app) ? t(app.status === 'declined' ? 'lks.explorer.steps.declinedAt' : 'lks.explorer.steps.notYetAt', { n: current, name: name(current) })
+    const names = STEP_KEYS.map((_, i) => t('lks.explorer.steps.names.' + (i + 1)));
+    const at = { n: current, name: names[current - 1] };
+    const label = isClosed(app) ? t(app.status === 'declined' ? 'lks.explorer.steps.declinedAt' : 'lks.explorer.steps.notYetAt', at)
         : current > 6 ? t(transcriptMissing(app, transcript) ? 'lks.explorer.steps.allButTranscript' : 'lks.explorer.steps.allDone')
-            : t('lks.explorer.steps.progress', { n: current, name: name(current) });
-    return <><div ref={mark} className="lks-stepbar-mark" aria-hidden="true" />
-    <nav ref={bar} className={cx('lks-stepbar', mini && 'is-mini')} aria-label={t('lks.explorer.steps.label')}>
-        <p>{label}</p>
-        <ol>
-            {STEP_KEYS.map((_, i) => {
-                const n = i + 1;
-                const st = stateOf(n);
-                return <li key={n}>
-                    <button type="button" className={cx('lks-seg', 'lks-seg-' + st, n === 4 && st === 'now' && 'lks-seg-alert')} onClick={() => onGo(n)}
-                        aria-current={n === current ? 'step' : undefined}
-                        aria-label={t('lks.explorer.steps.goTo', { n, name: name(n), state: t('lks.explorer.steps.state.' + st) })}>
-                        <span aria-hidden="true">{n}</span><i aria-hidden="true" />
-                    </button>
-                </li>;
-            })}
-        </ol>
-    </nav></>;
-}
-
-/** One step: its number (a tick once done), title and line, and what to do in it. A step done can be folded open. */
-function Step({ n, state, line, tag, alert, open, canOpen, onToggle, children }) {
-    const { t } = useTranslation();
-    const title = n + '. ' + t('lks.explorer.steps.names.' + n);
-    const Mark = state === 'done' ? Check : state === 'declined' ? X : state === 'notyet' ? Clock : null;
-    const inner = <>
-        <span className="lks-step-num" aria-hidden="true">{Mark ? <Mark strokeWidth={2.4} /> : n}</span>
-        <span className="lks-step-text"><strong>{title}</strong><small>{line}</small></span>
-        {(tag || canOpen) && <span className="lks-step-end">{tag}{canOpen && (open ? <ChevronDown strokeWidth={STROKE} aria-hidden="true" /> : <ChevronRight strokeWidth={STROKE} aria-hidden="true" />)}</span>}
-    </>;
-    return <section id={'lks-step-' + n} className={cx('lks-step', 'lks-step-' + state, alert && 'lks-step-alert')} aria-label={title}>
-        {canOpen ? <button type="button" className="lks-step-head" aria-expanded={open} onClick={onToggle}>{inner}</button>
-            : <div className="lks-step-head">{inner}</div>}
-        {open && children && <div className="lks-step-body">{children}</div>}
-    </section>;
+            : t('lks.explorer.steps.progress', at);
+    return <StepBar names={names} current={current} label={label} alert={stateOf(4) === 'now' ? 4 : 0} stateOf={stateOf} onGo={onGo} />;
 }
 
 /**

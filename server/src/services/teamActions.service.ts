@@ -1,30 +1,31 @@
-// Team actions: an admin alerts others about an applicant, a WhatsApp chat or
-// someone in the CRM, and they answer each other there. Each message is a
+// Team actions: an admin alerts others about an applicant, a WhatsApp chat, a
+// media lead or someone in the CRM, and they answer each other there. Each message is a
 // notification (pushed to their phone), a bell on the row in the lists and a
 // box at the top of the page, for the people it's for, until they mark it as
 // done or answer. Everything stays in the page's Team actions. Nothing here
 // goes to the person it's about.
 //
 // An Explorer application and its CRM record are the same person, so both
-// pages show the same threads.
+// pages show the same threads. The CRM record shows its media leads' threads too.
 
 import type { Prisma, StaffAlert, StaffAlertTo } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
 import { adminsAmong, pingStaff, senderNames } from './staffTeam.service';
 
-export type AlertKind = 'application' | 'enquiry' | 'person';
+export type AlertKind = 'application' | 'enquiry' | 'person' | 'lead';
 type Alert = StaffAlert & { to: StaffAlertTo[] };
-type Target = Pick<StaffAlert, 'applicationId' | 'chatId' | 'personId'>;
+type Target = Pick<StaffAlert, 'applicationId' | 'chatId' | 'personId' | 'leadId'>;
 
 const inOrder = { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }], include: { to: true } };
 
 /** Where a page's alerts are: an application's include its CRM record's, and the other way round. */
 async function about(kind: AlertKind, id: string): Promise<Prisma.StaffAlertWhereInput> {
     if (kind === 'enquiry') return { chatId: id };
+    if (kind === 'lead') return { leadId: id };
     if (kind === 'application') return { OR: [{ applicationId: id }, { person: { explorerApplicationId: id } }] };
     const person = await prisma.crmPerson.findUnique({ where: { id }, select: { explorerApplicationId: true } });
-    return { OR: [{ personId: id }, ...(person?.explorerApplicationId ? [{ applicationId: person.explorerApplicationId }] : [])] };
+    return { OR: [{ personId: id }, { lead: { crmPersonId: id } }, ...(person?.explorerApplicationId ? [{ applicationId: person.explorerApplicationId }] : [])] };
 }
 
 /** The page's threads, the newest message first, as `me` sees them. */
@@ -63,14 +64,14 @@ function recipients(items: Alert[], me: string): string[] {
     return other ? [other.byId] : items.at(-1)!.to.map(t => t.userId);
 }
 
-export interface Bells { applications: Map<string, string>; chats: Map<string, string>; people: Map<string, string> }
+export interface Bells { applications: Map<string, string>; chats: Map<string, string>; people: Map<string, string>; leads: Map<string, string> }
 /** What's waiting for this admin, by id, with the name of whoever asked: the bells in the lists. */
 export async function bellsFor(userId: string): Promise<Bells> {
     const open = await prisma.staffAlertTo.findMany({
         where: { userId, state: 'open' }, orderBy: { alert: { createdAt: 'asc' } },
-        select: { alert: { select: { applicationId: true, chatId: true, personId: true, byId: true } } },
+        select: { alert: { select: { applicationId: true, chatId: true, personId: true, leadId: true, byId: true, lead: { select: { crmPersonId: true } } } } },
     });
-    const bells: Bells = { applications: new Map(), chats: new Map(), people: new Map() };
+    const bells: Bells = { applications: new Map(), chats: new Map(), people: new Map(), leads: new Map() };
     if (!open.length) return bells;
     const names = await senderNames(open.map(o => o.alert.byId));
     // An application's bell is on their CRM row too, and the other way round.
@@ -81,6 +82,8 @@ export async function bellsFor(userId: string): Promise<Bells> {
     for (const { alert } of open) {
         const name = names.get(alert.byId) || '';
         if (alert.chatId) bells.chats.set(alert.chatId, name);
+        if (alert.leadId) bells.leads.set(alert.leadId, name);
+        if (alert.lead?.crmPersonId) bells.people.set(alert.lead.crmPersonId, name);
         const person = linked.find(p => p.id === alert.personId || (alert.applicationId && p.explorerApplicationId === alert.applicationId));
         const applicationId = alert.applicationId ?? person?.explorerApplicationId;
         if (applicationId) bells.applications.set(applicationId, name);
@@ -98,6 +101,10 @@ async function subject(target: Target) {
         const chat = await prisma.buildyChat.findUnique({ where: { id: target.chatId }, select: { name: true, waId: true } });
         return chat && { kind: 'enquiry' as const, id: target.chatId, name: chat.name || (chat.waId ? '+' + chat.waId : 'someone'), link: '/admin/buildy/inbox/' + target.chatId, resource: 'buildy-chat:' + target.chatId };
     }
+    if (target.leadId) {
+        const lead = await prisma.mediaLead.findUnique({ where: { id: target.leadId }, select: { name: true, business: true, code: true } });
+        return lead && { kind: 'lead' as const, id: target.leadId, name: lead.name + ' (' + lead.business + ')', link: '/admin/buildy/media-leads/' + target.leadId, resource: 'media-lead:' + lead.code };
+    }
     const person = target.personId ? await prisma.crmPerson.findUnique({ where: { id: target.personId }, select: { name: true } }) : null;
     return person && { kind: 'person' as const, id: target.personId!, name: person.name, link: '/admin/crm/' + target.personId, resource: 'crm:' + target.personId };
 }
@@ -105,6 +112,7 @@ async function subject(target: Target) {
 /** The screens that show this person: the application's page and the CRM's. */
 async function ping(target: Target) {
     if (target.chatId) { void pingStaff('enquiry', target.chatId); return; }
+    if (target.leadId) { void pingStaff('lead', target.leadId); return; }
     const person = await prisma.crmPerson.findFirst({ where: target.applicationId ? { explorerApplicationId: target.applicationId } : { id: target.personId! }, select: { id: true, explorerApplicationId: true } });
     const applicationId = target.applicationId ?? person?.explorerApplicationId;
     if (applicationId) void pingStaff('application', applicationId);
@@ -121,7 +129,7 @@ export async function alertTeam(kind: AlertKind, id: string, adminId: string, to
     // Someone in the CRM who applied for Explorer: it's about their application.
     const target: Target = {
         applicationId: kind === 'application' ? id : person?.explorerApplicationId ?? null, chatId: kind === 'enquiry' ? id : null,
-        personId: kind === 'person' && !person?.explorerApplicationId ? id : null,
+        personId: kind === 'person' && !person?.explorerApplicationId ? id : null, leadId: kind === 'lead' ? id : null,
     };
     const it = await subject(target);
     if (!it) return { status: 404 as const };
@@ -130,8 +138,8 @@ export async function alertTeam(kind: AlertKind, id: string, adminId: string, to
     const alert = await prisma.staffAlert.create({ data: { ...target, threadId: '', byId: adminId, note, to: { create: admins.map(userId => ({ userId })) } } });
     await prisma.staffAlert.update({ where: { id: alert.id }, data: { threadId: alert.id } });
     const sender = (await senderNames([adminId])).get(adminId) || 'An admin';
-    const what = it.kind === 'application' ? 'review ' + it.name + '’s Explorer application' : it.kind === 'enquiry' ? 'look at ' + it.name + '’s WhatsApp chat' : 'look at ' + it.name + ' in the CRM';
-    await notify(admins, it.kind === 'application' ? 'Explorer application: ASAP' : it.kind === 'enquiry' ? 'WhatsApp chat: ASAP' : 'CRM: ASAP',
+    const what = it.kind === 'application' ? 'review ' + it.name + '’s Explorer application' : it.kind === 'enquiry' ? 'look at ' + it.name + '’s WhatsApp chat' : it.kind === 'lead' ? 'look at the media lead ' + it.name : 'look at ' + it.name + ' in the CRM';
+    await notify(admins, it.kind === 'application' ? 'Explorer application: ASAP' : it.kind === 'enquiry' ? 'WhatsApp chat: ASAP' : it.kind === 'lead' ? 'Media lead: ASAP' : 'CRM: ASAP',
         sender + ' wants you to ' + what + ' ASAP.' + (note ? '\n“' + note + '”' : ''), it.link);
     await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_ALERT', resource: it.resource, metadata: JSON.stringify({ to: admins.length }) } });
     await ping(target);
@@ -157,9 +165,9 @@ export async function replyToAlert(alertId: string, adminId: string, note: strin
     if (!it) return { status: 404 as const };
     const to = await adminsAmong(recipients(items, adminId).filter(id => id !== adminId));
     if (!to.length) return { status: 400 as const, error: 'no_admin' };
-    const { threadId, applicationId, chatId, personId } = items[0]!;
+    const { threadId, applicationId, chatId, personId, leadId } = items[0]!;
     await settle(items, adminId);
-    await prisma.staffAlert.create({ data: { threadId, applicationId, chatId, personId, byId: adminId, note, to: { create: to.map(userId => ({ userId })) } } });
+    await prisma.staffAlert.create({ data: { threadId, applicationId, chatId, personId, leadId, byId: adminId, note, to: { create: to.map(userId => ({ userId })) } } });
     const sender = (await senderNames([adminId])).get(adminId) || 'An admin';
     await notify(to, sender + ' replied about ' + it.name, '“' + note + '”', it.link);
     await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_ALERT_REPLY', resource: it.resource } });
