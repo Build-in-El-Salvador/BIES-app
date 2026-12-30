@@ -1,4 +1,4 @@
-// Staff → Buildy → Explorer applications (admins only, see admin.routes.ts).
+// Staff → Buildy → Membership applications (admins only, see admin.routes.ts).
 
 import { Router } from 'express';
 import { z } from 'zod';
@@ -10,8 +10,9 @@ import {
 } from '../services/explorer.service';
 import { DECLINE_CODES, NOT_YET_CODES } from '../services/crm.service';
 import { followUpInput } from './crmAdmin';
-import { notYetForOlderApps, sendAlert, knowsNotYet } from './staffShared';
-import { listInbox, getChat, replyToChat, takeOverChat, handBackChat, liveAlerts, setLiveAlerts, markChatReplied, archiveChat, deleteChat } from '../services/buildyInbox.service';
+import { appKnows, notYetForOlderApps, sendAlert, knowsNotYet } from './staffShared';
+import { INBOX_TYPES, listInbox, getChat, replyToChat, takeOverChat, handBackChat, liveAlerts, setLiveAlerts, markChatReplied, archiveChat, deleteChat } from '../services/buildyInbox.service';
+import { replyToLead } from '../services/mediaLeads.service';
 import { staffTeam } from '../services/staffTeam.service';
 import { replyToAlert, markAlertDone } from '../services/teamActions.service';
 
@@ -82,7 +83,8 @@ const INBOX_FILTERS = ['buildy', 'enquiries', 'all', 'archived'] as const;
 router.get('/inbox', route(async (req, res) => {
     const filter = INBOX_FILTERS.find(f => f === req.query.filter) ?? 'reply';
     const { enquiryMenu } = await explorerSettings();
-    const [inbox, alerts] = await Promise.all([listInbox(filter, String(req.query.q || '').slice(0, 100), req.user!.id, enquiryMenu), liveAlerts(req.user!.id)]);
+    const [inbox, alerts] = await Promise.all([listInbox(filter, String(req.query.q || '').slice(0, 100), req.user!.id, enquiryMenu,
+        { type: INBOX_TYPES.find(t => t === req.query.type), media: appKnows(req, 'media') }), liveAlerts(req.user!.id)]);
     res.json({ ...inbox, liveAlerts: alerts });
 }));
 
@@ -174,7 +176,9 @@ router.delete('/chats/:id', remove(deleteChat));
 router.post('/chats/:id/reply', route(async (req, res) => {
     const parsed = replyInput.safeParse(req.body);
     if (!parsed.success) { res.status(400).json({ error: 'Write a message (up to 4,096 characters).' }); return; }
-    const result = await replyToChat(String(req.params.id), req.user!.id, parsed.data.text);
+    let result: Awaited<ReturnType<typeof replyToChat | typeof replyToLead>> = await replyToChat(String(req.params.id), req.user!.id, parsed.data.text);
+    // An enquiry that became a media lead: its chat is the lead's now, wherever the page was opened from.
+    if (result.status === 'lead') result = await replyToLead(result.lead, req.user!.id, parsed.data.text);
     if (result.status === 409) { res.status(409).json({ error: 'window_closed' }); return; }
     if (result.status !== 200) { res.sendStatus(result.status); return; }
     res.json(result.delivery);

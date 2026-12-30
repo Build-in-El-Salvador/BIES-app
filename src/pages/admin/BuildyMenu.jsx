@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeftRight, Bell, Bot, Check, CheckCheck, Clock, Inbox, Send, Trash2, UserRound, X } from 'lucide-react';
+import { Archive, ArrowLeftRight, Bell, Bot, Check, CheckCheck, Clapperboard, Clock, Inbox, Send, Trash2, UserRound, X } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Field, STROKE } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
@@ -12,7 +12,7 @@ import { statusChoices } from './explorerSteps';
 export { MenuRow, RowMenuButton, MenuHint } from './staffParts';
 
 /*
- * The ⋯ menu on Staff → Buildy's rows and pages (Explorer applications and
+ * The ⋯ menu on Staff → Buildy's rows and pages (Membership applications and
  * the WhatsApp inbox): press and hold a row, right-click it, or tap ⋯.
  * Mark a chat as replied (nothing is sent) or put it back in Needs reply,
  * alert another admin, mark the call link as sent without a message (someone
@@ -20,11 +20,14 @@ export { MenuRow, RowMenuButton, MenuHint } from './staffParts';
  * screening that stopped early), approve after the call without a message
  * (the team adds them to the group), send a reminder (to finish the interview,
  * or to book the call), change the status of someone declined or "Not yet",
- * hand the chat over or back, archive, or delete for good (tests and spam).
+ * hand the chat over or back, add an enquiry about the Media Engine to Media
+ * Leads, archive, or delete for good (tests and spam). A lead's own menu is
+ * AdminMediaLeads.jsx's LeadMenu.
  *
  * A record here: { kind: application | enquiry, id, name, sub, status,
  * withStaff, groupInvited, owesReply, needsReply, replied ({ by }, or true),
- * canRemindCall, canHandBack, archived, application, lastId (its last message) }.
+ * canRemindCall, canHandBack, archived, application, lead, business, lastId
+ * (its last message) }.
  */
 
 /** Their first name; a phone number (nobody's name yet) in full. */
@@ -32,7 +35,7 @@ export const shortName = (name) => { const text = String(name || '').trim(); ret
 
 /** What the menu offers for this record, in order. */
 function items(r) {
-    const list = r.application ? [] : r.needsReply ? ['replied'] : r.replied ? ['needsReply'] : [];
+    const list = r.application || r.lead ? [] : r.needsReply ? ['replied'] : r.replied ? ['needsReply'] : [];
     if (r.canRemindCall) list.push('remindCall');
     list.push('alert');
     if (r.kind === 'application') {
@@ -42,25 +45,26 @@ function items(r) {
         if (r.owesReply) list.push('remind');
         if (r.status === 'interview' && !r.withStaff) list.push('take');
         else if (r.canHandBack) list.push('handBack');
-    } else if (!r.application) {
+    } else if (!r.application && !r.lead) {
         if (r.canHandBack) list.push('handBack');
         else if (!r.withStaff) list.push('take');
+        list.push('toMedia');
     }
     list.push(r.archived ? 'unarchive' : 'archive', 'delete');
     return list;
 }
-const ICONS = { replied: CheckCheck, needsReply: Inbox, remindCall: Clock, status: ArrowLeftRight, alert: Bell, approveQuiet: Check, declineQuiet: X, inviteQuiet: Send, remind: Clock, take: UserRound, handBack: Bot, archive: Archive, unarchive: Inbox, delete: Trash2 };
+const ICONS = { replied: CheckCheck, needsReply: Inbox, remindCall: Clock, status: ArrowLeftRight, alert: Bell, approveQuiet: Check, declineQuiet: X, inviteQuiet: Send, remind: Clock, take: UserRound, handBack: Bot, toMedia: Clapperboard, archive: Archive, unarchive: Inbox, delete: Trash2 };
 // Picking these asks first; the others happen at once.
-const STEPS = ['alert', 'status', 'approveQuiet', 'declineQuiet', 'inviteQuiet', 'delete'];
+const STEPS = ['alert', 'status', 'approveQuiet', 'declineQuiet', 'inviteQuiet', 'toMedia', 'delete'];
 
 // ⋯ → Change status: what each choice is drawn with. Each opens its sheet on the application's page.
 const STATUS_ICONS = { notyet: Clock, approve: Send, invite: Check, decline: X };
 
 /** Go to a page and open one of its sheets (?do=). On that page already, Back still leaves it. */
-function useOpenAction() {
+export function useOpenAction() {
     const navigate = useNavigate();
     const { pathname } = useLocation();
-    return (page, action) => navigate(page + '?do=' + action, { replace: pathname === page });
+    return (page, action, from) => navigate(page + '?do=' + action + (from ? '&from=' + encodeURIComponent(from) : ''), { replace: pathname === page });
 }
 
 /** The statuses someone declined or "Not yet" can be moved to, by hand. */
@@ -105,12 +109,16 @@ export const handBackError = (t, err) => (err?.status === 503 ? t('lks.handBack.
  */
 export function BuildyMenu({ record: r, onClose, onDone }) {
     const { t } = useTranslation();
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
     const open = useOpenAction();
     const [step, setStep] = useState('list');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     // Declining without a message: the team's note on why (never sent).
     const [note, setNote] = useState('');
+    // Adding them to Media Leads: their business, when it's known.
+    const [business, setBusiness] = useState(r.business || '');
     // What they saw when the menu opened: a message or a decision that came in since isn't covered by what they pick.
     const [seen] = useState({ lastId: r.lastId, status: r.status });
     // Something changed first: closing the menu loads the page as it is now.
@@ -186,6 +194,19 @@ export function BuildyMenu({ record: r, onClose, onDone }) {
                 {back}
             </div>
         </div>;
+    } else if (step === 'toMedia') {
+        body = <form className="lks-menu-step" noValidate onSubmit={(event) => {
+            event.preventDefault();
+            run(() => adminApi.mediaLeadFromChat(r.id, business.trim()).then((res) => navigate('/admin/buildy/media-leads/' + encodeURIComponent(res.id), { replace: pathname === link })), {});
+        }}>
+            <p>{t('lks.menu.toMedia.text', { name: first })}</p>
+            <Field label={t('lks.menu.toMedia.business')} hint={t('lks.menu.toMedia.businessHint')} maxLength={120} autoComplete="off" value={business} disabled={busy}
+                onChange={(e) => { setBusiness(e.target.value); setError(''); }} />
+            <div className="lk-actions">
+                <Btn type="submit" disabled={busy}>{t('lks.menu.toMedia.confirm')}</Btn>
+                {back}
+            </div>
+        </form>;
     } else if (step === 'delete') {
         body = <div className="lks-menu-step">
             <p>{t(app ? 'lks.menu.delete.application' : r.application ? 'lks.menu.delete.chatSignedUp' : 'lks.menu.delete.chat')}</p>
@@ -239,7 +260,7 @@ function AlertStep({ record: r, busy, back, onSend }) {
     const others = (team || []).filter((a) => !a.me);
     const first = shortName(r.name);
     // Someone in the CRM who applied for Explorer: it opens their application.
-    const what = r.applied ? 'Application' : { application: 'Application', person: 'Person' }[r.kind] || 'Chat';
+    const what = r.applied ? 'Application' : { application: 'Application', person: 'Person', lead: 'Lead' }[r.kind] || 'Chat';
     const push = t('lks.menu.alert.push' + what, { me, name: r.name || first })
         + (note.trim() ? '\n“' + note.trim() + '”' : '');
     const toggle = (id) => setPicked((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));

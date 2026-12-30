@@ -736,7 +736,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-suggestion { display: grid; justify-items: start; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--lk-soft); }
 .lks-suggestion p { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .lks-sheet-switch { margin: 14px 0 6px; color: inherit; font-weight: 600; }
-.lks-crm-reasons { margin: 10px 0 0; }
+.lks-crm-reasons { margin: 10px 0 8px; }
 :root[data-theme='dark'] :is(.lks-crm-reasons, .lks-followup-fields, .lks-sheet) .lk-chip { background: var(--lk-soft); border-color: var(--lk-soft-border); color: #e2e8f0; }
 :root[data-theme='dark'] :is(.lks-crm-reasons, .lks-followup-fields, .lks-sheet) .lk-chip[aria-pressed='true'] { background: #f1f5f9; border-color: #f1f5f9; color: #0f172a; }
 .lks-due-count { color: #a86b00; font-weight: 650; }
@@ -814,7 +814,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     .lks-step { scroll-margin-top: calc(70px + var(--call-banner-height, 0px) + 96px); }
 }
 .lks-stepbar p { margin: 0; font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lks-stepbar ol { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.lks-stepbar ol { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .lks-seg {
     display: grid; gap: 5px; align-content: center; width: 100%; min-height: 44px; padding: 5px 0 7px;
     background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; font: inherit;
@@ -831,6 +831,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-seg-alert i { background: #c4491d; }
 .lks-seg-declined span { color: #a84132; }
 .lks-seg-declined i { background: #a84132; }
+:root[data-theme='dark'] .lks-seg-declined span { color: #fca5a5; }
 .lks-seg-notyet span { color: #54448c; }
 .lks-seg-notyet i { background: #6f5bb5; }
 :root[data-theme='dark'] .lks-seg-notyet span { color: #cfc4f7; }
@@ -898,6 +899,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     padding: 11px 12px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left;
 }
 button.lks-step-head { cursor: pointer; }
+.lks-step:focus:not(:focus-visible) { outline: none; }
+.lks-step:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2px; }
 .lks-step-num {
     display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
     background: var(--lk-divider); color: var(--lk-muted); font-size: 14.5px; font-weight: 700;
@@ -944,3 +947,26 @@ button.lks-step-head { cursor: pointer; }
 .lks-step-body .lks-call-booking { display: grid; gap: 2px; margin: 0 0 8px; }
 .lks-step-body .lks-call-booking strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lks-step-body .lks-call-booking small { color: var(--lk-muted); }
+
+/* ---------- Media Leads (AdminMediaLeads.jsx) ---------- */
+
+.lks-lead-actions { margin: 10px 0 0; }
+.lks-lead-new { color: var(--lk-blue); font-weight: 650; }
+.lks-lead-answers { padding: 12px 14px; }
+.lks-lead-answers .lks-lead-summary { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--lk-divider); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.lks-lead-answers dl { display: grid; gap: 12px; margin: 0; }
+.lks-lead-answers dt { font-size: 13.5px; line-height: 1.4; color: var(--lk-muted); }
+.lks-lead-answers dd { margin: 2px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lks-lead-answers > .lk-meta { margin: 12px 0 0; }
+.lks-lead-link { color: var(--lk-blue); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.lks-lead-picks { padding: 10px 14px; }
+.lks-lead-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lks-lead-summary-in { margin: 0; padding: 0; border: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
+.lks-lead-sources { display: grid; gap: 8px; margin: 2px 0 4px; }
+.lks-lead-sources .lk-meta { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.lks-lead-sources summary { cursor: pointer; font-size: 14.5px; font-weight: 600; color: var(--lk-blue); }
+.lks-lead-sources details p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lks-lead-scored { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lks-lead-switch { margin: 0 0 8px; }
+/* A reason or a fact never ends on a line with one word in it. */
+.lks-profile-signals li span, .lks-kv dd, .lks-callnotes li { text-wrap: pretty; }

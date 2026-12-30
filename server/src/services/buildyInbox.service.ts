@@ -36,6 +36,11 @@ const LIVE_MS = 10 * 60 * 1000;
 /** Sent the call link, and no call booked: the team can remind them to book. */
 export const canRemindCall = (app: { status: string; callStartAt: Date | null; callCanceledAt: Date | null }) =>
     app.status === 'scheduled' && !(app.callStartAt && !app.callCanceledAt);
+/** Buildy can go on with a media lead's unfinished screening, which the team has (mediaLeads.service.ts). */
+export function canHandBackLead(lead: { interview: string; status: string; withStaff: boolean; reviewReason: string; decidedAt: Date | null }) {
+    const phase = (() => { try { return (JSON.parse(lead.interview) as { phase?: string }).phase; } catch { return ''; } })();
+    return phase === 'interview' && !lead.decidedAt && ((lead.status === 'screening' && lead.withStaff) || (lead.status === 'review' && lead.reviewReason !== 'finished'));
+}
 /**
  * Which of these applicants have had their call already: a transcript is in
  * since the call link last went, even one Buildy hasn't read (or couldn't).
@@ -45,6 +50,24 @@ export async function callTranscripts(apps: { id: string; callSince: Date | null
     const since = new Map(apps.map(a => [a.id, a.callSince]));
     return new Set(people.filter(p => p.calls.some(c => { const from = since.get(p.explorerApplicationId!); return !from || c.createdAt >= from; })).map(p => p.explorerApplicationId!));
 }
+/** The same for media leads: a transcript is on their CRM record since the call link last went. */
+export async function leadTranscripts(leads: { id: string; crmPersonId: string | null; decidedAt: Date | null }[]): Promise<Set<string>> {
+    const people = leads.flatMap(l => l.crmPersonId ?? []);
+    const calls = people.length ? await prisma.crmCall.findMany({ where: { personId: { in: people } }, select: { personId: true, createdAt: true } }) : [];
+    return new Set(leads.filter(l => calls.some(c => c.personId === l.crmPersonId && (!l.decidedAt || c.createdAt >= l.decidedAt))).map(l => l.id));
+}
+/** Messages that got to the other side, or that they wrote (`delivery` is '' then). */
+export const REACHED = { delivery: { notIn: ['held', 'failed', 'not_sent'] } };
+/** Without the WhatsApp Business app's own greeting and away messages: they answer nobody. */
+export const NOT_AUTO = { author: { not: 'auto' } };
+/**
+ * A media lead's chat needs the team: they wrote last and Buildy isn't the one
+ * answering, or they asked for a person and only Buildy has said so since. Or
+ * a message to them never got there (`gone`: lost). `last` leaves out automatic ones.
+ */
+export const leadWaits = (lead: { status: string; withStaff: boolean; reviewReason: string }, last: { direction: string; author: string } | undefined, gone: unknown) =>
+    lead.status !== 'awaiting' && (Boolean(gone) || !(lead.status === 'screening' && !lead.withStaff) && last?.direction === 'in'
+        || lead.status === 'review' && lead.reviewReason === 'asked' && last?.author === 'buildy');
 export const windowOpen = (lastInboundAt: Date | null | undefined) => Boolean(lastInboundAt && Date.now() - lastInboundAt.getTime() < WINDOW_MS);
 
 // Each webhook is handled as it arrives, so two quick messages from one
@@ -60,13 +83,25 @@ export function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
     void tail.then(() => { if (queues.get(key) === tail) queues.delete(key); });
     return run;
 }
+/**
+ * A message the team rewrote before it goes: what's wrong with it, or ''.
+ * The link it carries (the call booking, the group invitation) must stay in it.
+ */
+export function messageProblem(text: string, link = ''): string {
+    const body = text.trim();
+    if (!body) return 'Write the message first.';
+    if (body.length > 4096) return 'WhatsApp messages can be up to 4,096 characters.';
+    if (link && !body.includes(link)) return 'Keep the link in the message: ' + link;
+    return '';
+}
+
 export const contactKey = (c: { waId?: string | null; waUserId?: string | null; id: string }) => c.waId || c.waUserId || c.id;
 
 /** Admins who switched on live alerts: someone just started talking to Buildy. */
-export async function alertWatchers(name: string, kind: 'enquiry' | 'interview', link: string) {
+export async function alertWatchers(name: string, kind: 'enquiry' | 'interview' | 'media', link: string) {
     const watchers = await prisma.userSettings.findMany({ where: { notifyBuildyLive: true, user: { isAdmin: true } }, select: { userId: true } });
     const who = name || 'Someone';
-    const body = kind === 'interview' ? who + ' started the Explorer interview with Buildy. Tap to watch.' : who + ' started chatting with Buildy. Tap to watch.';
+    const body = kind === 'media' ? who + ' started the Media Engine screening with Buildy. Tap to watch.' : kind === 'interview' ? who + ' started the Explorer interview with Buildy. Tap to watch.' : who + ' started chatting with Buildy. Tap to watch.';
     for (const w of watchers) {
         await createNotification({ userId: w.userId, type: 'SYSTEM', title: 'Live on WhatsApp', body, data: { link } }).catch(() => {});
     }
@@ -115,14 +150,16 @@ export function notifyEnquiry(chat: BuildyChat) {
  * they see "typing…" while it does, from before any wait for a transcript.
  */
 export async function recordEnquiry(inbound: Inbound, buildyAnswers?: (chat: BuildyChat, fresh: boolean) => boolean) {
-    const found = await findChat(inbound);
+    const current = await findChat(inbound);
+    // That one became a media lead, and stays with it: this is a new enquiry.
+    const found = current?.mediaLeadId ? null : current;
     const fresh = !found || Date.now() - found.lastMessageAt.getTime() > NEW_CONVERSATION_MS;
     const chat = found
         ? await prisma.buildyChat.update({ where: { id: found.id }, data: {
             lastInboundAt: inbound.at, lastMessageAt: new Date(), name: inbound.name || found.name,
             waUserId: found.waUserId ?? inbound.waUserId, waId: found.waId ?? inbound.waId, archivedAt: null,
         } })
-        : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId, waId: inbound.waId, name: inbound.name, lastInboundAt: inbound.at, lastMessageAt: new Date() } });
+        : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId ?? current?.waUserId, waId: inbound.waId ?? current?.waId, name: inbound.name || current?.name || '', lastInboundAt: inbound.at, lastMessageAt: new Date() } });
     if (buildyAnswers?.(chat, fresh)) startTyping({ waId: chat.waId, waUserId: chat.waUserId }, inbound.id);
     // Stored before a voice note's transcript is in, so the team sees it's there.
     const message = await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'in', author: 'contact', body: inbound.text || '[' + (inbound.type || 'message') + ']', waMessageId: inbound.id } });
@@ -167,6 +204,8 @@ export interface DeskSettings {
 
 /** Someone finished signing up for Explorer in the chat: make the application and start the interview. Returns its id. */
 export type SignUp = (chat: BuildyChat, details: SignUpDetails, lang: Lang) => Promise<string | null>;
+/** A business that wants media or advertising, once Buildy has asked what about: it becomes a media lead, and the team is told. */
+export type ToLead = (chat: BuildyChat) => Promise<unknown>;
 
 const deskOptions = (settings: DeskSettings): DeskOptions => ({
     partnerLink: settings.partnerCallLink, partnerWith: settings.partnerCallWith, callWith: settings.callWith,
@@ -178,7 +217,7 @@ export const buildyAnswers = (chat: BuildyChat, fresh: boolean, settings: Pick<D
     settings.enquiryMenu && (fresh || !chat.withStaff);
 
 /** Buildy's turn in an enquiry. False when the team has the chat. */
-export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: string, fresh: boolean, settings: DeskSettings, signUp?: SignUp): Promise<boolean> {
+export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: string, fresh: boolean, settings: DeskSettings, signUp?: SignUp, toLead?: ToLead): Promise<boolean> {
     if (!buildyAnswers(chat, fresh, settings)) return false;
     const prev = fresh ? null : readDesk(chat.desk);
     const number = chat.waId || inbound.waId || '';
@@ -205,6 +244,11 @@ export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: st
     const updated = await prisma.buildyChat.findUniqueOrThrow({ where: { id: chat.id } });
     for (const reply of result.replies) await deskSay(updated, reply);
     if (fresh) await alertWatchers(updated.name, 'enquiry', '/admin/buildy/inbox/' + updated.id);
+    // The team hears about a media lead once, as a lead.
+    if (result.handOff === 'partner' && result.state.topic === 'media' && toLead) {
+        const now = await prisma.buildyChat.findUniqueOrThrow({ where: { id: updated.id } });
+        try { await toLead(now); return true; } catch (err) { console.error('[buildy] media lead not made', chat.id, (err as Error)?.message); }
+    }
     if (result.handOff && settings.notifyAdmins) await notifyHandOff(updated, result);
     if (result.signUp && signUp) await finishSignUp(updated, result, settings, signUp);
     return true;
@@ -312,7 +356,8 @@ async function notifyHandOff(chat: BuildyChat, result: DeskResult) {
  * applicant. A person on the team writing takes the chat over from Buildy.
  */
 export async function recordEnquiryEcho(echo: Echo, automatic: boolean) {
-    const chat = await findChat(echo) ?? await prisma.buildyChat.create({ data: { waUserId: echo.waUserId, waId: echo.waId, lastMessageAt: new Date() } });
+    const current = await findChat(echo);
+    const chat = (current?.mediaLeadId ? null : current) ?? await prisma.buildyChat.create({ data: { waUserId: echo.waUserId ?? current?.waUserId, waId: echo.waId ?? current?.waId, name: current?.name || '', lastMessageAt: new Date() } });
     await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'out', author: automatic ? 'auto' : 'team', body: echo.text, waMessageId: echo.id, delivery: 'sent' } });
     await prisma.buildyChat.update({ where: { id: chat.id }, data: { lastMessageAt: new Date(), ...(automatic ? {} : { withStaff: true, withStaffById: null }) } });
     void pingStaff('enquiry', chat.id);
@@ -325,8 +370,12 @@ export async function recordEnquiryEcho(echo: Echo, automatic: boolean) {
 export async function replyToChat(id: string, adminId: string, text: string) {
     const chat = await prisma.buildyChat.findUnique({ where: { id } });
     if (!chat) return { status: 404 as const };
+    if (chat.mediaLeadId) return { status: 'lead' as const, lead: chat.mediaLeadId };
     if (!windowOpen(chat.lastInboundAt)) return { status: 409 as const };
     const result = await inTurn(contactKey(chat), async () => {
+        // It became a media lead (maybe just now, before its turn came): the lead has the chat.
+        const lead = (await prisma.buildyChat.findUnique({ where: { id }, select: { mediaLeadId: true } }))?.mediaLeadId;
+        if (lead) return { lead };
         await prisma.buildyChat.updateMany({ where: { id, withStaff: false }, data: { withStaff: true, withStaffById: adminId } });
         const sent = await sendText({ waId: chat.waId, waUserId: chat.waUserId }, text);
         const data = { chatId: chat.id, direction: 'out', author: 'team', sentById: adminId, body: text, waMessageId: sent.id ?? null, delivery: sent.delivery, error: sent.error || '' };
@@ -337,6 +386,7 @@ export async function replyToChat(id: string, adminId: string, text: string) {
         await prisma.buildyChat.update({ where: { id }, data: { lastMessageAt: new Date(), seenAt: new Date() } });
         return sent;
     });
+    if ('lead' in result) return { status: 'lead' as const, lead: result.lead };
     void pingStaff('enquiry', id);
     await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_REPLY', resource: 'buildy-chat:' + id, metadata: JSON.stringify({ delivery: result.delivery }) } });
     return { status: 200 as const, delivery: { delivery: result.delivery, error: result.error || '' } };
@@ -383,12 +433,15 @@ export function lost<T extends Sent>(messages: T[]): T | null {
 }
 
 /** The same for a list of chats, by id (few have a failed message, so only those are read in full). */
-export async function lostIn(kind: 'enquiry' | 'application', ids: string[]): Promise<Map<string, Sent>> {
+export async function lostIn(kind: 'enquiry' | 'application' | 'lead', ids: string[]): Promise<Map<string, Sent>> {
     const failed = { delivery: { in: ['failed', 'not_sent'] } }, order = { orderBy: { createdAt: 'asc' as const } }, out = new Map<string, Sent>();
     const byChat = new Map<string, Sent[]>();
     if (kind === 'enquiry') {
         const found = [...new Set((await prisma.buildyChatMessage.findMany({ where: { chatId: { in: ids }, ...failed }, select: { chatId: true } })).map(m => m.chatId))];
         if (found.length) for (const m of await prisma.buildyChatMessage.findMany({ where: { chatId: { in: found } }, ...order })) byChat.set(m.chatId, [...(byChat.get(m.chatId) ?? []), m]);
+    } else if (kind === 'lead') {
+        const found = [...new Set((await prisma.mediaLeadMessage.findMany({ where: { leadId: { in: ids }, ...failed }, select: { leadId: true } })).map(m => m.leadId))];
+        if (found.length) for (const m of await prisma.mediaLeadMessage.findMany({ where: { leadId: { in: found } }, ...order })) byChat.set(m.leadId, [...(byChat.get(m.leadId) ?? []), m]);
     } else {
         const found = [...new Set((await prisma.explorerMessage.findMany({ where: { applicationId: { in: ids }, ...failed }, select: { applicationId: true } })).map(m => m.applicationId))];
         if (found.length) for (const m of await prisma.explorerMessage.findMany({ where: { applicationId: { in: found } }, ...order })) byChat.set(m.applicationId, [...(byChat.get(m.applicationId) ?? []), m]);
@@ -407,6 +460,7 @@ export async function stored(waMessageId: string | null | undefined) {
     const update = { where: { waMessageId: waMessageId! }, data: { delivery: 'failed', ...(failure.error ? { error: failure.error } : {}) } };
     await prisma.explorerMessage.updateMany(update);
     await prisma.buildyChatMessage.updateMany(update);
+    await prisma.mediaLeadMessage.updateMany(update);
 }
 
 /** A chat as Claude reads it back: who wrote what, in order. What never reached them is left out. */
@@ -492,7 +546,7 @@ export async function getChat(id: string, me: string, enquiryMenu = false) {
     const names = await senderNames([...chat.messages.map(m => m.sentById), chat.withStaffById, chat.repliedById]);
     const { waUserId: _user, notifiedAt: _notified, desk: _desk, withStaffById, repliedAt, repliedById, alerts: _alerts, messages, ...rest } = chat;
     const desk = readDesk(chat.desk);
-    const gone = lost(messages), waits = Boolean(gone) || chat.withStaff && enquiryWaits(chat, desk, messages.at(-1)), marked = settled(repliedAt, gone);
+    const gone = lost(messages), waits = !chat.mediaLeadId && (Boolean(gone) || chat.withStaff && enquiryWaits(chat, desk, messages.at(-1))), marked = settled(repliedAt, gone);
     const actions = await teamActions('enquiry', id, me);
     await prisma.buildyChat.update({ where: { id }, data: { seenAt: new Date() } });
     return {
@@ -511,6 +565,8 @@ export async function getChat(id: string, me: string, enquiryMenu = false) {
         lead: chat.topic ? { topic: chat.topic, company: desk?.company || '', idea: desk?.idea || '', linkSent: Boolean(desk?.linkSent) } : null,
         // They picked a topic to talk to the team about, and wrote what they need.
         request: desk?.teamTopic ? { topic: desk.teamTopic, details: desk.teamDetails || '' } : null,
+        // It became a media lead: the conversation goes on there.
+        mediaLead: chat.mediaLeadId ? { id: chat.mediaLeadId } : null,
         // They signed up for Explorer here; the interview carries on with the application.
         application: desk?.applicationId ? { id: desk.applicationId } : null,
         actions, alerts: flatAlerts(actions),
@@ -519,6 +575,11 @@ export async function getChat(id: string, me: string, enquiryMenu = false) {
 }
 
 export type InboxFilter = 'reply' | 'buildy' | 'enquiries' | 'all' | 'archived';
+/** What a chat is about: joining BIES, the Media Engine (or media and advertising), sponsoring, or anything else. */
+export const INBOX_TYPES = ['membership', 'media', 'sponsor', 'other'] as const;
+export type InboxType = typeof INBOX_TYPES[number];
+const enquiryType = (topic: string, desk: DeskState | null): InboxType =>
+    INBOX_TYPES.find(type => type === topic) ?? (desk?.applicationId ? 'membership' : INBOX_TYPES.find(type => type === desk?.teamTopic) ?? 'other');
 
 /**
  * The inbox: enquiries and Explorer applicants' chats, newest first. A chat
@@ -526,18 +587,23 @@ export type InboxFilter = 'reply' | 'buildy' | 'enquiries' | 'all' | 'archived';
  * talking to them, or when the last one to them wasn't delivered; "With Buildy" lists the chats Buildy has, live ones first
  * in time like everything else. Archived chats are only under Archived, until
  * they write again. `handBack` says whether Buildy can take an enquiry back
- * (its menu is on), for the row's menu. `me`: whose bells to show.
+ * (its menu is on), for the row's menu. `me`: whose bells to show. `type`:
+ * only chats about that. `media`: false for an app from before media leads,
+ * which gets the enquiry a lead started as instead.
  */
-export async function listInbox(filter: InboxFilter, query: string, me: string, handBack = false) {
+export async function listInbox(filter: InboxFilter, query: string, me: string, handBack = false, { type = null, media = true }: { type?: InboxType | null; media?: boolean } = {}) {
     const bells = await bellsFor(me);
     const shelf = filter === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null };
-    const [chats, apps, archivedChats, archivedApps] = await Promise.all([
-        prisma.buildyChat.findMany({ where: shelf, orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
+    const notALead = media ? { mediaLeadId: null } : {};
+    const [chats, apps, leads, archivedChats, archivedApps, archivedLeads] = await Promise.all([
+        prisma.buildyChat.findMany({ where: { ...shelf, ...notALead }, orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
         filter === 'enquiries' ? [] : prisma.explorerApplication.findMany({ where: { ...shelf, status: { not: 'awaiting' } }, orderBy: { updatedAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
-        prisma.buildyChat.count({ where: { archivedAt: { not: null } } }),
+        filter === 'enquiries' || !media ? [] : prisma.mediaLead.findMany({ where: { ...shelf, lastMessageAt: { not: null } }, orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { where: NOT_AUTO, orderBy: { createdAt: 'desc' }, take: 1 } } }),
+        prisma.buildyChat.count({ where: { archivedAt: { not: null }, ...notALead } }),
         prisma.explorerApplication.count({ where: { archivedAt: { not: null }, status: { not: 'awaiting' }, messages: { some: {} } } }),
+        media ? prisma.mediaLead.count({ where: { archivedAt: { not: null }, lastMessageAt: { not: null } } }) : 0,
     ]);
-    const [gone, goneApps, talked] = await Promise.all([lostIn('enquiry', chats.map(c => c.id)), lostIn('application', apps.map(a => a.id)), callTranscripts(apps.filter(canRemindCall))]);
+    const [gone, goneApps, goneLeads, talked, leadsTalked] = await Promise.all([lostIn('enquiry', chats.map(c => c.id)), lostIn('application', apps.map(a => a.id)), lostIn('lead', leads.map(l => l.id)), callTranscripts(apps.filter(canRemindCall)), leadTranscripts(leads.filter(canRemindCall))]);
     const rows = [
         ...chats.map(chat => {
             const last = chat.messages[0];
@@ -545,7 +611,7 @@ export async function listInbox(filter: InboxFilter, query: string, me: string, 
             const desk = readDesk(chat.desk);
             const never = gone.get(chat.id), waiting = Boolean(never) || chat.withStaff && enquiryWaits(chat, desk, last);
             const application = desk?.applicationId || '';
-            return { kind: 'enquiry' as const, id: chat.id, name: chat.name || (chat.waId ? '+' + chat.waId : ''), status: '', withStaff: chat.withStaff, topic: chat.topic,
+            return { kind: 'enquiry' as const, type: enquiryType(chat.topic, desk), business: desk?.company || '', id: chat.id, name: chat.name || (chat.waId ? '+' + chat.waId : ''), status: '', withStaff: chat.withStaff, topic: chat.topic,
                 teamTopic: desk?.teamTopic || '', lastAt, lastId: last?.id ?? '', preview: (never ?? last)?.body ?? '', waiting, live: isLive(chat.withStaff, lastAt),
                 unread: chat.withStaff && Boolean(chat.lastInboundAt && (!chat.seenAt || chat.lastInboundAt > chat.seenAt)), windowOpen: windowOpen(chat.lastInboundAt),
                 // For the row's menu.
@@ -556,23 +622,35 @@ export async function listInbox(filter: InboxFilter, query: string, me: string, 
             const last = app.messages[0]!, never = goneApps.get(app.id);
             const buildyTalking = app.status === 'interview' && !app.withStaff;
             const phase = (() => { try { return (JSON.parse(app.interview || '{}') as { phase?: string }).phase; } catch { return ''; } })();
-            return { kind: 'application' as const, id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
+            return { kind: 'application' as const, type: 'membership' as InboxType, business: '', id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
                 lastAt: last.createdAt, lastId: last.id, preview: (never ?? last).body, waiting: Boolean(never) || !buildyTalking && last.direction === 'in', live: isLive(!buildyTalking, last.createdAt),
                 unread: !buildyTalking && Boolean(app.lastInboundAt && (!app.seenAt || app.lastInboundAt > app.seenAt)), windowOpen: windowOpen(app.lastInboundAt),
                 application: '', owesReply: buildyTalking && last.direction === 'out', canRemindCall: canRemindCall(app) && !talked.has(app.id), groupInvited: Boolean(app.groupInvitedAt), archived: Boolean(app.archivedAt),
                 marked: settled(app.repliedAt, never), undelivered: Boolean(never), bell: bells.applications.get(app.id) ?? null,
                 canHandBack: phase === 'interview' && (app.status === 'interview' && app.withStaff || app.status === 'review' && !app.decidedBy && /team member replied/.test(app.reviewReason)) };
         }),
+        // Media Engine applicants (mediaLeads.service.ts): their chat opens on the lead's page.
+        ...leads.filter(lead => lead.messages.length).map(lead => {
+            const last = lead.messages[0]!, never = goneLeads.get(lead.id), buildyTalking = lead.status === 'screening' && !lead.withStaff;
+            return { kind: 'lead' as const, type: 'media' as InboxType, business: lead.business, callStartAt: lead.callStartAt, callEndAt: lead.callEndAt, callCanceledAt: lead.callCanceledAt, closedAt: lead.closedAt, id: lead.id, name: lead.name, status: lead.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
+                lastAt: last.createdAt, lastId: last.id, preview: (never ?? last).body, waiting: leadWaits(lead, last, never), live: isLive(!buildyTalking, last.createdAt),
+                unread: !buildyTalking && Boolean(lead.lastInboundAt && (!lead.seenAt || lead.lastInboundAt > lead.seenAt)), windowOpen: windowOpen(lead.lastInboundAt),
+                application: '', canHandBack: canHandBackLead(lead), owesReply: false, canRemindCall: canRemindCall(lead) && !leadsTalked.has(lead.id), groupInvited: false, archived: Boolean(lead.archivedAt),
+                marked: settled(lead.repliedAt, never), undelivered: Boolean(never), bell: bells.leads.get(lead.id) ?? null };
+        }),
     ].map(row => ({ ...row, needsReply: row.waiting && !row.marked, replied: row.waiting && row.marked, preview: row.preview.slice(0, 140) }))
         .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime());
     const q = normal(query || '');
-    const shown = rows.filter(row => (filter !== 'reply' || row.needsReply) && (filter !== 'buildy' || !row.withStaff) && (!q || normal(row.name).includes(q)));
+    const listed = rows.filter(row => (filter !== 'reply' || row.needsReply) && (filter !== 'buildy' || !row.withStaff) && (!q || normal(row.name + ' ' + row.business).includes(q)));
+    const shown = type ? listed.filter(row => row.type === type) : listed;
     const live = filter === 'archived' ? null : rows;
     return {
         counts: {
             reply: live?.filter(r => r.needsReply).length ?? null, buildy: live?.filter(r => !r.withStaff).length ?? null,
-            enquiries: live ? chats.length : null, all: live?.length ?? null, archived: archivedChats + archivedApps,
+            enquiries: live ? chats.length : null, all: live?.length ?? null, archived: archivedChats + archivedApps + archivedLeads,
         },
+        // How many of the chats in this list are about each thing.
+        types: Object.fromEntries(INBOX_TYPES.map(key => [key, listed.filter(r => r.type === key).length])) as Record<InboxType, number>,
         // Which filters hold something waiting for me: a dot beside their count.
         bells: {
             reply: rows.some(r => r.bell !== null && r.needsReply), buildy: rows.some(r => r.bell !== null && !r.withStaff),
@@ -595,12 +673,14 @@ export async function archiveChat(id: string, adminId: string, archived: boolean
 
 /** Deleted for good (tests and spam): the chat, its messages and the notifications about it. An application they signed up with stays. */
 export async function deleteChat(id: string, adminId: string) {
-    const chat = await prisma.buildyChat.findUnique({ where: { id }, select: { id: true } });
-    if (!chat) return 404 as const;
-    await prisma.$transaction([
-        prisma.notification.deleteMany({ where: { data: { contains: '"/admin/buildy/inbox/' + id + '"' } } }),
-        prisma.buildyChat.delete({ where: { id } }),
-    ]);
+    if (!await prisma.buildyChat.findUnique({ where: { id }, select: { id: true } })) return 404 as const;
+    // It became a media lead, which has the messages now: that's what's deleted, with this.
+    const deleted = await prisma.$transaction(async tx => {
+        const { count } = await tx.buildyChat.deleteMany({ where: { id, mediaLeadId: null } });
+        if (count) await tx.notification.deleteMany({ where: { data: { contains: '"/admin/buildy/inbox/' + id + '"' } } });
+        return count;
+    });
+    if (!deleted) return 409 as const;
     await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_DELETE', resource: 'buildy-chat:' + id } });
     void pingStaff('enquiry', id);
     return 200 as const;

@@ -5,7 +5,7 @@ import prisma from '../lib/prisma';
 import { getOnlineUserIds, sendToUser } from './websocket.service';
 
 /** Tell admins' open inbox and chat screens that a chat changed, so they show it as it happens. */
-export async function pingStaff(kind: 'enquiry' | 'application' | 'person', id: string) {
+export async function pingStaff(kind: 'enquiry' | 'application' | 'person' | 'lead', id: string) {
     try {
         const online = getOnlineUserIds();
         if (!online.length) return;

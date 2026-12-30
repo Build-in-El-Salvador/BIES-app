@@ -39,6 +39,9 @@ export function followUpShortDay(day, lang) {
     return new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', timeZone: 'UTC', ...(other ? { year: 'numeric' } : {}) }).format(new Date(day + 'T12:00:00Z'));
 }
 
+/** The day to check in on a "Not yet" ({ on, due }), in a list row: "check in 9 Jan", or "Check in now" once it has come. */
+export const checkInShort = (t, checkIn, lang) => (checkIn ? t('lks.notYet.checkInShort.' + (checkIn.due ? 'due' : 'day'), { date: followUpShortDay(checkIn.on, lang) }) : '');
+
 /**
  * Whether a follow-up can be saved: a day from today, within a year, and
  * someone to remind. With no team to pick from (it didn't load), nobody picked
@@ -65,9 +68,10 @@ export function useTeam() {
 /**
  * A follow-up's fields: the day (a few quick picks, or any date), why, and who
  * Buildy reminds that morning (me, until someone else is picked). Buildy's
- * suggestion from the call, when there is one, is a tap away.
+ * suggestion from the call, when there is one, is a tap away. `noTeam`: who is
+ * reminded when there's no team to pick from, if it isn't me.
  */
-export function FollowUpFields({ value, onChange, team, suggestion, disabled, lang }) {
+export function FollowUpFields({ value, onChange, team, noTeam, suggestion, disabled, lang }) {
     const { t } = useTranslation();
     const today = svToday();
     const set = (changes) => onChange({ ...value, ...changes });
@@ -94,7 +98,7 @@ export function FollowUpFields({ value, onChange, team, suggestion, disabled, la
         <Field label={t('lks.followUp.note')} hint={t('lks.followUp.noteHint')} as="textarea" rows={2} maxLength={300} value={value.note} disabled={disabled}
             placeholder={t('lks.followUp.notePlaceholder')} onChange={(e) => set({ note: e.target.value })} />
         {team === null ? <p className="lk-meta" role="status">{t('lks.queue.loading')}</p>
-            : team.length === 0 ? <p className="lk-meta">{t('lks.followUp.youOnly')}</p>
+            : team.length === 0 ? <p className="lk-meta">{noTeam || t('lks.followUp.youOnly')}</p>
             : <fieldset className="lks-picks">
                 <legend>{t('lks.followUp.who')}</legend>
                 {team.map((a) => <label key={a.id} className="lks-pick">
@@ -106,31 +110,32 @@ export function FollowUpFields({ value, onChange, team, suggestion, disabled, la
     </div>;
 }
 
-/** Set or move someone's follow-up (Staff → CRM). */
-export function FollowUpSheet({ person, onClose, onDone }) {
+/** Set or move someone's follow-up (Staff → CRM), or a media lead's day to check in (`onSave` asks the server). */
+export function FollowUpSheet({ person, noTeam, onSave, onClose, onDone }) {
     const { t, i18n } = useTranslation();
     const team = useTeam();
     const current = person.followUp;
     const [value, setValue] = useState({ on: current?.on || '', note: current?.note || '', to: current ? current.to.map((a) => a.id) : [] });
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
-    const first = String(person.name || '').trim().split(/\s+/)[0] || person.name;
+    const first = /^[+\d]/.test(person.name || '') ? person.name : String(person.name || '').trim().split(/\s+/)[0]; // a number stays whole
     async function submit(event) {
         event.preventDefault();
         if (busy || !followUpReady(value, team)) return;
         setBusy(true);
         try {
-            await adminApi.setCrmFollowUp(person.id, { on: value.on, note: value.note.trim(), to: value.to });
+            const followUp = { on: value.on, note: value.note.trim(), to: value.to };
+            await (onSave ? onSave(followUp) : adminApi.setCrmFollowUp(person.id, followUp));
             onDone();
         } catch (err) {
-            setError(err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
+            setError(err?.status === 409 ? t('lks.explorer.changed') : err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
             setBusy(false);
         }
     }
     return <BottomSheet title={t('lks.followUp.sheetTitle', { name: first })} onClose={onClose} className="lks-sheet">
         <form onSubmit={submit} noValidate>
             <p className="lk-meta">{t('lks.followUp.lede')}</p>
-            <FollowUpFields value={value} onChange={(v) => { setValue(v); setError(''); }} team={team} suggestion={person.suggestion} disabled={busy} lang={i18n.language} />
+            <FollowUpFields value={value} onChange={(v) => { setValue(v); setError(''); }} team={team} noTeam={noTeam} suggestion={person.suggestion} disabled={busy} lang={i18n.language} />
             {error && <StaffError>{error}</StaffError>}
             <div className="lk-actions">
                 <Btn type="submit" icon={CalendarClock} disabled={busy || !followUpReady(value, team)}>{t('lks.followUp.save')}</Btn>

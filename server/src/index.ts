@@ -1,5 +1,6 @@
 import { pruneMembershipReservations } from './services/membershipProspect.service';
 import { deleteOldExplorerApplications, startExplorerCalendly, startExplorerFollowUps } from './services/explorer.service';
+import { deleteOldMediaLeads, startMediaLeads } from './services/mediaLeads.service';
 import { deleteOldCrmPeople, startCrm } from './services/crm.service';
 import { deleteOldBuildyChats } from './services/buildyInbox.service';
 import express from 'express';
@@ -457,7 +458,7 @@ server.listen(config.port, () => {
     const pruneProspects = () => pruneMembershipReservations().catch(() => console.error('[Membership] Reservation cleanup failed'));
     // Explorer applications and their WhatsApp interviews, and other WhatsApp chats (the inbox): 12 months.
     // And the CRM's people who aren't members, 12 months after their last activity.
-    const pruneExplorer = () => Promise.all([deleteOldExplorerApplications(), deleteOldBuildyChats(), deleteOldCrmPeople()])
+    const pruneExplorer = () => Promise.all([deleteOldExplorerApplications(), deleteOldBuildyChats(), deleteOldCrmPeople(), deleteOldMediaLeads()])
         .then(([apps, chats, people]) => {
             if (apps) console.log(`[Explorer] Deleted ${apps} applications over 12 months old`);
             if (chats) console.log(`[Explorer] Deleted ${chats} WhatsApp chats over 12 months old`);
@@ -476,6 +477,8 @@ server.listen(config.port, () => {
 
     // Explorer interviews gone quiet: Buildy follows up (at most twice, within WhatsApp's 24 hours), every five minutes.
     startExplorerFollowUps();
+    // Media Leads: the same follow-ups, and the team is told about leads that went quiet or never opened WhatsApp.
+    startMediaLeads();
     // The calls applicants book with the call link, read from Calendly when CALENDLY_TOKEN is set, every five minutes.
     startExplorerCalendly();
 
