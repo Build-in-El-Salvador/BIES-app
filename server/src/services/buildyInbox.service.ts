@@ -19,11 +19,12 @@
 import type { BuildyChat } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { createNotification } from './notification.service';
-import { getOnlineUserIds, sendToUser } from './websocket.service';
+import { pingStaff, senderNames } from './staffTeam.service';
+import { bellsFor, flatAlerts, teamActions } from './teamActions.service';
 import { normal } from './explorerInterview';
-import { deskTurn, readDesk, newDesk, storedBody, backReply, listParts, isRoutine, isTap, wantsDesk, hiLine, choiceId, type DeskOptions, type DeskResult, type DeskState, type Lang, type Reply, type SignUpDetails, type TeamTopic } from './buildyDesk';
-import { claudeReady, claudeDeskAnswer, deskReplyText, type DeskAnswer, type Turn } from './buildyClaude';
-import { sendText, sendMenu, sendButtons, startTyping, voiceTranscript, type Echo, type Inbound, type SendResult } from './whatsappCloud';
+import { deskTurn, readDesk, newDesk, storedBody, listParts, isRoutine, isTap, wantsDesk, hiLine, againLine, firstName, choiceId, type DeskOptions, type DeskResult, type DeskState, type Lang, type Reply, type SignUpDetails, type TeamTopic } from './buildyDesk';
+import { claudeReady, claudeDeskAnswer, claudeHandBack, deskReplyText, type DeskAnswer, type Turn } from './buildyClaude';
+import { sendText, sendMenu, sendButtons, startTyping, voiceTranscript, type Echo, type Inbound, type SendResult, takeFailure, undelivered } from './whatsappCloud';
 
 export const WINDOW_MS = 23.5 * 60 * 60 * 1000; // a margin inside WhatsApp's 24 hours
 /** At most one "new message" notification per chat in this time. */
@@ -32,6 +33,18 @@ const NOTIFY_EVERY_MS = 60 * 60 * 1000;
 const NEW_CONVERSATION_MS = 14 * 864e5;
 /** Buildy's chat counts as live while its last message is this recent. */
 const LIVE_MS = 10 * 60 * 1000;
+/** Sent the call link, and no call booked: the team can remind them to book. */
+export const canRemindCall = (app: { status: string; callStartAt: Date | null; callCanceledAt: Date | null }) =>
+    app.status === 'scheduled' && !(app.callStartAt && !app.callCanceledAt);
+/**
+ * Which of these applicants have had their call already: a transcript is in
+ * since the call link last went, even one Buildy hasn't read (or couldn't).
+ */
+export async function callTranscripts(apps: { id: string; callSince: Date | null }[]): Promise<Set<string>> {
+    const people = apps.length ? await prisma.crmPerson.findMany({ where: { explorerApplicationId: { in: apps.map(a => a.id) }, calls: { some: {} } }, select: { explorerApplicationId: true, calls: { select: { createdAt: true } } } }) : [];
+    const since = new Map(apps.map(a => [a.id, a.callSince]));
+    return new Set(people.filter(p => p.calls.some(c => { const from = since.get(p.explorerApplicationId!); return !from || c.createdAt >= from; })).map(p => p.explorerApplicationId!));
+}
 export const windowOpen = (lastInboundAt: Date | null | undefined) => Boolean(lastInboundAt && Date.now() - lastInboundAt.getTime() < WINDOW_MS);
 
 // Each webhook is handled as it arrives, so two quick messages from one
@@ -48,16 +61,6 @@ export function inTurn<T>(key: string, task: () => Promise<T>): Promise<T> {
     return run;
 }
 export const contactKey = (c: { waId?: string | null; waUserId?: string | null; id: string }) => c.waId || c.waUserId || c.id;
-
-/** Tell admins' open inbox and chat screens that a chat changed, so they show it as it happens. */
-export async function pingStaff(kind: 'enquiry' | 'application' | 'person', id: string) {
-    try {
-        const online = getOnlineUserIds();
-        if (!online.length) return;
-        const admins = await prisma.user.findMany({ where: { id: { in: online }, isAdmin: true }, select: { id: true } });
-        for (const admin of admins) sendToUser(admin.id, { type: 'buildy_chat', kind, id });
-    } catch { /* screens catch up on their next load */ }
-}
 
 /** Admins who switched on live alerts: someone just started talking to Buildy. */
 export async function alertWatchers(name: string, kind: 'enquiry' | 'interview', link: string) {
@@ -121,13 +124,16 @@ export async function recordEnquiry(inbound: Inbound, buildyAnswers?: (chat: Bui
         } })
         : await prisma.buildyChat.create({ data: { waUserId: inbound.waUserId, waId: inbound.waId, name: inbound.name, lastInboundAt: inbound.at, lastMessageAt: new Date() } });
     if (buildyAnswers?.(chat, fresh)) startTyping({ waId: chat.waId, waUserId: chat.waUserId }, inbound.id);
-    let text = inbound.text, body = inbound.text || '[' + (inbound.type || 'message') + ']';
+    // Stored before a voice note's transcript is in, so the team sees it's there.
+    const message = await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'in', author: 'contact', body: inbound.text || '[' + (inbound.type || 'message') + ']', waMessageId: inbound.id } });
+    await prisma.buildyChat.update({ where: { id: chat.id }, data: { repliedAt: null, repliedById: null } });
+    void pingStaff('enquiry', chat.id);
+    let text = inbound.text;
     if (inbound.type === 'audio') {
         text = await voiceTranscript(inbound.id);
-        body = text ? '🎤 ' + text : '🎤 [voice note, no transcript]';
+        await prisma.buildyChatMessage.update({ where: { id: message.id }, data: { body: text ? '🎤 ' + text : '🎤 [voice note, no transcript]' } });
+        void pingStaff('enquiry', chat.id);
     }
-    await prisma.buildyChatMessage.create({ data: { chatId: chat.id, direction: 'in', author: 'contact', body, waMessageId: inbound.id } });
-    void pingStaff('enquiry', chat.id);
     return { chat, text, fresh };
 }
 
@@ -137,6 +143,7 @@ export async function recordBuildyNote(chatId: string, body: string, result: Sen
     // Its echo may have been recorded first; this record wins.
     if (result.id) await prisma.buildyChatMessage.upsert({ where: { waMessageId: result.id }, create: data, update: { author: 'buildy', body } });
     else await prisma.buildyChatMessage.create({ data });
+    await stored(result.id);
     await prisma.buildyChat.update({ where: { id: chatId }, data: { lastMessageAt: new Date() } });
     void pingStaff('enquiry', chatId);
 }
@@ -181,18 +188,33 @@ export async function answerEnquiry(chat: BuildyChat, inbound: Inbound, text: st
     const result = (settings.deskAI && claudeReady() && text.trim() && !isTap(inbound.choice) && !isRoutine(text, !prev) && !wantsDesk(prev, text)
         ? await claudeDesk(chat, prev, settings, number) : null)
         ?? deskTurn(prev, { text, choice: inbound.choice, name: chat.name, number, voice: inbound.type === 'audio' }, deskOptions(settings));
+    // The team handed the chat back and Buildy has said nothing since: it says it's back, once.
+    if (prev?.back) {
+        delete result.state.back;
+        if (result.replies[0]) result.replies[0] = await sayAgain(chat, result.state.lang, result.replies[0]);
+    }
     const lead = result.state.topic && (result.handOff === 'partner' || result.state.step === 'company' || result.state.step === 'idea');
-    const updated = await prisma.buildyChat.update({ where: { id: chat.id }, data: {
+    // Not if someone on the team took the chat while Buildy was thinking.
+    const { count } = await prisma.buildyChat.updateMany({ where: { id: chat.id, withStaff: chat.withStaff, withStaffById: chat.withStaffById }, data: {
         desk: JSON.stringify(result.state), withStaff: Boolean(result.handOff), withStaffById: null,
         ...(lead ? { topic: result.state.topic } : {}),
         // The team's notification below stands for this message too.
         ...(result.handOff && settings.notifyAdmins ? { notifiedAt: new Date() } : {}),
     } });
+    if (!count) return false;
+    const updated = await prisma.buildyChat.findUniqueOrThrow({ where: { id: chat.id } });
     for (const reply of result.replies) await deskSay(updated, reply);
     if (fresh) await alertWatchers(updated.name, 'enquiry', '/admin/buildy/inbox/' + updated.id);
     if (result.handOff && settings.notifyAdmins) await notifyHandOff(updated, result);
     if (result.signUp && signUp) await finishSignUp(updated, result, settings, signUp);
     return true;
+}
+
+/** A reply that starts by saying Buildy is back (or who it is, when it has never written to them). */
+async function sayAgain(chat: BuildyChat, lang: Lang, reply: Reply): Promise<Reply> {
+    const met = await prisma.buildyChatMessage.findFirst({ where: { chatId: chat.id, author: 'buildy' }, select: { id: true } });
+    const body = (met ? againLine(lang, firstName(chat.name)) : hiLine(lang, chat.name) + ' ') + reply.body;
+    return { ...reply, body: body.slice(0, reply.kind === 'text' ? 4000 : 1024) };
 }
 
 /** They've given their name, email and number, and agreed to the terms: the application takes the chat from here. */
@@ -219,7 +241,7 @@ async function finishSignUp(chat: BuildyChat, result: DeskResult, settings: Desk
 /** The chat so far in this conversation (the last 14 days), as Claude reads it. */
 async function conversation(chatId: string): Promise<Turn[]> {
     const rows = await prisma.buildyChatMessage.findMany({ where: { chatId, createdAt: { gte: new Date(Date.now() - NEW_CONVERSATION_MS) } }, orderBy: { createdAt: 'desc' }, take: 24 });
-    return rows.reverse().filter(m => m.author !== 'auto')
+    return rows.reverse().filter(m => m.author !== 'auto' && !undelivered(m))
         .map(m => ({ from: m.direction === 'in' ? 'them' as const : m.author === 'team' ? 'team' as const : 'buildy' as const, text: m.body }));
 }
 
@@ -227,7 +249,7 @@ async function conversation(chatId: string): Promise<Turn[]> {
 async function claudeDesk(chat: BuildyChat, prev: DeskState | null, settings: DeskSettings, number: string): Promise<DeskResult | null> {
     const first = !prev;
     const answer = await claudeDeskAnswer(contactKey(chat), await conversation(chat.id), {
-        first, name: chat.name, topic: prev?.topic || '', company: prev?.company || '', idea: prev?.idea || '',
+        first, back: Boolean(prev?.back), name: chat.name, topic: prev?.topic || '', company: prev?.company || '', idea: prev?.idea || '',
         partnerWith: settings.partnerCallWith, hasLink: Boolean(settings.partnerCallLink), notes: settings.buildyNotes || '',
     });
     return answer ? fromClaude(prev, answer, chat.name, { ...deskOptions(settings), number }) : null;
@@ -311,6 +333,7 @@ export async function replyToChat(id: string, adminId: string, text: string) {
         // Its echo may have been recorded first; this record wins.
         if (sent.id) await prisma.buildyChatMessage.upsert({ where: { waMessageId: sent.id }, create: data, update: { author: 'team', sentById: adminId, body: text } });
         else await prisma.buildyChatMessage.create({ data });
+        await stored(sent.id);
         await prisma.buildyChat.update({ where: { id }, data: { lastMessageAt: new Date(), seenAt: new Date() } });
         return sent;
     });
@@ -331,43 +354,146 @@ export async function takeOverChat(id: string, adminId: string) {
 }
 
 /**
- * Hand the chat back: Buildy offers its menu again (at once inside the
- * 24-hour window, otherwise when they next write). Only with the menu on.
+ * What came of handing a chat back to Buildy. `answered`: something they asked
+ * the team was still open, and Buildy answered it. `nothing`: all of it was
+ * dealt with, so nothing was sent. `cannot`: something is open that Buildy
+ * can't answer, so the chat stays with the team. `late`: they last wrote more
+ * than 24 hours ago. `waits`: Claude is off, so Buildy can't read the chat.
  */
-export async function handBackChat(id: string, adminId: string, enquiryMenu: boolean) {
-    const chat = await prisma.buildyChat.findUnique({ where: { id } });
-    if (!chat) return { status: 404 as const };
-    if (!enquiryMenu) return { status: 409 as const, error: 'menu_off' };
-    // What they asked the team for was dealt with: the next request starts fresh.
-    const desk = { ...(readDesk(chat.desk) ?? newDesk()), step: 'menu' as const, misses: 0, teamReason: '', teamTopic: '' as const, teamDetails: '' };
-    const { count } = await prisma.buildyChat.updateMany({ where: { id, withStaff: true }, data: { withStaff: false, withStaffById: null, desk: JSON.stringify(desk) } });
-    if (!count) return { status: 409 as const };
-    let delivery = '';
-    if (windowOpen(chat.lastInboundAt)) {
-        const current = await prisma.buildyChat.findUniqueOrThrow({ where: { id } });
-        delivery = (await inTurn(contactKey(current), () => deskSay(current, backReply(desk.lang)))).delivery;
+export type HandBackOutcome = 'answered' | 'nothing' | 'cannot' | 'late' | 'waits';
+export interface HandedBack { withStaff: boolean; outcome: HandBackOutcome; delivery: string; about: string; question: string }
+
+/** The person on the team they were writing with, for "While you were chatting with Max…". '' when it isn't known (the phone). */
+export const staffFirstName = (messages: { author: string; sentById: string | null }[], names: Map<string, string>) =>
+    firstName(names.get(messages.filter(m => m.author === 'team').at(-1)?.sentById ?? '') || '');
+
+type Sent = { direction: string; author: string; body: string; delivery: string; createdAt: Date };
+/**
+ * The last message that never reached them, while it still matters: they
+ * haven't written since, and nothing from the team has got through. Buildy's
+ * next question doesn't make up for an answer that was lost.
+ */
+export function lost<T extends Sent>(messages: T[]): T | null {
+    let found: T | null = null;
+    for (const m of messages) {
+        if (undelivered(m)) found = m;
+        else if (m.direction === 'in' || m.author === 'team' && m.delivery !== 'held') found = null;
     }
-    void pingStaff('enquiry', id);
-    await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_HAND_BACK', resource: 'buildy-chat:' + id } });
-    return { status: 200 as const, delivery };
+    return found;
 }
 
-/** Names of the admins who wrote messages, for the thread. */
-export async function senderNames(ids: (string | null)[]) {
-    const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
-    if (!wanted.length) return new Map<string, string>();
-    const users = await prisma.user.findMany({ where: { id: { in: wanted } }, select: { id: true, profile: { select: { name: true } } } });
-    return new Map(users.map(u => [u.id, u.profile?.name || '']));
+/** The same for a list of chats, by id (few have a failed message, so only those are read in full). */
+export async function lostIn(kind: 'enquiry' | 'application', ids: string[]): Promise<Map<string, Sent>> {
+    const failed = { delivery: { in: ['failed', 'not_sent'] } }, order = { orderBy: { createdAt: 'asc' as const } }, out = new Map<string, Sent>();
+    const byChat = new Map<string, Sent[]>();
+    if (kind === 'enquiry') {
+        const found = [...new Set((await prisma.buildyChatMessage.findMany({ where: { chatId: { in: ids }, ...failed }, select: { chatId: true } })).map(m => m.chatId))];
+        if (found.length) for (const m of await prisma.buildyChatMessage.findMany({ where: { chatId: { in: found } }, ...order })) byChat.set(m.chatId, [...(byChat.get(m.chatId) ?? []), m]);
+    } else {
+        const found = [...new Set((await prisma.explorerMessage.findMany({ where: { applicationId: { in: ids }, ...failed }, select: { applicationId: true } })).map(m => m.applicationId))];
+        if (found.length) for (const m of await prisma.explorerMessage.findMany({ where: { applicationId: { in: found } }, ...order })) byChat.set(m.applicationId, [...(byChat.get(m.applicationId) ?? []), m]);
+    }
+    for (const [id, messages] of byChat) { const m = lost(messages); if (m) out.set(id, m); }
+    return out;
 }
+
+/** Marked as replied, and nothing sent since has failed to reach them. */
+export const settled = (repliedAt: Date | null, gone: { createdAt: Date } | null | undefined) => Boolean(repliedAt && !(gone && gone.createdAt > repliedAt));
+
+/** A message was just stored: if WhatsApp already said it failed, it's marked now. */
+export async function stored(waMessageId: string | null | undefined) {
+    const failure = takeFailure(waMessageId);
+    if (!failure) return;
+    const update = { where: { waMessageId: waMessageId! }, data: { delivery: 'failed', ...(failure.error ? { error: failure.error } : {}) } };
+    await prisma.explorerMessage.updateMany(update);
+    await prisma.buildyChatMessage.updateMany(update);
+}
+
+/** A chat as Claude reads it back: who wrote what, in order. What never reached them is left out. */
+export const chatTranscript = (messages: { direction: string; author: string; body: string; delivery: string }[]) => messages.filter(m => m.author !== 'auto' && !undelivered(m))
+    .map(m => (m.direction === 'in' ? 'Them' : m.author === 'team' ? 'BIES team' : 'Buildy') + ': ' + m.body).join('\n');
+
+/**
+ * Hand the chat back. Buildy reads what they and the team wrote: a question
+ * nobody answered is answered now, in one message; when there's none it sends
+ * nothing and answers when they next write. Only with the menu on.
+ */
+export async function handBackChat(id: string, adminId: string, settings: DeskSettings) {
+    const found = await prisma.buildyChat.findUnique({ where: { id } });
+    if (!found) return { status: 404 as const };
+    if (!settings.enquiryMenu) return { status: 409 as const, error: 'menu_off' };
+    return inTurn(contactKey(found), async () => {
+        const chat = await prisma.buildyChat.findUnique({ where: { id } });
+        if (!chat?.withStaff) return { status: 409 as const };
+        const desk = readDesk(chat.desk) ?? newDesk();
+        let outcome: HandBackOutcome = windowOpen(chat.lastInboundAt) ? 'waits' : 'late', about = '', question = '', reply: Reply | null = null;
+        if (outcome === 'waits' && settings.deskAI && claudeReady()) {
+            const messages = (await prisma.buildyChatMessage.findMany({ where: { chatId: id, createdAt: { gte: new Date(Date.now() - NEW_CONVERSATION_MS) } }, orderBy: { createdAt: 'desc' }, take: 60 })).reverse();
+            const read = await claudeHandBack(contactKey(chat), chatTranscript(messages), {
+                name: chat.name, staff: staffFirstName(messages, await senderNames(messages.map(m => m.sentById))), settled: settled(chat.repliedAt, lost(messages)), interviewQuestion: '', notes: settings.buildyNotes || '', links: [settings.partnerCallLink],
+            });
+            if (!read) return { status: 503 as const };
+            about = read.about; question = read.question;
+            outcome = read.open === 'team' ? 'cannot' : read.open === 'answer' ? 'answered' : 'nothing';
+            if (outcome === 'answered') {
+                desk.lang = read.language;
+                const long = read.reply.length > 900;
+                reply = await sayAgain(chat, read.language, { kind: long ? 'text' : 'menu', body: read.reply, lang: read.language });
+            }
+        }
+        const back = (withStaff: boolean, delivery = '') => ({ status: 200 as const, handedBack: { withStaff, outcome, delivery, about, question } satisfies HandedBack });
+        if (outcome === 'cannot') return back(true);
+        // What they asked the team for was dealt with: the next request starts fresh.
+        const next: DeskState = { ...desk, step: 'menu', misses: 0, teamReason: '', teamTopic: '', teamDetails: '', back: !reply };
+        const { count } = await prisma.buildyChat.updateMany({ where: { id, withStaff: true }, data: { withStaff: false, withStaffById: null, repliedAt: null, repliedById: null, desk: JSON.stringify(next) } });
+        if (!count) return { status: 409 as const };
+        const delivery = reply ? (await deskSay(chat, reply)).delivery : '';
+        void pingStaff('enquiry', id);
+        await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_CHAT_HAND_BACK', resource: 'buildy-chat:' + id, metadata: JSON.stringify({ outcome }) } });
+        return back(false, delivery);
+    });
+}
+
+/**
+ * Whether an enquiry the team has is waiting for them. Buildy's "I've passed
+ * this to the team", or the phone's own automatic reply, isn't an answer: the
+ * chat still needs the team, unless a lead got the booking link. (A message
+ * that never reached them needs the team too, whoever has the chat: lost.)
+ */
+const enquiryWaits = (chat: { topic: string }, desk: DeskState | null, last: { direction: string; author: string } | undefined) =>
+    last?.direction === 'in' || ((last?.author === 'buildy' || last?.author === 'auto') && !(chat.topic && desk?.linkSent));
+
+/**
+ * "Mark as replied": answered some other way (on a call, say), or needing no
+ * answer. Out of "Needs reply" for the whole team until they write again, or
+ * until it's moved back. Nothing is sent. `seen`: the last message the admin
+ * was looking at, so one that arrived since isn't marked with it.
+ */
+export async function markChatReplied(id: string, adminId: string, replied: boolean, seen?: string) {
+    const chat = await prisma.buildyChat.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
+    if (!chat) return 404 as const;
+    const last = chat.messages.at(-1);
+    if (replied && !(last && last.id === seen && (lost(chat.messages) || chat.withStaff && enquiryWaits(chat, readDesk(chat.desk), last)))) return 409 as const;
+    // Not if they wrote again meanwhile: that message hasn't been read.
+    const { count } = await prisma.buildyChat.updateMany({ where: { id, ...(replied ? { messages: { none: newerThan(last!) } } : {}) }, data: replied ? { repliedAt: new Date(), repliedById: adminId } : { repliedAt: null, repliedById: null } });
+    if (!count) return 409 as const;
+    await prisma.auditLog.create({ data: { userId: adminId, action: replied ? 'BUILDY_CHAT_REPLIED' : 'BUILDY_CHAT_NEEDS_REPLY', resource: 'buildy-chat:' + id } });
+    void pingStaff('enquiry', id);
+    return 200 as const;
+}
+/** Theirs, and not the one the admin was looking at, or before it. */
+export const newerThan = (last: { id: string; createdAt: Date }) => ({ direction: 'in', id: { not: last.id }, createdAt: { gte: last.createdAt } });
 
 const isLive = (withStaff: boolean, lastAt: Date) => !withStaff && Date.now() - lastAt.getTime() < LIVE_MS;
 
-export async function getChat(id: string, enquiryMenu = false) {
+export async function getChat(id: string, me: string, enquiryMenu = false) {
     const chat = await prisma.buildyChat.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
     if (!chat) return null;
-    const names = await senderNames([...chat.messages.map(m => m.sentById), chat.withStaffById]);
-    const { waUserId: _user, notifiedAt: _notified, desk: _desk, withStaffById, alerts, messages, ...rest } = chat;
+    const names = await senderNames([...chat.messages.map(m => m.sentById), chat.withStaffById, chat.repliedById]);
+    const { waUserId: _user, notifiedAt: _notified, desk: _desk, withStaffById, repliedAt, repliedById, alerts: _alerts, messages, ...rest } = chat;
     const desk = readDesk(chat.desk);
+    const gone = lost(messages), waits = Boolean(gone) || chat.withStaff && enquiryWaits(chat, desk, messages.at(-1)), marked = settled(repliedAt, gone);
+    const actions = await teamActions('enquiry', id, me);
     await prisma.buildyChat.update({ where: { id }, data: { seenAt: new Date() } });
     return {
         ...rest,
@@ -375,6 +501,9 @@ export async function getChat(id: string, enquiryMenu = false) {
         windowOpen: windowOpen(chat.lastInboundAt),
         withStaffBy: withStaffById ? names.get(withStaffById) || '' : '',
         canHandBack: chat.withStaff && enquiryMenu,
+        needsReply: waits && !marked,
+        // Marked as replied: by whom, while their last message still has no answer in the chat.
+        replied: waits && marked ? { by: names.get(repliedById ?? '') || '', at: repliedAt } : null,
         // Why Claude passed the chat to the team, while the team has it.
         teamReason: chat.withStaff ? desk?.teamReason || '' : '',
         live: isLive(chat.withStaff, chat.lastMessageAt),
@@ -384,7 +513,7 @@ export async function getChat(id: string, enquiryMenu = false) {
         request: desk?.teamTopic ? { topic: desk.teamTopic, details: desk.teamDetails || '' } : null,
         // They signed up for Explorer here; the interview carries on with the application.
         application: desk?.applicationId ? { id: desk.applicationId } : null,
-        alerts: await namedAlerts(alerts),
+        actions, alerts: flatAlerts(actions),
         messages: messages.map(({ sentById, ...m }) => ({ ...m, sentBy: sentById ? names.get(sentById) || '' : '' })),
     };
 }
@@ -394,12 +523,13 @@ export type InboxFilter = 'reply' | 'buildy' | 'enquiries' | 'all' | 'archived';
 /**
  * The inbox: enquiries and Explorer applicants' chats, newest first. A chat
  * needs a reply when the last message is theirs and Buildy isn't the one
- * talking to them; "With Buildy" lists the chats Buildy has, live ones first
+ * talking to them, or when the last one to them wasn't delivered; "With Buildy" lists the chats Buildy has, live ones first
  * in time like everything else. Archived chats are only under Archived, until
  * they write again. `handBack` says whether Buildy can take an enquiry back
- * (its menu is on), for the row's menu.
+ * (its menu is on), for the row's menu. `me`: whose bells to show.
  */
-export async function listInbox(filter: InboxFilter, query: string, handBack = false) {
+export async function listInbox(filter: InboxFilter, query: string, me: string, handBack = false) {
+    const bells = await bellsFor(me);
     const shelf = filter === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null };
     const [chats, apps, archivedChats, archivedApps] = await Promise.all([
         prisma.buildyChat.findMany({ where: shelf, orderBy: { lastMessageAt: 'desc' }, take: 300, include: { messages: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
@@ -407,33 +537,33 @@ export async function listInbox(filter: InboxFilter, query: string, handBack = f
         prisma.buildyChat.count({ where: { archivedAt: { not: null } } }),
         prisma.explorerApplication.count({ where: { archivedAt: { not: null }, status: { not: 'awaiting' }, messages: { some: {} } } }),
     ]);
+    const [gone, goneApps, talked] = await Promise.all([lostIn('enquiry', chats.map(c => c.id)), lostIn('application', apps.map(a => a.id)), callTranscripts(apps.filter(canRemindCall))]);
     const rows = [
         ...chats.map(chat => {
             const last = chat.messages[0];
             const lastAt = last?.createdAt ?? chat.lastMessageAt;
             const desk = readDesk(chat.desk);
-            // Buildy's "I've passed this to the team", or the phone's own
-            // automatic reply, isn't an answer: the chat still needs the
-            // team, unless a lead got the booking link.
-            const waiting = last?.direction === 'in' || ((last?.author === 'buildy' || last?.author === 'auto') && !(chat.topic && desk?.linkSent));
+            const never = gone.get(chat.id), waiting = Boolean(never) || chat.withStaff && enquiryWaits(chat, desk, last);
             const application = desk?.applicationId || '';
             return { kind: 'enquiry' as const, id: chat.id, name: chat.name || (chat.waId ? '+' + chat.waId : ''), status: '', withStaff: chat.withStaff, topic: chat.topic,
-                teamTopic: desk?.teamTopic || '', lastAt, preview: last?.body ?? '', lastFrom: waiting ? 'in' : 'out', live: isLive(chat.withStaff, lastAt),
+                teamTopic: desk?.teamTopic || '', lastAt, lastId: last?.id ?? '', preview: (never ?? last)?.body ?? '', waiting, live: isLive(chat.withStaff, lastAt),
                 unread: chat.withStaff && Boolean(chat.lastInboundAt && (!chat.seenAt || chat.lastInboundAt > chat.seenAt)), windowOpen: windowOpen(chat.lastInboundAt),
                 // For the row's menu.
-                application, canHandBack: chat.withStaff && handBack && !application, owesReply: false, groupInvited: false, archived: Boolean(chat.archivedAt) };
+                application, canHandBack: chat.withStaff && handBack && !application, owesReply: false, canRemindCall: false, groupInvited: false, archived: Boolean(chat.archivedAt),
+                marked: settled(chat.repliedAt, never), undelivered: Boolean(never), bell: bells.chats.get(chat.id) ?? null };
         }),
         ...apps.filter(app => app.messages.length).map(app => {
-            const last = app.messages[0]!;
+            const last = app.messages[0]!, never = goneApps.get(app.id);
             const buildyTalking = app.status === 'interview' && !app.withStaff;
             const phase = (() => { try { return (JSON.parse(app.interview || '{}') as { phase?: string }).phase; } catch { return ''; } })();
             return { kind: 'application' as const, id: app.id, name: app.name, status: app.status, withStaff: !buildyTalking, topic: '', teamTopic: '',
-                lastAt: last.createdAt, preview: last.body, lastFrom: last.direction, live: isLive(!buildyTalking, last.createdAt),
+                lastAt: last.createdAt, lastId: last.id, preview: (never ?? last).body, waiting: Boolean(never) || !buildyTalking && last.direction === 'in', live: isLive(!buildyTalking, last.createdAt),
                 unread: !buildyTalking && Boolean(app.lastInboundAt && (!app.seenAt || app.lastInboundAt > app.seenAt)), windowOpen: windowOpen(app.lastInboundAt),
-                application: '', owesReply: buildyTalking && last.direction === 'out', groupInvited: Boolean(app.groupInvitedAt), archived: Boolean(app.archivedAt),
+                application: '', owesReply: buildyTalking && last.direction === 'out', canRemindCall: canRemindCall(app) && !talked.has(app.id), groupInvited: Boolean(app.groupInvitedAt), archived: Boolean(app.archivedAt),
+                marked: settled(app.repliedAt, never), undelivered: Boolean(never), bell: bells.applications.get(app.id) ?? null,
                 canHandBack: phase === 'interview' && (app.status === 'interview' && app.withStaff || app.status === 'review' && !app.decidedBy && /team member replied/.test(app.reviewReason)) };
         }),
-    ].map(row => ({ ...row, needsReply: row.withStaff && row.lastFrom === 'in', preview: row.preview.slice(0, 140) }))
+    ].map(row => ({ ...row, needsReply: row.waiting && !row.marked, replied: row.waiting && row.marked, preview: row.preview.slice(0, 140) }))
         .sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime());
     const q = normal(query || '');
     const shown = rows.filter(row => (filter !== 'reply' || row.needsReply) && (filter !== 'buildy' || !row.withStaff) && (!q || normal(row.name).includes(q)));
@@ -443,62 +573,16 @@ export async function listInbox(filter: InboxFilter, query: string, handBack = f
             reply: live?.filter(r => r.needsReply).length ?? null, buildy: live?.filter(r => !r.withStaff).length ?? null,
             enquiries: live ? chats.length : null, all: live?.length ?? null, archived: archivedChats + archivedApps,
         },
-        chats: shown.slice(0, 200).map(({ lastFrom: _from, ...row }) => row),
+        // Which filters hold something waiting for me: a dot beside their count.
+        bells: {
+            reply: rows.some(r => r.bell !== null && r.needsReply), buildy: rows.some(r => r.bell !== null && !r.withStaff),
+            enquiries: rows.some(r => r.bell !== null && r.kind === 'enquiry'), all: rows.some(r => r.bell !== null),
+        },
+        chats: shown.slice(0, 200).map(({ waiting: _waiting, marked: _marked, ...row }) => row),
     };
 }
 
-// ─── The row menu: alerts, archive and delete ────────────────────────────────
-
-interface StoredAlert { by: string; to: string[]; note: string; at: string }
-function readAlerts(json: string): StoredAlert[] {
-    try {
-        const list = JSON.parse(json || '[]');
-        return Array.isArray(list) ? list.filter((a): a is StoredAlert => Boolean(a && typeof a.by === 'string' && Array.isArray(a.to))) : [];
-    } catch { return []; }
-}
-
-/** Who asked whom to look at a chat or an application, by name, oldest first. */
-export async function namedAlerts(json: string) {
-    const list = readAlerts(json);
-    if (!list.length) return [];
-    const names = await senderNames(list.flatMap(a => [a.by, ...a.to]));
-    return list.map(a => ({ by: names.get(a.by) || '', to: a.to.map(id => names.get(id) || ''), note: a.note || '', at: a.at }));
-}
-
-/** The admins who can see Staff → Buildy, for "Alert a team member". */
-export async function staffTeam(selfId: string) {
-    const users = await prisma.user.findMany({ where: { isAdmin: true, isBanned: false, deletedAt: null }, select: { id: true, profile: { select: { name: true } } } });
-    return users.map(u => ({ id: u.id, name: u.profile?.name || '', me: u.id === selfId }))
-        .sort((a, b) => Number(a.me) - Number(b.me) || a.name.localeCompare(b.name));
-}
-
-/**
- * Ask other admins to look at a chat or an application now: each gets a
- * notification (pushed to their phone) that opens it, and the page shows who
- * was asked.
- */
-export async function alertTeam(kind: 'application' | 'enquiry', id: string, adminId: string, to: string[], note: string) {
-    const record = kind === 'application'
-        ? await prisma.explorerApplication.findUnique({ where: { id }, select: { name: true, alerts: true, code: true } })
-        : await prisma.buildyChat.findUnique({ where: { id }, select: { name: true, alerts: true, waId: true } });
-    if (!record) return { status: 404 as const };
-    const admins = await prisma.user.findMany({ where: { id: { in: [...new Set(to)] }, isAdmin: true, isBanned: false, deletedAt: null }, select: { id: true } });
-    if (!admins.length) return { status: 400 as const, error: 'Choose who to alert.' };
-    const sender = (await senderNames([adminId])).get(adminId) || 'An admin';
-    const name = record.name || ('waId' in record && record.waId ? '+' + record.waId : 'someone');
-    const what = kind === 'application' ? 'review ' + name + '’s Explorer application' : 'look at ' + name + '’s WhatsApp chat';
-    const body = sender + ' wants you to ' + what + ' ASAP.' + (note ? '\n“' + note + '”' : '');
-    const link = kind === 'application' ? '/admin/buildy/explorer/' + id : '/admin/buildy/inbox/' + id;
-    const title = kind === 'application' ? 'Explorer application: ASAP' : 'WhatsApp chat: ASAP';
-    for (const admin of admins) await createNotification({ userId: admin.id, type: 'SYSTEM', title, body, data: { link } }).catch(() => {});
-    const alerts = JSON.stringify([...readAlerts(record.alerts), { by: adminId, to: admins.map(a => a.id), note, at: new Date().toISOString() }].slice(-20));
-    if (kind === 'application') await prisma.explorerApplication.update({ where: { id }, data: { alerts } });
-    else await prisma.buildyChat.update({ where: { id }, data: { alerts } });
-    await prisma.auditLog.create({ data: { userId: adminId, action: 'BUILDY_ALERT', resource: kind === 'application' ? 'explorer:' + (record as { code: string }).code : 'buildy-chat:' + id,
-        metadata: JSON.stringify({ to: admins.length }) } });
-    void pingStaff(kind, id);
-    return { status: 200 as const, alerts: await namedAlerts(alerts) };
-}
+// ─── The row menu: archive and delete ────────────────────────────────────────
 
 /** Out of the inbox (Archived) until they write again, or back in it. */
 export async function archiveChat(id: string, adminId: string, archived: boolean) {

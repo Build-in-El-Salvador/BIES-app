@@ -630,13 +630,14 @@
                 "declined": "Rechazada",
                 "withStaff": "Con el equipo",
                 "scheduled": "Enlace de llamada enviado",
-                "declinedAfterCall": "Rechazada después de la llamada"
+                "declinedAfterCall": "Rechazada después de la llamada",
+                "not_yet": "Todavía no"
             },
             "empty": {
                 "review": "Nada por revisar",
                 "reviewHint": "Buildy pasa aquí una solicitud al equipo cuando no puede decidir por su cuenta.",
                 "decided": "Aún no hay decisiones",
-                "decidedHint": "Aquí aparecen las solicitudes con el enlace de llamada enviado, aprobadas o rechazadas.",
+                "decidedHint": "Aquí aparecen las solicitudes con el enlace de llamada enviado, aprobadas, en “Todavía no” o rechazadas.",
                 "all": "Aún no hay solicitudes",
                 "allHint": "Las solicitudes aparecen aquí cuando alguien se postula en el sitio web.",
                 "match": "Ningún solicitante coincide",
@@ -654,7 +655,7 @@
             "approve": "Enviar enlace de llamada",
             "decline": "Rechazar",
             "approveTitle": "Enviar a {{name}} el enlace de la llamada",
-            "declineTitle": "Rechazar a {{name}}",
+            "declineTitle": "¿Rechazar a {{name}}?",
             "approveSend": "Enviar enlace de llamada",
             "declineSend": "Rechazar y enviar",
             "cancel": "Cancelar",
@@ -665,6 +666,7 @@
             "windowOpen": "Escribió en las últimas 24 horas, así que esto sale por WhatsApp ahora.",
             "windowClosed": "Escribió por última vez hace más de 24 horas, así que WhatsApp solo nos deja enviarlo después de su próximo mensaje.",
             "conflict": "Otra persona ya decidió esta solicitud.",
+            "changed": "Esto cambió mientras tanto. La página ya lo muestra como está.",
             "notStarted": "Esperando a que el solicitante escriba a Buildy por WhatsApp.",
             "interviewing": "Buildy sigue con la entrevista. Podrás decidir cuando pase la solicitud al equipo.",
             "approvedBuildy": "Enlace de llamada enviado por Buildy",
@@ -769,7 +771,9 @@
                 "calendlyOn": "Las llamadas que agendan los solicitantes aparecen bajo Enlace de llamada enviado. Última revisión {{ago}}.",
                 "calendlyStarting": "Las llamadas que agendan los solicitantes aparecen bajo Enlace de llamada enviado. La primera revisión se hace en menos de un minuto después de que arranca la app.",
                 "calendlyProblem": "La última revisión no funcionó (Calendly: {{problem}}). Si se revocó el token, vuelve a conectar Calendly.",
-                "calendlyMissing": "Cuando la cuenta de Calendly de BIES esté conectada, las llamadas que agendan los solicitantes aparecerán bajo Enlace de llamada enviado."
+                "calendlyMissing": "Cuando la cuenta de Calendly de BIES esté conectada, las llamadas que agendan los solicitantes aparecerán bajo Enlace de llamada enviado.",
+                "callReminder": "Recordatorios tardíos para reservar la llamada: se envían con la plantilla “{{name}}”",
+                "noCallReminder": "Los recordatorios para reservar la llamada no se pueden enviar más de 24 horas después de su último mensaje (no hay plantilla configurada)"
             },
             "intro": {
                 "title": "Presentación para el grupo",
@@ -966,6 +970,7 @@
             "archivedNote": "Archivada. Vuelve a las listas si escribe de nuevo.",
             "approvedQuiet": "Enlace de llamada marcado como enviado — sin mensaje desde la app",
             "approvedQuietNote": "Alguien ya le envió el enlace de la llamada desde el teléfono.",
+            "approvedDirect": "Aprobada sin enlace de llamada",
             "message": {
                 "label": "Mensaje de WhatsApp",
                 "approveHint": "Dale un toque personal a partir de la entrevista. Mantén el enlace para agendar.",
@@ -998,7 +1003,7 @@
                 "unavailable": "Claude no respondió. Inténtalo de nuevo en un minuto."
             },
             "afterCall": {
-                "hint": "Después de la llamada con {{name}}, aprueba la solicitud para enviarle la invitación a Builders in El Salvador o recházala por ahora.",
+                "hint": "Después de la llamada con {{name}}, aprueba la solicitud para enviarle la invitación a Builders in El Salvador, o elige otra respuesta.",
                 "approve": "Aprobar",
                 "approved": "Aprobada",
                 "by": "Por {{name}}",
@@ -1024,22 +1029,10 @@
                 "listCanceled": "Llamada cancelada"
             },
             "notNow": {
-                "title": "Por ahora no, {{name}}",
-                "why": "Motivo",
-                "choose": "Elige un motivo…",
-                "note": "Nota para el equipo",
-                "noteHint": "Opcional. No se le envía.",
-                "noteNeeded": "Explica el motivo. No se le envía.",
-                "notePlaceholder": "p. ej. Se muda en marzo; quiere ir a un evento antes de pagar.",
-                "follow": "Recordar al equipo hacer seguimiento",
-                "send": "Enviar un mensaje a {{name}} por WhatsApp",
-                "waits": "Su último mensaje fue hace más de 24 horas, así que esto espera a que {{name}} vuelva a escribir a BIES. Mientras tanto no se le envía nada más.",
-                "noMessage": "No se le envía nada a {{name}}: se lo dijiste en la llamada.",
                 "keeps": "{{name}} sigue en el CRM.",
                 "keepsScore": "{{name}} conserva la puntuación de Buildy ({{score}}/100) y sigue en el CRM.",
                 "emailsOn": "Tiene activadas las novedades por correo, así que recibirá los correos de eventos.",
                 "emailsOff": "No tiene novedades por correo: no recibirá correos de eventos a menos que diga que sí.",
-                "submit": "Rechazar por ahora",
                 "declined": "Rechazada después de la llamada: {{reason}}",
                 "kept": "No se envió nada. {{name}} sigue en el CRM con su puntuación.",
                 "held": "Se enviará cuando {{name}} vuelva a escribir a BIES. No se le envió nada más.",
@@ -1073,7 +1066,8 @@
                     "next": "pendiente",
                     "declined": "rechazada aquí",
                     "off": "no alcanzado",
-                    "skipped": "omitido"
+                    "skipped": "omitido",
+                    "notyet": "todavía no"
                 },
                 "notReached": "No alcanzado",
                 "missing": "Falta",
@@ -1084,10 +1078,11 @@
                     "screeningScored": "Puntuación {{score}}/100",
                     "screeningUnscored": "Aún sin puntuación",
                     "screeningStaff": "Pasó al equipo antes de terminar",
-                    "review": "Envía el enlace para agendar o rechaza",
+                    "review": "Envía el enlace, o todavía no",
                     "reviewDeclined": "Rechazada · {{when}}",
                     "reviewSent": "Enlace enviado · {{when}}",
                     "reviewSentBuildy": "Buildy envió el enlace · {{when}}",
+                    "reviewDirect": "Aprobada sin enlace de llamada · {{when}}",
                     "callNext": "La persona elige una hora en Calendly",
                     "callWaiting": "Esperando a que {{name}} reserve",
                     "callNoBooking": "Sin reserva en Calendly",
@@ -1098,17 +1093,19 @@
                     "transcriptNow": "La llamada fue {{when}}",
                     "transcriptAdded": "Agregada {{when}}",
                     "transcriptSkipped": "Sin transcripción",
-                    "final": "Aprueba o rechaza por ahora",
+                    "final": "Aprueba, o todavía no",
                     "finalApproved": "Aprobada · {{when}}",
                     "welcomeNext": "Su presentación en el grupo",
                     "welcomeNow": "Presenta a {{name}} en el grupo",
-                    "welcomeDone": "Presentación hecha · {{when}}"
+                    "welcomeDone": "Presentación hecha · {{when}}",
+                    "notYet": "Todavía no · {{when}}"
                 },
                 "screeningNow": "Cuando termine la evaluación, la solicitud pasará al paso 2 para que la revises.",
                 "screeningDone": "Más abajo puedes leer la evaluación completa en el chat de WhatsApp.",
                 "otherWay": "¿Tuviste la llamada por otro medio?",
                 "uploadLink": "Sube la transcripción",
-                "finalEarly": "Antes de la llamada, aprueba o rechaza solo si ya hablaste con {{name}}."
+                "finalEarly": "Antes de la llamada, aprueba solo si ya hablaste con {{name}}.",
+                "notYetAt": "Todavía no, en el paso {{n}} · {{name}}"
             },
             "learnedCard": {
                 "pending": "Buildy sigue entrevistando a {{name}}. Cuando termine la evaluación, aquí verás la puntuación y lo que Buildy aprendió.",
@@ -1134,13 +1131,8 @@
                 "note": "Nota para el equipo",
                 "noteHint": "Opcional. No se le envía a {{name}}.",
                 "notePlaceholder": "p. ej. Dejó la evaluación y pidió hablar con una persona; no encaja.",
-                "send": "Enviar un mensaje a {{name}} por WhatsApp",
-                "messageHint": "Una plantilla para empezar. Cámbiala a tu gusto.",
-                "quiet": "No se le enviará nada a {{name}}. Usa esta opción si la evaluación terminó antes de tiempo o si ya le avisaron a {{name}}.",
-                "keeps": "{{name}} sigue en el CRM.",
-                "keepsScore": "{{name}} sigue en el CRM con la puntuación de Buildy ({{score}}/100).",
-                "submitQuiet": "Rechazar",
-                "declinedQuiet": "No se envió ningún mensaje."
+                "declinedQuiet": "No se envió ningún mensaje.",
+                "lede": "Para personas que no encajan con BIES. Si podría ser más adelante, usa “Todavía no”."
             },
             "list": {
                 "notBooked": "Llamada aún sin reservar",
@@ -1197,6 +1189,7 @@
             },
             "enquiry": "Consulta",
             "needsReply": "Por responder",
+            "undelivered": "No entregado",
             "noName": "Sin nombre",
             "missing": "Este chat no está aquí",
             "missingHint": "Puede que se haya eliminado.",
@@ -1249,7 +1242,13 @@
             "archivedTitle": "Chats archivados",
             "backToList": "← Volver a la bandeja",
             "archivedLink": "Archivados ({{count}})",
-            "archivedNote": "Archivado. Vuelve a la bandeja si escribe de nuevo."
+            "archivedNote": "Archivado. Vuelve a la bandeja si escribe de nuevo.",
+            "markReplied": "Marcar como respondido",
+            "replied": "Marcado como respondido",
+            "repliedBy": "Marcado como respondido por {{name}}",
+            "repliedChanged": "Este chat cambió mientras tanto. La página ya muestra lo último.",
+            "handBackHint": "Cuando se lo devuelvas, Buildy responde lo que haya quedado pendiente.",
+            "handingBack": "Leyendo el chat…"
         },
         "menu": {
             "title": "{{name}}",
@@ -1257,7 +1256,6 @@
             "hint": "Mantén presionada una fila, o toca ⋯, para ver más.",
             "hintMouse": "Haz clic derecho en una fila, o clic en ⋯, para ver más.",
             "changed": "Esto cambió mientras tanto. Cierra el menú para verlo como está ahora.",
-            "alerted": "{{by}} pidió a {{to}} que revise esto cuanto antes",
             "alert": {
                 "label": "Avisar a alguien del equipo…",
                 "help": "Recibe una notificación en su teléfono para revisarlo ahora.",
@@ -1274,7 +1272,9 @@
                 "teamFailed": "No se pudo cargar el equipo. Cierra el menú e inténtalo de nuevo.",
                 "nobody": "No hay otros administradores a quienes avisar.",
                 "noName": "Sin nombre aún",
-                "someone": "Alguien"
+                "someone": "Alguien",
+                "leadPerson": "¿Quién debería revisar ahora la ficha de {{name}} en el CRM? Recibe una notificación que la abre.",
+                "pushPerson": "{{me}} quiere que revises cuanto antes la ficha de {{name}} en el CRM."
             },
             "approveQuiet": {
                 "label": "Marcar enlace de llamada como enviado",
@@ -1299,7 +1299,7 @@
             },
             "handBack": {
                 "label": "Devolver a Buildy",
-                "help": "Buildy retoma el chat."
+                "help": "Buildy responde lo que haya quedado pendiente, o espera a que escriba."
             },
             "archive": {
                 "label": "Archivar",
@@ -1319,7 +1319,6 @@
                 "chatSignedUp": "Este chat y todos sus mensajes se eliminan para siempre. No se puede deshacer. Su solicitud Explorer se queda."
             },
             "done": {
-                "alert": "Aviso enviado a {{names}}.",
                 "approveQuiet": "El enlace de llamada de {{name}} está marcado como enviado. No se le envió nada.",
                 "inviteQuiet": "{{name}} está aprobado. No se le envió nada.",
                 "take": "Ahora tienes el chat. Buildy no responderá.",
@@ -1327,7 +1326,9 @@
                 "archive": "Archivado. Está en Archivados al final de la lista y vuelve si escribe de nuevo.",
                 "unarchive": "De vuelta en las listas.",
                 "delete": "{{name}} se eliminó.",
-                "declineQuiet": "Se rechazó la solicitud de {{name}}. No se le envió ningún mensaje."
+                "declineQuiet": "Se rechazó la solicitud de {{name}}. No se le envió ningún mensaje.",
+                "replied": "{{name}}: marcado como respondido.",
+                "needsReply": "{{name}} está de vuelta en Por responder."
             },
             "declineQuiet": {
                 "label": "Rechazar sin mensaje",
@@ -1335,6 +1336,40 @@
                 "title": "¿Rechazar a {{name}} sin mensaje?",
                 "text": "No se le enviará nada a {{name}}. La solicitud pasará a «Decididas» y {{name}} seguirá en el CRM.",
                 "confirm": "Rechazar"
+            },
+            "replied": {
+                "label": "Marcar como respondido",
+                "help": "Sale de Por responder. No se envía nada y vuelve si escribe de nuevo."
+            },
+            "needsReply": {
+                "label": "Volver a Por responder",
+                "help": "Se marcó como respondido.",
+                "helpBy": "{{name}} lo marcó como respondido."
+            },
+            "remindCall": {
+                "label": "Enviar un recordatorio",
+                "help": "Anímale a reservar su llamada."
+            },
+            "status": {
+                "label": "Cambiar estado",
+                "help": "Cambia a mano la decisión del equipo.",
+                "title": "Cambiar el estado de {{name}} a",
+                "notyet": {
+                    "label": "Todavía no",
+                    "help": "Podría ser más adelante. Elige el motivo y un día para escribirle."
+                },
+                "approve": {
+                    "label": "Enlace de llamada enviado",
+                    "help": "Le envía el enlace para reservar una llamada."
+                },
+                "invite": {
+                    "label": "Aprobada",
+                    "help": "Envía la invitación al grupo, o le agregas tú."
+                },
+                "decline": {
+                    "label": "Rechazada",
+                    "help": "No encaja con BIES."
+                }
             }
         },
         "crm": {
@@ -1345,13 +1380,14 @@
                 "all": "Todos",
                 "active": "En curso",
                 "members": "Miembros",
-                "declined": "Rechazados"
+                "declined": "Rechazados",
+                "not_yet": "Todavía no"
             },
             "empty": {
                 "all": "Aún no hay nadie",
                 "allHint": "Las personas aparecen aquí cuando presentan una solicitud o cuando las añades.",
                 "active": "Nadie en curso",
-                "activeHint": "Quienes están solicitando aparecen aquí hasta que son miembros o se rechazan.",
+                "activeHint": "Quienes están solicitando aparecen aquí hasta que son miembros, quedan en “Todavía no” o se rechazan.",
                 "members": "Aún no hay miembros",
                 "membersHint": "Los Explorers que se unen al grupo aparecen aquí. Para cualquier otra persona, cambia su etapa a Miembro en su página.",
                 "declined": "Nadie rechazado",
@@ -1359,7 +1395,9 @@
                 "match": "Nadie coincide",
                 "matchHint": "Prueba con un nombre, un correo o parte de un número.",
                 "followUps": "Sin seguimientos",
-                "followUpsHint": "Programa uno en la página de la persona, o al rechazarla después de la llamada."
+                "followUpsHint": "Programa uno en la página de la persona, o al elegir “Todavía no”.",
+                "not_yet": "Aún no hay nadie aquí",
+                "not_yetHint": "Aquí aparecen quienes podrían encajar más adelante, con el motivo y el día para escribirles."
             },
             "website": {
                 "off": "Las solicitudes de planes de pago del sitio web aparecerán aquí cuando el servidor tenga la clave de revisión del sitio (MEMBERSHIP_REVIEW_KEY).",
@@ -1412,7 +1450,8 @@
                 "approved": "Aprobado",
                 "member": "Miembro",
                 "declined": "Rechazado",
-                "contact": "Contacto"
+                "contact": "Contacto",
+                "not_yet": "Todavía no"
             },
             "stageSheet": {
                 "title": "Etapa de {{name}}",
@@ -1545,7 +1584,8 @@
                 "deleteHint": "Se eliminan su ficha, sus llamadas y sus notas.",
                 "deleteApplied": "Se eliminan su ficha, sus llamadas y sus notas. Su solicitud sigue en Buildy o en el sitio web, y no vuelve aquí.",
                 "deleteConfirm": "Quitar",
-                "deleted": "Se quitó a {{name}} del CRM."
+                "deleted": "Se quitó a {{name}} del CRM.",
+                "stageHelp": "Solo la etiqueta en el CRM"
             },
             "followUpShort": "Seguimiento {{date}}",
             "followUpDueShort": "Seguimiento pendiente",
@@ -1554,7 +1594,8 @@
             "followUpsOnly": "Solo seguimientos",
             "followUpsDue_one": "{{count}} pendiente",
             "followUpsDue_other": "{{count}} pendientes",
-            "declinedAfterCall": "Rechazada después de la llamada: {{reason}} · {{date}}"
+            "declinedAfterCall": "Rechazada después de la llamada: {{reason}} · {{date}}",
+            "notYetFilter": "Por qué todavía no"
         },
         "declineReasons": {
             "not_paying": "Aún no está listo para pagar",
@@ -1595,6 +1636,101 @@
             "done": "Hecho",
             "change": "Cambiar",
             "nobody": "nadie"
+        },
+        "team": {
+            "title": "Avisos del equipo",
+            "lede": "Solo lo ven los administradores. Nada de esto le llega a {{name}}.",
+            "ledeNoName": "Solo lo ven los administradores. Nada de esto le llega a esa persona.",
+            "none": "Nada todavía. Avisa a alguien del equipo para preguntarle por esta persona.",
+            "alert": "Avisar a alguien del equipo",
+            "you": "tú",
+            "youObject": "ti",
+            "look": "Revisa esto, por favor.",
+            "needsYou": "{{name}} te necesita aquí",
+            "repliedToYou": "{{name}} te respondió",
+            "alertFrom": "Aviso de {{name}}",
+            "reply": "Responder",
+            "replyTo": "Responder a {{names}}",
+            "send": "Enviar respuesta",
+            "sent": "Enviado a {{names}}. Queda en Avisos del equipo.",
+            "done": "Marcar como hecho",
+            "ticked": "Hecho. Queda en Avisos del equipo.",
+            "noAdmin": "Ya no es administrador, así que no se le puede avisar. Avisa a otra persona.",
+            "undo": "Deshacer",
+            "waiting": "Esperando a {{names}}",
+            "doneBy": "Hecho por {{name}}, {{when}}",
+            "doneState": "Hecho",
+            "bell": "{{name}} te necesita aquí",
+            "segBell": "Alguien te necesita aquí"
+        },
+        "handBack": {
+            "answered": "Buildy tiene el chat otra vez. Está respondiendo lo que {{name}} preguntó sobre {{about}}.",
+            "answeredPlain": "Buildy tiene el chat otra vez. Está respondiendo lo que {{name}} preguntó.",
+            "nothing": "Buildy tiene el chat otra vez. Todo estaba respondido, así que no se envió nada.",
+            "undelivered": "Buildy tiene el chat otra vez, pero su respuesta a {{name}} no se entregó. El chat está en Por responder.",
+            "late": "Buildy tiene el chat otra vez. Su último mensaje fue hace más de 24 horas, así que responderá cuando vuelva a escribir.",
+            "waits": "Buildy tiene el chat otra vez. No se envió nada. Responderá cuando vuelva a escribir.",
+            "cannot": "Buildy no puede responder “{{question}}” No se envió nada y el chat sigue con el equipo.",
+            "cannotPlain": "Buildy no puede responder lo que preguntó. No se envió nada y el chat sigue con el equipo.",
+            "unavailable": "Buildy no pudo leer el chat en este momento. No cambió nada. Inténtalo de nuevo en un minuto."
+        },
+        "notYet": {
+            "button": "Todavía no",
+            "title": "Todavía no: {{name}}",
+            "lede": "No encaja ahora, pero podría más adelante. Sigue en el CRM con su propia etiqueta.",
+            "why": "¿Por qué ahora no?",
+            "reasons": {
+                "moving_later": "Se muda a El Salvador más adelante",
+                "event_first": "Quiere ir a un evento primero",
+                "not_paying": "Aún no quiere pagar",
+                "other": "Otro motivo"
+            },
+            "short": {
+                "moving_later": "Se muda después",
+                "event_first": "Primero un evento",
+                "not_paying": "Aún no quiere pagar",
+                "other": "Otro motivo"
+            },
+            "checkIn": "Recordar al equipo que le escriba el",
+            "checkInHint": "Buildy se lo recuerda a todos los administradores esa mañana.",
+            "suggested": "Buildy sugiere este día, por la llamada.",
+            "noDay": "Sin recordatorio. Elige un día para tener uno.",
+            "badDay": "Elige un día desde hoy y dentro de un año.",
+            "checkInShort": {
+                "day": "escribirle el {{date}}",
+                "due": "Escribirle ahora"
+            },
+            "send": "Enviar un mensaje por WhatsApp",
+            "sendsNow": "Sale por WhatsApp ahora.",
+            "sendsLater": "Su último mensaje fue hace más de 24 horas, así que sale cuando vuelva a escribir.",
+            "sendsNothing": "No se le envía nada a {{name}}.",
+            "noteHint": "Solo la ven los administradores",
+            "noteNeeded": "Explica el motivo. Solo la ven los administradores",
+            "submit": "Guardar como “Todavía no”",
+            "saved": {
+                "done": "Guardado como “Todavía no”.",
+                "sent": "Mensaje enviado.",
+                "held": "El mensaje espera a que vuelva a escribir.",
+                "none": "No se envió nada."
+            }
+        },
+        "callReminder": {
+            "button": "Enviar recordatorio",
+            "title": "Recordar a {{name}} que reserve",
+            "linkSent": "Enlace enviado: {{when}}",
+            "notBooked": "Aún sin reservar",
+            "last": "Último recordatorio: {{when}}",
+            "noAnswer": "Sin respuesta desde entonces.",
+            "wroteSince": "{{name}} ha escrito desde entonces.",
+            "standard": "Volver al mensaje estándar",
+            "noLink": "El enlace para reservar no está en el mensaje, así que tendría que buscarlo más arriba.",
+            "preview": "Recibirá este mensaje",
+            "late_one": "{{name}} escribió por última vez hace {{count}} día. Después de 24 horas, WhatsApp solo permite el texto que Meta aprobó, así que no se puede editar.",
+            "late_other": "{{name}} escribió por última vez hace {{count}} días. Después de 24 horas, WhatsApp solo permite el texto que Meta aprobó, así que no se puede editar.",
+            "noTemplate": "La plantilla del recordatorio para reservar aún no está configurada, así que no se puede enviar nada hasta que vuelva a escribir. Hay que crearla en Kapso y que Meta la apruebe.",
+            "sent": "Recordatorio enviado a {{name}}.",
+            "already": "Alguien envió un recordatorio justo antes, así que el tuyo no se envió. La página ya muestra lo último.",
+            "changed": "No se envió nada: ya no hay una llamada que recordar. La página ya muestra lo último."
         }
     }
 }

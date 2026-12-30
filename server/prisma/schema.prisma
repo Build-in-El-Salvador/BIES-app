@@ -1938,7 +1938,8 @@ model ExplorerApplication {
   // How they agreed to the terms: website (the form's box) | whatsapp_button (tapped I agree)
   // | whatsapp_typed (typed it) | whatsapp_answer (sent the last sign-up answer, before the button)
   consentVia    String    @default("") @map("consent_via")
-  // awaiting | interview | review | scheduled (call link sent) | approved (after the call) | declined
+  // awaiting | interview | review | scheduled (call link sent) | approved (after the call)
+  // | not_yet (not now, maybe later) | declined (not a fit)
   status        String    @default("awaiting")
   waUserId      String?   @map("wa_user_id")   // WhatsApp's business-scoped user id
   waId          String?   @map("wa_id")        // phone-based id, when WhatsApp sends one
@@ -1948,8 +1949,9 @@ model ExplorerApplication {
   decidedBy     String?   @map("decided_by")   // "buildy" or an admin's user id
   decidedAt     DateTime? @map("decided_at")
   declineReason String    @default("") @map("decline_reason")
-  // Why they were declined after the call, from the list (not_paying | event_first |
-  // moving_later | not_fit | other); declineReason holds the team's note. "" before the call.
+  // Why, from the list: for "Not yet", moving_later | event_first | not_paying | other. For a
+  // decline after the call, not_fit (those four too, before "Not yet" existed: 2026-12-30).
+  // declineReason holds the team's note. "" for a decline before the call.
   declineCode   String    @default("") @map("decline_code")
   /// Taken out of Buildy's score by the team (a test application, say). The application stays.
   scoreRemovedAt   DateTime? @map("score_removed_at")
@@ -1982,6 +1984,14 @@ model ExplorerApplication {
   // Reminders sent while an interview stalled on their reply.
   reminders     Int       @default(0)
   remindedAt    DateTime? @map("reminded_at")
+  // Reminders the team sent to book the call, once the call link had gone.
+  callReminders  Int       @default(0) @map("call_reminders")
+  callRemindedAt DateTime? @map("call_reminded_at")
+  // The team wrote to them in the chat (a reminder doesn't count): Buildy sends no follow-ups of its own.
+  teamSpokeAt   DateTime? @map("team_spoke_at")
+  // The team marked their last message as replied: out of "Needs reply" until they write again.
+  repliedAt     DateTime? @map("replied_at")
+  repliedById   String?   @map("replied_by_id")
   // The group introduction as the team edited it ("": Buildy's draft), and when Buildy posted it in the group.
   intro         String    @default("")
   introById     String?   @map("intro_by_id")
@@ -1989,7 +1999,7 @@ model ExplorerApplication {
   introducedAt  DateTime? @map("introduced_at")
   // Staff marked it introduced (done in the group by hand); null when Buildy posted it.
   introducedById String?  @map("introduced_by_id")
-  // Admins asked to look at it (JSON: [{ by, to: [ids], note, at }]).
+  // Before 2026-12-30: admins asked to look at it (JSON). They're in staff_alerts now.
   alerts        String    @default("")
   // Out of the lists until they write again.
   archivedAt    DateTime? @map("archived_at")
@@ -2001,6 +2011,8 @@ model ExplorerApplication {
   callBookedAt   DateTime? @map("call_booked_at")
   callHost       String    @default("") @map("call_host")
   callCanceledAt DateTime? @map("call_canceled_at")
+  // The call link was sent again after an earlier call: only bookings and transcripts since then count.
+  callSince      DateTime? @map("call_since")
   // The language they'd rather speak: "es" when they wrote in Spanish (in the
   // screening, or the menu in Spanish) or the team said so; "en" only when the
   // team said so; "" not known (English). Staff see a Spanish tag.
@@ -2008,6 +2020,7 @@ model ExplorerApplication {
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      ExplorerMessage[]
+  staffAlerts   StaffAlert[]
 
   @@index([status, createdAt])
   @@index([waUserId])
@@ -2026,6 +2039,7 @@ model ExplorerMessage {
   waMessageId   String?  @unique @map("wa_message_id")
   delivery      String   @default("") // sent | delivered | read | failed | not_sent
   error         String   @default("")
+  decision      Boolean  @default(false) // the message a decision sends: it never goes once the decision is changed
   createdAt     DateTime @default(now()) @map("created_at")
 
   @@index([applicationId, createdAt])
@@ -2049,12 +2063,17 @@ model BuildyChat {
   withStaffById String?   @map("with_staff_by_id")
   desk          String    @default("") // JSON: Buildy's place in the conversation (buildyDesk.ts)
   topic         String    @default("") // sponsor | media: a partnership lead
-  // Admins asked to look at it (JSON: [{ by, to: [ids], note, at }]); out of the lists until they write again.
+  // The team marked their last message as replied: out of "Needs reply" until they write again.
+  repliedAt     DateTime? @map("replied_at")
+  repliedById   String?   @map("replied_by_id")
+  // Before 2026-12-30: admins asked to look at it (JSON). They're in staff_alerts now.
   alerts        String    @default("")
+  // Out of the lists until they write again.
   archivedAt    DateTime? @map("archived_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      BuildyChatMessage[]
+  staffAlerts   StaffAlert[]
 
   @@index([waUserId])
   @@index([waId])
@@ -2077,6 +2096,45 @@ model BuildyChatMessage {
 
   @@index([chatId, createdAt])
   @@map("buildy_chat_messages")
+}
+
+// "Team actions": one admin asks others to look at an applicant, a WhatsApp chat
+// or someone in the CRM, and they answer each other there (services/teamActions.service.ts).
+// A thread is the first message and its replies (threadId is the first one's id).
+// Exactly one of application, chat and person is set. Only admins see these.
+model StaffAlert {
+  id            String    @id @default(cuid())
+  threadId      String    @map("thread_id")
+  applicationId String?   @map("application_id")
+  application   ExplorerApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  chatId        String?   @map("chat_id")
+  chat          BuildyChat? @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  personId      String?   @map("person_id")
+  person        CrmPerson? @relation(fields: [personId], references: [id], onDelete: Cascade)
+  byId          String    @map("by_id")
+  note          String    @default("")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  to            StaffAlertTo[]
+
+  @@index([threadId, createdAt])
+  @@index([applicationId])
+  @@index([chatId])
+  @@index([personId])
+  @@map("staff_alerts")
+}
+
+// Who a message was for, and whether they've dealt with it: open (a bell for
+// them) | done | past (sent before there was a way to say so).
+model StaffAlertTo {
+  alertId String     @map("alert_id")
+  alert   StaffAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  userId  String     @map("user_id")
+  state   String     @default("open")
+  doneAt  DateTime?  @map("done_at")
+
+  @@id([alertId, userId])
+  @@index([userId, state])
+  @@map("staff_alert_to")
 }
 
 model ExplorerSettings {
@@ -2118,7 +2176,7 @@ model CrmPerson {
   phone                 String    @default("")
   source                String    @default("manual") // explorer | website | manual
   plan                  String    @default("")       // Explorer, or the paid plan's name
-  // applied | interview | review | call | approved | member | declined | contact,
+  // applied | interview | review | call | approved | member | not_yet | declined | contact,
   // from the applications unless staff set it (stageSetById).
   stage                 String    @default("contact")
   stageSetById          String?   @map("stage_set_by_id")
@@ -2153,6 +2211,7 @@ model CrmPerson {
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
   calls                 CrmCall[]
+  staffAlerts           StaffAlert[]
 
   @@index([stage, activeAt])
   @@index([email])

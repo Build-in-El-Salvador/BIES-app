@@ -184,6 +184,7 @@ export default function AdminExplorerSettings() {
         </GroupBox>
         {(wa.sending || wa.dryRun) && !wa.webhook && <StaffNote>{s('noWebhook')}</StaffNote>}
         <StaffNote>{settings.updateTemplate ? s('template', { name: settings.updateTemplate }) : s('noTemplate')}</StaffNote>
+        <StaffNote>{settings.callReminderTemplate ? s('callReminder', { name: settings.callReminderTemplate }) : s('noCallReminder')}</StaffNote>
 
         <SectionHead title={s('decisions')} />
         <GroupBox>

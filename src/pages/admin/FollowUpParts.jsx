@@ -7,13 +7,15 @@ import { BottomSheet } from '../../design/sheets';
 import { MemberAvatar } from '../directory/listingParts';
 import { StaffError } from './staffParts';
 
-// Why someone was declined after the call (server: crm.service DECLINE_CODES).
+// Why someone was declined after the call (server: crm.service DECLINE_CODES). Since "Not yet", only not_fit is new.
 export const DECLINE_REASONS = ['not_paying', 'event_first', 'moving_later', 'not_fit', 'other'];
 
 const DAY = 864e5;
 /** Today in El Salvador (UTC−6, no daylight saving), yyyy-mm-dd: the server reminds by that day. */
 export const svToday = () => new Date(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
 const addDays = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
+/** The day `n` days from today, there. */
+export const svDay = (n) => addDays(svToday(), n);
 const addMonths = (day, n) => {
     const d = new Date(day + 'T12:00:00Z');
     const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1, 12));
