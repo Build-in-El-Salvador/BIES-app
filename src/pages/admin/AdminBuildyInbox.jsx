@@ -5,7 +5,7 @@ import { Archive, Inbox, MessageCircle, Search } from 'lucide-react';
 import { adminApi } from '../../services/api';
 import { Btn, Empty, GroupBox, Tag } from '../../design/kit';
 import { MemberAvatar } from '../directory/listingParts';
-import { SegLabel, StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
+import { FilterPills, SegLabel, StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
 import { ChatThread, Composer, Handling, LeadCard, RequestCard, useBuildyLive } from './BuildyChatParts';
 import { SwitchRow } from './AdminExplorerSettings';
 import { statusTag } from './AdminExplorer';
@@ -133,13 +133,13 @@ function InboxList() {
         search={search} onSearch={setSearch} searchLabel={t('lks.inbox.search')}
         seg={archivedView ? undefined : {
             items: FILTERS.map((key) => [key, <SegLabel key={key} label={t('lks.inbox.filters.' + key)} count={count(key)} bell={data.bells?.[key]} />]),
-            value: filter, onChange: (key) => remember({ show: key === 'reply' ? '' : key }),
+            value: filter, onChange: (key) => remember({ show: key === 'reply' ? '' : key }), className: 'lks-seg-many',
         }}
-        afterSeg={(inAll > 0 || type) && <div className="lk-chips lks-crm-reasons" role="group" aria-label={t('lks.inbox.types.label')}>
+        afterSeg={(inAll > 0 || type) && <FilterPills label={t('lks.inbox.types.label')} chosen={type}>
             <button type="button" className="lk-chip" aria-pressed={!type} onClick={() => remember({ type: '' })}>{t('lks.inbox.types.all')}</button>
             {TYPES.filter((key) => data.types?.[key] || key === type).map((key) => <button key={key} type="button" className="lk-chip" aria-pressed={type === key}
                 onClick={() => remember({ type: type === key ? '' : key })}>{t('lks.inbox.types.' + key)} · {data.types?.[key] || 0}</button>)}
-        </div>}
+        </FilterPills>}
         state={data.status} onRetry={() => load()} empty={empty}
         rows={data.chats.map((chat) => {
             const isLead = chat.kind === 'lead';

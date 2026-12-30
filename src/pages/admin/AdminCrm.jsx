@@ -6,7 +6,7 @@ import { adminApi } from '../../services/api';
 import { Btn, Empty, Field, Row, SectionHead, STROKE, Switch, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { MemberAvatar } from '../directory/listingParts';
-import { SegLabel, StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
+import { FilterPills, SegLabel, StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } from './staffParts';
 import { AlertSheet, Notice, RowMenuButton, StatusChoices, shortName, useNotice } from './BuildyMenu';
 import { AlertBoxes, TeamActions } from './TeamActions';
 import { NOT_YET_REASONS } from './DecisionSheets';
@@ -123,11 +123,11 @@ function CrmList() {
             items: SHOWS.map((key) => [key, <SegLabel key={key} label={t('lks.crm.shows.' + key)} count={count(key)} bell={data.bells?.[key]} />]),
             value: show, onChange: (key) => remember({ show: key === 'all' ? '' : key, reason: '' }), className: 'lks-seg-many',
         }}
-        afterSeg={tally && Object.keys(tally).length > 0 && <div className="lk-chips lks-crm-reasons" role="group" aria-label={t(reasons.label)}>
+        afterSeg={tally && Object.keys(tally).length > 0 && <FilterPills label={t(reasons.label)} chosen={reason}>
             <button type="button" className="lk-chip" aria-pressed={!reason} onClick={() => remember({ reason: '' })}>{t(reasons.all || 'lks.crm.allReasons')}</button>
             {reasons.codes.filter((code) => tally[code]).map((code) => <button key={code} type="button" className="lk-chip" aria-pressed={reason === code}
                 onClick={() => remember({ reason: reason === code ? '' : code })}>{t(reasons.words + code)} · {tally[code]}</button>)}
-        </div>}
+        </FilterPills>}
         state={data.status} onRetry={load} empty={empty}
         rows={data.people.map((p) => {
             // Someone who only came about the Media Engine has no membership stage: their client tag says who they are.

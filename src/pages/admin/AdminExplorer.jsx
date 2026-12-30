@@ -145,7 +145,7 @@ function ExplorerQueue() {
         search={search} onSearch={setSearch} searchLabel={t('lks.explorer.search')}
         seg={archivedView ? undefined : {
             items: FILTERS.map((key) => [key, <SegLabel key={key} label={t('lks.explorer.filters.' + key)} count={count(key)} bell={data.bells?.[key]} />]),
-            value: filter, onChange: (key) => remember({ show: key === 'review' ? '' : key }),
+            value: filter, onChange: (key) => remember({ show: key === 'review' ? '' : key }), className: 'lks-seg-many',
         }}
         state={data.status} onRetry={load} empty={empty}
         rows={data.applications.map((app) => {
