@@ -7,6 +7,7 @@ import { nostrProfileFor, privacyOf, PRIVACY_CHOICES } from '../services/profile
 import { publishProfileUpdate } from '../services/nostr.service';
 import { hiddenByPrivacy, publicNostrOf } from '../services/publicNostrProfile';
 import { followPublicProfile, hideFromPublicProfile, isFollowing } from './publicNostr.controller';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 export const updateNotificationSettingsSchema = z.object({
     emailNotifications: z.boolean().optional(),
@@ -467,7 +468,7 @@ async function savePrivacy(req: Request, res: Response): Promise<void> {
         });
     }
 
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { nostrPubkey: true, encryptedPrivkey: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { nostrPubkey: true, ...HOSTED_FIELDS } });
     await Promise.all([
         cache.del(cacheKey.profileDetail(userId)),
         cache.del(cacheKey.profileDetail(profile.id)),
@@ -494,7 +495,7 @@ async function savePrivacy(req: Request, res: Response): Promise<void> {
     let publicNostrStale = false;
     if (newlyHidden.length && isFollowing(publicNostrOf(profile.publicNostr))
         && await hideFromPublicProfile(userId, newlyHidden)) {
-        if (user?.encryptedPrivkey) followPublicProfile(userId);
+        if (user && isHosted(user)) followPublicProfile(userId);
         else publicNostrStale = true;
     }
 

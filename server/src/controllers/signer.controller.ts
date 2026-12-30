@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { checkAppSignRequest, signAsHostedUser, type SignRefusal } from '../services/hostedSigner.service';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 export const signRequestSchema = z.object({
     event: z.object({
@@ -36,13 +37,13 @@ export async function signForApp(req: Request, res: Response): Promise<void> {
 
         const account = await prisma.user.findUnique({
             where: { id: req.user!.id },
-            select: { encryptedPrivkey: true, isBanned: true, deletedAt: true },
+            select: { ...HOSTED_FIELDS, isBanned: true, deletedAt: true },
         });
         if (!account || account.isBanned || account.deletedAt) {
             res.status(403).json({ error: 'Your account has been suspended', reason: 'suspended' });
             return;
         }
-        if (!account.encryptedPrivkey) {
+        if (!isHosted(account)) {
             res.status(409).json({ error: 'This account signs on its own device, not through BIES.', reason: 'not_hosted' });
             return;
         }

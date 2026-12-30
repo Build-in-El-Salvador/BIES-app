@@ -10,6 +10,7 @@ import {
     PUBLIC_PARTS, allowedParts, buildPublicProfile, chosenParts, defaultParts, hiddenByPrivacy, publicLimitsOf, publicNostrOf, sameProfile,
     type PublicNostr, type PublicPart, type PublishedValues,
 } from '../services/publicNostrProfile';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 /**
  * Settings → Nostr: the member's profile on public Nostr
@@ -31,7 +32,7 @@ const PROFILE_FIELDS = {
 async function memberOf(userId: string) {
     return prisma.user.findUnique({
         where: { id: userId },
-        select: { nostrPubkey: true, encryptedPrivkey: true, profile: { select: PROFILE_FIELDS } },
+        select: { nostrPubkey: true, ...HOSTED_FIELDS, profile: { select: PROFILE_FIELDS } },
     });
 }
 type Member = NonNullable<Awaited<ReturnType<typeof memberOf>>>;
@@ -148,7 +149,7 @@ async function publishHosted(userId: string, built: Built, followUp: boolean): P
  */
 export async function publishHostedPublicProfile(userId: string, seenAt?: number | null): Promise<boolean> {
     const member = await memberOf(userId);
-    if (!member?.nostrPubkey || !member.encryptedPrivkey || !member.profile) return false;
+    if (!member?.nostrPubkey || !isHosted(member) || !member.profile) return false;
     const settings = publicNostrOf(member.profile.publicNostr);
     if (!settings.on) return false;
     const built = await nextProfile(member, settings, { seenAt });
@@ -158,7 +159,7 @@ export async function publishHostedPublicProfile(userId: string, seenAt?: number
 /** A follow-up with the key BIES holds, if the public profile follows changes. */
 async function followUpHosted(userId: string): Promise<void> {
     const member = await memberOf(userId);
-    if (!member?.nostrPubkey || !member.encryptedPrivkey || !member.profile) return;
+    if (!member?.nostrPubkey || !isHosted(member) || !member.profile) return;
     const settings = publicNostrOf(member.profile.publicNostr);
     if (!isFollowing(settings)) return;
     const built = await nextProfile(member, settings, { followUp: true });
@@ -278,7 +279,7 @@ function state(member: Member, settings: PublicNostr, read: PublicProfileRead | 
         currentAt: read?.found?.createdAt ?? null, // send back as `seenAt` with Publish
         // false: too few public relays answered to tell what's there now.
         reachable: read ? read.reachable : null,
-        hosted: !!member.encryptedPrivkey,
+        hosted: isHosted(member),
         nip05Name: profile.nip05Name ?? null,
         verified: isClaimedNip05(profile),
         next,
@@ -392,7 +393,7 @@ export async function publishPublicNostr(req: Request, res: Response): Promise<v
         const followUp = body.followUp === true;
         if (followUp && !isFollowing(settings)) { res.json({ published: false, skipped: true }); return; }
 
-        if (member.encryptedPrivkey) {
+        if (isHosted(member)) {
             const built = await nextProfile(member, settings, { seenAt: body.seenAt, followUp });
             if (!built) { res.json({ published: false, skipped: true }); return; }
             if (!await publishHosted(userId, built, followUp)) throw new PublishError(500, 'not_published');

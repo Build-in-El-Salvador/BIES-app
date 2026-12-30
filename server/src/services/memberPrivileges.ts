@@ -15,6 +15,7 @@ import { accessExceptionsLoaded, hasMembership, liveMemberServer, memberTestServ
 import { addToRelayWhitelist, HEX_PUBKEY_RE, removeFromRelayWhitelist, WHITELIST_PATH } from './relayWhitelist.service';
 import { membershipLinksLoaded, rosterStatus } from './satlantisMemberships';
 import { publishRelayList } from './nostr.service';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 function listedKeys(): Set<string> {
     try { return new Set(fs.readFileSync(WHITELIST_PATH, 'utf8').split('\n').map(line => line.trim()).filter(Boolean)); }
@@ -25,7 +26,7 @@ export async function grantMemberPrivileges(onlyUserId?: string): Promise<void> 
     if (!memberTestServer()) return;
     const users = await prisma.user.findMany({
         where: { isBanned: false, deletedAt: null, termsAcceptedAt: { not: null }, ...(onlyUserId ? { id: onlyUserId } : {}) },
-        select: { id: true, email: true, nostrPubkey: true, isAdmin: true, encryptedPrivkey: true,
+        select: { id: true, email: true, nostrPubkey: true, isAdmin: true, ...HOSTED_FIELDS,
             profile: { select: { id: true, isPublic: true, visibilityChosen: true } } },
     });
     // Staging rebuilds its relay list from the roster itself (startMemberTestRelay).
@@ -34,7 +35,7 @@ export async function grantMemberPrivileges(onlyUserId?: string): Promise<void> 
         if (!hasMembership(user)) continue;
         if (listed && HEX_PUBKEY_RE.test(user.nostrPubkey) && !listed.has(user.nostrPubkey) && addToRelayWhitelist(user.nostrPubkey)) {
             listed.add(user.nostrPubkey);
-            if (user.encryptedPrivkey) publishRelayList(user.id).catch(() => console.warn('[Membership] Relay list publish failed'));
+            if (isHosted(user)) publishRelayList(user.id).catch(() => console.warn('[Membership] Relay list publish failed'));
         }
         if (user.profile && !user.profile.isPublic && !user.profile.visibilityChosen) {
             await prisma.profile.update({ where: { id: user.profile.id }, data: { isPublic: true } });

@@ -24,6 +24,7 @@ import { BADGES } from './badges.catalog';
 import { publishEvent } from './nostr.service';
 import { getIssuerKeys, publishAsIssuer, ensureIssuerWhitelisted } from './issuer.service';
 import { isEnabled } from './featureFlags.service';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 function nowSeconds(): number {
     return Math.floor(Date.now() / 1000);
@@ -139,7 +140,7 @@ export async function publishBadgeAward(
 
         const user = await prisma.user.findUnique({
             where: { id: userBadge.userId },
-            select: { nostrPubkey: true, encryptedPrivkey: true },
+            select: { nostrPubkey: true, ...HOSTED_FIELDS },
         });
         if (!user?.nostrPubkey) return null;
 
@@ -160,7 +161,7 @@ export async function publishBadgeAward(
         });
 
         // Auto-accept for custodial users: refresh their Profile Badges list.
-        if (user.encryptedPrivkey && !opts.skipProfileUpdate) {
+        if (isHosted(user) && !opts.skipProfileUpdate) {
             try {
                 await updateProfileBadges(userBadge.userId, issuer.pubkey);
             } catch (error) {

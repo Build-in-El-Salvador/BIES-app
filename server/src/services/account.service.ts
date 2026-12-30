@@ -41,7 +41,7 @@ import { handOverListingEvents } from './listingEvents.service';
 import { config } from '../config';
 import { sendEmail, type OutgoingEmail } from './email.service';
 import type { EmailLang } from './emailCode.service';
-import { exportHostedKey } from './hostedSigner.service';
+import { exportHostedKey, forgetHostedKey } from './hostedSigner.service';
 import { publishRetraction, signRetraction } from './nostr.service';
 import { cache, cacheKey } from './redis.service';
 import { markVanished, removeFromRelayWhitelist, requestRelayPurge } from './relayWhitelist.service';
@@ -49,6 +49,7 @@ import { revokeOtherSessions, revokeUserSessions } from './session.service';
 import { discardUploadNames, filesOfAccount } from './uploads.service';
 import { forgetCards } from './shareCard.service';
 import { forgetMember } from './satlantisMemberships';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 // ─── Confirming with a signature ──────────────────────────────────────────────
 
@@ -219,11 +220,11 @@ export async function deleteAccount(
 ): Promise<DeletionResult> {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { email: true, nostrPubkey: true, encryptedPrivkey: true, profile: { select: { id: true, nip05Name: true } } },
+        select: { email: true, nostrPubkey: true, ...HOSTED_FIELDS, profile: { select: { id: true, nip05Name: true } } },
     });
     if (!user) throw new Error(`No account ${userId}`);
     const pubkey = user.nostrPubkey;
-    const hosted = !!user.encryptedPrivkey;
+    const hosted = isHosted(user);
 
     // 1. Prepare the retraction while the hosted key exists; send nothing yet.
     let retraction: NostrEvent[] = [];
@@ -378,11 +379,7 @@ export async function exportKey(userId: string): Promise<{ secretKey: string; ch
  * no key (already taken).
  */
 export async function releaseKey(userId: string, keepSessionId: string, lang: EmailLang = 'en'): Promise<boolean> {
-    const { count } = await prisma.user.updateMany({
-        where: { id: userId, encryptedPrivkey: { not: null } },
-        data: { encryptedPrivkey: null },
-    });
-    if (count === 0) return false;
+    if (!(await forgetHostedKey(userId))) return false;
 
     await revokeOtherSessions(userId, keepSessionId, 'key_taken');
 

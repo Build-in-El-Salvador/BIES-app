@@ -4,7 +4,9 @@ import { z } from 'zod';
 import { getEventHash, type Event } from 'nostr-tools/pure';
 import prisma from '../lib/prisma';
 import { hasMembership, mutualFriend } from '../services/memberAccess';
-import { hash, hostedDM, hostedKey, validWrap } from '../services/communityChat';
+import { hash } from '../services/communityChat';
+import { wrapAsHostedUser } from '../services/hostedSigner.service';
+import { validWrap } from '../utils/giftWrap';
 import { deliverNotification, notificationsRead } from '../services/notification.service';
 import { validate } from '../middleware/validate';
 import { objectionableField, objectionableResponse } from '../services/contentFilter';
@@ -215,15 +217,11 @@ router.post('/:id/send', validate(groupPost), route(async(req,res)=>{
     if (!sameKeys(initial.map(m=>m.user.nostrPubkey),keys)) {stale();return;}
     let envelopes:Event[]|undefined=copies;
     if (content!==undefined || fileTags!==undefined) {
-        const sk=await hostedKey(me.id);
-        if (!sk) {res.sendStatus(403);return;}
-        try {
-            const inner={kind:attachmentId?15:14,pubkey:me.nostrPubkey,created_at:Math.floor(ms/1000),content:attachmentId?fileUrl(attachmentId):content!,
-                tags:[...keys.map(k=>['p',k]),['group',groupId],['client',nonce],...(attachmentId?hostedFileTags(attachmentId,fileTags):[])]};
-            const rumor={...inner,id:getEventHash(inner)};
-            envelopes=[];
-            for (const k of keys) envelopes.push(await hostedDM(sk,me.id,rumor,k));
-        } finally {sk.fill(0);}
+        const inner={kind:attachmentId?15:14,pubkey:me.nostrPubkey,created_at:Math.floor(ms/1000),content:attachmentId?fileUrl(attachmentId):content!,
+            tags:[...keys.map(k=>['p',k]),['group',groupId],['client',nonce],...(attachmentId?hostedFileTags(attachmentId,fileTags):[])]};
+        const wraps=await wrapAsHostedUser(me.id,{...inner,id:getEventHash(inner)},keys);
+        if (!wraps) {res.sendStatus(403);return;}
+        envelopes=wraps;
     }
     if (!envelopes || envelopes.length!==keys.length || !envelopes.every((e,i)=>validWrap(e,keys[i]))) {
         res.status(400).json({error:'Each group member needs their own encrypted copy.'});return;
