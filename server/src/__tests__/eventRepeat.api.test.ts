@@ -38,7 +38,7 @@ import eventRoutes from '../routes/events.routes';
 import previewRoutes from '../routes/preview.routes';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { createSession, signAccessToken } from '../services/session.service';
-import { endOfDay, nextOccurrence, occurrences } from '../utils/eventRepeat';
+import { endOfDay, nextOccurrence, occurrences, weekOfMonth } from '../utils/eventRepeat';
 import { MAX_REPEATING } from '../controllers/events.controller';
 
 let server: http.Server;
@@ -160,7 +160,9 @@ describe('a repeating event in the list', () => {
         const tag = `paged${Date.now()}`;
         await event(host, tag, { startDate: iso(svAt(-30, '10:00')), repeat: 'WEEKLY' });
         await event(host, tag, { startDate: iso(svAt(-40, '11:00')), repeat: 'BIWEEKLY' });
-        await event(host, tag, { startDate: iso(svAt(-60, '12:00')), repeat: 'MONTHLY_NTH' });
+        // Never on a fifth Saturday (say): not every month has one, so there may be none coming up soon.
+        const monthly = [-60, -67].map((days) => svAt(days, '12:00')).find((day) => weekOfMonth(day) < 5)!;
+        await event(host, tag, { startDate: iso(monthly), repeat: 'MONTHLY_NTH' });
         for (const days of [1, 3, 5, 8, 12, 20, 33]) await event(host, tag, { startDate: iso(svAt(days, '19:00')) });
 
         const all = await list(host, `upcoming=true&limit=50&search=${tag}`);
