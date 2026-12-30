@@ -1255,7 +1255,7 @@
             "handingBack": "Reading the chat…",
             "types": {
                 "label": "What the chats are about",
-                "all": "All types",
+                "all": "All",
                 "membership": "Memberships",
                 "media": "Media",
                 "sponsor": "Sponsorship",
