@@ -21,6 +21,7 @@ import { config } from '../config';
 import { normalizePubkey } from '../services/voucher.service';
 import { applyEditFields, editFieldsOf, HIDEABLE_SECTIONS, instagramHandle, MAX_CUSTOM_LINKS, MAX_NAME, MAX_ROLES } from '../services/profileFields';
 import { objectionableField, objectionableResponse } from '../services/contentFilter';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 export { isReservedNip05 };
 
@@ -692,7 +693,7 @@ export async function updateMyProfile(req: Request, res: Response): Promise<void
                 where: { userId: req.user!.id },
                 update: data,
                 create: { userId: req.user!.id, ...data },
-                include: { user: { select: { nostrPubkey: true, encryptedPrivkey: true } } },
+                include: { user: { select: { nostrPubkey: true, ...HOSTED_FIELDS } } },
             });
             if (released) await recordReleasedNip05(tx, released, saved.user.nostrPubkey);
             return saved;
@@ -747,7 +748,7 @@ export async function updateMyProfile(req: Request, res: Response): Promise<void
             const same = (a: unknown, b: unknown) => (a instanceof Date && b instanceof Date ? a.getTime() === b.getTime() : a === b);
             const changed = hid || sourceFields(allowedParts(publicNostr.publishedParts, publicLimitsOf(profile)))
                 .some((f) => !same((oldProfile as Record<string, unknown> | null)?.[f] ?? null, (profile as Record<string, unknown>)[f] ?? null));
-            if (changed && owner.encryptedPrivkey) followPublicProfile(req.user!.id);
+            if (changed && isHosted(owner)) followPublicProfile(req.user!.id);
             else if (changed) parsed.publicNostrStale = true;
         }
 

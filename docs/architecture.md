@@ -260,14 +260,15 @@ Authentication: the access token is sent as a WebSocket subprotocol (`new WebSoc
 
 ### Client-Side
 
-- **Private keys never leave the browser** — encrypted with passkeys (AES-256-GCM via PRF/KiH) or NIP-49 keyfiles
+- **Members who sign in with Nostr keep their private key** — it never leaves their device, encrypted with passkeys (AES-256-GCM via PRF/KiH) or NIP-49 keyfiles
+- **Email accounts: BIES holds the key** — encrypted with AES-256-GCM. Only `hostedSigner.service.ts` decrypts it. Other code asks it to sign an event, or to wrap or open direct messages, and uses `isHosted()` to ask whether an account has a hosted key
 - **In-memory key zeroing** — `Uint8Array.fill(0)` on logout
 - **DOMPurify** — All rendered user content sanitized
 - **WebAuthn origin binding** — Passkey credentials tied to the hostname
 
 ### Server-Side
 
-- **No access to private keys** — Auth is challenge-response only
+- **Nostr sign-in never sends a private key** — auth is challenge-response only (email accounts: see above)
 - **Encrypted token storage** — Coinos JWTs encrypted with AES-256-GCM at rest
 - **Rate limiting** — Graduated per endpoint type
 - **Input validation** — Zod schemas on all API inputs
