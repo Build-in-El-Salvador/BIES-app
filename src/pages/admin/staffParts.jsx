@@ -4,10 +4,25 @@
  * a section head and rose rows that end in a status tag), its notes, and the
  * dates staff lists show. Styles: design/areas/staff.css (`lks-`).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Children, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertCircle, Bell, MoreHorizontal, RotateCcw, Search } from 'lucide-react';
 import { Empty, PageTitle, Row, SearchField, SectionHead, Seg, STROKE, Tag } from '../../design/kit';
+
+/** Scrolls a row of filters sideways until the one in use is in the middle. */
+function showChosen(row) {
+    const on = row?.querySelector('[aria-pressed="true"]');
+    if (on) row.scrollLeft += on.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - on.offsetWidth) / 2;
+}
+
+/** Filter pills under a list's filters, on one row that scrolls sideways when they don't fit. `chosen`: which one is on. */
+export function FilterPills({ label, chosen, children }) {
+    const row = useRef(null);
+    // The pills come in with the list.
+    const count = Children.count(children);
+    useEffect(() => { showChosen(row.current); }, [chosen, count]);
+    return <div ref={row} className="lk-chips lks-pills-row" role="group" aria-label={label}>{children}</div>;
+}
 
 /**
  * A staff list. `rows`: { id, title, meta, tag, tone (good | warm), onClick,
@@ -22,9 +37,7 @@ export function StaffQueue({ title, icon, tone = 'rose', filter, search, onSearc
     const segValue = seg?.value;
     // Filters that scroll sideways on a phone: the one in use is in view.
     useEffect(() => {
-        const row = segBox.current?.querySelector('.lks-seg-many');
-        const on = row?.querySelector('[aria-pressed="true"]');
-        if (on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+        showChosen(segBox.current?.querySelector('.lks-seg-many'));
     }, [segValue, state]);
     return <>
         <PageTitle title={title} filter={filter} />

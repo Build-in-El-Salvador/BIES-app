@@ -229,7 +229,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 /* It takes no width of its own: four filters just fit a phone. */
 .lks-seg-bell { flex: none; position: relative; z-index: 1; top: -3px; align-self: flex-start; width: 7px; height: 7px; margin: 0 -7px 0 -7px; border-radius: 50%; background: #c4491d; }
 :root[data-theme='dark'] .lks-seg-bell { background: #f0743f; }
-/* Five filters or more: they scroll sideways on a phone rather than squeeze. */
+/* Filters with counts: they scroll sideways on a phone rather than squeeze. */
 .lks-seg-many { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .lks-seg-many::-webkit-scrollbar { display: none; }
 .lks-seg-many button { flex: 1 0 auto; padding-inline: 8px; }
@@ -736,9 +736,12 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-suggestion { display: grid; justify-items: start; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--lk-soft); }
 .lks-suggestion p { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .lks-sheet-switch { margin: 14px 0 6px; color: inherit; font-weight: 600; }
-.lks-crm-reasons { margin: 10px 0 8px; }
-:root[data-theme='dark'] :is(.lks-crm-reasons, .lks-followup-fields, .lks-sheet) .lk-chip { background: var(--lk-soft); border-color: var(--lk-soft-border); color: #e2e8f0; }
-:root[data-theme='dark'] :is(.lks-crm-reasons, .lks-followup-fields, .lks-sheet) .lk-chip[aria-pressed='true'] { background: #f1f5f9; border-color: #f1f5f9; color: #0f172a; }
+/* Filter pills on one row: they scroll sideways when they don't fit (off the edge of the screen; the padding leaves room for a focus ring). */
+.lks-pills-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 7px calc(-1 * var(--lk-gutter)) 5px; padding: 3px var(--lk-gutter); }
+.lks-pills-row::-webkit-scrollbar { display: none; }
+.lks-pills-row .lk-chip { flex: none; white-space: nowrap; }
+:root[data-theme='dark'] :is(.lks-pills-row, .lks-followup-fields, .lks-sheet) .lk-chip { background: var(--lk-soft); border-color: var(--lk-soft-border); color: #e2e8f0; }
+:root[data-theme='dark'] :is(.lks-pills-row, .lks-followup-fields, .lks-sheet) .lk-chip[aria-pressed='true'] { background: #f1f5f9; border-color: #f1f5f9; color: #0f172a; }
 .lks-due-count { color: #a86b00; font-weight: 650; }
 :root[data-theme='dark'] .lks-due-count { color: #e8b84f; }
 
