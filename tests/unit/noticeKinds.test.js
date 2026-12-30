@@ -7,8 +7,25 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { noticeData, noticeFeature, noticeShown } from '../../src/utils/noticeKinds.js';
+import { newestNoticeAt, noticeData, noticeFeature, noticeShown, relayNoticeKeys } from '../../src/utils/noticeKinds.js';
 import { DEFAULT_FLAGS } from '../../src/config/featureSlugs.js';
+
+test('opening a list acknowledges only the newest row actually displayed', () => {
+    const older = '2026-12-21T12:00:00.001Z';
+    const newer = '2026-12-21T12:00:00.002Z';
+    assert.equal(newestNoticeAt([]), null);
+    assert.equal(newestNoticeAt([{ createdAt: older }, { createdAt: newer }]), newer);
+});
+
+test('each account keeps its own relay read items and last-seen time', () => {
+    const saved = new Map();
+    const a = relayNoticeKeys('a'), b = relayNoticeKeys('b');
+    saved.set(a.seen, 10);
+    saved.set(a.read, ['reaction']);
+    assert.equal(saved.get(b.seen), undefined);
+    assert.equal(saved.get(b.read), undefined);
+    assert.equal(relayNoticeKeys('a').seen, 'bies_notif_seen:a');
+});
 
 const on = { ...DEFAULT_FLAGS };
 const notice = (type, data = {}) => ({ type, data: JSON.stringify(data) });

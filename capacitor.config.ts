@@ -39,9 +39,9 @@ const config: CapacitorConfig = {
         // throughout, so the WebView should extend edge-to-edge and let CSS
         // handle the notch/home-indicator insets itself.
         contentInset: 'never',
-        // Matches the #0A192F splash background in index.html so the WebView
+        // Matches the Deep Navy (#121E5A) launch screen and index.html's splash so the WebView
         // never flashes white behind the boot splash.
-        backgroundColor: '#0A192F',
+        backgroundColor: '#121E5A',
     },
     plugins: {
         // The launch screen (the BIES logo, LaunchScreen.storyboard) stays up

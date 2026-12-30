@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Avatar from '../Avatar';
 import { RepeatLine } from './EventBits';
 import { dayTile, hostOf, isFree, timeOf } from '../../utils/eventFormat';
-import { focusOf, parseFrame } from '../../utils/coverFrame';
+import { eventSquare } from '../../utils/coverFrame';
 
 /**
  * An event in a list: a square calendar tile (month and day; a repeating
@@ -31,7 +31,7 @@ export default function EventRow({ event, lang }) {
                 {(price || by) && <span className="ev-row-line">{[price, by && t('events.card.by', { names: by })].filter(Boolean).join(' · ')}</span>}
                 {event.stage === 'proposed' && <span className="ev-row-line ev-row-proposed">{t('events.proposals.line', { going: event.goingCount || 0, min: event.minAttendees })}</span>}
             </span>
-            {event.thumbnail && <span className="ev-row-photo"><Avatar src={event.thumbnail} size={56} fallback={null} position={focusOf(parseFrame(event.coverFrame))} /></span>}
+            {event.thumbnail && <span className="ev-row-photo"><Avatar src={event.thumbnail} size={56} fallback={null} {...eventSquare(event, event.thumbnail)} /></span>}
             <style jsx>{`
                 :global(.ev-row) {
                     display: flex; gap: 12px; align-items: flex-start; min-width: 0;

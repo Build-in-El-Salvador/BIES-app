@@ -233,3 +233,9 @@
     background: var(--lk-btn2);
     color: var(--lk-btn2-text);
 }
+
+/* Dark mode: the search field's text and the segment control (as .lk-seg). */
+:root.lk-app[data-theme='dark'] .luma-search,
+:root.lk-app[data-theme='dark'] body .bies-search-field { color: var(--lk-muted); }
+:root.lk-app[data-theme='dark'] :is(.md-view .md-segment, .guest-segment) button:not([aria-pressed='true']) { color: var(--lk-muted); }
+:root.lk-app[data-theme='dark'] :is(.md-view .md-segment, .guest-segment) button[aria-pressed='true'] { background: #00004e; color: var(--lk-ink); }

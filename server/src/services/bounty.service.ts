@@ -32,6 +32,7 @@ import {
 } from './notification.service';
 import { publishEvent, fetchEventById } from './nostr.service';
 import { isEnabled } from './featureFlags.service';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 // ─── Types & constants ───────────────────────────────────────────────────────
 
@@ -81,7 +82,7 @@ const submissionUserSelect = {
 async function requireActiveUser(userId: string) {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, encryptedPrivkey: true, isBanned: true, deletedAt: true },
+        select: { id: true, ...HOSTED_FIELDS, isBanned: true, deletedAt: true },
     });
     if (!user || user.isBanned || user.deletedAt) {
         throw new BountyError(403, 'Account is not allowed to use bounties');
@@ -153,7 +154,7 @@ export async function createBounty(userId: string, data: CreateBountyData) {
 
     // Custodial posters get a server-published kind-1 mirror; Nostr-native
     // posters publish client-side and attach via POST /:id/mirror.
-    if (user.encryptedPrivkey) {
+    if (isHosted(user)) {
         mirrorBountyNote(bounty.id, userId).catch((err) =>
             console.error('[Bounties] Mirror publish failed:', err)
         );

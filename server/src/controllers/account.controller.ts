@@ -25,6 +25,7 @@ import { config } from '../config';
 import { createNotification } from '../services/notification.service';
 import { signAsHostedUser } from '../services/hostedSigner.service';
 import { publicUser } from './auth.controller';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 // ─── Request bodies ───────────────────────────────────────────────────────────
 
@@ -70,7 +71,7 @@ export const keyReleaseSchema = z.object({ signedEvent, lang });
 async function account(userId: string) {
     return prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, email: true, nostrPubkey: true, encryptedPrivkey: true },
+        select: { id: true, email: true, nostrPubkey: true, ...HOSTED_FIELDS },
     });
 }
 
@@ -144,7 +145,7 @@ export async function startDeletion(req: Request, res: Response): Promise<void> 
         // to reviewers, so it must not be able to delete itself.
         if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
 
-        if (user.encryptedPrivkey) {
+        if (isHosted(user)) {
             if (!user.email) {
                 res.status(409).json({ error: 'This account has no email address to confirm with.', reason: 'no_email' });
                 return;
@@ -177,7 +178,7 @@ export async function confirmDeletion(req: Request, res: Response): Promise<void
         if (!user) { res.status(404).json({ error: 'Account not found' }); return; }
         if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
 
-        if (user.encryptedPrivkey) {
+        if (isHosted(user)) {
             if (!body.code || !user.email) {
                 res.status(400).json({ error: 'Enter the code we emailed you.', reason: 'code_required' });
                 return;
@@ -213,7 +214,7 @@ export async function confirmDeletion(req: Request, res: Response): Promise<void
 export async function startKeyExport(req: Request, res: Response): Promise<void> {
     try {
         const user = await account(req.user!.id);
-        if (!user?.encryptedPrivkey) { res.status(409).json(NOT_HOSTED); return; }
+        if (!user || !isHosted(user)) { res.status(409).json(NOT_HOSTED); return; }
         if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
         if (!user.email) {
             res.status(409).json({ error: 'This account has no email address to confirm with.', reason: 'no_email' });
@@ -237,7 +238,7 @@ export async function exportKeyHandler(req: Request, res: Response): Promise<voi
     try {
         const { code: value } = req.body as z.infer<typeof keyExportSchema>;
         const user = await account(req.user!.id);
-        if (!user?.encryptedPrivkey) { res.status(409).json(NOT_HOSTED); return; }
+        if (!user || !isHosted(user)) { res.status(409).json(NOT_HOSTED); return; }
         if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
         if (!user.email) {
             res.status(409).json({ error: 'This account has no email address to confirm with.', reason: 'no_email' });
@@ -263,7 +264,7 @@ export async function releaseKeyHandler(req: Request, res: Response): Promise<vo
     try {
         const body = req.body as z.infer<typeof keyReleaseSchema>;
         const user = await account(req.user!.id);
-        if (!user?.encryptedPrivkey) { res.status(409).json(NOT_HOSTED); return; }
+        if (!user || !isHosted(user)) { res.status(409).json(NOT_HOSTED); return; }
         if (isReviewAccount(user.email)) { res.status(409).json(REVIEW_ACCOUNT); return; }
 
         const check = await checkSignedChallenge(user.id, user.nostrPubkey, 'take_key', body.signedEvent);
@@ -299,7 +300,7 @@ export async function remoteLogin(req: Request, res: Response): Promise<void> {
     res.setHeader('Cache-Control', 'no-store');
     try {
         const user = await account(req.user!.id);
-        if (!user?.encryptedPrivkey || !user.email || isReviewAccount(user.email)) {
+        if (!user || !isHosted(user) || !user.email || isReviewAccount(user.email)) {
             res.status(409).json({ error: 'This account cannot approve a sign-in by email.' });
             return;
         }

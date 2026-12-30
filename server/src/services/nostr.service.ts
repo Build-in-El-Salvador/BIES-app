@@ -10,6 +10,7 @@ import prisma from '../lib/prisma';
 import { normalizeRelayUrl, signAsHostedUser } from './hostedSigner.service';
 import { isBlockedIp } from '../utils/safeFetch';
 import { NIP05_DOMAIN } from './nip05';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 let _pool: InstanceType<Awaited<typeof import('nostr-tools/pool')>['SimplePool']> | null = null;
 async function getPool() {
@@ -1145,9 +1146,9 @@ export async function deleteCourseFromNostr(
 ): Promise<boolean> {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { nostrPubkey: true, encryptedPrivkey: true },
+        select: { nostrPubkey: true, ...HOSTED_FIELDS },
     });
-    if (!user?.encryptedPrivkey || !user.nostrPubkey) return false;
+    if (!user || !isHosted(user) || !user.nostrPubkey) return false;
 
     const tags: string[][] = [];
     if (refs.courseEventId) tags.push(['e', refs.courseEventId]);

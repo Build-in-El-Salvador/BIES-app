@@ -85,20 +85,23 @@ async function fromBlockedMember(userId: string, data: Record<string, unknown>):
 /**
  * The bell without what came from a member blocked either way, the ones from
  * before the block included: a filter on the notification's stored data
- * (JSON.stringify of `data`, so `"actorId":"<id>"` as written).
+ * (JSON.stringify of `data`, so `"actorId":"<id>"` as written). Nor, for
+ * someone who isn't an admin any more, what the Buildy and CRM pages told the
+ * team: it names applicants and quotes notes about them.
  */
 export async function notFromHiddenMembers(userId: string): Promise<Prisma.NotificationWhereInput> {
-    const hidden = await hiddenFromIds(userId);
-    if (!hidden.length) return {};
-    const pubkeys = (await prisma.user.findMany({ where: { id: { in: hidden } }, select: { nostrPubkey: true } }))
+    const [hidden, me] = await Promise.all([hiddenFromIds(userId), prisma.user.findUnique({ where: { id: userId }, select: { isAdmin: true } })]);
+    const staffOnly = me?.isAdmin ? [] : ['"/admin/buildy/', '"/admin/crm/'];
+    const pubkeys = !hidden.length ? [] : (await prisma.user.findMany({ where: { id: { in: hidden } }, select: { nostrPubkey: true } }))
         .map((u) => u.nostrPubkey)
         .filter(Boolean);
     const field = (key: string, value: string) => JSON.stringify({ [key]: value }).slice(1, -1);
     const needles = [
+        ...staffOnly,
         ...hidden.flatMap((id) => ACTOR_ID_KEYS.map((key) => field(key, id))),
         ...pubkeys.flatMap((pubkey) => ACTOR_PUBKEY_KEYS.map((key) => field(key, pubkey))),
     ];
-    return { NOT: needles.map((needle) => ({ data: { contains: needle } })) };
+    return needles.length ? { NOT: needles.map((needle) => ({ data: { contains: needle } })) } : {};
 }
 
 // Which Settings → Notifications switch decides whether a type is pushed to
@@ -161,16 +164,23 @@ export async function createNotification(params: CreateNotificationParams): Prom
 }
 
 /**
- * Unread notices the app shows (noticeKinds.ts): on the web, and in the
+ * Unread notices the app shows (noticeKinds.ts) that came after the member
+ * last opened their list (the app icon's badge starts again from zero then,
+ * and each notice stays unread until it's opened): on the web, and in the
  * store app, which also leaves out pitch-deck and investment notices. Not
  * those about a feature switched off or retired, nor, while Notifications is
  * off, any but chat (all that alerts then; deliverNotification).
  */
 export async function unreadNotificationCounts(userId: string): Promise<{ web: number; native: number }> {
-    const [flags, rows] = await Promise.all([
+    const [flags, user, visible] = await Promise.all([
         getFlags(),
-        prisma.notification.findMany({ where: { userId, isRead: false, ...(await notFromHiddenMembers(userId)) }, select: { type: true, data: true } }),
+        prisma.user.findUnique({ where: { id: userId }, select: { notificationsSeenAt: true } }),
+        notFromHiddenMembers(userId),
     ]);
+    const seen = user?.notificationsSeenAt;
+    const rows = await prisma.notification.findMany({
+        where: { userId, isRead: false, ...(seen ? { createdAt: { gt: seen } } : {}), ...visible }, select: { type: true, data: true },
+    });
     const memberApp = memberTestServer();
     const shown = (native: boolean) => rows.filter((n) =>
         (flags.notifications || CHAT_TYPES.has(n.type as NotificationType)) && noticeShown(n, flags, native, memberApp)).length;
@@ -180,6 +190,21 @@ export async function unreadNotificationCounts(userId: string): Promise<{ web: n
 /** The iPhone badge: the store app's unread count. */
 export async function unreadNotificationCount(userId: string) {
     return (await unreadNotificationCounts(userId)).native;
+}
+
+/**
+ * The member opened their notifications, showing those up to `upTo` (the
+ * newest on the list they saw; now, at the latest): the badge starts again
+ * from zero. It only moves forward, so an older list on another device
+ * doesn't bring back what this one cleared.
+ */
+export async function notificationsSeen(userId: string, upTo?: Date): Promise<Date | null> {
+    const now = new Date();
+    const at = upTo && upTo.getTime() < now.getTime() ? upTo : now;
+    const { count } = await prisma.user.updateMany({ where: { id: userId, OR: [{ notificationsSeenAt: null }, { notificationsSeenAt: { lt: at } }] }, data: { notificationsSeenAt: at } });
+    // Their other iPhones hear of it only when it moved (opening the list again sends nothing).
+    if (count) await notificationsRead(userId);
+    return (await prisma.user.findUnique({ where: { id: userId }, select: { notificationsSeenAt: true } }))?.notificationsSeenAt ?? null;
 }
 
 /** Update other registered iPhones when a member clears an alert on any device. */

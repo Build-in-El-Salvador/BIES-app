@@ -64,6 +64,9 @@ model User {
   // and when. A missing or older version shows the app's terms gate.
   termsVersion     String?   @map("terms_version")
   termsAcceptedAt  DateTime? @map("terms_accepted_at")
+  // When they last opened their notifications: the app icon's badge counts the
+  // unread ones that came after it (null: every unread one, as before).
+  notificationsSeenAt DateTime? @map("notifications_seen_at")
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
@@ -314,6 +317,7 @@ model Project {
   closedAt     DateTime? @map("closed_at")
   thumbnail    String   @default("")      // the cover (its first photo), for older pages
   coverFrame   String   @default("") @map("cover_frame") // how the cover shows on its page: "x,y,w,h" in % of the photo (utils/coverFrame.js)
+  thumbFrame   String   @default("") @map("thumb_frame") // the same photo's square in lists, "x,y,w,h" as coverFrame; empty: centred
   deckKey      String?  @map("deck_key")
   requiresDeckApproval Boolean  @default(true) @map("requires_deck_approval")
   demoUrl      String   @default("") @map("demo_url")
@@ -699,6 +703,7 @@ model Event {
   endDate     DateTime? @map("end_date")
   thumbnail   String   @default("")
   coverFrame  String   @default("") @map("cover_frame") // how the cover shows on its page: "x,y,w,h" in % of the photo (utils/coverFrame.js)
+  thumbFrame  String   @default("") @map("thumb_frame") // the same photo's square in lists, "x,y,w,h" as coverFrame; empty: centred
   // A BIES event's highlight card on Events: another photo (optional; the cover
   // otherwise) and how it shows in the card's shape. Official events only.
   cardImage   String   @default("") @map("card_image")
@@ -1407,6 +1412,7 @@ model TalentListing {
   languages   String   @default("[]")
   photo       String   @default("")                      // cover (the app falls back to the first work's photo)
   coverFrame  String   @default("") @map("cover_frame") // how the cover shows on its page: "x,y,w,h" in % of the photo (utils/coverFrame.js)
+  thumbFrame  String   @default("") @map("thumb_frame") // the same photo's square in lists, "x,y,w,h" as coverFrame; empty: centred
   // Proof of work, JSON: [{ title, details, link, year, photos: [] }]
   works       String   @default("[]")
   whatsapp    String   @default("")
@@ -1930,7 +1936,12 @@ model ExplorerApplication {
   publicBio     String    @default("") @map("public_bio")
   eventEmails   Boolean   @default(false) @map("event_emails")
   consentAt     DateTime  @map("consent_at")
-  status        String    @default("awaiting") // awaiting | interview | review | approved | declined
+  // How they agreed to the terms: website (the form's box) | whatsapp_button (tapped I agree)
+  // | whatsapp_typed (typed it) | whatsapp_answer (sent the last sign-up answer, before the button)
+  consentVia    String    @default("") @map("consent_via")
+  // awaiting | interview | review | scheduled (call link sent) | approved (after the call)
+  // | not_yet (not now, maybe later) | declined (not a fit)
+  status        String    @default("awaiting")
   waUserId      String?   @map("wa_user_id")   // WhatsApp's business-scoped user id
   waId          String?   @map("wa_id")        // phone-based id, when WhatsApp sends one
   lastInboundAt DateTime? @map("last_inbound_at")
@@ -1939,6 +1950,13 @@ model ExplorerApplication {
   decidedBy     String?   @map("decided_by")   // "buildy" or an admin's user id
   decidedAt     DateTime? @map("decided_at")
   declineReason String    @default("") @map("decline_reason")
+  // Why, from the list: for "Not yet", moving_later | event_first | not_paying | other. For a
+  // decline after the call, not_fit (those four too, before "Not yet" existed: 2026-12-30).
+  // declineReason holds the team's note. "" for a decline before the call.
+  declineCode   String    @default("") @map("decline_code")
+  /// Taken out of Buildy's score by the team (a test application, say). The application stays.
+  scoreRemovedAt   DateTime? @map("score_removed_at")
+  scoreRemovedById String?   @map("score_removed_by_id")
   paidInterest  String    @default("") @map("paid_interest")
   followUp      String    @default("") @map("follow_up") // "" | asked | yes | no
   // What Buildy would have decided on its own ("" | approve | decline), scored
@@ -1949,17 +1967,61 @@ model ExplorerApplication {
   teamNote      String    @default("") @map("team_note")
   // Buildy's score and notes for the call (JSON), frozen when the interview ends.
   buildyProfile String    @default("") @map("buildy_profile")
-  // Approval sends the call link; the group invitation follows the call.
+  // Scheduling sends the call link; approval after the call is when they're added
+  // to the group (with the invite link, or by the team without a message).
   groupInvitedAt DateTime? @map("group_invited_at")
+  // The decision after the call (approved or declined), and who made it.
+  afterCallAt   DateTime? @map("after_call_at")
+  afterCallById String?   @map("after_call_by_id")
   // Staff took the chat over from Buildy in the app (Buildy stays quiet until they hand it back).
   withStaff     Boolean   @default(false) @map("with_staff")
   withStaffById String?   @map("with_staff_by_id")
   // When staff last opened the chat, and when admins were last told of a new message.
   seenAt        DateTime? @map("seen_at")
   notifiedAt    DateTime? @map("notified_at")
+  // Approved, or invited to the group, without a WhatsApp message (someone sent it from the phone).
+  decidedQuietly Boolean  @default(false) @map("decided_quietly")
+  invitedQuietly Boolean  @default(false) @map("invited_quietly")
+  // Reminders sent while an interview stalled on their reply.
+  reminders     Int       @default(0)
+  remindedAt    DateTime? @map("reminded_at")
+  // Reminders the team sent to book the call, once the call link had gone.
+  callReminders  Int       @default(0) @map("call_reminders")
+  callRemindedAt DateTime? @map("call_reminded_at")
+  // The team wrote to them in the chat (a reminder doesn't count): Buildy sends no follow-ups of its own.
+  teamSpokeAt   DateTime? @map("team_spoke_at")
+  // The team marked their last message as replied: out of "Needs reply" until they write again.
+  repliedAt     DateTime? @map("replied_at")
+  repliedById   String?   @map("replied_by_id")
+  // The group introduction as the team edited it ("": Buildy's draft), and when Buildy posted it in the group.
+  intro         String    @default("")
+  introById     String?   @map("intro_by_id")
+  introRequestedAt DateTime? @map("intro_requested_at")
+  introducedAt  DateTime? @map("introduced_at")
+  // Staff marked it introduced (done in the group by hand); null when Buildy posted it.
+  introducedById String?  @map("introduced_by_id")
+  // Before 2026-12-30: admins asked to look at it (JSON). They're in staff_alerts now.
+  alerts        String    @default("")
+  // Out of the lists until they write again.
+  archivedAt    DateTime? @map("archived_at")
+  // The call they booked on Calendly with the call link (services/calendly.ts): when it starts
+  // and ends, when they booked it, who hosts it, and when it was canceled (null: still on).
+  callInvitee    String    @default("") @map("call_invitee")
+  callStartAt    DateTime? @map("call_start_at")
+  callEndAt      DateTime? @map("call_end_at")
+  callBookedAt   DateTime? @map("call_booked_at")
+  callHost       String    @default("") @map("call_host")
+  callCanceledAt DateTime? @map("call_canceled_at")
+  // The call link was sent again after an earlier call: only bookings and transcripts since then count.
+  callSince      DateTime? @map("call_since")
+  // The language they'd rather speak: "es" when they wrote in Spanish (in the
+  // screening, or the menu in Spanish) or the team said so; "en" only when the
+  // team said so; "" not known (English). Staff see a Spanish tag.
+  language       String    @default("")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
   messages      ExplorerMessage[]
+  staffAlerts   StaffAlert[]
 
   @@index([status, createdAt])
   @@index([waUserId])
@@ -1978,10 +2040,128 @@ model ExplorerMessage {
   waMessageId   String?  @unique @map("wa_message_id")
   delivery      String   @default("") // sent | delivered | read | failed | not_sent
   error         String   @default("")
+  decision      Boolean  @default(false) // the message a decision sends: it never goes once the decision is changed
   createdAt     DateTime @default(now()) @map("created_at")
 
   @@index([applicationId, createdAt])
   @@map("explorer_messages")
+}
+
+// Media Leads: businesses that applied for the BIES Media Engine on the website
+// (/media). Buildy screens them on the BIES WhatsApp number, and admins decide in
+// Staff → Buildy → Media Leads (services/mediaLeads.service.ts).
+model MediaLead {
+  id            String    @id @default(cuid())
+  code          String    @unique
+  requestId     String    @unique @map("request_id") // the website's id for the form they sent
+  name          String
+  business      String
+  phone         String
+  links         String    @default("[]")          // their website and social media, as they wrote them, JSON
+  consentAt     DateTime? @map("consent_at")          // ticked on the form; none when they came straight to WhatsApp
+  // awaiting (form sent, not on WhatsApp yet) | screening | review | scheduled (call link sent) | won | lost (after the call)
+  // | not_yet (not now, maybe later) | declined (not a fit)
+  status        String    @default("awaiting")
+  waUserId      String?   @map("wa_user_id")
+  waId          String?   @map("wa_id")
+  lastInboundAt DateTime? @map("last_inbound_at")
+  lastMessageAt DateTime? @map("last_message_at") // either way: which chat on the number is the current one
+  interview     String    @default("")            // the screening's state, JSON (services/mediaInterview.ts)
+  language      String    @default("")            // "es" when they wrote in Spanish
+  // Why it's with the team: finished | asked (for a person) | phone (the team wrote from the phone) | stopped (answering)
+  // | whatsapp (came straight to WhatsApp: no form, and Buildy hasn't asked its questions)
+  reviewReason  String    @default("") @map("review_reason")
+  summary       String    @default("")            // Buildy's, in English, when the screening ends
+  // What Buildy read on their website and social pages (JSON: state, notes, sources, the questions as it words them for this business).
+  research      String    @default("")
+  // Buildy's assessment for the team (JSON: four scored parts and notes for the call), and its total, 0–100.
+  profile       String    @default("")
+  score         Int?
+  // The line after hello and the questions as Buildy words them for this business (JSON, mediaInterview.ts Tailored).
+  wording       String    @default("")
+  note          String    @default("")            // the team's
+  withStaff     Boolean   @default(false) @map("with_staff")
+  withStaffById String?   @map("with_staff_by_id")
+  seenAt        DateTime? @map("seen_at")
+  notifiedAt    DateTime? @map("notified_at")     // when the team was last told of a new message
+  noShowAlertAt DateTime? @map("no_show_alert_at") // when the team was told they never opened WhatsApp
+  remindedAt    DateTime? @map("reminded_at")     // Buildy's last follow-up
+  // As on ExplorerApplication: the team's reminders to book the call, the team wrote in the chat (Buildy sends
+  // no follow-ups then), and their last message marked as replied (until they write again).
+  callReminders  Int       @default(0) @map("call_reminders")
+  callRemindedAt DateTime? @map("call_reminded_at")
+  teamSpokeAt   DateTime? @map("team_spoke_at")
+  repliedAt     DateTime? @map("replied_at")
+  repliedById   String?   @map("replied_by_id")
+  decidedById   String?   @map("decided_by_id")   // sent the call link, or declined
+  decidedAt     DateTime? @map("decided_at")
+  decidedQuietly Boolean  @default(false) @map("decided_quietly")
+  // Why "Not yet" (budget | later | not_ready | other), and the team's note for it or for a decline. Never sent.
+  closeCode     String    @default("") @map("close_code")
+  closeNote     String    @default("") @map("close_note")
+  closedById    String?   @map("closed_by_id")    // won, lost, or "Not yet" after the call link
+  closedAt      DateTime? @map("closed_at")
+  // The day to check in again, El Salvador time (yyyy-mm-dd, "" for none), who's reminded (JSON ids) and when that went.
+  followUpOn     String    @default("") @map("follow_up_on")
+  followUpNote   String    @default("") @map("follow_up_note")
+  followUpTo     String    @default("") @map("follow_up_to")
+  followUpById   String?   @map("follow_up_by_id")
+  followUpSentAt DateTime? @map("follow_up_sent_at")
+  archivedAt    DateTime? @map("archived_at")
+  // The call they booked on Calendly (services/calendly.ts), as on ExplorerApplication.
+  callInvitee    String    @default("") @map("call_invitee")
+  callStartAt    DateTime? @map("call_start_at")
+  callEndAt      DateTime? @map("call_end_at")
+  callBookedAt   DateTime? @map("call_booked_at")
+  callHost       String    @default("") @map("call_host")
+  callCanceledAt DateTime? @map("call_canceled_at")
+  callSince      DateTime? @map("call_since") // the call link went again after an earlier call
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  // Their CRM record: a potential client, or a client once won (services/crm.service.ts).
+  crmPersonId   String?   @map("crm_person_id")
+  crmPerson     CrmPerson? @relation(fields: [crmPersonId], references: [id], onDelete: SetNull)
+  // The WhatsApp chat it started as, when there was no form (its messages were copied here).
+  chats         BuildyChat[]
+  messages      MediaLeadMessage[]
+  staffAlerts   StaffAlert[]
+
+  @@index([status, createdAt])
+  @@index([followUpOn])
+  @@index([crmPersonId])
+  @@index([waUserId])
+  @@index([waId])
+  @@map("media_leads")
+}
+
+model MediaLeadMessage {
+  id          String    @id @default(cuid())
+  leadId      String    @map("lead_id")
+  lead        MediaLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  direction   String    // in | out
+  author      String    // applicant | buildy | team | auto
+  sentById    String?   @map("sent_by_id")
+  body        String
+  waMessageId String?   @unique @map("wa_message_id")
+  delivery    String    @default("") // sent | delivered | read | failed | not_sent | held
+  error       String    @default("")
+  decision    Boolean   @default(false) // the message a decision sends: it never goes once the decision is changed
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  @@index([leadId, createdAt])
+  @@map("media_lead_messages")
+}
+
+model MediaLeadSettings {
+  id         String   @id @default("media")
+  callLink   String   @default("") @map("call_link")
+  callWith   String   @default("") @map("call_with")
+  startMonth String   @default("2027-02") @map("start_month") // the kickoff Buildy asks about, YYYY-MM
+  alertIds   String   @default("") @map("alert_ids")          // admins told about leads, JSON; "" is all of them
+  research   Boolean  @default(true)                          // Buildy looks at their links and scores the lead (needs Claude)
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("media_lead_settings")
 }
 
 // WhatsApp chats on the BIES number with people who aren't Explorer applicants
@@ -2001,13 +2181,25 @@ model BuildyChat {
   withStaffById String?   @map("with_staff_by_id")
   desk          String    @default("") // JSON: Buildy's place in the conversation (buildyDesk.ts)
   topic         String    @default("") // sponsor | media: a partnership lead
+  // The team marked their last message as replied: out of "Needs reply" until they write again.
+  repliedAt     DateTime? @map("replied_at")
+  repliedById   String?   @map("replied_by_id")
+  // Before 2026-12-30: admins asked to look at it (JSON). They're in staff_alerts now.
+  alerts        String    @default("")
+  // Out of the lists until they write again.
+  archivedAt    DateTime? @map("archived_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
+  // It became a media lead: the conversation goes on there, and this copy is out of the inbox. Deleted with the lead.
+  mediaLeadId   String?   @map("media_lead_id")
+  mediaLead     MediaLead? @relation(fields: [mediaLeadId], references: [id], onDelete: Cascade)
   messages      BuildyChatMessage[]
+  staffAlerts   StaffAlert[]
 
   @@index([waUserId])
   @@index([waId])
   @@index([lastMessageAt])
+  @@index([mediaLeadId])
   @@map("buildy_chats")
 }
 
@@ -2028,6 +2220,48 @@ model BuildyChatMessage {
   @@map("buildy_chat_messages")
 }
 
+// "Team actions": one admin asks others to look at an applicant, a WhatsApp chat,
+// a media lead or someone in the CRM, and they answer each other there (services/teamActions.service.ts).
+// A thread is the first message and its replies (threadId is the first one's id).
+// Exactly one of application, chat, person and lead is set. Only admins see these.
+model StaffAlert {
+  id            String    @id @default(cuid())
+  threadId      String    @map("thread_id")
+  applicationId String?   @map("application_id")
+  application   ExplorerApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  chatId        String?   @map("chat_id")
+  chat          BuildyChat? @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  personId      String?   @map("person_id")
+  person        CrmPerson? @relation(fields: [personId], references: [id], onDelete: Cascade)
+  leadId        String?   @map("lead_id")
+  lead          MediaLead? @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  byId          String    @map("by_id")
+  note          String    @default("")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  to            StaffAlertTo[]
+
+  @@index([threadId, createdAt])
+  @@index([applicationId])
+  @@index([chatId])
+  @@index([personId])
+  @@index([leadId])
+  @@map("staff_alerts")
+}
+
+// Who a message was for, and whether they've dealt with it: open (a bell for
+// them) | done | past (sent before there was a way to say so).
+model StaffAlertTo {
+  alertId String     @map("alert_id")
+  alert   StaffAlert @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  userId  String     @map("user_id")
+  state   String     @default("open")
+  doneAt  DateTime?  @map("done_at")
+
+  @@id([alertId, userId])
+  @@index([userId, state])
+  @@map("staff_alert_to")
+}
+
 model ExplorerSettings {
   id           String   @id @default("explorer")
   autoApprove  Boolean  @default(false) @map("auto_approve")
@@ -2044,9 +2278,99 @@ model ExplorerSettings {
   deskAI          Boolean @default(false) @map("desk_ai")
   interviewAI     Boolean @default(false) @map("interview_ai")
   buildyNotes     String  @default("") @map("buildy_notes")
+  // Buildy follows up, at most twice, when an applicant stops answering mid-interview.
+  followUps       Boolean @default(true) @map("follow_ups")
+  // Buildy posts the introduction when an approved member joins the community group.
+  autoIntroductions Boolean @default(false) @map("auto_introductions")
   // When admins were told Buildy agrees often enough to approve on its own.
   scoreReadyAt DateTime? @map("score_ready_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   @@map("explorer_settings")
+}
+
+// Staff → CRM (beta): one record per person who applies to BIES, or whom
+// staff add by hand (services/crm.service.ts). Explorer applications and the
+// website's paid-plan applications fill it in by themselves; Buildy (Claude)
+// writes the profile from the answers, the WhatsApp interview and the calls
+// the team uploads. Not a member: deleted 12 months after the last activity.
+model CrmPerson {
+  id                    String    @id @default(cuid())
+  name                  String
+  email                 String    @default("") // lowercased
+  phone                 String    @default("")
+  source                String    @default("manual") // explorer | website | media | manual
+  plan                  String    @default("")       // Explorer, or the paid plan's name
+  // applied | interview | review | call | approved | member | not_yet | declined | contact,
+  // from the applications unless staff set it (stageSetById).
+  stage                 String    @default("contact")
+  stageSetById          String?   @map("stage_set_by_id")
+  // From their media leads, beside the membership stage: potential (being screened, on a call, or "Not yet")
+  // | client (won) | past (declined or lost) | "" (never applied for the Media Engine).
+  client                String    @default("")
+  explorerApplicationId String?   @unique @map("explorer_application_id")
+  explorerSeen          String    @default("") @map("explorer_seen") // what the last profile read of it
+  websiteApplicationId  String?   @unique @map("website_application_id")
+  websiteApplication    String    @default("") @map("website_application") // JSON: plan, answers, status, call
+  // Email updates: whether they want them, and the act that decided it last
+  // (form: ticked on an application; call: said so on a call; staff: set by hand).
+  emailUpdates          Boolean   @default(false) @map("email_updates")
+  emailUpdatesBy        String    @default("") @map("email_updates_by")
+  emailUpdatesAt        DateTime? @map("email_updates_at")
+  emailUpdatesNote      String    @default("") @map("email_updates_note")
+  emailUpdatesById      String?   @map("email_updates_by_id")
+  // Buildy's profile (JSON), and whether there's new material for it.
+  profile               String    @default("")
+  profiledAt            DateTime? @map("profiled_at")
+  profileDue            Boolean   @default(true) @map("profile_due")
+  profileTriedAt        DateTime? @map("profile_tried_at")
+  profileError          String    @default("") @map("profile_error")
+  notes                 String    @default("")
+  // A follow-up the team set: the day (yyyy-mm-dd, El Salvador time) and why. On that
+  // day Buildy notifies the admins in followUpTo (JSON list of user ids), once (followUpSentAt).
+  followUpOn            String    @default("") @map("follow_up_on")
+  followUpNote          String    @default("") @map("follow_up_note")
+  followUpTo            String    @default("") @map("follow_up_to")
+  followUpById          String?   @map("follow_up_by_id")
+  followUpSetAt         DateTime? @map("follow_up_set_at")
+  followUpSentAt        DateTime? @map("follow_up_sent_at")
+  // The last time something happened (an application, a call, a staff change): retention counts from here.
+  activeAt              DateTime  @default(now()) @map("active_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  calls                 CrmCall[]
+  staffAlerts           StaffAlert[]
+  mediaLeads            MediaLead[]
+
+  @@index([stage, activeAt])
+  @@index([client, activeAt])
+  @@index([email])
+  @@index([followUpOn])
+  @@map("crm_people")
+}
+
+// A call with someone in the CRM: the transcript staff uploaded, and what
+// Buildy read in it (JSON: summary, personal notes, follow-ups, email updates).
+model CrmCall {
+  id         String    @id @default(cuid())
+  personId   String    @map("person_id")
+  person     CrmPerson @relation(fields: [personId], references: [id], onDelete: Cascade)
+  heldOn     String    @default("") @map("held_on") // yyyy-mm-dd
+  transcript String
+  reading    String    @default("")
+  status     String    @default("reading") // reading | done | failed
+  addedById  String?   @map("added_by_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([personId, createdAt])
+  @@map("crm_calls")
+}
+
+// Applications staff removed from the CRM, so the sync doesn't bring them
+// back: "explorer:<id>" or "website:<id>". No personal data; dropped after 13 months.
+model CrmSkip {
+  key       String   @id
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("crm_skips")
 }

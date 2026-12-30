@@ -56,8 +56,9 @@ async function sendAuthorized(path, init) {
         const options = {
             ...init,
             // X-BIES-Client: this client knows the dining ("luma") and health
-            // categories (server index.ts).
-            headers: { 'X-BIES-Client': 'luma health', ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            // categories (server index.ts), and "Not yet" and media leads in
+            // the inbox and the CRM (server staffShared.ts).
+            headers: { 'X-BIES-Client': 'luma health notyet media', ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         };
         if (isNativePlatform()) {
             const { canSendNatively, nativeFetch } = await loadNativeHttp();
@@ -550,6 +551,9 @@ export const notificationsApi = {
 
     markAllRead: () => put('/notifications/read-all', {}),
 
+    // They opened the list, showing those up to `upTo` (the newest): the badge starts again from zero.
+    seen: (upTo) => put('/notifications/seen', upTo ? { upTo } : {}),
+
     delete: (id) => del(`/notifications/${id}`),
 
     /**
@@ -751,6 +755,8 @@ export const searchApi = {
 
 // ─── Admin ────────────────────────────────────────────────────────────────────
 
+// Where each kind of page's Team actions live.
+const ALERT_PATHS = { application: '/admin/explorer/', enquiry: '/admin/explorer/chats/', person: '/admin/crm/', lead: '/admin/media-leads/' };
 export const adminApi = {
     buildyJobs: () => get('/admin/buildy/jobs'),
     saveBuildyJob: (id, revision, job) => post('/admin/buildy/jobs/save',{id,revision,job}),
@@ -760,9 +766,32 @@ export const adminApi = {
     // Explorer applications Buildy interviews on WhatsApp. filter: review | decided | all.
     explorerApplications: (params = {}) => get('/admin/explorer', params),
     explorerApplication: (id) => get('/admin/explorer/' + encodeURIComponent(id)),
-    approveExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/approve', {}),
+    // `message`: { text } as the team rewrote it (it keeps its link), or { quiet: true } when it was sent from the phone.
+    approveExplorer: (id, message = {}) => post('/admin/explorer/' + encodeURIComponent(id) + '/approve', message),
     // After the call: the invitation to the community group.
-    inviteExplorerToGroup: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/invite', {}),
+    inviteExplorerToGroup: (id, message = {}) => post('/admin/explorer/' + encodeURIComponent(id) + '/invite', message),
+    // A nudge for an interview that stalled; Buildy carries on when they answer.
+    remindExplorer: (id, text) => post('/admin/explorer/' + encodeURIComponent(id) + '/remind', text ? { text } : {}),
+    // The group introduction Buildy posts when they join ('' goes back to Buildy's draft), or now.
+    saveExplorerIntro: (id, text) => put('/admin/explorer/' + encodeURIComponent(id) + '/intro', { text }),
+    postExplorerIntro: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/intro/post', {}),
+    markExplorerIntroduced: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/intro/done', {}),
+    // A nudge to book the call: `text` only while WhatsApp's 24 hours are open, else the approved template.
+    // `seen`: how many had gone when this one was written, so two admins don't both send it.
+    remindExplorerCall: (id, language, text, seen) => post('/admin/explorer/' + encodeURIComponent(id) + '/remind-call', { language, seen, ...(text ? { text } : {}) }),
+    // Not yet: { code, note, message or quiet: true, followUp: { on, note }, from: the status it was when they opened the sheet }.
+    notYetExplorer: (id, decision) => post('/admin/explorer/' + encodeURIComponent(id) + '/not-yet', decision),
+    scoreExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/score', {}),
+    // Team actions: alert other admins about someone (kind: application | enquiry | person), answer an alert, or mark it as done.
+    buildyTeam: () => get('/admin/explorer/team'),
+    alertBuildy: (kind, id, to, note) => post(ALERT_PATHS[kind] + encodeURIComponent(id) + '/alert', { to, ...(note ? { note } : {}) }),
+    replyToAlert: (alertId, note) => post('/admin/explorer/team-actions/' + encodeURIComponent(alertId) + '/reply', { note }),
+    setAlertDone: (alertId, done) => post('/admin/explorer/team-actions/' + encodeURIComponent(alertId) + '/done', { done }),
+    // "Mark as replied" (nothing is sent), or back to Needs reply. `seen`: the last message they were looking at.
+    setReplied: (kind, id, replied, seen) => post(ALERT_PATHS[kind] + encodeURIComponent(id) + '/replied', { replied, ...(replied ? { seen } : {}) }),
+    // The row menu: archive, delete for good. kind: application | enquiry.
+    archiveBuildy: (kind, id, archived) => post('/admin/explorer/' + (kind === 'enquiry' ? 'chats/' : '') + encodeURIComponent(id) + '/archive', { archived }),
+    deleteBuildy: (kind, id) => del('/admin/explorer/' + (kind === 'enquiry' ? 'chats/' : '') + encodeURIComponent(id)),
     // The inbox: every WhatsApp chat on the BIES number. filter: reply | enquiries | all.
     explorerInbox: (params = {}) => get('/admin/explorer/inbox', params),
     explorerChat: (id) => get('/admin/explorer/chats/' + encodeURIComponent(id)),
@@ -776,11 +805,57 @@ export const adminApi = {
     replyExplorer: (id, text) => post('/admin/explorer/' + encodeURIComponent(id) + '/reply', { text }),
     takeOverExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/take-over', {}),
     handBackExplorer: (id) => post('/admin/explorer/' + encodeURIComponent(id) + '/hand-back', {}),
-    declineExplorer: (id, reason) => post('/admin/explorer/' + encodeURIComponent(id) + '/decline', { reason }),
+    // `extra`: before the call { message } or { quiet: true }; after it { code: 'not_fit', message (only if the team wrote one) }; `from`: the status it was when they opened the sheet.
+    declineExplorer: (id, reason, extra = {}) => post('/admin/explorer/' + encodeURIComponent(id) + '/decline', { reason, ...extra }),
+    // Correct the name or email they applied with (a typo on the form).
+    editExplorerDetails: (id, details) => put('/admin/explorer/' + encodeURIComponent(id) + '/details', details),
     explorerSettings: () => get('/admin/explorer/settings'),
     saveExplorerSettings: (settings) => put('/admin/explorer/settings', settings),
     explorerScore: () => get('/admin/explorer/score'),
+    setExplorerScoreRemoved: (id, removed) => put('/admin/explorer/' + encodeURIComponent(id) + '/score-removed', { removed }),
     saveExplorerNote: (id, note) => put('/admin/explorer/' + encodeURIComponent(id) + '/note', { note }),
+    // Media Leads: Media Engine applicants Buildy screens on WhatsApp. filter: review | open | scheduled | all | archived.
+    mediaLeads: (params = {}) => get('/admin/media-leads', params),
+    mediaLead: (id) => get('/admin/media-leads/' + encodeURIComponent(id)),
+    // An enquiry in the inbox that's about the Media Engine goes on as a lead: { id }.
+    mediaLeadFromChat: (chatId, business) => post('/admin/media-leads/from-chat', { chatId, business }),
+    // `decision`: { text } as the team rewrote it, or { quiet: true } to send nothing; `note` for the
+    // team; `from`, the status it was when they opened the sheet. "Not yet" adds { code, checkIn: { on, note, to } }.
+    approveMediaLead: (id, decision = {}) => post('/admin/media-leads/' + encodeURIComponent(id) + '/approve', decision),
+    declineMediaLead: (id, decision = {}) => post('/admin/media-leads/' + encodeURIComponent(id) + '/decline', decision),
+    notYetMediaLead: (id, decision) => post('/admin/media-leads/' + encodeURIComponent(id) + '/not-yet', decision),
+    setMediaLeadCheckIn: (id, checkIn) => put('/admin/media-leads/' + encodeURIComponent(id) + '/check-in', checkIn),
+    clearMediaLeadCheckIn: (id) => del('/admin/media-leads/' + encodeURIComponent(id) + '/check-in'),
+    // A reminder to book their call: `text` only while WhatsApp's 24 hours are open; `seen`: how many had gone.
+    remindMediaLeadCall: (id, language, text, seen) => post('/admin/media-leads/' + encodeURIComponent(id) + '/remind-call', { language, seen, ...(text ? { text } : {}) }),
+    // After the call: won | lost. review reopens it. `from`: the status they were looking at.
+    setMediaLeadOutcome: (id, status, from) => post('/admin/media-leads/' + encodeURIComponent(id) + '/outcome', { status, from }),
+    scoreMediaLead: (id) => post('/admin/media-leads/' + encodeURIComponent(id) + '/score', {}),
+    saveMediaLeadNote: (id, note) => put('/admin/media-leads/' + encodeURIComponent(id) + '/note', { note }),
+    replyMediaLead: (id, text) => post('/admin/media-leads/' + encodeURIComponent(id) + '/reply', { text }),
+    takeOverMediaLead: (id) => post('/admin/media-leads/' + encodeURIComponent(id) + '/take-over', {}),
+    handBackMediaLead: (id) => post('/admin/media-leads/' + encodeURIComponent(id) + '/hand-back', {}),
+    archiveMediaLead: (id, archived) => post('/admin/media-leads/' + encodeURIComponent(id) + '/archive', { archived }),
+    deleteMediaLead: (id) => del('/admin/media-leads/' + encodeURIComponent(id)),
+    mediaLeadSettings: () => get('/admin/media-leads/settings'),
+    saveMediaLeadSettings: (settings) => put('/admin/media-leads/settings', settings),
+    // Staff → CRM (beta)
+    crmPeople: (params = {}) => get('/admin/crm', params),
+    crmPerson: (id) => get('/admin/crm/' + encodeURIComponent(id)),
+    addCrmPerson: (person) => post('/admin/crm', person),
+    updateCrmPerson: (id, changes) => put('/admin/crm/' + encodeURIComponent(id), changes),
+    deleteCrmPerson: (id) => del('/admin/crm/' + encodeURIComponent(id)),
+    setCrmEmailUpdates: (id, choice) => put('/admin/crm/' + encodeURIComponent(id) + '/email-updates', choice),
+    crmProfileAgain: (id) => post('/admin/crm/' + encodeURIComponent(id) + '/profile', {}),
+    addCrmCall: (id, call) => post('/admin/crm/' + encodeURIComponent(id) + '/calls', call),
+    crmCall: (id, callId) => get('/admin/crm/' + encodeURIComponent(id) + '/calls/' + encodeURIComponent(callId)),
+    readCrmCallAgain: (id, callId) => post('/admin/crm/' + encodeURIComponent(id) + '/calls/' + encodeURIComponent(callId) + '/read', {}),
+    deleteCrmCall: (id, callId) => del('/admin/crm/' + encodeURIComponent(id) + '/calls/' + encodeURIComponent(callId)),
+    // A day to follow up: Buildy notifies `to` (admin ids; empty: me) that morning. Done clears it.
+    setCrmFollowUp: (id, followUp) => put('/admin/crm/' + encodeURIComponent(id) + '/follow-up', followUp),
+    clearCrmFollowUp: (id) => del('/admin/crm/' + encodeURIComponent(id) + '/follow-up'),
+    crmForExplorer: (applicationId) => get('/admin/crm/explorer/' + encodeURIComponent(applicationId)),
+    addExplorerCall: (applicationId, call) => post('/admin/crm/explorer/' + encodeURIComponent(applicationId) + '/calls', call),
     users: (params = {}) => get('/admin/users', params),
     banUser: (id, banned) => put(`/admin/users/${id}/ban`, { banned }),
     setRole: (id, role) => put(`/admin/users/${id}/role`, { role }),

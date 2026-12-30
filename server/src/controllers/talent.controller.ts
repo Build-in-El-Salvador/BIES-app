@@ -71,6 +71,8 @@ export const createTalentSchema = z.object({
     languages: z.array(z.string().min(1).max(30)).max(10).optional(),
     photo: uploadLink.optional().or(z.literal('')),
     coverFrame: coverFrameSchema.optional(),
+    // The same photo's square in lists.
+    thumbFrame: coverFrameSchema.optional(),
     works: z.array(workSchema).max(MAX_WORKS).optional(),
     whatsapp: z.string().max(30).regex(phoneRegex).optional().or(z.literal('')),
     email: z.string().email().max(254).optional().or(z.literal('')),
@@ -83,7 +85,7 @@ export const updateTalentSchema = createTalentSchema.partial();
 
 const FIELDS = [
     'title', 'category', 'about', 'skills', 'workTypes', 'available', 'remote', 'location',
-    'rate', 'btcAccepted', 'languages', 'photo', 'coverFrame', 'works', 'whatsapp', 'email', 'website',
+    'rate', 'btcAccepted', 'languages', 'photo', 'coverFrame', 'thumbFrame', 'works', 'whatsapp', 'email', 'website',
 ] as const;
 
 const memberSelect = {
@@ -329,7 +331,7 @@ export async function updateTalent(req: Request, res: Response): Promise<void> {
         }
 
         const data = talentData(req.body);
-        frameNewCover(data, 'photo', existing.photo);
+        frameNewCover(data, 'photo', existing.photo, ['coverFrame', 'thumbFrame']);
         const talent = await prisma.talentListing.update({
             where: { id: req.params.id },
             data,

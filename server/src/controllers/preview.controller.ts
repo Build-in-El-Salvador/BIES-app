@@ -134,7 +134,8 @@ async function opportunityTeaser(id: string) {
         remote: project.remote,
         btcAccepted: project.type !== 'investment' && project.btcAccepted,
         photo: cover,
-        coverFrame: project.coverFrame,
+        coverFrame: project.thumbnail ? project.coverFrame : '',
+        thumbFrame: project.thumbnail ? project.thumbFrame : '',
         about: text.text,
         closesOn: project.closesOn,
         isOpen: isOpen(project),
@@ -168,6 +169,7 @@ async function talentTeaser(id: string) {
         available: talent.available,
         btcAccepted: talent.btcAccepted,
         coverFrame: talent.photo ? talent.coverFrame : '',
+        thumbFrame: talent.photo ? talent.thumbFrame : '',
         photo: talent.photo || firstMedia?.poster || (firstMedia && /\.(jpe?g|png|gif|webp)$/i.test(firstMedia.url) ? firstMedia.url : '') || '',
         about: text.text,
         members: {

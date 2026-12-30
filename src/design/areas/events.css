@@ -309,6 +309,8 @@ div.lke-sponsor { cursor: default; }
 .lke-strip:empty + .lke-add { margin-top: 0; }
 :root[data-theme='dark'] .lke-extras,
 :root[data-theme='dark'] .lke-host-switch { background: var(--lk-panel); }
+:root[data-theme='dark'] .lke-extras > summary { color: var(--lk-ink); }
+:root[data-theme='dark'] .lke-extras > summary > svg:first-child { color: var(--lk-muted); }
 
 .lke-host-switch {
     display: flex;
@@ -507,6 +509,9 @@ label.lk-mini-action { cursor: pointer; }
 .pv .pv-posts .primal-feed, .pv .pv-posts > div { margin-inline: calc(-1 * var(--lk-gutter)); }
 .lke-npub { margin: 12px var(--lk-gutter); }
 :root[data-theme='dark'] .pv .pv-bio { color: var(--lk-ink); }
+:root[data-theme='dark'] .pv .pv-tab { color: var(--lk-muted); }
+:root[data-theme='dark'] .pv .pv-tab.active { border-color: var(--lk-blue); color: var(--lk-ink); }
+:root[data-theme='dark'] :is(.pv .pv-link, .lke-portrait-label, .profile-form-page.lke-pe .pf-add-link) { color: var(--lk-blue); }
 
 /* ---------- Edit profile (the old form's parts, flattened onto the page) ---------- */
 
@@ -629,3 +634,11 @@ label.lk-mini-action { cursor: pointer; }
 .lke-live > summary { cursor: pointer; font-weight: 600; margin-bottom: 9px; }
 .lke-live .lk-btn.lk-block { margin-top: 4px; }
 @media (min-width: 769px) { .lke-cover-button { aspect-ratio: auto; height: 280px; } }
+
+/* Dark mode: text colours set for a light page. */
+:root[data-theme='dark'] :is(.lke-invite, .lke-proposal-top span) { color: #fde68a; }
+:root[data-theme='dark'] .lke-error { color: #fca5a5; }
+:root[data-theme='dark'] :is(.lke-live p, .lke-checkout-note) { color: var(--lk-muted); }
+:root[data-theme='dark'] .pv .pv-person { color: var(--lk-ink); }
+:root[data-theme='dark'] :is(.lke-pe .pf-next, .lke-album-meta a) { color: var(--lk-blue); }
+:root[data-theme='dark'] .lke-album-desc { color: #cbd5e1; }

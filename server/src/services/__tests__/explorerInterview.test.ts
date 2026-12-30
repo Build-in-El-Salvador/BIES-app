@@ -11,7 +11,8 @@ import { describe, it, expect, vi } from 'vitest';
 import fixtures from './fixtures/explorer-interviews.json';
 import {
     newInterview, greeting, runTurn, serialize, deserialize, summarize, introduction,
-    callInviteText, groupInviteText, declineText, paidInterest, fitProfile,
+    callInviteText, reminderText, reminderTemplateText, groupInviteText, declineText, paidInterest, fitProfile,
+    followUpDue, followUpText, quietHours,
 } from '../explorerInterview';
 
 const options = { autoApprove: true, supportEmail: 'info@buildinelsalvador.com' };
@@ -110,9 +111,15 @@ describe('Explorer interview', () => {
         expect(ask('What does BIES stand for?')).toBe('BIES stands for Building In El Salvador.');
         expect(ask('Can I host a workshop?')).toMatch(/BIES helps organise it and promotes it/);
         expect(ask('When is the next event?')).toMatch(/buildinelsalvador\.com\/events/);
-        expect(ask('How much does it cost?')).toMatch(/^Explorer is free/);
+        expect(ask('How much does it cost?')).toMatch(/^Explorer is a paid membership/);
+        // Explorer has been paid since December 2026: never "free", and the price is on the website.
+        expect(ask('Is it free?')).toMatch(/^Explorer is a paid membership, and its price is on buildinelsalvador\.com\/memberships\./);
+        expect(ask('Can I start free and upgrade later?')).toMatch(/^Explorer is a paid membership/);
+        expect(ask('What are the other membership options?')).toBe('All the plans, Explorer included, are at buildinelsalvador.com/memberships, with what each one includes and what it costs.');
+        expect(ask('Can I upgrade later?')).toMatch(/^Yes — you can start with Explorer and apply for a bigger plan/);
+        for (const q of ['Is it free?', 'Can I start free and upgrade later?', 'What are the other membership options?', 'Can I upgrade later?']) expect(ask(q)).not.toMatch(/\bfree\b/i);
         // A question about the cost of living isn't one about Explorer's price.
-        expect(ask('how much is rent there?')).not.toMatch(/Explorer is free/);
+        expect(ask('how much is rent there?')).not.toMatch(/Explorer is a paid membership/);
         // What happens next depends on who decides.
         expect(ask('what happens after this?')).toMatch(/I’ll send you a link right here to book a short call with the BIES team/);
         expect(ask('what happens after this?', { ...options, autoApprove: false })).toMatch(/then the BIES team takes a look/);
@@ -243,8 +250,10 @@ describe('Explorer interview', () => {
     });
 
     it('writes the call, group invite and decline messages', () => {
-        expect(callInviteText('Ana Rivera', 'https://calendly.com/x', 'Michael Ruiz')).toBe('Hi Ana! We think you’re a great fit for the BIES community. Here’s your link to book a short call with Michael Ruiz:\nhttps://calendly.com/x\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!');
-        expect(callInviteText('Ana Rivera', 'https://calendly.com/x')).toMatch(/a short call with the BIES team:/);
+        expect(callInviteText('Ana Rivera', 'https://calendly.com/x')).toBe('Hi Ana, Thanks for applying! We’re excited to get to know you better.\n\nHere’s a link to book a short call with a member of the Build in El Salvador core team. Pick a time that works for you.\nhttps://calendly.com/x\n\nLooking forward to connecting and seeing how you can play a part in BIES! 🇸🇻');
+        expect(reminderText('Ana Rivera', 'What are you working on?')).toBe('Hi Ana! Just checking in. You started your Explorer application with BIES, but we didn’t get to finish our chat. Whenever you’re ready, reply here and we’ll pick up where we left off:\n\nWhat are you working on?');
+        expect(reminderText('Ana Rivera', '')).toMatch(/pick up where we left off\.$/);
+        expect(reminderTemplateText('Ana Rivera')).toMatch(/^Hi Ana, you started your Explorer application with Build in El Salvador/);
         expect(groupInviteText('Ana Rivera', 'https://chat.whatsapp.com/x')).toMatch(/^Welcome to Explorer, Ana! .*\nhttps:\/\/chat\.whatsapp\.com\/x\n/s);
         expect(declineText('Ana Rivera', ' Not yet. ')).toContain('\n\nNot yet.\n\n');
     });
@@ -349,7 +358,7 @@ describe('Explorer interview stays on track', () => {
         const { say } = chat();
         expect(say('What is BIES?').messages.at(-1)).toBe('So, back to you: ' + opening);
         const second = say('How much does it cost?').messages;
-        expect(second[0]).toMatch(/^Explorer is free/);
+        expect(second[0]).toMatch(/^Explorer is a paid membership/);
         expect(second[1]).toBe('Now, back to your interview: ' + opening);
         // A third question in a row isn't answered: Buildy steers back, then insists.
         expect(say('Who runs it?').messages).toEqual([steer + opening]);
@@ -382,7 +391,7 @@ describe('Explorer interview stays on track', () => {
     it('keeps answering someone who also answers its questions', () => {
         const { say } = chat('Felix Okoro');
         expect(say('I live in San Salvador. What is this group about?').messages[0]).toMatch(/^San Salvador — nice\. Build in El Salvador is a community/);
-        expect(say('I’m a software developer. How much does it cost?').messages[0]).toMatch(/Explorer is free/);
+        expect(say('I’m a software developer. How much does it cost?').messages[0]).toMatch(/Explorer is a paid membership/);
         expect(say('I can help with websites. Who runs BIES?').messages[0]).toMatch(/run by a small team/);
         const last = say('Other founders. Where are the events?');
         expect(last.messages[0]).toMatch(/buildinelsalvador\.com\/events|meets in person at events/);
@@ -403,7 +412,7 @@ describe('Explorer interview stays on track', () => {
         const { say } = chat();
         const reply = say('What is BIES? Who runs it? How much is it? Where do you meet?').messages;
         expect(reply[0]).toMatch(/^Build in El Salvador is a community.* run by a small team.* Let’s leave the rest for after your interview\.$/);
-        expect(reply[0]).not.toMatch(/Explorer is free/);
+        expect(reply[0]).not.toMatch(/Explorer is a paid membership/);
         expect(reply[1]).toBe('So, back to you: ' + opening);
         expect(say('And where are you based?').messages).toEqual(['That can wait until after, too. So, ' + opening]);
     });
@@ -440,7 +449,7 @@ describe('Explorer interview stays on track', () => {
     it('doesn’t repeat an answer word for word', () => {
         const { say } = chat();
         say('Is it free?');
-        expect(say('So there’s no cost at all?').messages).toEqual(['As I said, Explorer is free.', 'Now, back to your interview: ' + opening]);
+        expect(say('So there’s no cost at all?').messages).toEqual(['As I said, Explorer is a paid membership, and its price is on buildinelsalvador.com/memberships.', 'Now, back to your interview: ' + opening]);
         // A second question it can't answer gets a different line.
         const other = chat();
         other.say('I live in San Salvador. Do you know a good dentist?');
@@ -486,8 +495,8 @@ describe('Explorer interview stays on track', () => {
 
     it('hears questions typed without a question mark', () => {
         const { say } = chat();
-        expect(say('hey whats the cost').messages[0]).toMatch(/^Explorer is free/);
-        expect(say('ok but whats the cost').messages).toEqual(['As I said, Explorer is free.', 'Now, back to your interview: ' + opening]);
+        expect(say('hey whats the cost').messages[0]).toMatch(/^Explorer is a paid membership/);
+        expect(say('ok but whats the cost').messages).toEqual(['As I said, Explorer is a paid membership, and its price is on buildinelsalvador.com/memberships.', 'Now, back to your interview: ' + opening]);
         // Someone who only asks, without question marks, is steered like anyone else.
         const pump = chat();
         for (const message of ['how much', 'is it free', 'who\'s in it', 'how many ppl']) pump.say(message);
@@ -541,7 +550,7 @@ describe('Explorer interview stays on track', () => {
 
     it('answers both halves of a question joined by “and”', () => {
         const reply = chat().say('is it free and who runs it?').messages[0];
-        expect(reply).toMatch(/^Explorer is free.* run by a small team/);
+        expect(reply).toMatch(/^Explorer is a paid membership.* run by a small team/);
     });
 
     it('treats its own question said back as thinking aloud', () => {
@@ -569,5 +578,67 @@ describe('Explorer interview stays on track', () => {
         const state = deserialize(JSON.stringify(saved), 'Dana Whitlock');
         expect(runTurn(state, 'What is BIES?', options).messages.at(-1)).toBe('So, back to you: ' + opening);
         expect(deserialize(serialize(state), 'Dana Whitlock').ctx).toMatchObject({ answered: 1, asks: 1, held: false });
+    });
+});
+
+describe('Buildy’s follow-ups', () => {
+    // El Salvador is UTC−6 all year.
+    const sv = (day: number, hour: number, minute = 0) => new Date(Date.UTC(2026, 11, day, hour + 6, minute));
+    const windowMs = 23.5 * 60 * 60 * 1000;
+    const due = (now: Date, lastInboundAt: Date | null, lastOutAt: Date, remindedAt: Date | null = null) =>
+        followUpDue({ now, lastInboundAt, lastOutAt, remindedAt, windowMs });
+
+    it('keeps quiet from 9 pm to 8 am El Salvador time', () => {
+        expect(quietHours(sv(1, 20, 59))).toBe(false);
+        expect(quietHours(sv(1, 21))).toBe(true);
+        expect(quietHours(sv(2, 7, 59))).toBe(true);
+        expect(quietHours(sv(2, 8))).toBe(false);
+    });
+
+    it('follows up about 2 hours after the unanswered question, then once more before the 24 hours run out', () => {
+        const heard = sv(1, 10), asked = sv(1, 10, 1);
+        expect(due(sv(1, 11, 30), heard, asked)).toBe('');
+        expect(due(sv(1, 12, 1), heard, asked)).toBe('first');
+        // After the first: nothing until 20 hours after their message, and not at night.
+        const first = sv(1, 12, 1);
+        expect(due(sv(1, 18), heard, first, first)).toBe('');
+        expect(due(sv(2, 6), heard, first, first)).toBe('');
+        expect(due(sv(2, 8), heard, first, first)).toBe('last');
+        // After the last: nothing more.
+        const last = sv(2, 8);
+        expect(due(sv(2, 9), heard, last, last)).toBe('');
+        // And never once WhatsApp's window has closed.
+        expect(due(sv(2, 9, 30), heard, first, first)).toBe('');
+    });
+
+    it('waits for the morning when the first one falls at night', () => {
+        const heard = sv(1, 20, 30), asked = sv(1, 20, 31);
+        expect(due(sv(1, 22, 31), heard, asked)).toBe('');
+        expect(due(sv(2, 8), heard, asked)).toBe('first');
+        expect(due(sv(2, 16, 30), heard, sv(2, 8), sv(2, 8))).toBe('last');
+    });
+
+    it('counts a reminder the team sent, and leaves a gap after it', () => {
+        const heard = sv(1, 12), asked = sv(1, 12, 1);
+        expect(due(sv(1, 17), heard, sv(1, 15), sv(1, 15))).toBe('');
+        expect(due(sv(2, 8), heard, sv(2, 7), sv(2, 7))).toBe('');
+        expect(due(sv(2, 11), heard, sv(2, 7), sv(2, 7))).toBe('last');
+        // One from before their last message doesn't count.
+        expect(due(sv(1, 14, 1), heard, asked, sv(1, 9))).toBe('first');
+        // No message from them yet: WhatsApp doesn't allow one.
+        expect(due(sv(1, 14, 1), null, asked)).toBe('');
+    });
+
+    it('asks Buildy’s question again, in the language Buildy was asking in', () => {
+        const state = newInterview('Ana Rivera');
+        state.lastPrompt = 'What are you working on?';
+        expect(followUpText(state, 'first')).toBe('Hi Ana! Just checking in on your Explorer application. Whenever you’re ready, reply here (typing or a voice message both work) and we’ll carry on:\n\nWhat are you working on?');
+        expect(followUpText(state, 'last')).toBe('Hi Ana, one last reminder from Buildy: your Explorer application with Build in El Salvador isn’t finished yet. Reply here whenever you’re ready and we’ll pick up where we left off:\n\nWhat are you working on?');
+        state.applicant.preferredName = 'Annie';
+        state.lastPrompt = '¿En qué está trabajando?';
+        expect(followUpText(state, 'first')).toMatch(/^¡Hola, Annie! .*y seguimos:\n\n¿En qué está trabajando\?$/s);
+        expect(followUpText(state, 'last')).toMatch(/^Hola, Annie, un último recordatorio de Buildy/);
+        state.lastPrompt = '';
+        expect(followUpText(state, 'first')).toMatch(/we’ll carry on\.$/);
     });
 });

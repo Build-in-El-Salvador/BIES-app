@@ -1,4 +1,4 @@
-// Explorer interview: Buildy's WhatsApp interviewer for free Explorer
+// Explorer interview: Buildy's WhatsApp interviewer for the Explorer
 // membership. Pure and synchronous: no database, no network. The caller loads
 // an interview, runs one applicant message through runTurn(), saves the
 // returned state and sends the returned messages.
@@ -68,6 +68,8 @@ export interface InterviewState {
     call: Call; callReason: string;
     /** Set once Claude runs the interview (buildyClaude.ts): the group introduction it wrote. */
     ai?: { introduction?: string };
+    /** The team handed the chat back and Buildy sent nothing: its next reply says it's back. */
+    back?: boolean;
 }
 /**
  * Buildy's call when an interview ends. It never declines anyone itself: a
@@ -79,7 +81,7 @@ export const BUILDY_VERSION = '2026-12-06';
 interface Snapshot { facts: Facts; profile: Profile; when: string; considering: boolean; building: string }
 export interface TurnOptions {
     autoApprove: boolean; supportEmail: string;
-    /** Who approved applicants book a call with (“Michael Ruiz”); the BIES team when not set. */
+    /** Who approved applicants book a call with (“a member of the BIES core team”); the BIES team when not set. */
     callWith?: string;
 }
 export interface TurnResult {
@@ -93,6 +95,8 @@ export interface TurnResult {
     call: Call; callReason: string;
     /** A paid offering the applicant asked about, e.g. "event sponsorship". */
     paidInterest: string;
+    /** They wrote in Spanish this turn (it goes to a person who speaks it). */
+    spanish: boolean;
 }
 
 // One turn runs synchronously against these; runTurn() sets them first.
@@ -702,10 +706,12 @@ const answers: [string, RegExp, (ask: string) => string | { text: string; lead: 
   ['team',/\bwho (?:runs|started|founded|created|owns|leads|organi[sz]es|is behind|are the people behind)\b|\bwho(?:'s| is) (?:the )?(?:founder|organi[sz]er|owner|in charge)\b|\babout (?:the |your |bies'?s? )?(?:founders?|team|organi[sz]ers?)$/,()=>'BIES is run by a small team here in El Salvador. It grew out of informal gatherings for entrepreneurs that started in 2023.'],
   ['based',/\bwhere (?:is|are) (?:bies|you|you guys|the (?:group|community|team|office|events|meetups))(?: based| located)?\b|\bwhere (?:do|does) (?:you|bies|members|the group|people) meet\b|\bwhere(?:'s| is) (?:the )?(?:office|hq|headquarters)\b|\b(?:in person|online only|virtual)\b/,()=>'BIES is based in El Salvador. The community chats on WhatsApp and meets in person at events here.'],
   ['sponsor',/\bsponsor\w*\b/,()=>'BIES works with aligned sponsors and partners, and the team will see that you asked.'],
-  ['upgrade',/\bupgrad\w+\b|\bstart (?:free|with (?:the )?free|with explorer)\b|\b(?:switch|change|move up) (?:plans?|later|to (?:a )?paid)\b/,()=>'Yes — you can start with Explorer and apply for a paid plan whenever you’re ready, at buildinelsalvador.com/memberships.'],
-  ['paid',/\b(?:paid|builder|partner|premium|other|higher|different) (?:memberships?|plans?|tiers?|levels?|options?)\b|\bhow much (?:is|for|does|are) (?:the |a )?(?:builder|partner|premium|paid)\b|\b(?:builder|partner) (?:cost|price|fee)s?\b|\bdifference between\b|\bmemberships? (?:options|levels|tiers|plans|types)\b/,()=>'Explorer is the free membership. The paid ones add more, and they’re all at buildinelsalvador.com/memberships.'],
+  // “Start free and upgrade later?”: Explorer isn't free, so the price answers that.
+  ['upgrade',/\bupgrad\w+\b|\bstart with explorer\b|\b(?:switch|change|move up) (?:plans?|later|to (?:a )?paid)\b/,
+    ask=>/\bfree\b/.test(ask)?'':'Yes — you can start with Explorer and apply for a bigger plan whenever you’re ready, at buildinelsalvador.com/memberships.'],
+  ['paid',/\b(?:paid|builder|partner|premium|other|higher|different) (?:memberships?|plans?|tiers?|levels?|options?)\b|\bhow much (?:is|for|does|are) (?:the |a )?(?:builder|partner|premium|paid)\b|\b(?:builder|partner) (?:cost|price|fee)s?\b|\bdifference between\b|\bmemberships? (?:options|levels|tiers|plans|types)\b/,()=>'All the plans, Explorer included, are at buildinelsalvador.com/memberships, with what each one includes and what it costs.'],
   ['price',/\b(?:cost|costs|prices?|pricing|how much|fees?|charge|free|subscription)\b|\b(?:do|will|would|must|should) (?:i|we) (?:have to |need to )?pay\b|\bpay (?:to|for) (?:join|joining|membership|explorer|this|it|anything)\b|\bis (?:it|this|explorer|membership) paid\b/,
-    ask=>/\b(?:lawyer|residency|visa|tax(?:es)?|rent|housing|apartment|land|property|food|car|flights?|living|bitcoin|gains|school|doctor|insurance|internet|to (?:live|move|rent|start|open|build|register|stay|buy|ship|hire|eat|get there))\b|\b(?:cost|price|expensive|cheap)\b.*\b(?:there|here|in el salvador)\b/.test(ask.replace(/\bis there\b/,''))||/\bhow much (?:is|are|does|do|would|for) (?!it\b|this\b|that\b|explorer\b|bies\b|(?:the |a )?(?:membership|fee|price|cost|group)\b)/.test(ask)?'':'Explorer is free. It gets you into Builders in El Salvador, the BIES community WhatsApp group, and invitations to selected BIES gatherings. BIES has paid memberships too, but you don’t need one for Explorer.'],
+    ask=>/\b(?:lawyer|residency|visa|tax(?:es)?|rent|housing|apartment|land|property|food|car|flights?|living|bitcoin|gains|school|doctor|insurance|internet|to (?:live|move|rent|start|open|build|register|stay|buy|ship|hire|eat|get there))\b|\b(?:cost|price|expensive|cheap)\b.*\b(?:there|here|in el salvador)\b/.test(ask.replace(/\bis there\b/,''))||/\bhow much (?:is|are|does|do|would|for) (?!it\b|this\b|that\b|explorer\b|bies\b|(?:the |a )?(?:membership|fee|price|cost|group)\b)/.test(ask)?'':'Explorer is a paid membership, and its price is on buildinelsalvador.com/memberships. Nothing is charged now: payment comes only after your call, if you’re approved. It gets you into Builders in El Salvador, the BIES community WhatsApp group, and invitations to selected BIES gatherings.'],
   ['events',/\b(?:events?|meetups?|gatherings?)\b/,()=>'Explorer members get invitations to selected BIES gatherings, and upcoming events are at buildinelsalvador.com/events.'],
   ['who',/\b(?:are|is) there (?:any |many |other |a lot of |lots of )*(?:\w+ ){0,2}(?:businesses|companies|startups|founders?|investors?|developers?|designers?|engineers?|entrepreneurs?|expats?|locals?|salvadorans?|women|people|members|bitcoiners?|lawyers?|accountants?|families|parents|owners)\b(?!.*\b(?:there|here|in el salvador)$)|^any (?:\w+ ){0,2}(?:businesses|companies|startups|founders?|investors?|vcs?|developers?|designers?|engineers?|entrepreneurs?|expats?|locals?|salvadorans?|women|people|members|bitcoiners?|lawyers?|accountants?|families|parents|owners|photographers?|doctors?|teachers?)\b(?: (?:in|at) (?:the group|bies|the community|it|here))?$/,()=>'I can’t say for sure. It’s '+whoJoins],
   ['introduce',/\b(?:can|could|will|would) (?:you|bies|someone|the team|buildy) (?:connect|introduce|link|put) (?:me|us)\b|\bintroduce me to\b|\b(?:get|make) (?:an? )?intro(?:duction)?s?\b/,()=>'Introductions are what the group is for — members connect each other all the time.'],
@@ -852,6 +858,8 @@ function reAsk(lead: string, lower = true): void {push('Buildy',lead+(lower?lowe
 // Set once Buildy has answered a question of theirs this turn: the next
 // question then picks the interview back up with “So, …”.
 let afterAnswer=false;
+// They wrote in Spanish this turn.
+let wroteSpanish=false;
 // The line that put a question off this turn. If the interview ends on the
 // same turn there is no “after”, so runTurn() swaps it for where to ask.
 let putOff='';
@@ -913,7 +921,7 @@ function interviewTurn(txt: string): void {
   const gained=(Object.keys(p) as (keyof Profile)[]).some(k=>p[k]!==before.profile[k])||(['present','moving','localBusiness','project','give','venture','noPlans','noMove'] as (keyof Facts)[]).some(k=>f[k]!==before.facts[k])
     ||c.when!==before.when||c.considering!==before.considering||c.building!==before.building;
   // The interview runs in English; Spanish goes straight to a person.
-  if(spanish(full)||/\b(?:en|in) espanol\b|^espanol\b|\bhablas? espanol\b|\bespanol (?:por favor|porfa|pls|please)\b/.test(full)){state.phase='review';state.reviewReason='The applicant wrote in Spanish. A team member should continue the conversation in Spanish.';push('Buildy','¡Gracias! Le paso nuestra conversación al equipo de BIES para que una persona te responda en español por aquí.');return;}
+  if(spanish(full)||/\b(?:en|in) espanol\b|^espanol\b|\bhablas? espanol\b|\bespanol (?:por favor|porfa|pls|please)\b/.test(full)){state.phase='review';state.reviewReason='The applicant wrote in Spanish. A team member should continue the conversation in Spanish.';wroteSpanish=true;push('Buildy','¡Gracias! Le paso nuestra conversación al equipo de BIES para que una persona te responda en español por aquí.');return;}
   // Asking to stop ends it there, with no call on the application.
   if(optOut.test(full)){
     const erase=eraseAsk.test(full);
@@ -1057,7 +1065,7 @@ function interviewTurn(txt: string): void {
 }
 export function paidInterest(answers: string[]): string {
   const t=normal(answers.join('. '));
-  // Keep unsolicited sales and negated interest out of the free decision.
+  // Keep unsolicited sales and negated interest out of the Explorer decision.
   const request=t.split(/[.;!?\n]/).find(s=>/\b(?:i want|we want|i would like|we would like|i'd like|we'd like|interested in|looking to|(?:can|could) (?:i|we)|how (?:do|can) (?:i|we)|do you (?:offer|have|do|accept|take))\b/.test(s)&&
     !/\b(?:no|not|never|don't)\b/.test(s)&&/\b(?:sponsor|sponsoring|sponsorship|builder membership|partner membership|business directory)\b/.test(s));
   if(!request)return '';
@@ -1159,11 +1167,6 @@ export function newInterview(name: string): InterviewState {
     };
 }
 
-/** Buildy picking the interview up again after staff hand the chat back. */
-export function resumeMessage(s: InterviewState): string {
-    return 'Buildy here again! Picking up where we left off: ' + lowerLead(s.lastPrompt.replace(/^(?:And|Great!|Nice!) /, ''));
-}
-
 /** Buildy's first message, sent when the applicant messages their code. */
 export function greeting(s: InterviewState, callWith = ''): string { return introMessage(firstName(s.applicant), callWith); }
 
@@ -1206,17 +1209,24 @@ function contactAside(plain: string): boolean {
     return emailInPassing.test(last) && Boolean(answer) && !helpRequest.test(answer) && !parts(answer).asks.length && hasDetail(normal(answer));
 }
 
+/** Why the team has an application whose applicant asked for a person: they're waiting for one (waitsForTeam, explorer.service.ts). */
+export const ASKED_FOR_PERSON = 'The applicant asked to talk to a person.';
+/** They want a person on the team, not Buildy. */
+export function wantsPerson(text: string): boolean {
+    const plain = text.trim().slice(0, 2000).replace(/[’‘]/g, "'");
+    return (helpRequest.test(plain) || askByName.test(plain)) && !contactAside(plain);
+}
+
 /** Run one applicant message through the interview. Mutates and returns `s`. */
 export function runTurn(s: InterviewState, text: string, options: TurnOptions): TurnResult {
-    state = s; opts = options; out = []; afterAnswer = false; putOff = ''; aside = [];
+    state = s; opts = options; out = []; afterAnswer = false; putOff = ''; aside = []; wroteSpanish = false;
     const txt = text.trim().slice(0, 2000);
     const answered = s.question;
     if (txt && s.phase === 'interview') {
-        const plain = txt.replace(/[’‘]/g, "'");
-        if ((helpRequest.test(plain) || askByName.test(plain)) && !contactAside(plain)) {
+        if (wantsPerson(txt)) {
             // Asking for a person ends Buildy's part. The email is only ever
             // given here, when the conversation is over, never mid-interview.
-            s.phase = 'review'; s.reviewReason = 'The applicant asked to talk to a person.';
+            s.phase = 'review'; s.reviewReason = ASKED_FOR_PERSON;
             push('Buildy', 'No problem — I’ve passed our chat to the BIES team, and a person will pick it up right here. You can also reach them at ' + opts.supportEmail + '.');
         } else {
             s.answers.push(txt);
@@ -1233,14 +1243,118 @@ export function runTurn(s: InterviewState, text: string, options: TurnOptions): 
         }
     }
     const outcome = s.phase === 'approved' ? 'approve' : s.phase === 'review' ? 'review' : 'continue';
-    return { messages: out, answered, outcome, reviewReason: s.reviewReason, call: s.call, callReason: s.callReason, paidInterest: outcome !== 'continue' ? paidInterest(s.answers) : '' };
+    return { messages: out, answered, outcome, reviewReason: s.reviewReason, call: s.call, callReason: s.callReason, paidInterest: outcome !== 'continue' ? paidInterest(s.answers) : '', spanish: wroteSpanish };
 }
 
-/** Message sent with an approval: free-form inside the 24-hour window. */
-/** Sent when an applicant is approved: the link to book their call. */
-export function callInviteText(name: string, callLink: string, callWith = ''): string {
-    return 'Hi ' + firstName({ name }) + '! We think you’re a great fit for the BIES community. Here’s your link to book a short call with ' + callWithName(callWith) + ':\n' + callLink +
-        '\n\nPick any time that works for you. We look forward to learning more about you and exploring how you can be part of the BIES community!';
+/**
+ * Sent when an applicant is approved: the link to book their call. The team
+ * can rewrite it for the person before it goes (Staff → Buildy), as long as
+ * the link stays in it.
+ */
+export function callInviteText(name: string, callLink: string): string {
+    return 'Hi ' + firstName({ name }) + ', Thanks for applying! We’re excited to get to know you better.\n\n'
+        + 'Here’s a link to book a short call with a member of the Build in El Salvador core team. Pick a time that works for you.\n' + callLink
+        + '\n\nLooking forward to connecting and seeing how you can play a part in BIES! 🇸🇻';
+}
+
+/**
+ * A reminder for an interview that stalled on the applicant's reply, sent
+ * within WhatsApp's 24 hours (after that, the approved reminder template):
+ * Buildy's last question again, so they can answer straight away.
+ */
+export function reminderText(name: string, lastPrompt: string): string {
+    return 'Hi ' + firstName({ name }) + '! Just checking in. You started your Explorer application with BIES, but we didn’t get to finish our chat. '
+        + 'Whenever you’re ready, reply here and we’ll pick up where we left off' + (lastPrompt.trim() ? ':\n\n' + lastPrompt.trim() : '.');
+}
+
+/**
+ * The reminder template's words (WHATSAPP_TEMPLATE_REMINDER, approved by Meta
+ * with {{1}} as the first name), as the transcript shows them. Sent when they
+ * last wrote more than 24 hours ago, so it can't be edited.
+ */
+export function reminderTemplateText(name: string): string {
+    return 'Hi ' + firstName({ name }) + ', you started your Explorer application with Build in El Salvador, but we didn’t finish our chat. '
+        + 'Reply here whenever you’re ready and we’ll pick up where we left off.';
+}
+
+// ─── A reminder to book the call ─────────────────────────────────────────────
+
+/**
+ * For someone sent the call link who hasn't booked: the team's wording, in
+ * their language. Within WhatsApp's 24 hours the team can edit it. After that
+ * it goes as the template Meta approved with exactly these words
+ * (WHATSAPP_TEMPLATE_CALL_REMINDER: {{1}} the first name, {{2}} the link).
+ */
+export function callReminderText(name: string, callLink: string, lang: 'en' | 'es'): string {
+    const first = firstName({ name });
+    return lang === 'es'
+        ? '¡Hola, ' + first + '! Le escribimos para dar seguimiento a su solicitud de Explorer con Build in El Salvador. Vimos que aún no ha reservado su llamada de presentación, y nos encantaría conocerle.\n\n'
+            + 'Puede reservar una hora aquí:\n' + callLink + '\n\nSi ninguna de las horas disponibles le funciona, responda aquí y buscamos una que sí.\n\n¡Esperamos hablar pronto con usted!'
+        : 'Hi ' + first + '! Just following up on your Explorer application with Build in El Salvador. We noticed you haven’t scheduled your introductory call yet, and we’d love to connect.\n\n'
+            + 'You can book a time here:\n' + callLink + '\n\nIf none of the available times work for you, just reply here and we’ll find a time that does.\n\nLooking forward to getting to know you!';
+}
+
+// ─── Buildy's own follow-ups ─────────────────────────────────────────────────
+//
+// When an applicant stops answering, Buildy follows up on its own, at most
+// twice, while WhatsApp still allows a free-form message (within 24 hours of
+// their last message), so no template is needed. Never at night in El Salvador.
+
+const HOUR = 60 * 60 * 1000;
+/** The first follow-up: this long after Buildy's unanswered question. */
+export const FOLLOW_UP_AFTER = 2 * HOUR;
+/** The last one: this long after the applicant's last message, before the window closes. */
+export const LAST_FOLLOW_UP_AFTER = 20 * HOUR;
+/** The last one never lands soon after another message from BIES. */
+const FOLLOW_UP_GAP = 4 * HOUR;
+/** Quiet hours, El Salvador time: from 9 pm to 8 am. */
+const QUIET_FROM = 21, QUIET_UNTIL = 8;
+
+const salvadorHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/El_Salvador', hour: 'numeric', hourCycle: 'h23' });
+export function quietHours(at: Date): boolean {
+    const hour = Number(salvadorHour.format(at));
+    return hour >= QUIET_FROM || hour < QUIET_UNTIL;
+}
+
+/**
+ * Which follow-up an interview is due, if any: 'first', 'last' or ''. The
+ * caller has checked Buildy is running the interview and its last message is
+ * the one waiting for an answer. A reminder the team sent counts as one.
+ */
+export function followUpDue(input: {
+    now: Date; lastInboundAt: Date | null; lastOutAt: Date; remindedAt: Date | null; windowMs: number;
+}): '' | 'first' | 'last' {
+    const { now, lastInboundAt, lastOutAt, remindedAt, windowMs } = input;
+    if (!lastInboundAt || quietHours(now)) return '';
+    const t = now.getTime(), heard = lastInboundAt.getTime();
+    if (t - heard >= windowMs) return '';
+    // A reminder since their last message (Buildy's or the team's).
+    const reminded = remindedAt && remindedAt.getTime() > heard ? remindedAt.getTime() : null;
+    if (t - heard >= LAST_FOLLOW_UP_AFTER) {
+        if (reminded && reminded - heard >= LAST_FOLLOW_UP_AFTER) return '';
+        return t - lastOutAt.getTime() >= FOLLOW_UP_GAP ? 'last' : '';
+    }
+    return !reminded && t - lastOutAt.getTime() >= FOLLOW_UP_AFTER ? 'first' : '';
+}
+
+/**
+ * A follow-up's words, with Buildy's question again so they can answer
+ * straight away. In Spanish when Buildy was asking in Spanish (Claude runs
+ * interviews in either language).
+ */
+export function followUpText(state: InterviewState, which: 'first' | 'last'): string {
+    const first = firstName(state.applicant);
+    const question = state.lastPrompt.trim();
+    const spanish = /[¿¡]/.test(question);
+    const end = question ? ':\n\n' + question : '.';
+    if (spanish) {
+        return which === 'first'
+            ? '¡Hola, ' + first + '! Solo quería saber cómo va su solicitud de Explorer. Cuando pueda, responda aquí (puede escribir o enviar un mensaje de voz) y seguimos' + end
+            : 'Hola, ' + first + ', un último recordatorio de Buildy: su solicitud de Explorer con Build in El Salvador aún no está terminada. Responda aquí cuando quiera y seguimos donde lo dejamos' + end;
+    }
+    return which === 'first'
+        ? 'Hi ' + first + '! Just checking in on your Explorer application. Whenever you’re ready, reply here (typing or a voice message both work) and we’ll carry on' + end
+        : 'Hi ' + first + ', one last reminder from Buildy: your Explorer application with Build in El Salvador isn’t finished yet. Reply here whenever you’re ready and we’ll pick up where we left off' + end;
 }
 
 /** Sent after the call: the invitation to the community group. */
@@ -1273,7 +1387,7 @@ export function summarize(s: InterviewState) {
 //
 // When the interview ends, Buildy scores how well the applicant fits BIES
 // (0–100) and drafts notes for the call: what to ask, who to introduce, and
-// openings for a paid plan. Staff decide; the score only informs them. Every
+// openings for a bigger plan. Staff decide; the score only informs them. Every
 // line comes from what the applicant said, as a key the admin screen words
 // (in English or Spanish) with the applicant's own words as values.
 
@@ -1287,7 +1401,7 @@ export interface FitProfile {
     signals: FitSignal[];
     /** For the call: what to ask about and follow up on. */
     talkingPoints: FitNote[];
-    /** Openings for a paid plan. */
+    /** Openings for a bigger plan. */
     upsell: FitNote[];
     /** Questions they asked that Buildy left for later or couldn't answer. */
     questions: string[];
@@ -1304,7 +1418,7 @@ export function fitProfile(s: InterviewState, interest = paidInterest(s.answers)
         const i = s.answerKeys.lastIndexOf(key), said = i >= 0 ? parts(s.answers[i] || '').said : '';
         return clean(said && normal(said).includes(normal(noted)) ? said.replace(/[.!\s]+$/, '') : noted);
     };
-    // Asking about sponsorship or a paid plan isn't who they want to meet: that's an opening for the call.
+    // Asking about sponsorship or a bigger plan isn’t who they want to meet: that's an opening for the call.
     const goal = answerTo('goal', s.profile.goal);
     const p = { ...s.profile, work: clean(s.profile.work), experience: clean(s.profile.experience),
         goal: /\bsponsor\w*|\bmembership\b|\bbusiness directory\b/i.test(goal) ? '' : goal, contribution: answerTo('contribute', s.profile.contribution) };
@@ -1385,6 +1499,11 @@ export function introduction(s: InterviewState, publicBio = ''): string {
         turns: s.answers.map((text, i) => ({ text, interviewQuestion: s.answerKeys[i] || 'local' })),
         profile: s.profile, facts: s.facts, building: s.ctx.building,
     });
+}
+
+/** Claude's introduction (third person), welcomed in the group the way Buildy's own drafts are, with @Name for the mention. */
+export function introductionFrom(s: InterviewState, text: string): string {
+    return welcome({ ...s.applicant, bio: text });
 }
 
 // ─── Storage ─────────────────────────────────────────────────────────────────

@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { hasCommunityAccess } from '../../config/featureFlags';
 import { listCalendarEvents } from '../../services/satlantisCatalog';
 import { getAssetUrl } from '../../utils/assets';
+import { eventSquare } from '../../utils/coverFrame';
 import { isNativePlatform } from '../../utils/platform';
 import { openExternal } from '../../utils/openExternal';
 import { ticketsOnly } from '../../utils/storeBuild';
@@ -55,7 +56,7 @@ export function EventTickets() {
     return <main className="lk-page lke-page lke-tickets">
         <PageTitle title={t('lke.tickets.title')} />
         <div className="lke-tags"><Tag>{t('lke.tickets.provider')}</Tag></div>
-        <ArtCard to={eventPath(event)} art={eventArt({ photo: event.cardImage || event.thumbnail })} title={event.title}
+        <ArtCard to={eventPath(event)} art={eventArt({ photo: event.cardImage || event.thumbnail, ...eventSquare(event) })} title={event.title}
             meta={[dayLine(event.startDate, lang), timeOf(event.startDate, lang)].join(' · ')} />
         {over ? <Empty icon={CalendarDays} title={t('lke.tickets.closed')}>{t('lke.tickets.closedHint')}</Empty>
             // A paid online event in the store apps: no ticket line at all (App Review 3.1.1).

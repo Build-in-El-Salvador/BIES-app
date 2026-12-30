@@ -71,8 +71,8 @@ export function SearchField({ value, onChange, placeholder, label, autoFocus, on
 }
 
 /** The segmented control: `items` are [value, label] pairs, sharing the width. */
-export function Seg({ items, value, onChange, label }) {
-    return <div className="lk-seg" role="group" aria-label={label}>
+export function Seg({ items, value, onChange, label, className }) {
+    return <div className={cx('lk-seg', className)} role="group" aria-label={label}>
         {items.map(([key, text]) => <button type="button" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}
     </div>;
 }

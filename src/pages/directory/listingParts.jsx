@@ -164,9 +164,12 @@ export function PhotoMosaic({ photos, onOpen, label }) {
     </div>;
 }
 
-/** A list's picture: the listing's photo (`frame`: its chosen square), or a blank tile. */
-export function ListArt({ photo, frame }) {
-    return <span className="lk-art"><Avatar src={photo} frame={frame} fallback={<span className="lkd-art-blank" />} /></span>;
+/**
+ * A list's picture: the listing's photo (`frame`: its chosen square; else
+ * `position`, the part to keep in view: utils/coverFrame.js squareOf), or a blank tile.
+ */
+export function ListArt({ photo, frame, position }) {
+    return <span className="lk-art"><Avatar src={photo} frame={frame} position={position} fallback={<span className="lkd-art-blank" />} /></span>;
 }
 
 /**

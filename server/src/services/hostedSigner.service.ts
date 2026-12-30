@@ -1,10 +1,12 @@
 /**
  * Signing with the Nostr keys BIES holds for email accounts.
  *
- * The only place a hosted key is decrypted. The key is wiped as soon as the
- * event is signed, and every signature is recorded in hosted_signatures
- * before it is handed out (except relay sign-in challenges, see the schema),
- * so members can see what was signed in their name.
+ * The only place a hosted key is decrypted. Other code asks for a signature,
+ * for a message to be wrapped or for envelopes to be opened, and never sees
+ * the key. It is wiped as soon as the work is done, and every signature is
+ * recorded in hosted_signatures before it is handed out (except relay sign-in
+ * challenges, see the schema), so members can see what was signed in their
+ * name.
  *
  * Two callers:
  * - the server, publishing on a member's behalf (nostr.service.ts), and
@@ -15,9 +17,13 @@
  * (exportHostedKey, after an email code; see account.service.ts).
  */
 
-import type { Event as NostrEvent, EventTemplate } from 'nostr-tools/pure';
+import crypto from 'node:crypto';
+import { finalizeEvent, generateSecretKey, getPublicKey, verifyEvent, type Event as NostrEvent, type EventTemplate } from 'nostr-tools/pure';
+import { v2 as nip44 } from 'nostr-tools/nip44';
 import prisma from '../lib/prisma';
 import { config } from '../config';
+import { validWrap, type Rumor } from '../utils/giftWrap';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 import { decryptPrivateKeyAsync } from './crypto.service';
 
 export type SignatureSource = 'app' | 'server';
@@ -43,9 +49,9 @@ export async function signAsHostedUser(
 ): Promise<NostrEvent | null> {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { encryptedPrivkey: true, nostrPubkey: true, isBanned: true, deletedAt: true },
+        select: { ...HOSTED_FIELDS, nostrPubkey: true, isBanned: true, deletedAt: true },
     });
-    if (!user?.encryptedPrivkey) return null;
+    if (!user || !isHosted(user)) return null;
 
     const unsigned = typeof template === 'function' ? template(user.nostrPubkey) : template;
 
@@ -58,18 +64,7 @@ export async function signAsHostedUser(
         return null;
     }
 
-    const secretKey = hexToBytes(await decryptPrivateKeyAsync(user.encryptedPrivkey));
-    let signed: NostrEvent;
-    try {
-        const { finalizeEvent } = await import('nostr-tools/pure');
-        signed = finalizeEvent({ ...unsigned }, secretKey);
-    } finally {
-        secretKey.fill(0);
-    }
-
-    if (signed.pubkey !== user.nostrPubkey) {
-        throw new Error(`Hosted key of user ${userId} does not match their pubkey`);
-    }
+    const signed = await withKey(userId, user, (secretKey) => finalizeEvent({ ...unsigned }, secretKey));
 
     // No record, no signature: if this write fails, the event is never released.
     if (signed.kind !== RELAY_AUTH_KIND) {
@@ -94,6 +89,93 @@ function pruneOldSignatures(): void {
         .catch((err) => console.error('[Signer] Pruning the signature log failed:', err instanceof Error ? err.message : err));
 }
 
+/** The member's secret key for the length of `work`, checked against their pubkey and wiped after. */
+async function withKey<T>(
+    userId: string,
+    user: { encryptedPrivkey: string | null; nostrPubkey: string },
+    work: (secretKey: Uint8Array) => T,
+): Promise<T> {
+    const secretKey = hexToBytes(await decryptPrivateKeyAsync(user.encryptedPrivkey!));
+    try {
+        if (getPublicKey(secretKey) !== user.nostrPubkey) {
+            throw new Error(`Hosted key of user ${userId} does not match their pubkey`);
+        }
+        return work(secretKey);
+    } finally {
+        secretKey.fill(0);
+    }
+}
+
+/** The account, if BIES may use its key for direct messages: hosted, and not banned or deleted. */
+async function messagingAccount(userId: string) {
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { ...HOSTED_FIELDS, nostrPubkey: true, isBanned: true, deletedAt: true },
+    });
+    return user && isHosted(user) && !user.isBanned && !user.deletedAt ? user : null;
+}
+
+/**
+ * A direct message from the member, sealed with their key and gift-wrapped
+ * for each recipient (NIP-17, NIP-59), in the order given. Null when BIES
+ * can't send for this account: it holds no key, or the account is banned or
+ * deleted.
+ */
+export async function wrapAsHostedUser(userId: string, rumor: Rumor, recipients: string[]): Promise<NostrEvent[] | null> {
+    const user = await messagingAccount(userId);
+    if (!user) return null;
+
+    const text = JSON.stringify(rumor);
+    const sealed = await withKey(userId, user, (secretKey) =>
+        recipients.map((to) => nip44.encrypt(text, nip44.utils.getConversationKey(secretKey, to))));
+
+    const wraps: NostrEvent[] = [];
+    for (const [i, to] of recipients.entries()) {
+        const seal = await signAsHostedUser(userId, { kind: 13, tags: [], created_at: rumor.created_at, content: sealed[i] }, 'server');
+        if (!seal) throw new Error('Signing unavailable');
+        const ephemeral = generateSecretKey();
+        try {
+            wraps.push(finalizeEvent({
+                kind: 1059,
+                tags: [['p', to]],
+                created_at: rumor.created_at - crypto.randomInt(172800),
+                content: nip44.encrypt(JSON.stringify(seal), nip44.utils.getConversationKey(ephemeral, to)),
+            }, ephemeral));
+        } finally {
+            ephemeral.fill(0);
+        }
+    }
+    return wraps;
+}
+
+/** An opened gift wrap. `sender` signed the seal; nothing else about the rumor has been checked. */
+export interface OpenedMessage {
+    sender: string;
+    rumor: Rumor;
+}
+
+/**
+ * Open gift wraps sent to the member: one result per envelope, in order, null
+ * for one that isn't theirs, is damaged or has a forged seal. Null instead of
+ * a list when BIES can't read for this account (see wrapAsHostedUser).
+ */
+export async function openAsHostedUser(userId: string, wraps: (NostrEvent | null | undefined)[]): Promise<(OpenedMessage | null)[] | null> {
+    const user = await messagingAccount(userId);
+    if (!user) return null;
+
+    return withKey(userId, user, (secretKey) => wraps.map((wrap) => {
+        try {
+            if (!wrap || !validWrap(wrap, user.nostrPubkey)) return null;
+            const seal = JSON.parse(nip44.decrypt(wrap.content, nip44.utils.getConversationKey(secretKey, wrap.pubkey)));
+            if (seal.kind !== 13 || !verifyEvent(seal)) return null;
+            const rumor = JSON.parse(nip44.decrypt(seal.content, nip44.utils.getConversationKey(secretKey, seal.pubkey)));
+            return { sender: seal.pubkey, rumor };
+        } catch {
+            return null;
+        }
+    }));
+}
+
 /**
  * The member's secret key, for them to take (account.service.ts): hex, or
  * null when BIES holds no key for the account. Throws if the key doesn't
@@ -103,21 +185,19 @@ function pruneOldSignatures(): void {
 export async function exportHostedKey(userId: string): Promise<string | null> {
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { encryptedPrivkey: true, nostrPubkey: true },
+        select: { ...HOSTED_FIELDS, nostrPubkey: true },
     });
-    if (!user?.encryptedPrivkey) return null;
+    if (!user || !isHosted(user)) return null;
+    return withKey(userId, user, (secretKey) => Buffer.from(secretKey).toString('hex'));
+}
 
-    const secretKeyHex = await decryptPrivateKeyAsync(user.encryptedPrivkey);
-    const { getPublicKey } = await import('nostr-tools/pure');
-    const secretKey = hexToBytes(secretKeyHex);
-    try {
-        if (getPublicKey(secretKey) !== user.nostrPubkey) {
-            throw new Error(`Hosted key of user ${userId} does not match their pubkey`);
-        }
-    } finally {
-        secretKey.fill(0);
-    }
-    return secretKeyHex;
+/** Delete BIES's copy of the member's key. False if there was none (already taken). */
+export async function forgetHostedKey(userId: string): Promise<boolean> {
+    const { count } = await prisma.user.updateMany({
+        where: { id: userId, encryptedPrivkey: { not: null } },
+        data: { encryptedPrivkey: null },
+    });
+    return count > 0;
 }
 
 // ─── What the app may ask for ─────────────────────────────────────────────────

@@ -9,6 +9,21 @@
 
 import { isAppPath, pathAvailable } from './appPaths.js';
 
+/** The newest app notice shown in a list, to the millisecond. */
+export function newestNoticeAt(notices) {
+    let latest = -Infinity;
+    for (const notice of notices) {
+        const at = Date.parse(notice.createdAt);
+        if (at > latest) latest = at;
+    }
+    return Number.isFinite(latest) ? new Date(latest).toISOString() : null;
+}
+
+/** Storage for one account's relay notification history on this device. */
+export function relayNoticeKeys(id) {
+    return { seen: 'bies_notif_seen:' + id, read: 'bies_notif_read:' + id };
+}
+
 // The feature each kind of notice is about.
 const FEATURE_OF = {
     NEW_MESSAGE: 'messages',

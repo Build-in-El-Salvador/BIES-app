@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import { publishMarketplaceListing, deleteMarketplaceListing } from '../services/nostr.service';
 import { z } from 'zod';
+import { HOSTED_FIELDS, isHosted } from '../utils/hostedAccount';
 
 // ─── Validation ───────────────────────────────────────────────────────────────
 
@@ -71,7 +72,7 @@ export async function publishListing(req: Request, res: Response): Promise<void>
     try {
         const user = await prisma.user.findUnique({
             where: { id: req.user!.id },
-            select: { encryptedPrivkey: true, isBanned: true, deletedAt: true },
+            select: { ...HOSTED_FIELDS, isBanned: true, deletedAt: true },
         });
 
         // authenticate() doesn't check ban status — this endpoint broadcasts
@@ -81,7 +82,7 @@ export async function publishListing(req: Request, res: Response): Promise<void>
             return;
         }
 
-        if (!user.encryptedPrivkey) {
+        if (!isHosted(user)) {
             res.status(400).json({ error: 'No custodial key — sign and publish the listing client-side' });
             return;
         }
@@ -109,7 +110,7 @@ export async function deleteListing(req: Request, res: Response): Promise<void> 
     try {
         const user = await prisma.user.findUnique({
             where: { id: req.user!.id },
-            select: { encryptedPrivkey: true, isBanned: true, deletedAt: true },
+            select: { ...HOSTED_FIELDS, isBanned: true, deletedAt: true },
         });
 
         if (!user || user.isBanned || user.deletedAt) {
@@ -117,7 +118,7 @@ export async function deleteListing(req: Request, res: Response): Promise<void> 
             return;
         }
 
-        if (!user.encryptedPrivkey) {
+        if (!isHosted(user)) {
             res.status(400).json({ error: 'No custodial key — publish the deletion client-side' });
             return;
         }

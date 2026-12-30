@@ -47,6 +47,7 @@ import {
 } from '../services/invite.service';
 import { isReviewAddress, normalizeEmail } from '../services/emailCode.service';
 import { isReviewAccount } from '../services/reviewLogin';
+import { isHosted } from '../utils/hostedAccount';
 
 /**
  * Strip encrypted wallet credentials (the Coinos JWT) from a
@@ -74,7 +75,7 @@ export function publicUser(user: any) {
         nostrPubkey: user.nostrPubkey,
         role: user.role,
         isAdmin: user.isAdmin,
-        hostedKey: !!user.encryptedPrivkey,
+        hostedKey: isHosted(user),
         ...(isReviewAccount(user.email) ? { reviewAccount: true } : {}),
         ...(user.websiteApplicant ? { websiteApplicant: true } : {}),
         termsAccepted: user.termsVersion === config.termsVersion,
@@ -360,7 +361,7 @@ async function completeEmailSignIn(req: Request, res: Response, user: any, isNew
     }
     // The member took their key: BIES can't sign for this account any
     // more, so a session from an email code would be one that can't act.
-    if (!user.encryptedPrivkey) {
+    if (!isHosted(user)) {
         res.status(403).json({
             error: 'This account signs in with Nostr now. Use "Sign in with Nostr" with your key.',
             reason: 'nostr_account',

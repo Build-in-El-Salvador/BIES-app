@@ -8,7 +8,7 @@ import { Request, Response } from 'express';
 import { z } from 'zod';
 import prisma from '../lib/prisma';
 import { cache, cacheKey } from '../services/redis.service';
-import { notFromHiddenMembers, notificationsRead, notifyFeedInteraction, unreadNotificationCounts } from '../services/notification.service';
+import { notFromHiddenMembers, notificationsRead, notificationsSeen, notifyFeedInteraction, unreadNotificationCounts } from '../services/notification.service';
 import { findObjectionable } from '../services/contentFilter';
 import { config } from '../config';
 import { isPushServiceEndpoint } from '../services/webpush.service';
@@ -45,7 +45,7 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
         const where: any = { userId, ...visible };
         if (unreadOnly) where.isRead = false;
 
-        const [notifications, total, unreadCount] = await Promise.all([
+        const [notifications, total, unreadCount, seen] = await Promise.all([
             prisma.notification.findMany({
                 where,
                 orderBy: { createdAt: 'desc' },
@@ -53,7 +53,9 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
                 take: limit,
             }),
             prisma.notification.count({ where }),
-            prisma.notification.count({ where: { userId, isRead: false, ...visible } }),
+            // The app icon's badge: what came since they last opened the list.
+            badgeCount(req),
+            prisma.user.findUnique({ where: { id: userId }, select: { notificationsSeenAt: true } }),
         ]);
 
         const parsed = notifications.map((n) => ({
@@ -75,6 +77,8 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
         res.set('Cache-Control', 'private, no-store').json({
             data: parsed,
             unreadCount,
+            // When they last opened the list: the bell counts the unread ones after it.
+            seenAt: seen?.notificationsSeenAt ?? null,
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
         });
     } catch (error) {
@@ -90,22 +94,47 @@ export async function listNotifications(req: Request, res: Response): Promise<vo
  */
 export async function getUnreadCount(req: Request, res: Response): Promise<void> {
     try {
-        const userId = req.user!.id;
-        const cKey = cacheKey.notificationCount(userId);
-
-        type Counts = { web: number; native: number };
-        const cached = await cache.getJson<Counts>(cKey);
-        let counts: Counts;
-        if (cached && typeof cached === 'object' && Number.isInteger(cached.web) && Number.isInteger(cached.native)) counts = cached;
-        else {
-            counts = await unreadNotificationCounts(userId);
-            await cache.setJson(cKey, counts, 30);
-        }
-        const session = req.sessionId ? await prisma.session.findUnique({ where: { id: req.sessionId }, select: { client: true } }) : null;
-        res.json({ count: session?.client === 'native' ? counts.native : counts.web });
+        res.json({ count: await badgeCount(req) });
     } catch (error) {
         console.error('Notification count error:', error);
         res.status(500).json({ error: 'Failed to get notification count' });
+    }
+}
+
+/** The unread count for this session's app (cached briefly), as the app icon's badge shows it. */
+async function badgeCount(req: Request): Promise<number> {
+    const userId = req.user!.id;
+    const cKey = cacheKey.notificationCount(userId);
+    type Counts = { web: number; native: number };
+    const cached = await cache.getJson<Counts>(cKey);
+    let counts: Counts;
+    if (cached && typeof cached === 'object' && Number.isInteger(cached.web) && Number.isInteger(cached.native)) counts = cached;
+    else {
+        counts = await unreadNotificationCounts(userId);
+        await cache.setJson(cKey, counts, 30);
+    }
+    const session = req.sessionId ? await prisma.session.findUnique({ where: { id: req.sessionId }, select: { client: true } }) : null;
+    return session?.client === 'native' ? counts.native : counts.web;
+}
+
+/**
+ * PUT /notifications/seen
+ * They opened their notifications: the badge starts again from zero. `upTo`
+ * is the newest one their list showed, so one that arrived since still counts.
+ */
+const seenInput = z.object({ upTo: z.string().datetime({ offset: true }).optional() }).strict();
+export async function markSeen(req: Request, res: Response): Promise<void> {
+    const parsed = seenInput.safeParse(req.body ?? {});
+    if (!parsed.success) {
+        res.status(400).json({ error: 'upTo must be a date and time' });
+        return;
+    }
+    try {
+        const seenAt = await notificationsSeen(req.user!.id, parsed.data.upTo ? new Date(parsed.data.upTo) : undefined);
+        res.json({ seenAt, count: await badgeCount(req) });
+    } catch (error) {
+        console.error('Mark seen error:', error);
+        res.status(500).json({ error: 'Failed to update notifications' });
     }
 }
 

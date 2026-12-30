@@ -130,7 +130,9 @@ const AdminDashboard = lazyPage(() => import('./pages/admin/AdminDashboard'));
 const AdminBuildy = lazyPage(() => import('./pages/admin/AdminBuildy'));
 const AdminExplorer = lazyPage(() => import('./pages/admin/AdminExplorer'));
 const AdminBuildyInbox = lazyPage(() => import('./pages/admin/AdminBuildyInbox'));
+const AdminMediaLeads = lazyPage(() => import('./pages/admin/AdminMediaLeads'));
 const AdminExplorerSettings = lazyPage(() => import('./pages/admin/AdminExplorerSettings'));
+const AdminCrm = lazyPage(() => import('./pages/admin/AdminCrm'));
 const AdminOverview = lazyPage(() => import('./pages/admin/AdminOverview'));
 const AdminProjects = lazyPage(() => import('./pages/admin/AdminProjects'));
 const AdminEvents = lazyPage(() => import('./pages/admin/AdminEvents'));
@@ -725,11 +727,15 @@ const AppContent = () => {
                         </AdminRoute>
                     }>
                         <Route index element={<AdminOverview />} />
-                        {MEMBER_TEST && <Route path="buildy/*" element={<AdminBuildy />} />}
+                        <Route path="buildy/*" element={<AdminBuildy />} />
                         {/* Buildy's Explorer interviews: the queue, each application (/admin/buildy/explorer/:id) and its settings. */}
-                        {MEMBER_TEST && <Route path="buildy/explorer/*" element={<AdminExplorer />} />}
-                        {MEMBER_TEST && <Route path="buildy/inbox/*" element={<AdminBuildyInbox />} />}
-                        {MEMBER_TEST && <Route path="buildy/interview" element={<AdminExplorerSettings />} />}
+                        <Route path="buildy/explorer/*" element={<AdminExplorer />} />
+                        <Route path="buildy/inbox/*" element={<AdminBuildyInbox />} />
+                        {/* Media Engine applicants from the website: the queue, each lead (/admin/buildy/media-leads/:id) and its settings. */}
+                        <Route path="buildy/media-leads/*" element={<AdminMediaLeads />} />
+                        <Route path="buildy/interview" element={<AdminExplorerSettings />} />
+                        {/* Staff → CRM (beta): applicants and contacts with Buildy's profiles (/admin/crm/:id). */}
+                        <Route path="crm/*" element={<AdminCrm />} />
                         <Route path="projects" element={<AdminProjects />} />
                         <Route path="events" element={<AdminEvents />} />
                         <Route path="users" element={<AdminUsers />} />

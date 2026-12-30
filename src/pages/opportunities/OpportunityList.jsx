@@ -16,6 +16,7 @@ import { ArtCard, Empty, PageTitle, SearchField, Seg } from '../../design/kit';
 import { normalize } from '../discovery/memberCatalog';
 import { BrowseFilterSheet, ListArt } from '../directory/listingParts';
 import { isNativePlatform } from '../../utils/platform';
+import { squareOf } from '../../utils/coverFrame';
 
 /** The amounts the price filter offers, in dollars. */
 const AMOUNTS = [10000, 50000, 100000, 250000, 500000, 1000000, 5000000];
@@ -221,7 +222,7 @@ const OpportunityList = () => {
                 : shown.length > 0 ? <div className="lk-stack">
                     {shown.map((o) => <ArtCard key={o.id} to={`/opportunities/${o.id}`} state={{ preview: o }}
                         onClick={() => prefetchDetail(...opportunityPage(o.id))}
-                        art={<ListArt photo={o.thumbnail} />} title={o.title} meta={meta(o)} />)}
+                        art={<ListArt photo={o.thumbnail} {...squareOf(o, o.thumbnail, o.thumbnail)} />} title={o.title} meta={meta(o)} />)}
                 </div>
                     : savedOnly ? <Empty icon={Bookmark} title={t('lkd.list.noSaved')}>{t('lkd.opportunity.noSavedHint')}</Empty>
                         : mineOnly && !filterCount && !query ? <Empty icon={Lightbulb} title={t('opportunities.noneYours')}>{t('lkd.list.noneYetHint')}</Empty>

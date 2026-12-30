@@ -1,5 +1,7 @@
 import { pruneMembershipReservations } from './services/membershipProspect.service';
-import { deleteOldExplorerApplications } from './services/explorer.service';
+import { deleteOldExplorerApplications, startExplorerCalendly, startExplorerFollowUps } from './services/explorer.service';
+import { deleteOldMediaLeads, startMediaLeads } from './services/mediaLeads.service';
+import { deleteOldCrmPeople, startCrm } from './services/crm.service';
 import { deleteOldBuildyChats } from './services/buildyInbox.service';
 import express from 'express';
 import cors from 'cors';
@@ -59,6 +61,7 @@ import analyticsRoutes from './routes/analytics.routes';
 import searchRoutes from './routes/search.routes';
 import adminRoutes from './routes/admin.routes';
 import explorerRoutes from './routes/explorer.routes';
+import buildyBotRoutes from './routes/buildyBot.routes';
 import investorRoutes from './routes/investor.routes';
 import statsRoutes from './routes/stats.routes';
 import settingsRoutes from './routes/settings.routes';
@@ -313,6 +316,10 @@ app.use('/api', (req, res, next) => {
 // ─── Audit logging (runs after auth middleware attaches req.user) ─────────────
 app.use(auditLog);
 
+// The digest bot's server-to-server calls (its own key, not a member's session),
+// before the membership gate below.
+app.use('/api/buildy-bot', buildyBotRoutes);
+
 // ─── API Routes ───────────────────────────────────────────────────────────────
 // Runtime feature toggles: `featureGate(slug)` 404s a whole prefix while the
 // flag is off. Core prefixes (auth, profiles, admin, flags, …) are never
@@ -450,10 +457,12 @@ server.listen(config.port, () => {
         .catch((err) => console.error('[Audit] Cleanup failed:', err));
     const pruneProspects = () => pruneMembershipReservations().catch(() => console.error('[Membership] Reservation cleanup failed'));
     // Explorer applications and their WhatsApp interviews, and other WhatsApp chats (the inbox): 12 months.
-    const pruneExplorer = () => Promise.all([deleteOldExplorerApplications(), deleteOldBuildyChats()])
-        .then(([apps, chats]) => {
+    // And the CRM's people who aren't members, 12 months after their last activity.
+    const pruneExplorer = () => Promise.all([deleteOldExplorerApplications(), deleteOldBuildyChats(), deleteOldCrmPeople(), deleteOldMediaLeads()])
+        .then(([apps, chats, people]) => {
             if (apps) console.log(`[Explorer] Deleted ${apps} applications over 12 months old`);
             if (chats) console.log(`[Explorer] Deleted ${chats} WhatsApp chats over 12 months old`);
+            if (people) console.log(`[CRM] Deleted ${people} people with nothing new for 12 months`);
         })
         .catch((err) => console.error('[Explorer] Cleanup failed:', err));
     pruneProspects();
@@ -462,6 +471,16 @@ server.listen(config.port, () => {
     pruneAuditIps();
     pruneExplorer();
     setInterval(() => { pruneProspects(); pruneSessions(); pruneReports(); pruneAuditIps(); pruneExplorer(); }, 12 * 60 * 60 * 1000).unref();
+
+    // Staff → CRM: new applicants, the website's paid-plan applications and Buildy's profiles, every minute.
+    startCrm();
+
+    // Explorer interviews gone quiet: Buildy follows up (at most twice, within WhatsApp's 24 hours), every five minutes.
+    startExplorerFollowUps();
+    // Media Leads: the same follow-ups, and the team is told about leads that went quiet or never opened WhatsApp.
+    startMediaLeads();
+    // The calls applicants book with the call link, read from Calendly when CALENDLY_TOKEN is set, every five minutes.
+    startExplorerCalendly();
 
     // Proposed meetups past their decide-by time without enough people: called off.
     startProposalSweep();

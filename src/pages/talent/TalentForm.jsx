@@ -4,7 +4,7 @@ import TalentEditor from './TalentEditor';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    Loader2, AlertCircle, Camera, X, Plus, Trash2, Bitcoin, Briefcase, ImagePlus, ArrowUp, Play, Move,
+    Loader2, AlertCircle, X, Plus, Trash2, Bitcoin, Briefcase, ImagePlus, ArrowUp, Play,
 } from 'lucide-react';
 import { talentApi, uploadApi } from '../../services/api';
 import { mediaService } from '../../services/mediaService';
@@ -12,9 +12,9 @@ import { useAuth } from '../../context/AuthContext';
 import { objectionableMessage } from '../../components/moderation/objectionable';
 import { fieldErrorText } from '../../utils/fieldErrors';
 import TagInput from '../../components/TagInput';
-import CoverPhoto from '../../components/CoverPhoto';
-import { useCoverFramer } from '../../components/CoverFramer';
+import PhotoCrops from '../../components/PhotoCrops';
 import { COVER_ASPECT } from '../../utils/coverFrame';
+import { Btn } from '../../design/kit';
 import BackButton from '../../components/BackButton';
 import { getAssetUrl } from '../../utils/assets';
 import {
@@ -33,6 +33,7 @@ const emptyForm = {
     website: '',
     photo: '',
     coverFrame: '',
+    thumbFrame: '',
     available: true,
     remote: false,
     btcAccepted: false,
@@ -52,11 +53,13 @@ const hasContent = (w) => !!(w.title.trim() || w.details.trim() || w.link.trim()
 
 /**
  * Add or edit a talent (/talents/new, /talents/:id/edit), with the add-listing
- * form's cards: what you offer (title, category, skills, about), the work
- * you're open to (one-off, short-term, long-term; taking work now; remote;
- * where; rate; bitcoin; languages), your proof of work (examples with
- * photos and videos, a link, the year), a cover photo, and how members reach
- * you. Only the member it belongs to edits it, and can delete it here.
+ * form's cards: its display photo (cropped for its page's banner and its
+ * square in lists, as in the app's editor: PhotoCrops), what you offer
+ * (title, category, skills, about), the work you're open to (one-off,
+ * short-term, long-term; taking work now; remote; where; rate; bitcoin;
+ * languages), your proof of work (examples with photos and videos, a link,
+ * the year), and how members reach you. Only the member it belongs to edits
+ * it, and can delete it here.
  *
  * @param {boolean} editMode - true at /talents/:id/edit
  */
@@ -113,7 +116,8 @@ const TalentForm = ({ editMode = false }) => {
                         email: talent.email || '',
                         website: talent.website || '',
                         photo: talent.photo || '',
-                        coverFrame: talent.coverFrame || '',
+                        coverFrame: talent.photo ? talent.coverFrame || '' : '',
+                        thumbFrame: talent.photo ? talent.thumbFrame || '' : '',
                         available: talent.available !== false,
                         remote: !!talent.remote,
                         btcAccepted: !!talent.btcAccepted,
@@ -155,21 +159,24 @@ const TalentForm = ({ editMode = false }) => {
         setWorkTypes((prev) => (prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w]));
     };
 
-    // ─── Cover photo: positioned (the page shows what's in the outline), then
-    // uploaded whole; the one there can be positioned again.
-    const cover = useCoverFramer(COVER_ASPECT.talent, async ({ file, frame }) => {
-        if (!file) { setForm((prev) => ({ ...prev, coverFrame: frame })); return; }
+    // ─── The display photo: uploaded whole; its banner and its square in lists
+    // are cropped in the form (PhotoCrops). A new one starts uncropped.
+    const coverInput = useRef(null);
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
         setUploading('photo');
         setMediaError(null);
         try {
             const result = await uploadApi.media(file);
-            setForm((prev) => ({ ...prev, photo: result.url, coverFrame: frame }));
+            setForm((prev) => ({ ...prev, photo: result.url, coverFrame: '', thumbFrame: '' }));
         } catch (err) {
             setMediaError({ key: 'cover', message: uploadProblem(err) });
         } finally {
             setUploading(null);
         }
-    });
+    };
 
     // ─── Proof of work ────────────────────────────────────────────────────────
     const updateWork = (key, field, value) => {
@@ -258,6 +265,7 @@ const TalentForm = ({ editMode = false }) => {
         languages,
         photo: form.photo || '',
         coverFrame: form.photo ? form.coverFrame : '',
+        thumbFrame: form.photo ? form.thumbFrame : '',
         works: works.filter(hasContent).map((w) => ({
             title: w.title.trim(),
             details: w.details.trim(),
@@ -378,6 +386,32 @@ const TalentForm = ({ editMode = false }) => {
                     {submitError && (
                         <div className="tf-error-banner" role="alert"><AlertCircle size={16} /> {submitError}</div>
                     )}
+
+                    {/* The photo it's known by, cropped for its page and for lists (as in the app). */}
+                    <div className="tf-card">
+                        <h3 className="tf-card-heading">{t('lkd.crop.displayPhoto')}</h3>
+                        <p className="tf-hint" style={{ marginTop: 0, marginBottom: '0.9rem' }}>{t('lkd.crop.displayHintTalent')}</p>
+                        <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} disabled={isBusy} />
+                        {form.photo
+                            ? <>
+                                <PhotoCrops key={form.photo} src={form.photo} label={t('lkd.crop.title')}
+                                    crops={[
+                                        // As its page shows them (ListingHero): the banner 17px round on a 351px-wide phone; the list's square 10px on 77px.
+                                        { key: 'banner', label: t('lkd.crop.banner'), hint: t('lkd.crop.hintBanner'), aspect: COVER_ASPECT.talent, frame: form.coverFrame, radius: 17 / 351, focusY: 46 },
+                                        { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lkd.crop.hintThumbnail'), aspect: COVER_ASPECT.thumb, frame: form.thumbFrame, radius: 10 / 77 },
+                                    ]}
+                                    onChange={(frames) => setForm((p) => ({ ...p, coverFrame: frames.banner, thumbFrame: frames.thumb }))} />
+                                <div className="tf-photo-tools">
+                                    <Btn variant="secondary" className="lk-mini-action" icon={uploading === 'photo' ? Loader2 : ImagePlus} onClick={() => coverInput.current?.click()} disabled={isBusy}>
+                                        {uploading === 'photo' ? t('lkd.crop.uploading') : t('lkd.crop.change')}</Btn>
+                                    <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((p) => ({ ...p, photo: '', coverFrame: '', thumbFrame: '' }))} disabled={isBusy}>
+                                        {t('lkd.crop.remove')}</Btn>
+                                </div>
+                            </>
+                            : <Btn variant="secondary" className="tf-photo-first" icon={uploading === 'photo' ? Loader2 : ImagePlus} onClick={() => coverInput.current?.click()} disabled={isBusy}>
+                                {uploading === 'photo' ? t('lkd.crop.uploading') : t('lkd.crop.add')}</Btn>}
+                        {mediaError?.key === 'cover' && <p className="tf-field-error" role="alert">{mediaError.message}</p>}
+                    </div>
 
                     {/* What you offer */}
                     <div className="tf-card">
@@ -637,45 +671,6 @@ const TalentForm = ({ editMode = false }) => {
                         )}
                     </div>
 
-                    {/* Cover photo */}
-                    <div className="tf-card">
-                        <h3 className="tf-card-heading">{t('talent.form.coverHeading')}</h3>
-                        <p className="tf-hint" style={{ marginTop: 0, marginBottom: '0.9rem' }}>{t('talent.form.coverHint')}</p>
-                        {/* As the page shows it */}
-                        <div className="tf-cover">
-                            {form.photo && <CoverPhoto src={form.photo} frame={form.coverFrame} />}
-                            {uploading === 'photo' && (
-                                <div className="tf-upload-overlay">
-                                    <Loader2 size={28} style={{ animation: 'spin 1s linear infinite', color: 'white' }} />
-                                </div>
-                            )}
-                            <div className="tf-cover-actions">
-                                {form.photo && !uploading && (
-                                    <button type="button" className="tf-cover-btn" onClick={() => cover.adjust(form.photo, form.coverFrame)}>
-                                        <Move size={15} />
-                                        {t('coverPhoto.position')}
-                                    </button>
-                                )}
-                                <label className="tf-cover-btn" style={{ cursor: uploading ? 'not-allowed' : 'pointer' }}>
-                                    <Camera size={15} />
-                                    {form.photo ? t('talent.form.changeCover') : t('talent.form.addCover')}
-                                    <input type="file" accept="image/*" onChange={cover.choose} className="tf-file-input" disabled={!!uploading} />
-                                </label>
-                                {form.photo && !uploading && (
-                                    <button
-                                        type="button"
-                                        className="tf-cover-btn danger"
-                                        onClick={() => setForm((p) => ({ ...p, photo: '', coverFrame: '' }))}
-                                        aria-label={t('talent.form.removeCover')}
-                                    >
-                                        <X size={15} />
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                        {mediaError?.key === 'cover' && <p className="tf-field-error" role="alert">{mediaError.message}</p>}
-                    </div>
-
                     {/* How members reach them */}
                     <div className="tf-card">
                         <h3 className="tf-card-heading">{t('talent.form.contactHeading')}</h3>
@@ -730,8 +725,6 @@ const TalentForm = ({ editMode = false }) => {
                     )}
                 </div>
             </div>
-
-            {cover.framer}
 
             <style jsx>{`
                 .talent-form-page {
@@ -1031,50 +1024,10 @@ const TalentForm = ({ editMode = false }) => {
                 }
                 .tf-add-btn:hover { border-color: var(--color-primary); background: var(--color-blue-tint); }
 
-                .tf-cover {
-                    position: relative;
-                    aspect-ratio: 16 / 9;
-                    overflow: hidden;
-                    border-radius: var(--radius-lg); clip-path: inset(0 round var(--radius-lg));
-                    background-color: var(--color-blue-tint);
-                    display: flex;
-                    align-items: flex-end;
-                    justify-content: flex-end;
-                    padding: 0.75rem;
-                }
-                .tf-upload-overlay {
-                    position: absolute;
-                    inset: 0;
-                    border-radius: var(--radius-lg);
-                    background: rgba(0, 0, 0, 0.45);
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    z-index: 3;
-                }
-                .tf-cover-actions {
-                    display: flex;
-                    gap: 0.5rem;
-                    position: relative;
-                    z-index: 4;
-                }
-                .tf-cover-btn {
-                    position: relative;
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 0.4rem;
-                    background: var(--color-surface);
-                    color: var(--color-gray-900);
-                    border-radius: var(--radius-md);
-                    height: 34px;
-                    padding: 0 12px;
-                    font-weight: 600;
-                    font-size: 0.89rem;
-                    border: none;
-                    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-                    white-space: nowrap;
-                }
-                .tf-cover-btn.danger { color: var(--color-error, #ef4444); cursor: pointer; padding: 0 10px; }
+                /* The display photo's buttons: each on one line (Btn is a component: :global). */
+                .tf-photo-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+                .tf-photo-tools :global(.lk-btn),
+                :global(.tf-photo-first) { white-space: nowrap; }
                 /* File inputs stay focusable (keyboard, screen readers) but unseen;
                    their label shows the focus instead. */
                 .tf-file-input {
@@ -1085,7 +1038,6 @@ const TalentForm = ({ editMode = false }) => {
                     overflow: hidden;
                     clip: rect(0 0 0 0);
                 }
-                .tf-cover-btn:focus-within,
                 .tf-photo-add:focus-within {
                     outline: 3px solid var(--color-primary);
                     outline-offset: 2px;

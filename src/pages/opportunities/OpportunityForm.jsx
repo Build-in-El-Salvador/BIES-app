@@ -3,14 +3,14 @@ import { MEMBER_TEST } from '../../config/featureFlags';
 import OpportunityEditor from './OpportunityEditor';
 import { useNavigate, useParams, useSearchParams, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Loader2, AlertCircle, X, Trash2, Bitcoin, ImagePlus, Star, FileText, ChevronRight, Move } from 'lucide-react';
+import { Loader2, AlertCircle, X, Trash2, Bitcoin, ImagePlus, Star, FileText, ChevronRight } from 'lucide-react';
 import { projectsApi, uploadApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { objectionableMessage } from '../../components/moderation/objectionable';
 import BackButton from '../../components/BackButton';
-import CoverPhoto from '../../components/CoverPhoto';
-import { useCoverFramer } from '../../components/CoverFramer';
-import { COVER_ASPECT } from '../../utils/coverFrame';
+import PhotoCrops from '../../components/PhotoCrops';
+import { COVER_ASPECT, opportunityFrames } from '../../utils/coverFrame';
+import { Btn } from '../../design/kit';
 import { getAssetUrl } from '../../utils/assets';
 import TypeBadge, { styleOf } from '../../components/opportunities/TypeBadge';
 import {
@@ -56,9 +56,11 @@ const asText = (n) => (n === null || n === undefined || n === 0 ? '' : String(n)
  * Post or edit an opportunity (/opportunities/new, /opportunities/:id/edit).
  * A new one starts with what it is (?type= picks it): a raise, a business
  * for sale, a job, a partnership or a program. Then the add-listing cards,
- * with only that type's fields: what it is (title, kind, industry, what it
- * says), the money and facts of its type, where and until when, photos (the
- * first is the cover), and how members reach its member. Only its member
+ * with only that type's fields: its display photo (the first of its photos,
+ * cropped for its page's banner and its square in lists, as in the app's
+ * editor: PhotoCrops), what it is (title, kind, industry, what it says), the
+ * money and facts of its type, where and until when, more photos, and how
+ * members reach its member. Only its member
  * edits it, and can delete it here; its type stays what it was posted as.
  *
  * @param {boolean} editMode - true at /opportunities/:id/edit
@@ -74,9 +76,10 @@ const OpportunityForm = ({ editMode = false }) => {
     const [type, setType] = useState(() => (TYPES.includes(params.get('type')) ? params.get('type') : ''));
     const [form, setForm] = useState(emptyForm);
     const [photos, setPhotos] = useState([]);
-    // How the cover (the first photo) shows on the page, and which photo that was:
-    // another photo first starts centred.
-    const [coverFrame, setCoverFrame] = useState({ url: '', frame: '' });
+    // How the display photo (the first) shows: its page's banner and its square
+    // in lists, and which photo they were cropped on: another one first starts uncropped.
+    const [frames, setFrames] = useState({ url: '', banner: '', thumb: '' });
+    const coverInput = useRef(null);
     const [hasDeck, setHasDeck] = useState(false);
     const [deckFile, setDeckFile] = useState(null);
     // Its closing day as it was: one that has passed can stay, but not be set now.
@@ -89,13 +92,14 @@ const OpportunityForm = ({ editMode = false }) => {
     const [submitError, setSubmitError] = useState('');
     // A field the member must fix: shown beside it, and it gets the focus.
     const [fieldError, setFieldError] = useState(null); // { id, message }
-    const [uploading, setUploading] = useState(false);
+    const [uploading, setUploading] = useState(''); // 'cover' | 'photos' | ''
+    const [coverError, setCoverError] = useState('');
     const [photoError, setPhotoError] = useState('');
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const deleteRef = useRef(null);
 
-    const isBusy = submitting || deleting || uploading;
+    const isBusy = submitting || deleting || !!uploading;
 
     // Edit: load it (only its member edits it; the API says so too).
     // New: is there room for another open one?
@@ -137,7 +141,7 @@ const OpportunityForm = ({ editMode = false }) => {
                     });
                     const saved = (Array.isArray(o.photos) && o.photos.length ? o.photos : [o.thumbnail]).filter(Boolean);
                     setPhotos(saved);
-                    setCoverFrame({ url: saved[0] || '', frame: o.coverFrame || '' });
+                    setFrames({ url: saved[0] || '', ...opportunityFrames(o, saved[0]) });
                     setHasDeck(!!o.hasDeck);
                     setSavedClosesOn(o.closesOn || '');
                     // Posted, but its pitch deck didn't upload (handleSubmit).
@@ -189,7 +193,7 @@ const OpportunityForm = ({ editMode = false }) => {
         const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
         e.target.value = ''; // allow choosing the same file again
         if (!files.length) return;
-        setUploading(true);
+        setUploading('photos');
         setPhotoError('');
         let room = MAX_PHOTOS - photos.length;
         for (const file of files) {
@@ -202,13 +206,32 @@ const OpportunityForm = ({ editMode = false }) => {
                 setPhotoError(err?.message || t('opportunities.form.uploadFailed'));
             }
         }
-        setUploading(false);
+        setUploading('');
     };
+    // The display photo: picked, it takes the first place (the one there goes).
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        setUploading('cover');
+        setCoverError('');
+        try {
+            const { url } = await uploadApi.media(file);
+            setPhotos((prev) => [url, ...prev.slice(1).filter((p) => p !== url)]);
+        } catch (err) {
+            setCoverError(err?.message || t('opportunities.form.uploadFailed'));
+        } finally {
+            setUploading('');
+        }
+    };
+    // Removing the display photo makes the next one, if any, the display photo.
     const removePhoto = (url) => setPhotos((prev) => prev.filter((p) => p !== url));
+    // A gallery photo made the display photo: the old one goes to the gallery.
     const makeCover = (url) => setPhotos((prev) => [url, ...prev.filter((p) => p !== url)]);
     const cover = photos[0] || '';
-    const frame = coverFrame.url === cover ? coverFrame.frame : '';
-    const framer = useCoverFramer(COVER_ASPECT.opportunity, ({ frame: chosen }) => setCoverFrame({ url: cover, frame: chosen }));
+    const cropped = frames.url === cover;
+    const coverFrame = cropped ? frames.banner : '';
+    const thumbFrame = cropped ? frames.thumb : '';
 
     // ─── Submit ───────────────────────────────────────────────────────────────
     const money = (name) => parseDollars(form[name]);
@@ -222,7 +245,8 @@ const OpportunityForm = ({ editMode = false }) => {
             location: form.location.trim(),
             closesOn: form.closesOn,
             photos,
-            coverFrame: frame,
+            coverFrame,
+            thumbFrame,
             whatsapp: form.whatsapp.trim(),
             email: form.email.trim(),
             websiteUrl: asWebLink(form.websiteUrl),
@@ -429,6 +453,32 @@ const OpportunityForm = ({ editMode = false }) => {
                         <div className="of-error-banner" role="alert"><AlertCircle size={16} /> {submitError}</div>
                     )}
 
+                    {/* The photo it's known by, cropped for its page and for lists (as in the app). */}
+                    <div className="of-card">
+                        <h3 className="of-card-heading">{t('lkd.crop.displayPhoto')}</h3>
+                        <p className="of-hint" style={{ marginTop: 0, marginBottom: '0.9rem' }}>{t('lkd.crop.displayHintOpportunity')}</p>
+                        <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} disabled={isBusy} />
+                        {cover
+                            ? <>
+                                <PhotoCrops key={cover} src={cover} label={t('lkd.crop.title')}
+                                    crops={[
+                                        // As its page shows them (ListingHero): the banner 17px round on a 351px-wide phone; the list's square 10px on 77px.
+                                        { key: 'banner', label: t('lkd.crop.banner'), hint: t('lkd.crop.hintBanner'), aspect: COVER_ASPECT.opportunity, frame: coverFrame, radius: 17 / 351, focusY: 46 },
+                                        { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lkd.crop.hintThumbnail'), aspect: COVER_ASPECT.thumb, frame: thumbFrame, radius: 10 / 77 },
+                                    ]}
+                                    onChange={(chosen) => setFrames({ url: cover, banner: chosen.banner, thumb: chosen.thumb })} />
+                                <div className="of-photo-tools">
+                                    <Btn variant="secondary" className="lk-mini-action" icon={uploading === 'cover' ? Loader2 : ImagePlus} onClick={() => coverInput.current?.click()} disabled={isBusy}>
+                                        {uploading === 'cover' ? t('lkd.crop.uploading') : t('lkd.crop.change')}</Btn>
+                                    <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => removePhoto(cover)} disabled={isBusy}>
+                                        {t('lkd.crop.remove')}</Btn>
+                                </div>
+                            </>
+                            : <Btn variant="secondary" className="of-photo-first" icon={uploading === 'cover' ? Loader2 : ImagePlus} onClick={() => coverInput.current?.click()} disabled={isBusy}>
+                                {uploading === 'cover' ? t('lkd.crop.uploading') : t('lkd.crop.add')}</Btn>}
+                        {coverError && <p className="of-field-error" role="alert">{coverError}</p>}
+                    </div>
+
                     {/* What it is */}
                     <div className="of-card">
                         <h3 className="of-card-heading">{t('opportunities.form.basicsHeading')}</h3>
@@ -588,31 +638,17 @@ const OpportunityForm = ({ editMode = false }) => {
                         )}
                     </div>
 
-                    {/* Photos */}
+                    {/* More photos: its page's gallery, after the display photo */}
                     <div className="of-card">
                         <h3 className="of-card-heading">{t('opportunities.photos')}</h3>
-                        <p className="of-hint" style={{ marginTop: 0, marginBottom: '0.9rem' }}>{t('opportunities.form.photosHint', { max: MAX_PHOTOS })}</p>
-                        {cover && (
-                            // The cover as the page shows it
-                            <div className="of-cover-preview">
-                                <CoverPhoto src={cover} frame={frame} />
-                                <button type="button" className="of-cover-position" onClick={() => framer.adjust(cover, frame)} disabled={isBusy}>
-                                    <Move size={15} /> {t('coverPhoto.position')}
-                                </button>
-                            </div>
-                        )}
-                        {framer.framer}
+                        <p className="of-hint" style={{ marginTop: 0, marginBottom: '0.9rem' }}>{t('lkd.opportunity.galleryHint', { max: MAX_PHOTOS - 1 })}</p>
                         <div className="of-photo-grid">
-                            {photos.map((url, i) => (
-                                <div key={url} className={`of-photo-thumb${i === 0 ? ' cover' : ''}`}>
+                            {photos.slice(1).map((url) => (
+                                <div key={url} className="of-photo-thumb">
                                     <img src={getAssetUrl(url)} alt="" />
-                                    {i === 0 ? (
-                                        <span className="of-cover-tag">{t('opportunities.form.cover')}</span>
-                                    ) : (
-                                        <button type="button" className="of-photo-star" onClick={() => makeCover(url)} aria-label={t('opportunities.form.makeCover')} disabled={isBusy}>
-                                            <Star size={14} />
-                                        </button>
-                                    )}
+                                    <button type="button" className="of-photo-star" onClick={() => makeCover(url)} aria-label={t('lkd.crop.useAsDisplay')} disabled={isBusy}>
+                                        <Star size={14} />
+                                    </button>
                                     <button type="button" className="of-photo-remove" onClick={() => removePhoto(url)} aria-label={t('opportunities.form.removePhoto')} disabled={isBusy}>
                                         <X size={14} />
                                     </button>
@@ -620,9 +656,9 @@ const OpportunityForm = ({ editMode = false }) => {
                             ))}
                             {photos.length < MAX_PHOTOS && (
                                 <label className="of-photo-add" style={{ cursor: uploading ? 'not-allowed' : 'pointer' }}>
-                                    {uploading ? <Loader2 size={22} style={{ animation: 'spin 1s linear infinite' }} /> : <ImagePlus size={22} />}
+                                    {uploading === 'photos' ? <Loader2 size={22} style={{ animation: 'spin 1s linear infinite' }} /> : <ImagePlus size={22} />}
                                     <span>{t('opportunities.form.addPhotos')}</span>
-                                    <input type="file" accept="image/*" multiple onChange={handlePhotos} className="of-file-input" disabled={uploading} />
+                                    <input type="file" accept="image/*" multiple onChange={handlePhotos} className="of-file-input" disabled={!!uploading} />
                                 </label>
                             )}
                         </div>
@@ -999,33 +1035,10 @@ const FormStyles = () => (
             opacity: 0;
             pointer-events: none;
         }
-        .opportunity-form-page .of-cover-preview {
-            position: relative;
-            aspect-ratio: 16 / 9;
-            overflow: hidden;
-            margin-bottom: 0.75rem;
-            border-radius: var(--radius-lg); clip-path: inset(0 round var(--radius-lg));
-            background: var(--color-gray-100);
-        }
-        .opportunity-form-page .of-cover-position {
-            position: absolute;
-            right: 0.75rem;
-            bottom: 0.75rem;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            height: 34px;
-            padding: 0 12px;
-            border: none;
-            border-radius: var(--radius-md);
-            background: var(--color-surface);
-            color: var(--color-gray-900);
-            font-weight: 600;
-            font-size: 0.89rem;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
-            cursor: pointer;
-        }
-        .opportunity-form-page .of-cover-position:disabled { opacity: 0.5; cursor: default; }
+        /* The display photo's buttons: each on one line. */
+        .opportunity-form-page .of-photo-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .opportunity-form-page .of-photo-tools .lk-btn,
+        .opportunity-form-page .of-photo-first { white-space: nowrap; }
         .opportunity-form-page .of-photo-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
@@ -1038,26 +1051,11 @@ const FormStyles = () => (
             overflow: hidden;
             background: var(--color-gray-100);
         }
-        .opportunity-form-page .of-photo-thumb.cover {
-            outline: 2px solid var(--color-primary);
-            outline-offset: 1px;
-        }
         .opportunity-form-page .of-photo-thumb img {
             width: 100%;
             height: 100%;
             object-fit: cover;
             display: block;
-        }
-        .opportunity-form-page .of-cover-tag {
-            position: absolute;
-            left: 6px;
-            bottom: 6px;
-            padding: 1px 8px;
-            border-radius: 999px;
-            background: var(--color-primary);
-            color: white;
-            font-size: 0.79rem;
-            font-weight: 700;
         }
         .opportunity-form-page .of-photo-remove,
         .opportunity-form-page .of-photo-star {

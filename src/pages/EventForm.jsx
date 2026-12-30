@@ -1,5 +1,5 @@
 import { getAssetUrl } from '../utils/assets';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CalendarDays, CalendarPlus, Camera, ChevronRight, Clock, Download, ImagePlus, LayoutTemplate, Link2, Loader2, MapPin, Move, Plus, Share2, Ticket, Trash2, Users, X } from 'lucide-react';
@@ -13,6 +13,7 @@ import MemberSearchSelect from '../components/MemberSearchSelect';
 import PartnerPicker from '../components/events/PartnerPicker';
 import CoverPhoto from '../components/CoverPhoto';
 import { useCoverFramer } from '../components/CoverFramer';
+import PhotoCrops from '../components/PhotoCrops';
 import DateScopeSheet from '../components/events/DateScopeSheet';
 import ShareCardPreview from '../components/events/ShareCardPreview';
 import { cardDate, SHARE_ASPECT, SHARE_SHADE, shareFormat } from '../utils/shareCard';
@@ -45,7 +46,7 @@ const VISIBILITIES = ['PUBLIC', 'PRIVATE', 'DRAFT'];
 const HOST_ONLY = ['showHostedBy', 'ticketUrl', 'bitcoinUrl', 'priceLabel', 'hostListingId', 'partners', 'guestList', 'visibility', 'isOnline', 'onlineUrl', 'cardImage', 'cardFrame'];
 
 const EMPTY = {
-    galleryPhotos: [], showHostedBy: true, hostListingId: '', thumbnail: '', coverFrame: '', shareFrame: '', cardImage: '', cardFrame: '', title: '', category: 'NETWORKING', description: '',
+    galleryPhotos: [], showHostedBy: true, hostListingId: '', thumbnail: '', coverFrame: '', thumbFrame: '', shareFrame: '', cardImage: '', cardFrame: '', title: '', category: 'NETWORKING', description: '',
     startDate: '', startTime: '19:00', endDate: '', endTime: '', repeat: '', repeatUntil: '',
     online: false, locationName: '', locationAddress: '', locationMapUrl: '', onlineUrl: '',
     ticketUrl: '', bitcoinUrl: '', priceLabel: '', visibility: 'PUBLIC',
@@ -145,7 +146,7 @@ export default function EventForm() {
             const end = toFormFields(next || !('firstStartDate' in e) ? e.endDate : e.firstEndDate);
             const loaded = {
                 galleryPhotos: Array.isArray(e.galleryPhotos) ? e.galleryPhotos : [], showHostedBy: e.showHostedBy !== false,
-                hostListingId: e.hostListing?.id || '', thumbnail: e.thumbnail || '', coverFrame: e.coverFrame || '', shareFrame: e.shareFrame || '',
+                hostListingId: e.hostListing?.id || '', thumbnail: e.thumbnail || '', coverFrame: e.coverFrame || '', thumbFrame: e.thumbFrame || '', shareFrame: e.shareFrame || '',
                 cardImage: e.cardImage || '', cardFrame: e.cardFrame || '', title: e.title || '',
                 category: e.category || 'NETWORKING', description: e.description || '',
                 startDate: start.date, startTime: start.time, endDate: end.date, endTime: end.time,
@@ -203,7 +204,7 @@ export default function EventForm() {
                 ...(data.isOnline !== undefined && { online: !!data.isOnline }),
                 ...(data.onlineUrl && { onlineUrl: data.onlineUrl }),
                 ticketUrl: data.ticketUrl || data.sourceUrl || f.ticketUrl,
-                ...(data.thumbnail && { thumbnail: data.thumbnail, coverFrame: '', shareFrame: '' }),
+                ...(data.thumbnail && { thumbnail: data.thumbnail, coverFrame: '', thumbFrame: '', shareFrame: '' }),
             }));
             setImported(true);
             setImportUrl('');
@@ -214,21 +215,24 @@ export default function EventForm() {
         }
     };
 
-    // A new cover is positioned, then uploaded; the one there can be positioned again.
-    const cover = useCoverFramer(COVER_ASPECT.event, async ({ file, frame }) => {
-        if (!file) { setForm((f) => ({ ...f, coverFrame: frame })); return; }
+    // The cover uploads whole; its banner and its square in lists are cropped in the form (PhotoCrops).
+    const coverInput = useRef(null);
+    const pickCover = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
         setUploading(true);
         setError('');
         try {
             const res = await uploadApi.media(file);
-            // A card showing the cover starts centred on the new one, and so does its link preview.
-            setForm((f) => ({ ...f, thumbnail: res.url, coverFrame: frame, shareFrame: '', cardFrame: f.cardImage ? f.cardFrame : '' }));
+            // A new photo starts uncropped: its banner, its square, a card showing it and its link preview.
+            setForm((f) => ({ ...f, thumbnail: res.url, coverFrame: '', thumbFrame: '', shareFrame: '', cardFrame: f.cardImage ? f.cardFrame : '' }));
         } catch (err) {
             setError(err?.message || t('events.form.failed'));
         } finally {
             setUploading(false);
         }
-    });
+    };
 
     // The highlight card: the cover positioned for the card's shape, or a photo of its own.
     const card = useCoverFramer(COVER_ASPECT.card, async ({ file, frame }) => {
@@ -283,6 +287,7 @@ export default function EventForm() {
             locationMapUrl: form.online ? '' : withHttps(form.locationMapUrl),
             thumbnail: form.thumbnail, galleryPhotos: form.galleryPhotos, showHostedBy: form.showHostedBy,
             coverFrame: form.thumbnail ? form.coverFrame : '',
+            thumbFrame: form.thumbnail ? form.thumbFrame : '',
             shareFrame: form.thumbnail ? form.shareFrame : '',
             ...(official ? { cardImage: form.cardImage, cardFrame: form.cardImage || form.thumbnail ? form.cardFrame : '' } : {}),
             ticketUrl: withHttps(form.ticketUrl),
@@ -348,17 +353,25 @@ export default function EventForm() {
                 <div className="lke-fields">
                     <div>
                         <span className="lke-label">{t('events.form.cover')}</span>
-                        <label className="lke-cover-button">
-                            {form.thumbnail && <CoverPhoto src={form.thumbnail} frame={form.coverFrame} />}
-                            <span className="lke-cover-pill">{uploading ? <Loader2 strokeWidth={STROKE} aria-hidden="true" /> : <Camera strokeWidth={STROKE} aria-hidden="true" />}
-                                {uploading ? t('events.form.uploading') : form.thumbnail ? t('lke.form.changeCover') : t('lke.form.addCover')}</span>
-                            <input type="file" accept="image/*" hidden onChange={cover.choose} disabled={uploading} />
-                        </label>
+                        {form.thumbnail
+                            ? <PhotoCrops key={form.thumbnail} src={form.thumbnail} label={t('lkd.crop.title')}
+                                crops={[
+                                    // As the event's page shows the banner (17px round on a 351px-wide phone) and lists the square (10px on 77px).
+                                    { key: 'banner', label: t('lkd.crop.banner'), hint: t('lke.form.cropBanner'), aspect: COVER_ASPECT.eventBanner, frame: form.coverFrame, radius: 17 / 351 },
+                                    { key: 'thumb', label: t('lkd.crop.thumbnail'), hint: t('lke.form.cropThumbnail'), aspect: COVER_ASPECT.thumb, frame: form.thumbFrame, radius: 10 / 77 },
+                                ]}
+                                onChange={(frames) => setForm((f) => ({ ...f, coverFrame: frames.banner, thumbFrame: frames.thumb }))} />
+                            : <label className="lke-cover-button">
+                                <span className="lke-cover-pill">{uploading ? <Loader2 strokeWidth={STROKE} aria-hidden="true" /> : <Camera strokeWidth={STROKE} aria-hidden="true" />}
+                                    {uploading ? t('events.form.uploading') : t('lke.form.addCover')}</span>
+                                <input type="file" accept="image/*" hidden onChange={pickCover} disabled={uploading} />
+                            </label>}
+                        <input ref={coverInput} type="file" accept="image/*" hidden onChange={pickCover} disabled={uploading} />
                         {form.thumbnail && <div className="lke-cover-tools">
-                            <Btn variant="secondary" className="lk-mini-action" icon={Move} onClick={() => cover.adjust(form.thumbnail, form.coverFrame)} disabled={uploading}>{t('coverPhoto.position')}</Btn>
-                            <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', shareFrame: '', cardFrame: f.cardImage ? f.cardFrame : '' }))}>{t('events.form.removeCover')}</Btn>
+                            <Btn variant="secondary" className="lk-mini-action" icon={uploading ? Loader2 : Camera} onClick={() => coverInput.current?.click()} disabled={uploading}>
+                                {uploading ? t('events.form.uploading') : t('lke.form.changeCover')}</Btn>
+                            <Btn variant="secondary" className="lk-mini-action" icon={Trash2} onClick={() => setForm((f) => ({ ...f, thumbnail: '', coverFrame: '', thumbFrame: '', shareFrame: '', cardFrame: f.cardImage ? f.cardFrame : '' }))}>{t('events.form.removeCover')}</Btn>
                         </div>}
-                        {cover.framer}
                     </div>
                     {disclosure(ImagePlus, t('lke.form.gallery'), <>
                         <p>{t('lke.form.galleryHint')}</p>

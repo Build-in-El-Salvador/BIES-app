@@ -1,6 +1,8 @@
 import prisma from '../lib/prisma';
 import { accessNotRefused, directVisibility } from './memberAccess';
-import { hostedKey, openHostedDM } from './communityChat';
+import { readDM } from './communityChat';
+import { openAsHostedUser } from './hostedSigner.service';
+import { parseEnvelope } from '../utils/giftWrap';
 
 const senderFields = { id:true, nostrPubkey:true, email:true, profile:{select:{name:true,avatar:true}} } as const;
 
@@ -12,20 +14,21 @@ export async function directNotificationPreviews(user: {id:string;nostrPubkey:st
     if (!messages.length) return [];
     const senders = await prisma.user.findMany({where:{nostrPubkey:{in:messages.map(m=>m.author)},isBanned:false,deletedAt:null,...directVisibility(user.id)},select:senderFields});
     const visible = new Set(senders.filter(person=>accessNotRefused(person)).map(person=>person.nostrPubkey));
-    const key = await hostedKey(user.id);
-    try {
-        return messages.filter(m=>visible.has(m.author)).flatMap<Record<string,unknown>>(row=>{
-            try {
-                const envelope = JSON.parse(row.envelope);
-                if (!key) return [{id:row.id,author:row.author,recipient:row.recipient,envelope}];
-                const message = openHostedDM(key,envelope,row.author,user.nostrPubkey);
-                const tags = message.fileTags as string[][] | undefined;
-                // Only display metadata leaves this path, never a file decryption key.
-                const type = tags?.find(t=>t[0]==='file-type')?.[1] || '';
-                const media = tags?.find(t=>t[0]==='bies-media')?.[1];
-                const label = media==='voice' ? 'Voice message' : type.startsWith('image/') ? 'Photo' : type.startsWith('video/') ? 'Video' : 'Attachment';
-                return [{id:row.id,content:tags ? label : String(message.content).replace(/\s+/gu,' ').trim().slice(0,240)}];
-            } catch { return []; }
-        });
-    } finally { key?.fill(0); }
+    const shown = messages.filter(m=>visible.has(m.author));
+    const envelopes = shown.map(m=>parseEnvelope(m.envelope));
+    const opened = await openAsHostedUser(user.id,envelopes);
+    return shown.flatMap<Record<string,unknown>>((row,i)=>{
+        const envelope = envelopes[i];
+        if (envelope === undefined) return [];
+        if (!opened) return [{id:row.id,author:row.author,recipient:row.recipient,envelope}];
+        try {
+            const message = readDM(opened[i],row.author,user.nostrPubkey);
+            const tags = message.fileTags as string[][] | undefined;
+            // Only display metadata leaves this path, never a file decryption key.
+            const type = tags?.find(t=>t[0]==='file-type')?.[1] || '';
+            const media = tags?.find(t=>t[0]==='bies-media')?.[1];
+            const label = media==='voice' ? 'Voice message' : type.startsWith('image/') ? 'Photo' : type.startsWith('video/') ? 'Video' : 'Attachment';
+            return [{id:row.id,content:tags ? label : String(message.content).replace(/\s+/gu,' ').trim().slice(0,240)}];
+        } catch { return []; }
+    });
 }

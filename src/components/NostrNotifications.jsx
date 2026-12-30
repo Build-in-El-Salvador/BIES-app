@@ -9,7 +9,7 @@ import { notificationsApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useFeatureFlags } from '../context/FeatureFlagsContext';
 import { pathOrNotifications } from '../utils/appPaths';
-import { noticeShown } from '../utils/noticeKinds';
+import { newestNoticeAt, noticeShown, relayNoticeKeys } from '../utils/noticeKinds';
 import { isNativePlatform } from '../utils/platform';
 import { useBlocks, useMuted } from '../hooks/useBlocks';
 import { nip19 } from 'nostr-tools';
@@ -126,15 +126,21 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
     const [profiles, setProfiles] = useState({});
     const [myPubkey, setMyPubkey] = useState(null);
     const [myPostIds, setMyPostIds] = useState(new Set());
+    const { user, notifications: appNotifications, refreshNotifications, notificationsSeenAt, markNotificationsSeen } = useAuth();
+    const { seen: seenKey, read: readKey } = relayNoticeKeys(user?.id || '');
     const [readIds, setReadIds] = useState(() => {
         try {
-            return new Set(JSON.parse(localStorage.getItem('bies_notif_read') || '[]'));
+            return new Set(JSON.parse(localStorage.getItem(readKey) || '[]'));
         } catch { return new Set(); }
     });
     const navigate = useNavigate();
     const fetchedProfiles = useRef(new Set());
 
-    const { user, notifications: appNotifications, unreadCount: serverUnreadCount, refreshNotifications } = useAuth();
+    // The bell counts what came since its list was last opened (as on Facebook):
+    // the app's notices since the server's seenAt, the relay's since this browser's.
+    // Per account, so another member signed in on this browser starts from their own.
+    const [relaySeen, setRelaySeen] = useState(() => Number(localStorage.getItem(seenKey)) || 0);
+    const requestedSeen = useRef(null);
     const previews = useDirectPreviews(user, appNotifications, isOpen);
     const { flags } = useFeatureFlags();
     useEffect(() => { refreshNotifications?.(); }, []);
@@ -152,30 +158,53 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
     const native = isNativePlatform();
     const appItems = (appNotifications || [])
         .filter((n) => (appBar || inBell(n)) && noticeShown(n, flags, native) && !(appActor(n) && blocks.ids.has(appActor(n))))
-        .map((n) => ({ id: `app:${n.id}`, app: n, createdAt: Math.floor(new Date(n.createdAt).getTime() / 1000) }));
+        .map((n) => ({ id: `app:${n.id}`, app: n, at: new Date(n.createdAt).getTime(), createdAt: Math.floor(new Date(n.createdAt).getTime() / 1000) }));
     const relayItems = relayOn ? notifications.filter((n) => !hiddenActor(n.actorPubkey)) : [];
     const items = [...relayItems, ...appItems].sort((a, b) => b.createdAt - a.createdAt);
     const isUnread = (item) => (item.app ? !item.app.isRead : !readIds.has(item.id));
+    // To the millisecond for the app's (as the server counts them), to the second for the relay's.
+    const appSeen = notificationsSeenAt ? new Date(notificationsSeenAt).getTime() : 0;
+    const isNew = (item) => isUnread(item) && (item.app ? item.at > appSeen : item.createdAt > relaySeen);
     const unreadCount = items.filter(isUnread).length;
+    const newCount = items.filter(isNew).length;
+
+    const newestApp = newestNoticeAt(appItems.map(item => item.app));
+    const newestRelay = relayItems.reduce((at, item) => Math.max(at, item.createdAt), 0);
+    useEffect(() => {
+        if (!isOpen || appBar) {
+            requestedSeen.current = null;
+            return;
+        }
+        if (newestRelay > relaySeen) {
+            const at = Math.max(newestRelay, Number(localStorage.getItem(seenKey)) || 0);
+            setRelaySeen(at);
+            localStorage.setItem(seenKey, String(at));
+        }
+        if (newestApp && Date.parse(newestApp) > appSeen && newestApp !== requestedSeen.current) {
+            requestedSeen.current = newestApp;
+            markNotificationsSeen?.(newestApp);
+        }
+    }, [isOpen, appBar, newestApp, appSeen, newestRelay, relaySeen, seenKey, markNotificationsSeen]);
 
     // Persist read IDs
     const markAllRead = useCallback(() => {
         const allIds = new Set(notifications.map(n => n.id));
         setReadIds(allIds);
-        localStorage.setItem('bies_notif_read', JSON.stringify([...allIds]));
-        if (serverUnreadCount > 0) {
+        localStorage.setItem(readKey, JSON.stringify([...allIds]));
+        // The bell's count starts again when it opens, so ask the list itself whether any are unread.
+        if ((appNotifications || []).some((n) => !n.isRead)) {
             notificationsApi.markAllRead().then(() => refreshNotifications?.()).catch(() => {});
         }
-    }, [notifications, serverUnreadCount, refreshNotifications]);
+    }, [notifications, appNotifications, refreshNotifications, readKey]);
 
     const markRead = useCallback((id) => {
         setReadIds(prev => {
             const next = new Set(prev);
             next.add(id);
-            localStorage.setItem('bies_notif_read', JSON.stringify([...next]));
+            localStorage.setItem(readKey, JSON.stringify([...next]));
             return next;
         });
-    }, []);
+    }, [readKey]);
 
     // My key, to find replies and likes on my posts: my BIES account's, at
     // once, as on the Feed. The signer only without one (a signer app may
@@ -364,11 +393,11 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
     };
 
     if (appBar) {
-        const label = unreadCount > 0 ? t('lk.unread', { count: unreadCount }) : t('lk.notifications');
+        const label = newCount > 0 ? t('lk.unread', { count: newCount }) : t('lk.notifications');
         return (
             <button type="button" className="lk-key" data-lk-key="bell" aria-label={label} title={label} onClick={() => navigate('/notifications')}>
                 <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
-                {unreadCount > 0 && <span className="lk-badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+                {newCount > 0 && <span className="lk-badge" aria-hidden="true">{newCount > 9 ? '9+' : newCount}</span>}
             </button>
         );
     }
@@ -381,9 +410,9 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
                 onClick={() => setIsOpen(!isOpen)}
             >
                 <Bell size={mobile ? 20 : 20} />
-                {unreadCount > 0 && (
+                {newCount > 0 && (
                     <span className="nostr-notif-badge">
-                        {unreadCount > 9 ? '9+' : unreadCount}
+                        {newCount > 9 ? '9+' : newCount}
                     </span>
                 )}
             </button>
@@ -713,4 +742,7 @@ const NostrNotifications = ({ mobile = false, appBar = false }) => {
     );
 };
 
-export default NostrNotifications;
+export default function AccountBell(props) {
+    const { user } = useAuth();
+    return <NostrNotifications key={user?.id} {...props} />;
+}

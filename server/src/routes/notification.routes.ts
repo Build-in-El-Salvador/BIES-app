@@ -9,6 +9,7 @@ import {
     getUnreadCount,
     markRead,
     markAllRead,
+    markSeen,
     deleteNotification,
     feedInteraction,
     getVapidPublicKey,
@@ -49,6 +50,8 @@ const feedInteractionLimiter = rateLimit({
 });
 router.post('/feed-interaction', featureGate('feed'), feedInteractionLimiter, feedInteraction);
 router.put('/read-all', notificationsOn, markAllRead);
+// They opened the list: the app icon's badge starts again from zero.
+router.put('/seen', notificationsOn, markSeen);
 router.put('/:id/read', notificationsOn, markRead);
 router.delete('/:id', notificationsOn, deleteNotification);
 

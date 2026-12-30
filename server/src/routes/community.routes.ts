@@ -6,8 +6,9 @@ import { Prisma } from '@prisma/client';
 import { directVisibility, grantedDisplayName, hasMembership, mutualFriend } from '../services/memberAccess';
 import { hasProfileName, memberContactProfile, memberPreviewProfile, memberSenderName } from '../services/memberPreviewProfile';
 import management, { channelDirectory, visibleChannels, permissions } from './communityManagement';
-import { hash, roomRumor, roomSeal, roomWrap, readRoom, validRoomSeal, validWrap, hostedKey, hostedDM, openHostedDM } from '../services/communityChat';
-import { signAsHostedUser } from '../services/hostedSigner.service';
+import { hash, roomRumor, roomSeal, roomWrap, readRoom, validRoomSeal, readDM } from '../services/communityChat';
+import { openAsHostedUser, signAsHostedUser, wrapAsHostedUser } from '../services/hostedSigner.service';
+import { parseEnvelope, validWrap } from '../utils/giftWrap';
 import { deliverNotification, notificationsRead } from '../services/notification.service';
 import { hiddenFromIds } from '../services/moderation.service';
 import { privacyOf } from '../services/profilePrivacy';
@@ -244,15 +245,13 @@ router.post('/direct',postingLimit,requireTerms,validate(dmPost),route(async(req
     const id=hash(me.nostrPubkey+':dm:'+nonce);
     let received=incoming, sent=outgoing;
     if(content!==undefined || fileTags!==undefined){
-        const key=await hostedKey(me.id);
-        if(!key){res.sendStatus(403);return;}
-        try {
-            const data={kind:attachmentId?15:14,pubkey:me.nostrPubkey,content:attachmentId?fileUrl(attachmentId):content!,created_at:Math.floor(ms/1000),
-                tags:[['p',recipient],['client',nonce],...(attachmentId?hostedFileTags(attachmentId,fileTags):[])]};
-            const rumor={...data,id:getEventHash(data)};
-            received=await hostedDM(key,me.id,rumor,recipient);
-            sent=recipient===me.nostrPubkey?received:await hostedDM(key,me.id,rumor,me.nostrPubkey);
-        } finally {key.fill(0);}
+        const data={kind:attachmentId?15:14,pubkey:me.nostrPubkey,content:attachmentId?fileUrl(attachmentId):content!,created_at:Math.floor(ms/1000),
+            tags:[['p',recipient],['client',nonce],...(attachmentId?hostedFileTags(attachmentId,fileTags):[])]};
+        const rumor={...data,id:getEventHash(data)};
+        const wraps=await wrapAsHostedUser(me.id,rumor,recipient===me.nostrPubkey?[recipient]:[recipient,me.nostrPubkey]);
+        if(!wraps){res.sendStatus(403);return;}
+        received=wraps[0];
+        sent=wraps[wraps.length-1];
     }
     if(!received || !sent || !validWrap(received,recipient) || !validWrap(sent,me.nostrPubkey)){res.status(400).json({error:'Invalid message envelope'});return;}
     const senderName = await memberSenderName(me.id);
@@ -341,23 +340,24 @@ router.get('/history',route(async(req,res)=>{
         where:{userId:me.id,isRead:false,id:{in:rows.filter(r=>r.recipient===me.nostrPubkey).map(r=>directNoticeId(r.id))}},
         select:{id:true},
     })).map(n=>n.id) : []);
-    const key=directOnly && rows.length ? await hostedKey(me.id) : null;
-    try {
-        const messages=rows.flatMap<Record<string, unknown>>(row=>{
-            const info={id:row.id,room:row.channel,author:row.author,time:row.createdAt.getTime(),parent:row.parent,
-                name:people.find(p=>p.id===row.author)?.name || row.author.slice(0,12)};
-            if(!directOnly) return [{...info,pinned:!!row.pinnedAt,...readChannelPost(row)}];
-            const group=row.channel!=='direct' ? row.channel : undefined;
-            const own=!group && row.author===me.nostrPubkey;
-            const room=group || (own?row.recipient!:row.author);
-            // Invalid ciphertext from a participant must not make the rest of the inbox unavailable.
-            try {
-                const envelope:Event=JSON.parse(own?row.senderCopy!:row.envelope);
-                return [{...info,room,group,attachmentId:row.attachmentId || undefined,recipient:row.recipient,attachmentSaved:!!row.attachmentSavedAt,unread:unread.has(directNoticeId(row.id)), ...(key ? openHostedDM(key,envelope,row.author,row.recipient!,group) : {envelope})}];}
-            catch {return [];}
-        });
-        // `more`: the open conversation has earlier messages than these.
-        res.json({messages,directory:{...directory,people:shownPeople(people),groups,inbox},more:thread.length===250});
-    } finally {key?.fill(0);}
+    const isOwn=(row:typeof rows[number])=>row.channel==='direct' && row.author===me.nostrPubkey;
+    const envelopes=directOnly ? rows.map(row=>parseEnvelope(isOwn(row)?row.senderCopy!:row.envelope)) : [];
+    // Null for a member who keeps their own key: their app opens the envelopes.
+    const opened=envelopes.length ? await openAsHostedUser(me.id,envelopes) : null;
+    const messages=rows.flatMap<Record<string, unknown>>((row,i)=>{
+        const info={id:row.id,room:row.channel,author:row.author,time:row.createdAt.getTime(),parent:row.parent,
+            name:people.find(p=>p.id===row.author)?.name || row.author.slice(0,12)};
+        if(!directOnly) return [{...info,pinned:!!row.pinnedAt,...readChannelPost(row)}];
+        const group=row.channel!=='direct' ? row.channel : undefined;
+        const room=group || (isOwn(row)?row.recipient!:row.author);
+        const envelope=envelopes[i];
+        if(envelope===undefined) return [];
+        // Invalid ciphertext from a participant must not make the rest of the inbox unavailable.
+        try {
+            return [{...info,room,group,attachmentId:row.attachmentId || undefined,recipient:row.recipient,attachmentSaved:!!row.attachmentSavedAt,unread:unread.has(directNoticeId(row.id)), ...(opened ? readDM(opened[i],row.author,row.recipient!,group) : {envelope})}];}
+        catch {return [];}
+    });
+    // `more`: the open conversation has earlier messages than these.
+    res.json({messages,directory:{...directory,people:shownPeople(people),groups,inbox},more:thread.length===250});
 }));
 export default router;

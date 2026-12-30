@@ -198,6 +198,59 @@ describe('push follows the switches; the bell keeps everything', () => {
         ]);
     });
 
+    it('advances once for two devices viewing the same list and accepts an omitted timestamp', async () => {
+        const ana = await member('Ana devices');
+        const url = '/api/notifications/seen';
+        const seen = (upTo?: string) => call('PUT', url, { token: ana.token, body: upTo ? { upTo } : {} });
+        const timestamp = '2026-01-01T00:00:00.000Z';
+        const devices = await Promise.all([seen(timestamp), seen(timestamp)]);
+        for (const result of devices) expect(result).toMatchObject({ status: 200, body: { seenAt: timestamp } });
+        expect(push.apns).toHaveLength(1);
+        const different = await Promise.all([seen('2025-01-01T00:00:00.000Z'), seen()]);
+        expect(different[1].status).toBe(200);
+        const current = await call('GET', '/api/notifications', { token: ana.token });
+        expect(current.body.seenAt).toBe(different[1].body.seenAt);
+        expect(Date.parse(current.body.seenAt)).toBeGreaterThan(Date.parse(timestamp));
+        expect(push.apns).toHaveLength(2);
+    });
+
+    it('opening the list sets the badge back to zero, and each one stays unread until it is opened', async () => {
+        const ana = await member('Ana S');
+        await notify(ana.id, 'FOLLOW', 'one');
+        await notify(ana.id, 'FOLLOW', 'two');
+        const before = await call('GET', '/api/notifications?limit=20', { token: ana.token });
+        expect(before.body).toMatchObject({ unreadCount: 2, seenAt: null });
+        expect((await call('GET', '/api/notifications/count', { token: ana.token })).body.count).toBe(2);
+        const newest = before.body.data[0].createdAt;
+        push.apns.length = 0;
+        const seen = await call('PUT', '/api/notifications/seen', { token: ana.token, body: { upTo: newest } });
+        expect(seen).toMatchObject({ status: 200, body: { seenAt: newest, count: 0 } });
+        // Their phone's icon follows.
+        expect(push.apns).toEqual([expect.objectContaining({ userId: ana.id, badge: 0 })]);
+        const after = await call('GET', '/api/notifications', { token: ana.token });
+        expect(after.body).toMatchObject({ unreadCount: 0, seenAt: newest });
+        expect(after.body.data.map((n: { isRead: boolean }) => n.isRead)).toEqual([false, false]);
+        // One that comes after counts; an older list (another device) doesn't bring the old ones back.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        await notify(ana.id, 'FOLLOW', 'three');
+        expect((await call('GET', '/api/notifications/count', { token: ana.token })).body.count).toBe(1);
+        push.apns.length = 0;
+        expect((await call('PUT', '/api/notifications/seen', { token: ana.token, body: { upTo: '2020-01-01T00:00:00.000Z' } })).body).toEqual({ seenAt: newest, count: 1 });
+        // Nothing moved, so her phones hear nothing.
+        expect(push.apns).toEqual([]);
+        // Never later than now; nothing but a date and time.
+        const future = await call('PUT', '/api/notifications/seen', { token: ana.token, body: { upTo: '2999-01-01T00:00:00.000Z' } });
+        expect(new Date(future.body.seenAt).getTime()).toBeLessThanOrEqual(Date.now());
+        expect(future.body.count).toBe(0);
+        expect((await call('PUT', '/api/notifications/seen', { token: ana.token, body: { upTo: 'yesterday' } })).status).toBe(400);
+        expect((await call('PUT', '/api/notifications/seen', { token: ana.token, body: { upTo: newest, userId: 'someone' } })).status).toBe(400);
+        expect((await call('PUT', '/api/notifications/seen', {})).status).toBe(401);
+        // Someone else's badge is their own.
+        const bo = await member('Bo S');
+        await notify(bo.id, 'FOLLOW', 'bo');
+        expect((await call('GET', '/api/notifications/count', { token: bo.token })).body.count).toBe(1);
+    });
+
     it('a phone registers its push token, and signs it out again', async () => {
         const ana = await member('Ana H');
         const token = 'a'.repeat(64);

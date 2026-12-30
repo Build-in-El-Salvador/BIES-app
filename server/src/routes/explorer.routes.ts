@@ -1,9 +1,10 @@
-// Explorer (free membership) public endpoints.
+// Explorer membership public endpoints.
 //
 // /api/explorer/whatsapp      Meta's webhook for the BIES WhatsApp number.
 // /api/explorer/applications  Called by the website's Worker, signed with
 //                             BIES_MEMBERSHIP_BRIDGE_KEY, never by browsers.
-// Both are signed over the exact bytes sent, so this router is mounted before
+// /api/explorer/media-leads   The same, for the Media Engine page's form.
+// All are signed over the exact bytes sent, so this router is mounted before
 // the JSON parser and the input sanitizer (see index.ts).
 
 import express, { Router, type Request, type Response } from 'express';
@@ -12,6 +13,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { validSignature, signatureHeader } from '../services/whatsappCloud';
 import { createApplication, handleWebhook } from '../services/explorer.service';
+import { createLead } from '../services/mediaLeads.service';
 
 const router = Router();
 
@@ -52,24 +54,57 @@ const application = z.object({
     issued: z.number().int(),
 }).strict();
 
-router.post('/applications', applicationLimiter, express.raw({ type: '*/*', limit: '16kb' }), async (req: Request, res: Response) => {
+/** The Worker's signed request as `schema` reads it; answers the request and returns null when it isn't right. */
+function signedInput<T extends { issued: number }>(req: Request, res: Response, schema: z.ZodType<T>): T | null {
     res.set('Cache-Control', 'no-store');
     const key = process.env.BIES_MEMBERSHIP_BRIDGE_KEY;
-    if (!key || key.length < 32) { res.sendStatus(503); return; }
+    if (!key || key.length < 32) { res.sendStatus(503); return null; }
     const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const signature = req.get('X-BIES-Provision-Signature') || '';
     if (!/^[a-f0-9]{64}$/.test(signature) ||
-        !timingSafeEqual(createHmac('sha256', key).update(raw).digest(), Buffer.from(signature, 'hex'))) { res.sendStatus(401); return; }
+        !timingSafeEqual(createHmac('sha256', key).update(raw).digest(), Buffer.from(signature, 'hex'))) { res.sendStatus(401); return null; }
     let body: unknown;
-    try { body = JSON.parse(raw.toString('utf8')); } catch { res.sendStatus(400); return; }
-    const parsed = application.safeParse(body);
-    if (!parsed.success) { res.sendStatus(400); return; }
-    if (Math.abs(Date.now() / 1000 - parsed.data.issued) > 180) { res.sendStatus(401); return; }
+    try { body = JSON.parse(raw.toString('utf8')); } catch { res.sendStatus(400); return null; }
+    const parsed = schema.safeParse(body);
+    if (!parsed.success) { res.sendStatus(400); return null; }
+    if (Math.abs(Date.now() / 1000 - parsed.data.issued) > 180) { res.sendStatus(401); return null; }
+    return parsed.data;
+}
+
+router.post('/applications', applicationLimiter, express.raw({ type: '*/*', limit: '16kb' }), async (req: Request, res: Response) => {
+    const input = signedInput(req, res, application);
+    if (!input) return;
     try {
-        const { name, email, phone, publicBio, eventEmails } = parsed.data;
+        const { name, email, phone, publicBio, eventEmails } = input;
         res.status(201).json(await createApplication({ name, email, phone, publicBio, eventEmails }));
     } catch (err) {
         console.error('[explorer] application failed', (err as Error)?.message);
+        res.sendStatus(503);
+    }
+});
+
+// The Media Engine page's form (buildinelsalvador.com/media). `requestId` is the
+// website's id for it, so sending it again gives the same code.
+const mediaLead = z.object({
+    purpose: z.literal('bies-media-v1'),
+    requestId: z.uuid(),
+    name: z.string().trim().min(1).max(150),
+    business: z.string().trim().min(1).max(150),
+    phone: z.string().trim().regex(/^\+[1-9]\d{6,14}$/),
+    // Their website and social media: one line each, as they typed it.
+    links: z.array(z.string().trim().min(1).max(300).refine(v => !/[\n\r]/.test(v))).min(1).max(6),
+    consent: z.literal(true),
+    issued: z.number().int(),
+}).strict();
+
+router.post('/media-leads', applicationLimiter, express.raw({ type: '*/*', limit: '16kb' }), async (req: Request, res: Response) => {
+    const input = signedInput(req, res, mediaLead);
+    if (!input) return;
+    try {
+        const { requestId, name, business, phone, links } = input;
+        res.status(201).json(await createLead({ requestId, name, business, phone, links }));
+    } catch (err) {
+        console.error('[media-leads] application failed', (err as Error)?.message);
         res.sendStatus(503);
     }
 });

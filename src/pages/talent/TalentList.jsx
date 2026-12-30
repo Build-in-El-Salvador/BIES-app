@@ -11,6 +11,7 @@ import { ArtCard, Empty, PageTitle, SearchField, Seg } from '../../design/kit';
 import { usePageCrumb } from '../../design/chrome';
 import { normalize } from '../discovery/memberCatalog';
 import { BrowseFilterSheet, ListArt } from '../directory/listingParts';
+import { squareOf } from '../../utils/coverFrame';
 
 /**
  * BIES Talents (the Talent Pool) as the design study's listing list: the
@@ -142,7 +143,7 @@ const TalentList = () => {
             {loading || (savedOnly && talents.length > 0 && !saved) ? <p className="lk-status" role="status">{t('lkd.list.loading')}</p>
                 : shown.length > 0 ? <div className="lk-stack">
                     {shown.map((x) => <ArtCard key={x.id} to={`/talents/${x.id}`} state={{ preview: x }}
-                        art={<ListArt photo={coverOf(x)} />} title={x.title} meta={meta(x)} />)}
+                        art={<ListArt photo={coverOf(x)} {...squareOf(x, coverOf(x), x.photo)} />} title={x.title} meta={meta(x)} />)}
                 </div>
                     : savedOnly ? <Empty icon={Bookmark} title={t('lkd.list.noSaved')}>{t('lkd.talent.noSavedHint')}</Empty>
                         : filtering ? <Empty icon={Search} title={t('lkd.talent.noMatches')}>{t('lkd.talent.noMatchesHint')}</Empty>

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { adminApi } from '../../services/api';
 import { Target } from 'lucide-react';
 import { Btn, Field, GroupBox, PageTitle, Row, SectionHead, Switch, Tag } from '../../design/kit';
-import { StaffError, StaffNote, scoreLine } from './staffParts';
+import { StaffError, StaffNote, ago, scoreLine } from './staffParts';
 
 /** The business number as people dial it: "+503 7000 0000". */
 function formatNumber(digits) {
@@ -11,6 +11,13 @@ function formatNumber(digits) {
     if (!d) return '';
     const local = /^503(\d{4})(\d{4})$/.exec(d);
     return local ? '+503 ' + local[1] + ' ' + local[2] : '+' + d;
+}
+
+/** Whether the calls applicants book are read from Calendly, and how the last check went. */
+function calendlyLine(s, t, calendly) {
+    if (!calendly.configured) return s('calendlyMissing');
+    if (calendly.problem) return s('calendlyProblem', { problem: calendly.problem });
+    return calendly.checkedAt ? s('calendlyOn', { ago: ago(calendly.checkedAt, t) }) : s('calendlyStarting');
 }
 
 /** A switch with its label and a line about what it does. */
@@ -24,9 +31,11 @@ export function SwitchRow({ label, hint, checked, disabled, onChange }) {
 
 /**
  * Staff → Buildy → WhatsApp settings (/admin/buildy/interview): whether the
- * BIES WhatsApp number is connected, whether Buildy may approve clear
- * applications on its own, admin notifications, who approved applicants book
- * a call with and where, the community group's invite link, whether Buildy
+ * BIES WhatsApp number is connected, whether Buildy may send the call link
+ * to clear applications on its own and follows up on unfinished interviews,
+ * admin notifications, who applicants book a call with and where, the
+ * community group's invite link, whether Buildy introduces new members in
+ * the group on its own, whether Buildy
  * answers general enquiries with its menu (and the call sponsors and media
  * partners book), and whether Claude writes Buildy's replies, with the notes it
  * may use. Switches save at once; the rest save with their buttons.
@@ -160,6 +169,7 @@ export default function AdminExplorerSettings() {
 
     const wa = settings.whatsapp || {};
     const claude = settings.claude || {};
+    const calendly = settings.calendly || {};
     const [state, tone, line] = wa.sending ? ['connected', 'good', formatNumber(wa.number)]
         : wa.dryRun ? ['dryRun', 'warm', s('dryRunHint')] : ['notConnected', undefined, s('connectHint')];
 
@@ -174,11 +184,14 @@ export default function AdminExplorerSettings() {
         </GroupBox>
         {(wa.sending || wa.dryRun) && !wa.webhook && <StaffNote>{s('noWebhook')}</StaffNote>}
         <StaffNote>{settings.updateTemplate ? s('template', { name: settings.updateTemplate }) : s('noTemplate')}</StaffNote>
+        <StaffNote>{settings.callReminderTemplate ? s('callReminder', { name: settings.callReminderTemplate }) : s('noCallReminder')}</StaffNote>
 
         <SectionHead title={s('decisions')} />
         <GroupBox>
             <SwitchRow label={s('autoApprove')} hint={s('autoApproveHint')} checked={settings.autoApprove} disabled={!!saving}
                 onChange={(next) => toggle('autoApprove', next)} />
+            <SwitchRow label={s('followUps')} hint={s('followUpsHint')} checked={settings.followUps} disabled={!!saving}
+                onChange={(next) => toggle('followUps', next)} />
             <SwitchRow label={s('notify')} hint={s('notifyHint')} checked={settings.notifyAdmins} disabled={!!saving}
                 onChange={(next) => toggle('notifyAdmins', next)} />
         </GroupBox>
@@ -198,6 +211,13 @@ export default function AdminExplorerSettings() {
             {callSaved && !callDirty && <StaffNote role="status">{s('saved')}</StaffNote>}
             <Btn type="submit" block disabled={!callDirty || !!saving}>{s('saveCall')}</Btn>
         </form>
+        <GroupBox>
+            <div className="lk-setting lks-explorer-setting">
+                <span className="lk-rowtext"><strong>{s('calendly')}</strong>
+                    <small>{calendlyLine(s, t, calendly)}</small></span>
+                <Tag tone={calendly.configured && !calendly.problem ? 'good' : undefined}>{s(calendly.configured ? 'connected' : 'notConnected')}</Tag>
+            </div>
+        </GroupBox>
 
         <SectionHead title={s('group')} />
         <form className="lks-form" onSubmit={saveLink} noValidate>
@@ -209,6 +229,10 @@ export default function AdminExplorerSettings() {
             {saved && !dirty && <StaffNote role="status">{s('saved')}</StaffNote>}
             <Btn type="submit" block disabled={!dirty || !!saving}>{s('save')}</Btn>
         </form>
+        <GroupBox>
+            <SwitchRow label={s('autoIntroductions')} hint={s('autoIntroductionsHint')} checked={settings.autoIntroductions} disabled={!!saving}
+                onChange={(next) => toggle('autoIntroductions', next)} />
+        </GroupBox>
 
         <SectionHead title={s('enquiries')} />
         <GroupBox>
