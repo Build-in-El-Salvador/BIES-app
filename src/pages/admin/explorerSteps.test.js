@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { approvedDirectly, callOver, canToggleStep, currentStep, decisionMessage, decisionProfile, detailsChanges, languageLabel, statusChoices, stepState, transcriptMissing } from './explorerSteps.js';
+import { approvedDirectly, callOver, canToggleStep, currentStep, decisionMessage, decisionProfile, detailsChanges, languageLabel, statusChoices, statusKey, stepState, transcriptMissing } from './explorerSteps.js';
 
 test('the final decision uses the same score as the application header, including zero', () => {
     const app = { profile: { score: 86 }, crm: { score: { score: 0 } } };
@@ -97,6 +97,13 @@ test('"Not yet" stops the steps where it was decided, with its own mark', () => 
     const afterCall = { status: 'not_yet', afterCallAt: hoursAgo(1), callStartAt: hoursAgo(3) };
     assert.deepEqual(states(afterCall, true), ['done', 'done', 'done', 'done', 'notyet', 'off']);
     assert.deepEqual(states(afterCall, false), ['done', 'done', 'done', 'now', 'notyet', 'off']);
+});
+
+test('a status says when staff have the interview, and when the call link hasn’t reached them', () => {
+    assert.equal(statusKey('interview'), 'interview');
+    assert.equal(statusKey('interview', true), 'withStaff');
+    assert.deepEqual(['', 'held', 'failed', undefined].map((link) => statusKey('scheduled', false, link)), ['scheduled', 'linkHeld', 'linkFailed', 'scheduled']);
+    assert.equal(statusKey('approved', false, 'held'), 'approved');
 });
 
 test('only someone declined or "Not yet" can have their status changed, to anything but what it is', () => {

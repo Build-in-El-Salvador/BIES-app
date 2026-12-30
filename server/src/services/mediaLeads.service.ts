@@ -29,7 +29,7 @@ import { createNotification } from './notification.service';
 import { followUpDue, normal, quietHours } from './explorerInterview';
 import { MEDIA_PARTS, buildyLine, claudeHandBack, claudeMediaAssessment, claudeMediaResearch, claudeModel, claudeReady, claudeMediaSummary, claudeMediaTurn, mediaReplyText, forTheTeam, type MediaResearch, type Turn } from './buildyClaude';
 import { REMIND_FROM_HOUR, SV_OFFSET, dayText, fitOfScore, followUpProblem, personForLead, svDay, type FollowUpInput } from './crm.service';
-import { NOT_AUTO, REACHED, WINDOW_MS, alertWatchers, canHandBackLead, canRemindCall, chatTranscript, contactKey, inTurn, leadTranscripts, leadWaits, lost, lostIn, messageProblem, newerThan, settled, staffFirstName, stored, windowOpen, type HandBackOutcome, type HandedBack } from './buildyInbox.service';
+import { NOT_AUTO, REACHED, WINDOW_MS, alertWatchers, canHandBackLead, canRemindCall, chatTranscript, contactKey, inTurn, latest, leadTranscripts, leadWaits, linkPending, linksPending, lost, lostIn, messageProblem, newerThan, settled, staffFirstName, stored, windowOpen, type HandBackOutcome, type HandedBack } from './buildyInbox.service';
 import { againLine, firstName, hiLine, readDesk, shownNumber } from './buildyDesk';
 import { adminsAmong, pingStaff, senderNames } from './staffTeam.service';
 import { bellsFor, teamActions } from './teamActions.service';
@@ -477,7 +477,7 @@ export async function handleLeadInbound(lead: MediaLead, inbound: Inbound) {
     const arrived = await prisma.mediaLeadMessage.create({ data: { leadId: lead.id, direction: 'in', author: 'applicant', body: inbound.text || '[' + (inbound.type || 'message') + ']', waMessageId: inbound.id } });
     lead = await prisma.mediaLead.update({ where: { id: lead.id }, data: {
         // WhatsApp may deliver an older message late: the 24 hours run from the latest.
-        lastInboundAt: lead.lastInboundAt && lead.lastInboundAt > inbound.at ? lead.lastInboundAt : inbound.at, lastMessageAt: new Date(), waUserId: lead.waUserId ?? inbound.waUserId, waId: lead.waId ?? inbound.waId, archivedAt: null, repliedAt: null, repliedById: null,
+        lastInboundAt: latest(lead.lastInboundAt, inbound.at), lastMessageAt: new Date(), waUserId: lead.waUserId ?? inbound.waUserId, waId: lead.waId ?? inbound.waId, archivedAt: null, repliedAt: null, repliedById: null,
     } });
     void pingStaff('lead', lead.id);
     const to = recipient(lead, inbound);
@@ -717,7 +717,7 @@ export async function listLeads(filter: LeadFilter, query: string, me: string) {
     // "Not yet": the days to check in first, soonest on top.
     if (filter === 'not_yet') rows.sort((a, b) => (a.followUpOn || '9').localeCompare(b.followUpOn || '9'));
     const shown = rows.filter(l => !q || normal([l.name, l.business, ...linksOf(l), l.code, l.phone].join(' ')).includes(q)).slice(0, 300);
-    const [gone, talked] = await Promise.all([lostIn('lead', shown.map(l => l.id)), leadTranscripts(shown.filter(canRemindCall))]);
+    const [gone, talked, links] = await Promise.all([lostIn('lead', shown.map(l => l.id)), leadTranscripts(shown.filter(canRemindCall)), linksPending('lead', shown)]);
     const waits = (l: typeof rows[number]) => leadWaits(l, l.messages[0], gone.get(l.id)), marked = (l: MediaLead) => settled(l.repliedAt, gone.get(l.id));
     return {
         counts: { review: count('review'), open: count(...OPEN), scheduled: count('scheduled'), notYet: count('not_yet'), all: count(), archived },
@@ -727,7 +727,7 @@ export async function listLeads(filter: LeadFilter, query: string, me: string) {
             createdAt: l.createdAt, callStartAt: l.callStartAt, callEndAt: l.callEndAt, callCanceledAt: l.callCanceledAt, closedAt: l.closedAt, archived: Boolean(l.archivedAt),
             closeCode: l.status === 'not_yet' ? l.closeCode : '', checkIn: checkInOf(l),
             // What the row's menu offers, and who on the team is waiting for me here.
-            needsReply: waits(l) && !marked(l), replied: waits(l) && marked(l), lastId: l.messages[0]?.id ?? '', canRemindCall: canRemindCall(l) && !talked.has(l.id), bell: bells.get(l.id) ?? null,
+            needsReply: waits(l) && !marked(l), replied: waits(l) && marked(l), lastId: l.messages[0]?.id ?? '', canRemindCall: canRemindCall(l) && !talked.has(l.id), linkPending: links.get(l.id) ?? '', bell: bells.get(l.id) ?? null,
             unread: Boolean(l.lastInboundAt && !(l.status === 'screening' && !l.withStaff) && (!l.seenAt || l.lastInboundAt > l.seenAt)),
         })),
     };
@@ -775,6 +775,8 @@ export async function getLead(id: string, me: string) {
         replied: waits && marked ? { by: name(repliedById), at: repliedAt } : null,
         // The call link went and no call is booked: a reminder, in either language, and the ones sent so far.
         canRemindCall: canRemindCall(lead) && Boolean(link) && !(await leadTranscripts([lead])).size,
+        // The call link is still waiting for them to write, or WhatsApp couldn't deliver it.
+        linkPending: linkPending(lead, messages.filter(m => m.direction === 'out')),
         callReminder: { count: callReminders, at: callRemindedAt, language: langOf(lead), link, template: Boolean(settings.callReminderTemplate),
             en: mediaCallReminderText(lead.name, link, 'en'), es: mediaCallReminderText(lead.name, link, 'es') },
         // Why "Not yet" or declined (the team's words, never sent), when and by whom.

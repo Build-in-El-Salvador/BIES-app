@@ -10,7 +10,7 @@ import { SegLabel, StaffError, StaffNote, StaffQueue, dayLabel, useDebounced } f
 import { AlertSheet, Notice, RowMenuButton, StatusChoices, shortName, useNotice } from './BuildyMenu';
 import { AlertBoxes, TeamActions } from './TeamActions';
 import { NOT_YET_REASONS } from './DecisionSheets';
-import { isClosed } from './explorerSteps';
+import { isClosed, statusKey } from './explorerSteps';
 import { useBuildyLive } from './BuildyChatParts';
 import { leadTag } from './mediaLeadFormat';
 import { DECLINE_REASONS, FollowUpCard, FollowUpSheet, checkInShort, followUpDay, followUpShortDay } from './FollowUpParts';
@@ -477,7 +477,7 @@ function Applications({ person: p, lang }) {
                     : t('lks.explorer.afterCall.declined') + ' · ' + shortDay(p.explorer.declined.at, lang),
                     p.explorer.declined.note].filter(Boolean).join(' · ')
                     : p.explorer.notYet ? [t('lks.explorer.status.not_yet'), p.explorer.notYet.code && t('lks.notYet.short.' + p.explorer.notYet.code), shortDay(p.explorer.notYet.at, lang)].filter(Boolean).join(' · ')
-                    : t('lks.explorer.status.' + p.explorer.status, { defaultValue: p.explorer.status })}
+                    : t('lks.explorer.status.' + statusKey(p.explorer.status, false, p.explorer.linkPending), { defaultValue: p.explorer.status })}
                 to={'/admin/buildy/explorer/' + encodeURIComponent(p.explorer.id)} />
         </div>}
         {w && <div className="lk-groupbox lks-crm-website">

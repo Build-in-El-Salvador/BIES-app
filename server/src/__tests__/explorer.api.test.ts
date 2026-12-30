@@ -34,7 +34,7 @@ import explorerRoutes from '../routes/explorer.routes';
 import explorerAdmin from '../routes/explorerAdmin';
 import buildyBotRoutes from '../routes/buildyBot.routes';
 import { deleteOldExplorerApplications, sendDueFollowUps, webhooksHandled } from '../services/explorer.service';
-import { deleteOldBuildyChats } from '../services/buildyInbox.service';
+import { deleteOldBuildyChats, inTurn } from '../services/buildyInbox.service';
 import { resetClaudeLimits, forgetKnowledge } from '../services/buildyClaude';
 import { svDay, syncExplorer as syncCrm } from '../services/crm.service';
 import { notFromHiddenMembers } from '../services/notification.service';
@@ -161,12 +161,12 @@ let messageCount = 0;
 /** An applicant's message: text, or a voice note when `message` is { audio: true }. Waits for Buildy unless `wait` is 0. */
 // The webhook answers before it works: each helper waits for that work to end
 // (webhooksHandled), not for a guess of how long it takes, which slow runners missed.
-async function whatsapp(text: string, from = '50370001111', secret?: string, wait = 300, id = 'wamid.in' + (++messageCount)) {
+async function whatsapp(text: string, from = '50370001111', secret?: string, wait = 300, id = 'wamid.in' + (++messageCount), at = new Date()) {
     const message = text === '<voice>' ? { type: 'audio', audio: { id: 'media.' + id, mime_type: 'audio/ogg; codecs=opus', voice: true } } : { type: 'text', text: { body: text } };
     const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: {
         metadata: { phone_number_id: '1234567890' },
         contacts: [{ wa_id: from, user_id: 'SV.' + from, profile: { name: 'Applicant' } }],
-        messages: [{ id, from, from_user_id: 'SV.' + from, timestamp: String(Math.floor(Date.now() / 1000)), ...message }],
+        messages: [{ id, from, from_user_id: 'SV.' + from, timestamp: String(Math.floor(at.getTime() / 1000)), ...message }],
     } }] }] });
     const res = await realFetch(base + '/api/explorer/whatsapp', {
         method: 'POST', body, headers: { 'Content-Type': 'application/json', ...signature(body, secret) },
@@ -361,7 +361,7 @@ describe('Explorer applications', () => {
         const row = await prisma.explorerApplication.findUnique({ where: { code }, include: { messages: { orderBy: { createdAt: 'asc' } } } });
         expect(row!.status).toBe('interview');
         expect(row!.messages.filter(m => m.waMessageId === buildysGreeting)).toMatchObject([{ author: 'buildy' }]);
-        expect(row!.messages.at(-1)).toMatchObject({ author: 'team', body: greetingText });
+        expect(row!.messages.at(-1)).toMatchObject({ author: 'auto', body: greetingText });
         sent.length = 0;
         await whatsapp('I run a small coffee roastery in Santa Ana', '50370006666');
         expect(sent.length).toBeGreaterThan(0);
@@ -2092,6 +2092,156 @@ describe('Staff → Buildy: the team’s tools', () => {
         whileSending = (id) => statuses([id, 'failed']);
         await admin('/chats/' + chat.id + '/reply', json({ text: 'We do.' }));
         expect(await inboxRow(chat.id, 'reply')).toMatchObject({ undelivered: true });
+    });
+
+    const hours = (n: number) => new Date(Date.now() - n * 3600e3);
+    /** They sent their code, and Buildy's first message `reached` them or not. */
+    async function started(number: string, reached = true) {
+        const { code } = await (await apply({ name: 'Lou Lost', email: number + '@example.test', phone: '+' + number })).json();
+        refuseSends = !reached;
+        await whatsapp(code, number);
+        refuseSends = false;
+        return prisma.explorerApplication.findUniqueOrThrow({ where: { code } });
+    }
+    const answers = async (id: string) => JSON.parse((await prisma.explorerApplication.findUniqueOrThrow({ where: { id } })).interview).answers as string[];
+
+    it('puts a question to them again when it never reached them, instead of reading an answer to it', async () => {
+        // Buildy's first message: the same one again, with who Buildy is.
+        const row = await started('50370008101', false);
+        await whatsapp('Hello? Is anyone there?', row.waId!);
+        expect(sent.at(-1)!.body).toMatch(/^Hi Lou! 👋 I’m Buildy/);
+        expect(await answers(row.id)).toEqual([]);
+        // A later question: that one again.
+        refuseSends = true;
+        await whatsapp('I live in Santa Ana', row.waId!);
+        refuseSends = false;
+        const asked = await answers(row.id);
+        expect(asked).toHaveLength(1);
+        const lost = (await page(row.id)).messages.at(-1);
+        expect(lost).toMatchObject({ author: 'buildy', delivery: 'failed' });
+        await whatsapp('Hi, did you get that?', row.waId!);
+        expect(sent.at(-1)!.body).toMatch(/^Hi Lou, it’s Buildy again! .*\?$/s);
+        expect(lost.body).toContain(sent.at(-1)!.body!.split('again! ')[1]);
+        expect(await answers(row.id)).toEqual(asked);
+        // It got there this time, so what they write next is an answer.
+        await whatsapp('I run a bakery and teach people to bake', row.waId!);
+        expect(await answers(row.id)).toHaveLength(2);
+    });
+
+    it('doesn’t ask again when they want a person, Spanish, or to stop', async () => {
+        for (const [i, text, reason] of [[2, 'Can I talk to a person please?', /asked to talk to a person/], [3, 'Hola, ¿podemos hablar en español por favor?', /Spanish/], [4, 'Please stop messaging me', /asked to stop/]] as const) {
+            const row = await started('5037000810' + i, false);
+            await whatsapp(text, row.waId!);
+            expect(await page(row.id)).toMatchObject({ status: 'review', reviewReason: expect.stringMatching(reason) });
+        }
+    });
+
+    it('leaves a lost question to Claude, who reads only what reached them', async () => {
+        await prisma.explorerSettings.update({ where: { id: 'explorer' }, data: { interviewAI: true } });
+        const row = await started('50370008105', false);
+        claude();
+        // Nothing of Buildy's got there: its first message again, without asking Claude.
+        await whatsapp('Hello?', row.waId!);
+        expect(claudeAsked).toHaveLength(0);
+        expect(sent.at(-1)!.body).toMatch(/^Hi Lou! 👋 I’m Buildy/);
+        refuseSends = true;
+        claude(interviewAnswer({ reply: 'What do you do there?' }));
+        await whatsapp('I live in Santa Ana', row.waId!);
+        refuseSends = false;
+        claude(interviewAnswer({ reply: 'I’m here! What do you do there?' }));
+        await whatsapp('Hello?', row.waId!);
+        expect(claudeAsked).toHaveLength(2);
+        expect(sent.at(-1)!.body).toBe('I’m here! What do you do there?');
+    });
+
+    it('counts the 24 hours from their latest message when WhatsApp hands over an old one late', async () => {
+        const row = await waiting('review', 30);
+        expect((await (await admin('/' + row.id + '/decline', json({ message: 'Hi Tess, not this time.', from: 'review' }))).json()).delivery).toBe('held');
+        sent.length = 0;
+        await whatsapp('Sent yesterday', row.waId!, undefined, 300, undefined, hours(26));
+        expect(sent).toEqual([]);
+        await whatsapp('Any news?', row.waId!);
+        expect(sent.map(m => m.body)).toEqual(['Hi Tess, not this time.']);
+        const latest = (await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).lastInboundAt;
+        await whatsapp('Sent this morning', row.waId!, undefined, 300, undefined, hours(25));
+        expect((await prisma.explorerApplication.findUniqueOrThrow({ where: { id: row.id } })).lastInboundAt).toEqual(latest);
+        expect(await page(row.id)).toMatchObject({ windowOpen: true });
+        // An enquiry the same way.
+        await whatsapp('Do you have an office?', '50379991301');
+        await whatsapp('Sent on Monday', '50379991301', undefined, 300, undefined, hours(40));
+        const chat = await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379991301' } });
+        expect((await admin('/chats/' + chat.id + '/reply', json({ text: 'We do.' }))).status).toBe(200);
+    });
+
+    it('sends nothing free-form when the 24 hours run out while it waits its turn', async () => {
+        await whatsapp('Do you have an office?', '50379991302');
+        const chat = await prisma.buildyChat.findFirstOrThrow({ where: { waId: '50379991302' } });
+        const row = await started('50370008106');
+        sent.length = 0;
+        /** `act`, asked for while something else has the person's turn, and the 24 hours over by the time its own comes. */
+        async function late(key: string, close: () => Promise<unknown>, act: () => Promise<Response>) {
+            let asked!: Promise<Response>;
+            await inTurn(key, async () => { asked = act(); await new Promise((resolve) => setTimeout(resolve, 250)); await close(); });
+            return (await asked).status;
+        }
+        expect(await late('50379991302', () => prisma.buildyChat.update({ where: { id: chat.id }, data: { lastInboundAt: hours(24) } }), () => admin('/chats/' + chat.id + '/reply', json({ text: 'We do.' })))).toBe(409);
+        expect(await late(row.waId!, () => prisma.explorerApplication.update({ where: { id: row.id }, data: { lastInboundAt: hours(24) } }), () => admin('/' + row.id + '/remind', json({ text: 'Still there?' })))).toBe(200);
+        // A reminder goes as the approved template by then.
+        expect(sent.map(m => m.type)).toEqual(['template']);
+    });
+
+    it('keeps a chat in Needs reply when only the phone answered by itself, or they asked for a person', async () => {
+        const needs = async (id: string) => [(await page(id)).needsReply, (await listRow(id)).needsReply, (await inboxRow(id)).needsReply];
+        const row = await waiting('scheduled', 5);
+        await whatsapp('Can I bring a friend?', row.waId!);
+        const seen = (await listRow(row.id)).lastId;
+        await echo('wamid.auto-away1', row.waId!, 'We’re away until Monday.', 2);
+        expect((await page(row.id)).messages.at(-1)).toMatchObject({ author: 'auto' });
+        expect(await needs(row.id)).toEqual([true, true, true]);
+        expect(await inboxRow(row.id)).toMatchObject({ preview: 'Can I bring a friend?' });
+        // Marked by someone whose list was from before the automatic one, and by someone who saw it.
+        expect((await admin('/' + row.id + '/replied', json({ replied: true, seen }))).status).toBe(200);
+        expect(await needs(row.id)).toEqual([false, false, false]);
+        await admin('/' + row.id + '/replied', json({ replied: false }));
+        expect((await markReplied(row.id)).status).toBe(200);
+
+        // Buildy saying a person will pick it up isn't the person.
+        const asked = await started('50370008107');
+        await whatsapp('Can I talk to a person please?', asked.waId!);
+        expect(await needs(asked.id)).toEqual([true, true, true]);
+        await admin('/' + asked.id + '/reply', json({ text: 'Hi Lou, Nora here.' }));
+        expect(await needs(asked.id)).toEqual([false, false, false]);
+
+        // Buildy's question still counts as unanswered after an automatic message.
+        const stalled = await started('50370008108');
+        await echo('wamid.auto-away2', stalled.waId!, 'We’re away until Monday.', 2);
+        expect(await page(stalled.id)).toMatchObject({ status: 'interview', owesReply: true });
+        expect(await listRow(stalled.id)).toMatchObject({ owesReply: true });
+    });
+
+    it('says when the call link hasn’t reached them', async () => {
+        const pending = async (id: string) => [(await page(id)).linkPending, (await listRow(id)).linkPending, (await inboxRow(id))?.linkPending];
+        const held = await wrote('review', 'Hi', 30);
+        await admin('/' + held.id + '/approve', json({ from: 'review' }));
+        expect(await pending(held.id)).toEqual(['held', 'held', 'held']);
+        await whatsapp('Hello?', held.waId!);
+        expect(await pending(held.id)).toEqual(['', '', '']);
+
+        const failed = await wrote('review', 'Hi');
+        refuseSends = true;
+        await admin('/' + failed.id + '/approve', json({ from: 'review' }));
+        refuseSends = false;
+        expect(await pending(failed.id)).toEqual(['failed', 'failed', 'failed']);
+        // The team's own message without the link doesn't change that; a reminder with it does.
+        await admin('/' + failed.id + '/reply', json({ text: 'One moment!' }));
+        expect(await pending(failed.id)).toEqual(['failed', 'failed', 'failed']);
+        expect((await admin('/' + failed.id + '/remind-call', json({ language: 'en', seen: 0 }))).status).toBe(200);
+        expect(await pending(failed.id)).toEqual(['', '', '']);
+
+        // Sent from the phone: nothing of ours is waiting.
+        const quiet = await wrote('review', 'Hi');
+        await admin('/' + quiet.id + '/approve', json({ quiet: true, from: 'review' }));
+        expect(await pending(quiet.id)).toEqual(['', '', '']);
     });
 
     it('lets the team’s decision stand when it comes while Buildy is thinking', async () => {

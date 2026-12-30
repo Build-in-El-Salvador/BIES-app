@@ -1,12 +1,15 @@
 // How Media Leads shows a lead (AdminMediaLeads.jsx and the WhatsApp inbox). Tests: mediaLeadFormat.test.js.
 
-const TONES = { form: undefined, buildy: 'ongoing', withStaff: 'warm', review: 'warm', linkSent: 'ongoing', booked: 'good', won: 'good', lost: 'declined', not_yet: 'notyet', declined: 'declined' };
+const TONES = { form: undefined, buildy: 'ongoing', withStaff: 'warm', review: 'warm', linkSent: 'ongoing', linkHeld: 'warm', linkFailed: 'declined', booked: 'good', won: 'good', lost: 'declined', not_yet: 'notyet', declined: 'declined' };
+
+// A call link that hasn't reached them yet: waiting for their next message, or refused by WhatsApp.
+const LINKS = { held: 'linkHeld', failed: 'linkFailed' };
 
 /** A lead's status as [string key (lks.leads.status.*), tone]. */
 export function leadTag(lead) {
     const key = lead.status === 'awaiting' ? 'form'
         : lead.status === 'screening' ? (lead.withStaff ? 'withStaff' : 'buildy')
-            : lead.status === 'scheduled' ? (lead.callStartAt && !lead.callCanceledAt ? 'booked' : 'linkSent') : lead.status;
+            : lead.status === 'scheduled' ? (lead.callStartAt && !lead.callCanceledAt ? 'booked' : LINKS[lead.linkPending] ?? 'linkSent') : lead.status;
     return [key, TONES[key]];
 }
 

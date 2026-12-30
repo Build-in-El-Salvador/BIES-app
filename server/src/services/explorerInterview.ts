@@ -1209,17 +1209,24 @@ function contactAside(plain: string): boolean {
     return emailInPassing.test(last) && Boolean(answer) && !helpRequest.test(answer) && !parts(answer).asks.length && hasDetail(normal(answer));
 }
 
+/** Why the team has an application whose applicant asked for a person: they're waiting for one (waitsForTeam, explorer.service.ts). */
+export const ASKED_FOR_PERSON = 'The applicant asked to talk to a person.';
+/** They want a person on the team, not Buildy. */
+export function wantsPerson(text: string): boolean {
+    const plain = text.trim().slice(0, 2000).replace(/[’‘]/g, "'");
+    return (helpRequest.test(plain) || askByName.test(plain)) && !contactAside(plain);
+}
+
 /** Run one applicant message through the interview. Mutates and returns `s`. */
 export function runTurn(s: InterviewState, text: string, options: TurnOptions): TurnResult {
     state = s; opts = options; out = []; afterAnswer = false; putOff = ''; aside = []; wroteSpanish = false;
     const txt = text.trim().slice(0, 2000);
     const answered = s.question;
     if (txt && s.phase === 'interview') {
-        const plain = txt.replace(/[’‘]/g, "'");
-        if ((helpRequest.test(plain) || askByName.test(plain)) && !contactAside(plain)) {
+        if (wantsPerson(txt)) {
             // Asking for a person ends Buildy's part. The email is only ever
             // given here, when the conversation is over, never mid-interview.
-            s.phase = 'review'; s.reviewReason = 'The applicant asked to talk to a person.';
+            s.phase = 'review'; s.reviewReason = ASKED_FOR_PERSON;
             push('Buildy', 'No problem — I’ve passed our chat to the BIES team, and a person will pick it up right here. You can also reach them at ' + opts.supportEmail + '.');
         } else {
             s.answers.push(txt);

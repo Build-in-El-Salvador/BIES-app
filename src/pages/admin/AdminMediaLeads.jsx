@@ -351,7 +351,7 @@ function LeadPage({ id }) {
             onDone={(result) => said({ notice: notYetNotice(t, result, t('lks.leads.conflict')) })} />}
         {deciding === 'decline' && <DeclineSheet person={person} standard={lead.declineMessage} lede="lks.leads.declineLede" called={called} more={more} onClose={() => setDeciding('')}
             onSubmit={(decision) => adminApi.declineMediaLead(lead.id, words(decision))} onDone={decided} />}
-        {deciding === 'remindcall' && <CallReminderSheet person={person} reminder={lead.callReminder} lastInAt={lead.lastInboundAt || lead.createdAt} linkSentAt={lead.decidedAt} ready={lead.callReminder.template}
+        {deciding === 'remindcall' && <CallReminderSheet person={person} reminder={lead.callReminder} lastInAt={lead.lastInboundAt || lead.createdAt} linkSentAt={lead.linkPending ? null : lead.decidedAt} ready={lead.callReminder.template}
             onSubmit={({ language, text, seen }) => adminApi.remindMediaLeadCall(lead.id, language, text, seen)} onClose={() => setDeciding('')} onDone={(result) => said({ notice: callReminderNotice(t, result, first) })} />}
         {deciding === 'status' && <BottomSheet title={t('lks.menu.status.title', { name: first })} onClose={() => setDeciding('')} className="lks-sheet lks-menu">
             <LeadChoices lead={lead} from={sheet.from} onSheet={(what) => setDeciding(what, sheet.from)} onDone={said} />
@@ -386,8 +386,8 @@ function stepLines(t, lead, lang, stateOf) {
         1: lead.status === 'awaiting' ? E('screeningWaiting') : stateOf(1) === 'now' ? L('screeningNow')
             : [lead.score != null && E('screeningScored', { score: lead.score }), L('answered', { count: lead.answers.length, total: lead.questions })].filter(Boolean).join(' · '),
         2: two === 'declined' ? E('reviewDeclined', { when: when(lead.decidedAt) }) : two === 'notyet' ? E('notYet', { when: when(lead.decidedAt) })
-            : two === 'done' ? E('reviewSent', { when: when(lead.decidedAt) }) : E('review'),
-        3: off(3) || (three === 'next' ? E('callNext') : booking || (three === 'now' && lead.calendly ? E('callWaiting', { name: shortName(lead.name) }) : E('callNoBooking'))),
+            : two === 'done' ? lead.linkPending ? E(lead.linkPending === 'held' ? 'reviewHeld' : 'reviewFailed') : E('reviewSent', { when: when(lead.decidedAt) }) : E('review'),
+        3: off(3) || (three === 'next' ? E('callNext') : booking || (three === 'now' && lead.calendly && !lead.linkPending ? E('callWaiting', { name: shortName(lead.name) }) : E('callNoBooking'))),
         4: off(4) || (four === 'notyet' ? E('notYet', { when: when(lead.closedAt) }) : four === 'declined' ? L('lost', { when: when(lead.closedAt) })
             : four === 'done' ? L('won', { when: when(lead.closedAt) }) : L('outcome')),
     };
@@ -435,7 +435,7 @@ function Review({ lead, first, lang, state, outcome, onDecide, onChange, setNoti
         <div className={'lks-decided ' + (declined ? 'lks-declined' : 'lks-approved')}>
             <Icon strokeWidth={STROKE} aria-hidden="true" />
             <div>
-                <strong>{t('lks.leads.decided.' + (declined ? 'declined' : 'scheduled'))}</strong>
+                <strong>{lead.linkPending ? t('lks.leads.status.' + leadTag(lead)[0]) : t('lks.leads.decided.' + (declined ? 'declined' : 'scheduled'))}</strong>
                 {lead.decidedAt && <small>{[lead.decidedBy && t('lks.explorer.afterCall.by', { name: lead.decidedBy }), fullDate(lead.decidedAt, lang)].filter(Boolean).join(' · ')}</small>}
                 {declined && lead.closed?.note && <p>{lead.closed.note}</p>}
                 {lead.decidedQuietly && <p>{t('lks.leads.quietNote')}</p>}

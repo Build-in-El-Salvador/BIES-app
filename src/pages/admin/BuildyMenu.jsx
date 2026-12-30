@@ -67,16 +67,17 @@ export function useOpenAction() {
     return (page, action, from) => navigate(page + '?do=' + action + (from ? '&from=' + encodeURIComponent(from) : ''), { replace: pathname === page });
 }
 
-/** The statuses someone declined or "Not yet" can be moved to, by hand. */
+/** The statuses someone declined or "Not yet" can be moved to, by hand: from the one they saw when this opened, so one that changes meanwhile is a conflict. */
 export function StatusChoices({ applicationId, status, onPicked }) {
     const { t } = useTranslation();
     const open = useOpenAction();
+    const [from] = useState(status);
     return <ul className="lks-menu-items">
-        {statusChoices(status).map((key) => {
+        {statusChoices(from).map((key) => {
             const Icon = STATUS_ICONS[key];
             return <li key={key}>
                 <button type="button" className={key === 'decline' ? 'lks-danger' : undefined}
-                    onClick={() => { onPicked(); open('/admin/buildy/explorer/' + encodeURIComponent(applicationId), key); }}>
+                    onClick={() => { onPicked(); open('/admin/buildy/explorer/' + encodeURIComponent(applicationId), key, from); }}>
                     <Icon strokeWidth={STROKE} aria-hidden="true" />
                     <span><strong>{t('lks.menu.status.' + key + '.label')}</strong><small>{t('lks.menu.status.' + key + '.help')}</small></span>
                 </button>
@@ -171,7 +172,7 @@ export function BuildyMenu({ record: r, onClose, onDone }) {
         body = <AlertStep record={r} busy={busy} back={back} onSend={(to, note, names) => run(() => adminApi.alertBuildy(r.kind, r.id, to, note),
             { notice: t('lks.team.sent', { names }) })} />;
     } else if (step === 'status') {
-        body = <><StatusChoices applicationId={r.id} status={r.status} onPicked={onClose} /><div className="lk-actions">{back}</div></>;
+        body = <><StatusChoices applicationId={r.id} status={seen.status} onPicked={onClose} /><div className="lk-actions">{back}</div></>;
     } else if (step === 'approveQuiet' || step === 'inviteQuiet') {
         const approving = step === 'approveQuiet';
         body = <div className="lks-menu-step">

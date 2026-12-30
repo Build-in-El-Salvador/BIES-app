@@ -40,6 +40,11 @@ export function callOver(app, now = Date.now()) {
     return Number.isFinite(end) && end <= now;
 }
 
+const LINK_KEYS = { held: 'linkHeld', failed: 'linkFailed' };
+/** An application's status as a string key (lks.explorer.status.*): an interview staff took over is with staff, and a call link that hasn't reached them (`link`: held or failed) says so. */
+export const statusKey = (status, withStaff = false, link = '') => (status === 'interview' && withStaff ? 'withStaff'
+    : (status === 'scheduled' && LINK_KEYS[link]) || status);
+
 /** Declined, or "Not yet": it stopped where that was decided, and the team can still change it. */
 export const isClosed = (app) => app.status === 'declined' || app.status === 'not_yet';
 

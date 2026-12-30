@@ -27,6 +27,7 @@ import { undelivered } from './whatsappCloud';
 import { claudeCrmProfile, claudeReadCall, claudeReady, type CallReading, type CrmProfile } from './buildyClaude';
 import { adminsAmong, everyAdmin, pingStaff, senderNames } from './staffTeam.service';
 import { bellsFor, flatAlerts, teamActions } from './teamActions.service';
+import { linksPending } from './buildyInbox.service';
 import { createNotification } from './notification.service';
 
 export const STAGES = ['applied', 'interview', 'review', 'call', 'approved', 'member', 'not_yet', 'declined', 'contact'] as const;
@@ -294,7 +295,7 @@ export async function personForLead(leadId: string) {
     return lead?.crmPerson ?? null;
 }
 
-const LEAD_FIELDS = { id: true, code: true, business: true, status: true, withStaff: true, score: true, closeCode: true, followUpOn: true, callStartAt: true, callCanceledAt: true, createdAt: true } as const;
+const LEAD_FIELDS = { id: true, code: true, business: true, status: true, withStaff: true, score: true, closeCode: true, followUpOn: true, callStartAt: true, callCanceledAt: true, decidedAt: true, createdAt: true } as const;
 const NEWEST_LEADS = { select: LEAD_FIELDS, orderBy: { createdAt: 'desc' as const } };
 
 // ─── The website's paid-plan applications ────────────────────────────────────
@@ -651,12 +652,12 @@ export async function getPerson(id: string, me: string) {
     const p = await prisma.crmPerson.findUnique({ where: { id }, include: { calls: { orderBy: { createdAt: 'desc' } }, mediaLeads: NEWEST_LEADS } });
     if (!p) return null;
     const explorer = p.explorerApplicationId ? await prisma.explorerApplication.findUnique({ where: { id: p.explorerApplicationId },
-        select: { id: true, code: true, status: true, groupInvitedAt: true, declineCode: true, declineReason: true, afterCallAt: true, afterCallById: true, decidedAt: true, decidedBy: true } }) : null;
+        select: { id: true, code: true, status: true, groupInvitedAt: true, declineCode: true, declineReason: true, afterCallAt: true, afterCallById: true, decidedAt: true, decidedBy: true, callStartAt: true, callCanceledAt: true } }) : null;
     const account = p.email ? await prisma.user.findFirst({ where: { email: p.email, deletedAt: null }, select: { id: true, profile: { select: { name: true } } } }) : null;
     const followUpTo = readJson<string[]>(p.followUpTo) ?? [];
     const names = await senderNames([p.stageSetById, p.emailUpdatesById, p.followUpById, explorer?.afterCallById ?? null, explorer?.decidedBy ?? null, ...followUpTo, ...p.calls.map(c => c.addedById)]);
     const web = readJson<WebsiteApplication>(p.websiteApplication);
-    const actions = await teamActions('person', id, me);
+    const [actions, appLinks, leadLinks] = await Promise.all([teamActions('person', id, me), linksPending('application', explorer ? [explorer] : []), linksPending('lead', p.mediaLeads)]);
     const nameOf = (userId: string | null | undefined) => userId ? names.get(userId) || '' : '';
     return {
         id: p.id, name: p.name, email: p.email, phone: p.phone, source: p.source, plan: p.plan, stage: p.stage,
@@ -666,7 +667,7 @@ export async function getPerson(id: string, me: string) {
         profile: readJson<StoredProfile>(p.profile), profiledAt: p.profiledAt, profileDue: p.profileDue,
         profileWaiting: p.profileDue && !p.profileError, profileProblem: p.profileError ? 'unavailable' : '',
         claude: claudeReady(),
-        explorer: explorer ? { id: explorer.id, code: explorer.code, status: explorer.status, joined: Boolean(explorer.groupInvitedAt),
+        explorer: explorer ? { id: explorer.id, code: explorer.code, status: explorer.status, linkPending: appLinks.get(explorer.id) ?? '', joined: Boolean(explorer.groupInvitedAt),
             // Declined after the call: why, the team's note, when and by whom.
             ...(explorer.status === 'declined' && explorer.afterCallAt ? { declined: { code: explorer.declineCode, note: explorer.declineReason, at: explorer.afterCallAt,
                 by: nameOf(explorer.afterCallById) } } : {}),
@@ -676,7 +677,7 @@ export async function getPerson(id: string, me: string) {
             afterCall: Boolean(explorer.afterCallAt) } : null,
         // Media Engine: potential client, client or past, and their leads, the newest first.
         client: p.client,
-        media: p.mediaLeads.map(({ followUpOn, ...l }) => ({ ...l, fit: l.score == null ? null : fitOfScore(l.score), checkIn: followUpOn ? { on: followUpOn, due: followUpOn <= svDay() } : null })),
+        media: p.mediaLeads.map(({ followUpOn, decidedAt: _decided, ...l }) => ({ ...l, linkPending: leadLinks.get(l.id) ?? '', fit: l.score == null ? null : fitOfScore(l.score), checkIn: followUpOn ? { on: followUpOn, due: followUpOn <= svDay() } : null })),
         // Team actions: the same threads as on their Explorer application and their media leads.
         actions, alerts: flatAlerts(actions),
         followUp: followUpOf(p, names),
