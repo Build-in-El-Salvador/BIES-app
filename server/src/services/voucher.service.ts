@@ -447,12 +447,22 @@ async function isInvoicePaid(invoiceHash: string, fallbackSats: number): Promise
     );
 }
 
+// One at a time: SQLite lets one transaction write, and those waiting for it
+// each hold a database thread. A few polls of one paid redemption at the same
+// moment could hold them all, and the one being waited for couldn't finish.
+let lastFinalize: Promise<unknown> = Promise.resolve();
+function finalizePaidRedemption(redemptionId: string): Promise<VoucherRedemption | null> {
+    const run = lastFinalize.then(() => finalizeInTurn(redemptionId));
+    lastFinalize = run.catch(() => {});
+    return run;
+}
+
 /**
  * Claim the paid→COMPLETED transition atomically and grant relay access.
  * Returns the row (post-transition), or null when another poll claimed it
  * first — in which case the caller must not whitelist/notify again.
  */
-async function finalizePaidRedemption(redemptionId: string): Promise<VoucherRedemption | null> {
+async function finalizeInTurn(redemptionId: string): Promise<VoucherRedemption | null> {
     const won = await prisma.$transaction(async (tx) => {
         // Single atomic claim: only one concurrent poll flips the row.
         const claimed = await tx.voucherRedemption.updateMany({
