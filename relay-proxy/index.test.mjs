@@ -41,9 +41,9 @@ after(() => {
     fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function connect() {
+function connect(host = `127.0.0.1:${PROXY}`) {
     return new Promise((resolve, reject) => {
-        const ws = new WebSocket(`ws://127.0.0.1:${PROXY}/relay`, { headers: { host: `127.0.0.1:${PROXY}` } });
+        const ws = new WebSocket(`ws://127.0.0.1:${PROXY}/relay`, { headers: { host } });
         ws.once('open', () => resolve(ws));
         ws.once('error', reject);
     });
@@ -102,6 +102,42 @@ test('a post with words the community rules forbid is refused and never reaches 
     assert.ok(echoed.includes(good.id));
     assert.ok(!echoed.includes(bad.id) && !echoed.includes(early.id));
     ws.close();
+});
+
+/** Sign in to the proxy, naming this relay address; the OK's true or false. */
+async function signIn(ws, relay) {
+    const challenge = await challengeOf(ws);
+    const ok = new Promise((resolve) => ws.on('message', (m) => { const msg = JSON.parse(String(m)); if (msg[0] === 'OK') resolve(msg[2]); }));
+    ws.send(JSON.stringify(['AUTH', finalizeEvent({
+        kind: 22242, created_at: Math.floor(Date.now() / 1000), content: '', tags: [['relay', relay], ['challenge', challenge]],
+    }, member)]));
+    return ok;
+}
+
+test('members sign in for the address the app and website use, and for no other', async () => {
+    for (const relay of ['wss://app.buildinelsalvador.com/relay', 'wss://app.buildinelsalvador.com/relay/', `ws://127.0.0.1:${PROXY}`]) {
+        const ws = await connect();
+        assert.equal(await signIn(ws, relay), true, relay);
+        ws.close();
+    }
+    // The request naming the same host doesn't make it one of ours.
+    const ws = await connect('relay.example.test');
+    assert.equal(await signIn(ws, 'ws://relay.example.test/relay'), false);
+});
+
+test('a page opening many things at once is fine; sending without end is not', async () => {
+    const ws = await connect();
+    assert.equal(await signIn(ws, `ws://127.0.0.1:${PROXY}/relay`), true);
+    let echoed = 0;
+    ws.on('message', (m) => { if (JSON.parse(String(m))[0] === 'ECHO') echoed += 1; });
+    const ask = (from, count) => { for (let i = from; i < from + count; i++) ws.send(JSON.stringify(['REQ', `s${i}`, { kinds: [1] }])); };
+    ask(0, 150);
+    for (let i = 0; i < 100 && echoed < 150; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(echoed, 150);
+
+    const done = closed(ws);
+    ask(150, 300);
+    assert.equal(await done, 4004);
 });
 
 test('a member taken off the whitelist is disconnected', async () => {

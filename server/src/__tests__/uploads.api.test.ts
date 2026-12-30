@@ -44,6 +44,7 @@ import profileRoutes from '../routes/profile.routes';
 import directoryRoutes from '../routes/directory.routes';
 import adminRoutes from '../routes/admin.routes';
 import moderationRoutes from '../routes/moderation.routes';
+import { errorHandler } from '../middleware/errorHandler';
 import { deleteAccount } from '../services/account.service';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { createSession, signAccessToken } from '../services/session.service';
@@ -63,6 +64,7 @@ beforeAll(async () => {
     app.use('/api/directory', directoryRoutes);
     app.use('/api/admin', adminRoutes);
     app.use('/api', moderationRoutes);
+    app.use(errorHandler);
     server = http.createServer(app);
     await new Promise<void>((resolve) => server.listen(0, resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -212,6 +214,47 @@ describe('uploading', () => {
 });
 
 describe('deleting', () => {
+    it('photos wait when the server holds as much as it can; videos on their way don\'t count', async () => {
+        const [ana, ben, eva] = [await member('Ana H'), await member('Ben H'), await member('Eva H')];
+        const { port } = new URL(base);
+        /** The start of a 49 MB file, and no more of it for now. */
+        const begin = (m: Member, type: string) => new Promise<http.ClientRequest>((resolve) => {
+            const req = http.request({ port, method: 'POST', path: '/api/upload/media', headers: {
+                Authorization: `Bearer ${m.token}`, 'Content-Type': 'multipart/form-data; boundary=x', 'Content-Length': 49 * 1024 * 1024,
+            } });
+            req.on('error', () => {});
+            req.write(`--x\r\nContent-Disposition: form-data; name="file"; filename="a"\r\nContent-Type: ${type}\r\n\r\nabc`, () => setTimeout(() => resolve(req), 150));
+        });
+        const videos = await Promise.all([1, 2, 3, 4].map(() => begin(eva, 'video/mp4')));
+        expect((await upload(ben, await photo(200))).status).toBe(200);
+
+        const photos = await Promise.all([1, 2, 3].map(() => begin(ana, 'image/jpeg')));
+        const full = await upload(ben, Buffer.alloc(4 * 1024 * 1024));
+        expect(full.status).toBe(429);
+
+        // They leave: there's room again.
+        for (const req of [...videos, ...photos]) req.destroy();
+        await vi.waitFor(async () => expect((await upload(ben, await photo(201))).status).toBe(200), { timeout: 5000, interval: 100 });
+    });
+
+    it('a pitch deck is a PDF or PowerPoint inside, not only by name', async () => {
+        const ana = await member('Ana D');
+        const project = await prisma.project.create({ data: { title: 'Hostel', description: 'By the beach', ownerId: ana.id } });
+        const PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+        const deck = async (start: Buffer, type: string) => {
+            const form = new FormData();
+            form.append('file', new Blob([new Uint8Array(start)], { type }), 'deck');
+            return (await fetch(`${base}/api/upload/deck?projectId=${project.id}`, { method: 'POST', headers: { Authorization: `Bearer ${ana.token}` }, body: form })).status;
+        };
+        const ole = Buffer.from('d0cf11e0a1b11ae100', 'hex'), zip = Buffer.from('504b030414', 'hex');
+        expect(await deck(Buffer.from('<html>hello</html>'), 'application/pdf')).toBe(400);
+        expect(await deck(Buffer.from('%PDF-1.7 the deck'), PPTX)).toBe(400);
+        expect(await deck(Buffer.from('%PDF-1.7 the deck'), 'application/pdf')).toBe(200);
+        expect(await deck(zip, PPTX)).toBe(200);
+        expect(await deck(ole, PPTX)).toBe(200); // saved with a password
+        expect(await deck(ole, 'application/vnd.ms-powerpoint')).toBe(200);
+    });
+
     it('albums take only the member\'s own uploads; a photo\'s file goes with it, unless it shows elsewhere', async () => {
         const ana = await member('Ana C');
         const ben = await member('Ben C');

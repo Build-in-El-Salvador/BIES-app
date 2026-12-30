@@ -739,6 +739,25 @@ describe('the App Review account', () => {
     });
 });
 
+describe('the App Review account, deleting itself as Apple tests it', () => {
+    it('goes like any other, and is made again at its next sign-in', async () => {
+        const email = 'appreview@example.test';
+        const signIn = async () => {
+            await aMinuteLater();
+            expect((await call('POST', '/api/auth/email/start', { body: { email } })).status).toBe(200);
+            return (await call('POST', '/api/auth/email/verify', { body: { email, code: '424242' } })).body;
+        };
+        const { token, user } = await signIn();
+        expect((await call('POST', '/api/account/delete/start', { token })).status).toBe(200);
+        expect((await call('POST', '/api/account/delete', { token, body: { code: '424242' } })).status).toBe(200);
+        expect(await prisma.user.findUnique({ where: { id: user.id } })).toBeNull();
+
+        const again = await signIn();
+        expect(again.user.id).not.toBe(user.id);
+        expect(again.user.reviewAccount).toBe(true);
+    });
+});
+
 describe('remote Nostr sign-in', () => {
     it.each(['http', 'satlantis'])('approves a single %s login with a purpose-specific email code', async (format) => {
         const email = 'remote-' + format + '@example.test';

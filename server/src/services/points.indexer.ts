@@ -224,9 +224,9 @@ async function subscribeLive(
         orderBy: { createdAt: 'desc' },
         select: { createdAt: true },
     });
-    const resumeFrom = last
-        ? Math.floor(last.createdAt.getTime() / 1000)
-        : Math.floor(Date.now() / 1000);
+    // Never from later than now: a row can carry an event's own, wrong date.
+    const now = Date.now();
+    const resumeFrom = Math.floor(Math.min(last?.createdAt.getTime() ?? now, now) / 1000);
     const since = resumeFrom - RESUME_OVERLAP_SECONDS;
 
     const filter: Filter = { kinds: SCORED_KINDS, since };

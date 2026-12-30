@@ -659,6 +659,35 @@ describe('handing a listing over', () => {
         expect((await notes(poster.id)).at(-1)!.title).toMatch(/has a new owner/);
     });
 
+    it('two people granting it at the same moment: it moves once', async () => {
+        const id = await liveListing(await member());
+        const [first, second] = [await member(), await member()];
+        const staff = await member({ role: 'MOD' });
+        const claims = [];
+        for (const m of [first, second]) claims.push((await call('POST', `/api/directory/${id}/claim`, { token: m.token, body: {} })).body.id);
+
+        const answers = await Promise.all(claims.map((claim) => call('POST', `/api/directory/transfers/${claim}/accept`, { token: staff.token })));
+        expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
+        expect(await prisma.listingTransfer.count({ where: { listingId: id, status: 'accepted' } })).toBe(1);
+        const winner = answers[0].status === 200 ? first : second;
+        expect((await row(id)).ownerId).toBe(winner.id);
+    });
+
+    it('staff hear about each person who asks, but not each time the same one does', async () => {
+        const id = await liveListing(await member());
+        const staff = await member({ role: 'MOD' });
+        const heard = async () => (await notes(staff.id)).filter((n) => n.title.startsWith('Ownership request:') && JSON.parse(n.data).listingId === id).length;
+        const [ana, ben] = [await member(), await member()];
+        for (let i = 0; i < 3; i++) {
+            const claim = await call('POST', `/api/directory/${id}/claim`, { token: ana.token, body: {} });
+            expect(claim.status).toBe(201);
+            expect((await call('POST', `/api/directory/transfers/${claim.body.id}/cancel`, { token: ana.token })).status).toBe(200);
+        }
+        expect(await heard()).toBe(1);
+        await call('POST', `/api/directory/${id}/claim`, { token: ben.token, body: {} });
+        expect(await heard()).toBe(2);
+    });
+
     it('staff can close a claim for good', async () => {
         const poster = await member();
         const id = await liveListing(poster);

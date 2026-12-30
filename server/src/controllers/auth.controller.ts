@@ -116,7 +116,11 @@ export const nostrLoginSchema = z.object({
         content: z.string().max(8192),
         tags: z.array(z.array(z.string().max(2048)).max(32)).max(64),
     }).passthrough(),
+    // What the app sends along (api.js nostrLogin). validate() drops any field
+    // not named here, so one that's missing would be ignored without an error.
     voucherCode: z.string().max(64).optional(),
+    inviteCode: z.string().max(64).optional(),
+    membershipApplicant: z.boolean().optional(),
 });
 
 // Outstanding sign-in challenges, by challenge: several per pubkey, so asking

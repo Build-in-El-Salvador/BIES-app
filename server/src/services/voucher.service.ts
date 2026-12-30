@@ -297,27 +297,26 @@ export async function startPaidRedemption(
             // The buyer may have paid after we flipped the row to EXPIRED —
             // or be mid-payment now. Check Coinos before doing anything else:
             // money in hand means access, not a retry.
-            if (await isInvoicePaid(existing.invoiceHash, existing.amountSats)) {
-                const done = await finalizePaidRedemption(existing.id);
-                return done ?? existing;
-            }
-            // If the invoice is still valid at the lightning layer, re-present
-            // the SAME one rather than minting a fresh one — the buyer may
-            // have it open in their wallet. Only replace a truly dead invoice.
-            const expiresAt = bolt11ExpirySeconds(existing.bolt11 ?? '');
-            if (expiresAt !== null && expiresAt * 1000 > Date.now()) {
-                return prisma.voucherRedemption.update({
-                    where: { id: existing.id },
-                    data: { status: 'PENDING_PAYMENT', createdAt: new Date() },
-                });
-            }
-            // Invoice is dead at the lightning layer: mint a fresh one below.
+            const paid = await isInvoicePaid(existing.invoiceHash, existing.amountSats);
+            if (paid) return (await finalizePaidRedemption(existing.id)) ?? existing;
+            // A new invoice would take this one's place, and a payment made to
+            // it would be lost: not before Coinos says there was none.
+            if (paid === null) throw new Error('Coinos did not say whether the last invoice was paid');
         }
     }
 
     const validity = await computeValidity(voucher);
     if (!validity.valid) {
         throw new VoucherError(`Voucher is ${validity.reason}`, validity.reason!);
+    }
+
+    // An invoice that can still be paid is shown again rather than replaced:
+    // the buyer may have it open in their wallet.
+    if (existing?.status === 'EXPIRED' && existing.bolt11) {
+        const expiresAt = bolt11ExpirySeconds(existing.bolt11);
+        if (expiresAt !== null && expiresAt * 1000 > Date.now()) {
+            return restartRedemption(existing, {});
+        }
     }
 
     const memo = `BIES relay access — ${voucher.label || voucher.code}`;
@@ -334,10 +333,7 @@ export async function startPaidRedemption(
     if (existing) {
         // Previous row was EXPIRED (unpaid, aged out): mint a fresh invoice and
         // restart the clock so the user can try again.
-        return prisma.voucherRedemption.update({
-            where: { id: existing.id },
-            data: { ...data, redeemedAt: null, createdAt: new Date() },
-        });
+        return restartRedemption(existing, { ...data, redeemedAt: null });
     }
 
     try {
@@ -354,6 +350,21 @@ export async function startPaidRedemption(
         }
         throw error;
     }
+}
+
+/**
+ * Wait for payment again from now, unless a poll found the redemption paid in
+ * the meantime: then it stays completed. Returns the row as it is after that.
+ */
+async function restartRedemption(
+    row: VoucherRedemption,
+    data: Prisma.VoucherRedemptionUpdateManyMutationInput,
+): Promise<VoucherRedemption> {
+    await prisma.voucherRedemption.updateMany({
+        where: { id: row.id, status: row.status },
+        data: { ...data, status: 'PENDING_PAYMENT', createdAt: new Date() },
+    });
+    return prisma.voucherRedemption.findUniqueOrThrow({ where: { id: row.id } });
 }
 
 /**
@@ -383,40 +394,39 @@ export async function checkPaidRedemption(redemptionId: string): Promise<Voucher
     // ALWAYS check Coinos before considering expiry — a payment that landed
     // near/after the 1h mark (or a poll that resumed late from a suspended tab)
     // must still be honored, otherwise the user pays and gets nothing.
-    if (!(await isInvoicePaid(redemption.invoiceHash, redemption.amountSats))) {
-        if (redemption.status === 'PENDING_PAYMENT') {
-            const aged = Date.now() - redemption.createdAt.getTime() > PENDING_TTL_MS;
-            if (aged) {
-                return prisma.voucherRedemption.update({
-                    where: { id: redemptionId },
-                    data: { status: 'EXPIRED' },
-                });
-            }
-        }
-        return redemption;
-    }
+    const paid = await isInvoicePaid(redemption.invoiceHash, redemption.amountSats);
+    if (paid) return finalizePaidRedemption(redemptionId);
 
-    return finalizePaidRedemption(redemptionId);
+    // Expire it only when Coinos said it's unpaid, not when it couldn't be asked.
+    const aged = Date.now() - redemption.createdAt.getTime() > PENDING_TTL_MS;
+    if (paid === false && aged && redemption.status === 'PENDING_PAYMENT') {
+        await prisma.voucherRedemption.updateMany({
+            where: { id: redemptionId, status: 'PENDING_PAYMENT' },
+            data: { status: 'EXPIRED' },
+        });
+        return prisma.voucherRedemption.findUnique({ where: { id: redemptionId } });
+    }
+    return redemption;
 }
 
 /** Lightning-layer expiry of a bolt11 invoice, in unix seconds, or null if unknown. */
 function bolt11ExpirySeconds(bolt11: string): number | null {
     try {
-        const decoded = decodeBolt11(bolt11) as { sections?: Array<{ name: string; value?: unknown }>; expiry?: unknown };
-        const ts = decoded.sections?.find((s) => s.name === 'timestamp')?.value;
-        const expiry = typeof decoded.expiry === 'number' ? decoded.expiry : Number(decoded.expiry);
-        if (typeof ts !== 'number' || !Number.isFinite(expiry)) return null;
-        return ts + expiry;
+        const { sections } = decodeBolt11(bolt11) as { sections: Array<{ name: string; value?: unknown }> };
+        const valueOf = (name: string) => sections.find((s) => s.name === name)?.value;
+        const issued = valueOf('timestamp');
+        const lasts = valueOf('expiry') ?? 3600; // BOLT 11: an hour when it doesn't say
+        return typeof issued === 'number' && typeof lasts === 'number' ? issued + lasts : null;
     } catch {
         return null;
     }
 }
 
 /**
- * Ask Coinos whether an invoice is paid. Unknown/error ⇒ false: access is
- * only ever granted on a positive answer, never on an ambiguous one.
+ * Ask Coinos whether an invoice is paid: null when it couldn't be asked.
+ * Access is only ever granted on true.
  */
-async function isInvoicePaid(invoiceHash: string, fallbackSats: number): Promise<boolean> {
+async function isInvoicePaid(invoiceHash: string, fallbackSats: number): Promise<boolean | null> {
     const cacheKey = `voucher:inv:${invoiceHash}`;
     let invoice = await cache.getJson<any>(cacheKey);
     if (!invoice) {
@@ -425,7 +435,7 @@ async function isInvoicePaid(invoiceHash: string, fallbackSats: number): Promise
             await cache.setJson(cacheKey, invoice, 3);
         } catch (err) {
             console.error('[Voucher] Coinos invoice check failed:', err);
-            return false;
+            return null;
         }
     }
     const expectedSats = typeof invoice?.amount === 'number' && invoice.amount > 0

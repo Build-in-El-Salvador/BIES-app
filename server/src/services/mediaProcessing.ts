@@ -138,15 +138,12 @@ export async function prepareMedia(input: Buffer, mimeType: string, options: Med
     switch (mimeType) {
         case 'image/gif': {
             if (input.toString('latin1', 0, 4) !== 'GIF8') throw new UnreadableMediaError();
-            // Kept as sent, so it's held to a size: 15 MB, and its frames
-            // together no bigger than a photo may be.
+            // Kept as sent, so it's held to a size: 15 MB, each frame no
+            // bigger than a photo may be, and so many frames.
             if (input.length > MAX_GIF_BYTES) throw new UnreadableMediaError();
-            const meta = await sharp(input, { animated: true, limitInputPixels: MAX_INPUT_PIXELS }).metadata();
-            const { width, height } = meta;
-            const pageHeight = meta.pageHeight;
-            const frames = meta.pages ?? 1;
+            const { width, height, pageHeight, pages = 1 } = await readMetadata(input);
             if (!width || !height || width * height > MAX_INPUT_PIXELS) throw new UnreadableMediaError();
-            if (frames > MAX_GIF_FRAMES) throw new UnreadableMediaError();
+            if (pages > MAX_GIF_FRAMES) throw new UnreadableMediaError();
             return { buffer: input, mimeType, width, height: pageHeight ?? height };
         }
         case 'video/mp4':
@@ -193,6 +190,14 @@ function checkVideo(input: Buffer, mimeType: string): Container {
             return 'matroska';
         default:
             throw new UnreadableMediaError();
+    }
+}
+
+async function readMetadata(input: Buffer) {
+    try {
+        return await sharp(input).metadata();
+    } catch {
+        throw new UnreadableMediaError();
     }
 }
 

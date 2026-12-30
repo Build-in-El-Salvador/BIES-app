@@ -224,10 +224,10 @@ export async function claimListing(req: Request, res: Response): Promise<void> {
             body: 'Open the listing to hand it over to them, or say no.',
             data,
         });
-        // Throttle the staff fan-out: a claim → decline → re-claim loop must
-        // not page every moderator each time. One heads-up per listing per hour
-        // is enough; the admin queue always shows every open claim.
-        const staffKey = `staff-notify:${listing.id}`;
+        // Staff hear about one member's request for a listing once an hour: a
+        // claim → cancel → claim loop must not page every moderator each time.
+        // Someone else's request for it is news. The admin queue shows them all.
+        const staffKey = `staff-notify:${listing.id}:${me}`;
         if (!(await cache.get(staffKey))) {
             await cache.set(staffKey, '1', 3600);
             for (const id of await staffIds([me, listing.ownerId])) {
@@ -454,7 +454,7 @@ export async function declineTransfer(req: Request, res: Response): Promise<void
 
         // The owner says no: staff decide.
         await prisma.listingTransfer.update({ where: { id: transfer.id }, data: { ownerDeclinedAt: new Date() } });
-        const staffKey = `staff-notify:${listing.id}:ownerdeclined`;
+        const staffKey = `staff-notify:${listing.id}:${transfer.toUserId}:ownerdeclined`;
         if (!(await cache.get(staffKey))) {
             await cache.set(staffKey, '1', 3600);
             for (const id of await staffIds([transfer.fromUserId, transfer.toUserId])) {
