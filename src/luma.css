@@ -248,6 +248,10 @@ nav.mobile-bottom-nav,
 nav.navbar .navbar-orange-line {
     display: none;
 }
+/* On the dark blue bar; the light one below 1024px has dark buttons. */
+.luma-header-back {
+    color: white;
+}
 body .mobile-drawer {
     left: 0;
     right: auto;
@@ -316,6 +320,8 @@ a:is(.directory-add-btn, .market-add-btn, [href='/talents/new'], [href^='/opport
         }
     }
     nav.navbar .mobile-page-title,
+    nav.navbar .luma-menu,
+    nav.navbar .luma-header-back,
     nav.navbar .mobile-actions button {
         color: var(--luma-nav) !important;
     }
