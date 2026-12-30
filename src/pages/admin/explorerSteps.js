@@ -1,7 +1,7 @@
 /**
- * The six steps of an Explorer application (Staff → Buildy → Explorer
+ * The six steps of an Explorer application (Staff → Buildy → Membership
  * applications): 1 screening (Buildy's interview on WhatsApp), 2 review (send
- * the call link, or decline), 3 the interview call they book on Calendly,
+ * the call link, "Not yet", or decline), 3 the interview call they book on Calendly,
  * 4 its transcript, 5 the final decision after the call, and 6 their welcome
  * in the community group. `transcript` is whether a call transcript is in
  * (their CRM record has one).
@@ -40,8 +40,16 @@ export function callOver(app, now = Date.now()) {
     return Number.isFinite(end) && end <= now;
 }
 
-/** Decided after the call: approved, or declined then (the list sends `afterCall`, an application `afterCallAt`). */
-const pastTheCall = (app) => app.status === 'approved' || (app.status === 'declined' && Boolean(app.afterCallAt || app.afterCall));
+/** Declined, or "Not yet": it stopped where that was decided, and the team can still change it. */
+export const isClosed = (app) => app.status === 'declined' || app.status === 'not_yet';
+
+/** Decided after the call (the list sends `afterCall`, an application `afterCallAt`). */
+export const decidedAfterCall = (app) => Boolean(app.afterCallAt || app.afterCall);
+const pastTheCall = (app) => app.status === 'approved' || (isClosed(app) && decidedAfterCall(app));
+
+/** What ⋯ → Change status offers someone declined or "Not yet". */
+export const statusChoices = (status) => (status === 'declined' ? ['notyet', 'approve', 'invite']
+    : status === 'not_yet' ? ['approve', 'invite', 'decline'] : []);
 
 /** The booked call is over and its transcript isn't in: the list and step 4 say so, until it is (after the decision too). */
 export const transcriptMissing = (app, transcript, now = Date.now()) =>
@@ -52,20 +60,27 @@ export function currentStep(app, transcript, now = Date.now()) {
     if (app.status === 'awaiting' || (app.status === 'interview' && !app.withStaff)) return 1;
     // Waiting for the team, or a chat staff took over before Buildy finished: the team decides.
     if (app.status === 'review' || app.status === 'interview') return 2;
-    if (app.status === 'declined') return app.afterCallAt || app.afterCall ? 5 : 2;
+    if (isClosed(app)) return decidedAfterCall(app) ? 5 : 2;
     if (app.status === 'scheduled') return transcript ? 5 : callOver(app, now) ? 4 : 3;
     if (app.status === 'approved') return app.introducedAt ? 7 : 6;
     return 1;
 }
 
 /**
- * One step's state: done, now (to do), next (still to come), declined (where
- * it ended), off (not reached: it ended earlier), or skipped (passed without
+ * One step's state: done, now (to do), next (still to come), declined or
+ * notyet (where it stopped), off (not reached: it ended earlier), or skipped (passed without
  * it: no transcript, and no booked call that says one is missing).
  */
 export function stepState(app, n, transcript, now = Date.now()) {
     const current = currentStep(app, transcript, now);
     if (n === 4 && current > 4 && !transcript) return transcriptMissing(app, transcript, now) ? 'now' : 'skipped';
-    if (app.status === 'declined') return n < current ? 'done' : n === current ? 'declined' : 'off';
+    if (isClosed(app)) return n < current ? 'done' : n > current ? 'off' : app.status === 'declined' ? 'declined' : 'notyet';
     return n < current ? 'done' : n === current ? 'now' : 'next';
 }
+
+/** Approved straight from Declined or "Not yet" at review: no call link went (the server dates both decisions the same). */
+export const approvedDirectly = (app) => app.status === 'approved' && Boolean(app.afterCallAt) && app.decidedAt === app.afterCallAt;
+
+/** The WhatsApp message a decision sent: the first one written since it was made (`at`), and before the next decision (`until`). */
+export const decisionMessage = (app, at, until) => (at ? (app.messages || []).find((m) => m.decision
+    && new Date(m.createdAt) >= new Date(at) && !(until && new Date(until) > new Date(at) && new Date(m.createdAt) >= new Date(until))) : undefined);

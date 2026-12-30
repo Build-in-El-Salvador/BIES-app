@@ -85,20 +85,23 @@ async function fromBlockedMember(userId: string, data: Record<string, unknown>):
 /**
  * The bell without what came from a member blocked either way, the ones from
  * before the block included: a filter on the notification's stored data
- * (JSON.stringify of `data`, so `"actorId":"<id>"` as written).
+ * (JSON.stringify of `data`, so `"actorId":"<id>"` as written). Nor, for
+ * someone who isn't an admin any more, what the Buildy and CRM pages told the
+ * team: it names applicants and quotes notes about them.
  */
 export async function notFromHiddenMembers(userId: string): Promise<Prisma.NotificationWhereInput> {
-    const hidden = await hiddenFromIds(userId);
-    if (!hidden.length) return {};
-    const pubkeys = (await prisma.user.findMany({ where: { id: { in: hidden } }, select: { nostrPubkey: true } }))
+    const [hidden, me] = await Promise.all([hiddenFromIds(userId), prisma.user.findUnique({ where: { id: userId }, select: { isAdmin: true } })]);
+    const staffOnly = me?.isAdmin ? [] : ['"/admin/buildy/', '"/admin/crm/'];
+    const pubkeys = !hidden.length ? [] : (await prisma.user.findMany({ where: { id: { in: hidden } }, select: { nostrPubkey: true } }))
         .map((u) => u.nostrPubkey)
         .filter(Boolean);
     const field = (key: string, value: string) => JSON.stringify({ [key]: value }).slice(1, -1);
     const needles = [
+        ...staffOnly,
         ...hidden.flatMap((id) => ACTOR_ID_KEYS.map((key) => field(key, id))),
         ...pubkeys.flatMap((pubkey) => ACTOR_PUBKEY_KEYS.map((key) => field(key, pubkey))),
     ];
-    return { NOT: needles.map((needle) => ({ data: { contains: needle } })) };
+    return needles.length ? { NOT: needles.map((needle) => ({ data: { contains: needle } })) } : {};
 }
 
 // Which Settings → Notifications switch decides whether a type is pushed to

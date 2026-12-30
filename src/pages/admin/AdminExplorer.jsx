@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, Archive, Bell, Check, ChevronDown, ChevronRight, FileText, Inbox, Pencil, Search, Send, Upload, X } from 'lucide-react';
+import { AlertCircle, ArrowLeftRight, Archive, Bell, Check, ChevronRight, Clock, FileText, Inbox, Pencil, Search, Send, Upload, X } from 'lucide-react';
 import { adminApi } from '../../services/api';
-import { Btn, Empty, Field, GroupBox, PageTitle, Row, SectionHead, STROKE, Switch, Tag } from '../../design/kit';
+import { Btn, Empty, Field, GroupBox, PageTitle, Row, SectionHead, STROKE, Tag } from '../../design/kit';
 import { BottomSheet } from '../../design/sheets';
 import { MemberAvatar } from '../directory/listingParts';
 import buildyArt from '../../assets/buildy.webp';
 import { copyText } from '../../utils/clipboard';
-import { StaffError, StaffNote, StaffQueue, ago, dayLabel, fullDate, useDebounced } from './staffParts';
-import { AlertedNotes, BuildyMenu, MenuHint, Notice, RowMenuButton, useNotice } from './BuildyMenu';
+import { SegLabel, StaffError, StaffNote, StaffQueue, ago, dayLabel, fullDate, stamp, useDebounced } from './staffParts';
+import { BuildyMenu, MenuHint, Notice, RowMenuButton, StatusChoices, handBackNotice, useNotice } from './BuildyMenu';
+import { AlertBoxes, TeamActions } from './TeamActions';
 import { AgreementChart, DecisionLog } from './BuildyScoreReport';
 import { ChatThread, Composer, Handling, deliveryText, useBuildyLive } from './BuildyChatParts';
 import { CallSheet } from './AdminCrm';
-import { DECLINE_REASONS, FollowUpCard, FollowUpFields, followUpReady, useTeam } from './FollowUpParts';
-import { STEP_KEYS, callOver, canToggleStep, currentStep, decisionProfile, detailsChanges, languageLabel, stepState, transcriptMissing } from './explorerSteps';
+import { FollowUpCard } from './FollowUpParts';
+import { Step, StepBar, scrollToStep } from './StepParts';
+import { CallReminderSheet, DeclineSheet, NotYetSheet, callReminderNotice, messageProblem, notYetNotice } from './DecisionSheets';
+import { STEP_KEYS, approvedDirectly, callOver, canToggleStep, currentStep, decidedAfterCall, decisionMessage, decisionProfile, detailsChanges, isClosed, languageLabel, statusChoices, stepState, transcriptMissing } from './explorerSteps';
 
 const FILTERS = ['review', 'scheduled', 'decided', 'all'];
-const TONES = { interview: 'ongoing', withStaff: 'warm', review: 'warm', scheduled: 'ongoing', approved: 'good', declined: 'declined' };
+const TONES = { interview: 'ongoing', withStaff: 'warm', review: 'warm', scheduled: 'ongoing', approved: 'good', not_yet: 'notyet', declined: 'declined' };
 const FIT_TONES = { strong: 'good', good: 'good', unclear: 'warm', weak: 'declined' };
 const LIST = '/admin/buildy/explorer';
 export const SCORE_PAGE = LIST + '/score';
@@ -43,16 +46,6 @@ export function callTime(value, lang) {
     return new Intl.DateTimeFormat(lang, { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }).format(date);
 }
 
-/** When something happened, short: "Today, 3:04 PM", "Dec 15, 3:04 PM" ("today, 3:04 PM" mid-sentence). */
-function stamp(value, t, lang, midSentence = false) {
-    const date = new Date(value);
-    if (!value || Number.isNaN(date.getTime())) return '';
-    const day = dayLabel(value, t, lang);
-    const lower = midSentence && [t('lks.dates.today'), t('lks.dates.yesterday')].includes(day);
-    return (lower ? day.toLowerCase() : day) + ', ' + new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(date);
-}
-const cx = (...names) => names.filter(Boolean).join(' ');
-
 // What the server sends (server/src/services/explorerInterview.ts callInviteText,
 // groupInviteText and declineText), as the message staff can rewrite or preview. Buildy writes to applicants in English.
 const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || name;
@@ -61,40 +54,31 @@ const callMessage = (name, link) => 'Hi ' + firstName(name) + ', Thanks for appl
     + '\n\nLooking forward to connecting and seeing how you can play a part in BIES! 🇸🇻';
 const groupMessage = (name, link) => 'Welcome to Explorer, ' + firstName(name) + '! Here’s your invitation to Builders in El Salvador, the BIES community WhatsApp group:\n' + link
     + '\n\nA group admin approves new members, so your request to join may take a little while.';
-// Declining before the call: Buildy's words to start from (declineText without the reason, which the team writes in).
-const declineMessage = (name) => 'Hi ' + firstName(name) + ', thanks for telling us about yourself. We’ve reviewed your application'
-    + ' and decided to decline Explorer membership for now.\n\nYou’re welcome to apply again if your circumstances change.';
-// After the call, a message only if the team chooses to send one (they've usually told them on the call): a start for each reason.
+// "Not yet" and Decline: a start for the team's message, before the call and after it. The word "decline" is only for the team.
 const EVENTS_URL = 'https://buildinelsalvador.com/events';
-const notNowMessages = {
-    not_paying: (first) => 'Hi ' + first + ', thanks again for taking the time to talk with us! Whenever you’re ready to join Explorer, just message us here and we’ll get you set up. 🇸🇻',
-    event_first: (first) => 'Hi ' + first + ', thanks again for the chat! Coming to a BIES event first is a great way to meet the community. Our upcoming events are here:\n'
-        + EVENTS_URL + '\n\nHope to see you there! When you’re ready to join Explorer, just message us here. 🇸🇻',
-    moving_later: (first) => 'Hi ' + first + ', thanks again for the chat! Once you’re settled in El Salvador, message us here and we’ll pick things up. In the meantime, our upcoming events are here:\n'
-        + EVENTS_URL + ' 🇸🇻',
-    not_fit: (first) => 'Hi ' + first + ', thanks for taking the time to talk with us. We’ve decided Explorer isn’t the right fit for now, but we wish you all the best with your plans in El Salvador.',
-    other: (first) => 'Hi ' + first + ', thanks again for taking the time to talk with us.',
-};
-
-/** What's wrong with a message staff rewrote, or '' when it can go (as the server checks it). The link it carries stays in it. */
-function messageProblem(t, text, link) {
-    const body = text.trim();
-    if (!body) return t('lks.explorer.message.empty');
-    if (body.length > 4096) return t('lks.explorer.message.tooLong');
-    if (link && !body.includes(link)) return t('lks.explorer.message.keepLink', { link });
-    return '';
-}
+const thanksFor = (first, called) => 'Hi ' + first + ', thanks ' + (called ? 'again for the chat' : 'for telling us about yourself') + '! ';
+const notYetMessages = (first, called) => ({
+    moving_later: thanksFor(first, called) + 'Once you’re settled in El Salvador, message us here and we’ll pick things up. In the meantime, our upcoming events are here:\n' + EVENTS_URL + ' 🇸🇻',
+    event_first: thanksFor(first, called) + 'Coming to a BIES event first is a great way to meet the community. Our upcoming events are here:\n' + EVENTS_URL
+        + '\n\nWhen you’re ready to join Explorer, just message us here. 🇸🇻',
+    not_paying: (called ? 'Hi ' + first + ', thanks again for taking the time to talk with us! ' : thanksFor(first)) + 'Whenever you’re ready to join Explorer, just message us here and we’ll get you set up. 🇸🇻',
+    other: thanksFor(first, called) + 'The timing isn’t quite right just now, but we’d like to stay in touch. Message us here any time. 🇸🇻',
+});
+const declineMessage = (first, called) => (called ? 'Hi ' + first + ', thanks for taking the time to talk with us. We’ve decided Explorer isn’t the right fit, but we wish you all the best with your plans in El Salvador.'
+    : 'Hi ' + first + ', thanks for telling us about yourself. We’ve reviewed your application, and we won’t be moving forward with an Explorer membership. We wish you all the best.');
 
 /** An application as the ⋯ menu sees it (BuildyMenu.jsx). */
 const menuRecord = (t, app) => {
     const [tag] = statusTag(t, app.status, app.groupInvited ?? Boolean(app.groupInvitedAt), app.status === 'interview' && app.withStaff);
     return { kind: 'application', id: app.id, name: app.name, sub: [tag, app.code].filter(Boolean).join(' · '), status: app.status, withStaff: app.withStaff,
-        groupInvited: app.groupInvited ?? Boolean(app.groupInvitedAt), owesReply: app.owesReply, canHandBack: app.canHandBack, archived: app.archived ?? Boolean(app.archivedAt) };
+        groupInvited: app.groupInvited ?? Boolean(app.groupInvitedAt), owesReply: app.owesReply, needsReply: app.needsReply, replied: app.replied,
+        canRemindCall: app.canRemindCall, canHandBack: app.canHandBack, archived: app.archived ?? Boolean(app.archivedAt),
+        lastId: app.lastId ?? app.messages?.at(-1)?.id };
 };
 
 
 /**
- * Staff → Buildy → Explorer applications: the applicants Buildy interviewed
+ * Staff → Buildy → Membership applications: the Explorer applicants Buildy interviewed
  * on WhatsApp. The queue is /admin/buildy/explorer (?show=review|decided|all,
  * &q=), and each application a page of its own, /admin/buildy/explorer/:id,
  * which admins' notifications link to. /admin/buildy/explorer/score is how
@@ -122,7 +106,7 @@ function ExplorerQueue() {
     useEffect(() => { if (location.state?.notice) setNotice(location.state.notice); }, [location.state]);
     const [search, setSearch] = useState(params.get('q') || '');
     const q = useDebounced(search.trim());
-    const [data, setData] = useState({ applications: [], counts: null, status: 'loading' });
+    const [data, setData] = useState({ applications: [], counts: null, bells: null, status: 'loading' });
     const ask = useRef(0);
 
     const load = useCallback(async () => {
@@ -130,7 +114,7 @@ function ExplorerQueue() {
         setData((d) => ({ ...d, status: 'loading' }));
         try {
             const res = await adminApi.explorerApplications({ filter, q });
-            if (n === ask.current) setData({ applications: res?.applications || [], counts: res?.counts || null, status: 'ready' });
+            if (n === ask.current) setData({ applications: res?.applications || [], counts: res?.counts || null, bells: res?.bells || null, status: 'ready' });
         } catch {
             if (n === ask.current) setData((d) => ({ ...d, status: 'error' }));
         }
@@ -156,11 +140,11 @@ function ExplorerQueue() {
     return <StaffQueue title={t(archivedView ? 'lks.explorer.archivedTitle' : 'lks.explorer.title')}
         before={<>
             {archivedView && <button type="button" className="lk-textlink lks-back-link" onClick={() => { setNotice(''); remember({ show: '' }); }}>{t('lks.explorer.backToList')}</button>}
-            <Notice text={notice} />
+            <Notice text={notice} onUndone={(next) => { setNotice(next || ''); load(); }} />
         </>}
         search={search} onSearch={setSearch} searchLabel={t('lks.explorer.search')}
         seg={archivedView ? undefined : {
-            items: FILTERS.map((key) => [key, <>{t('lks.explorer.filters.' + key)}{count(key) != null && <span className="lks-seg-count">{count(key)}</span>}</>]),
+            items: FILTERS.map((key) => [key, <SegLabel key={key} label={t('lks.explorer.filters.' + key)} count={count(key)} bell={data.bells?.[key]} />]),
             value: filter, onChange: (key) => remember({ show: key === 'review' ? '' : key }),
         }}
         state={data.status} onRetry={load} empty={empty}
@@ -169,8 +153,7 @@ function ExplorerQueue() {
             // The booked call is over and its transcript isn't in: said on a line of its own.
             const missing = transcriptMissing(app, app.transcript);
             const info = rowInfo(t, app, lang);
-            return { id: app.id, name: app.name, tag, tone, className: 'lks-app-row',
-                title: <span className="lks-row-title"><span className="lks-row-name">{app.name}</span><span className="lks-row-date">{dayLabel(app.createdAt, t, lang)}</span></span>,
+            return { id: app.id, name: app.name, tag, tone, className: 'lks-app-row', title: app.name, date: dayLabel(app.createdAt, t, lang), bell: app.bell,
                 meta: <span className="lks-row-meta">
                     {(app.score != null || info) && <span className="lks-row-line">
                         {app.score != null && <span className={'lks-pill lks-pill-' + (FIT_TONES[app.fit] || 'warm')}>{app.score}</span>}
@@ -187,13 +170,14 @@ function ExplorerQueue() {
     </StaffQueue>;
 }
 
-/** A list row's second line, after the score: the call, how it was declined, or what they do. */
+/** A list row's second line, after the score: the call, why not yet, how it was declined, or what they do. */
 function rowInfo(t, app, lang) {
     if (app.status === 'scheduled') {
         if (!app.callStartAt) return t('lks.explorer.list.notBooked');
         if (app.callCanceledAt) return t('lks.explorer.booking.listCanceled');
         return t(callOver(app) ? 'lks.explorer.list.callWas' : 'lks.explorer.booking.listBooked', { when: callTime(app.callStartAt, lang) });
     }
+    if (app.status === 'not_yet') return t(app.declineCode ? 'lks.notYet.short.' + app.declineCode : 'lks.explorer.status.not_yet', { defaultValue: t('lks.explorer.status.not_yet') });
     if (app.status === 'declined') return app.declineCode ? t('lks.declineReasons.' + app.declineCode)
         : app.afterCall ? t('lks.explorer.afterCall.declined')
             : t(app.decidedQuietly ? 'lks.explorer.list.declinedQuiet' : 'lks.explorer.list.declinedEarly');
@@ -237,7 +221,7 @@ function useApplication(id) {
 
 /**
  * One application, as six numbered steps under what Buildy learned: 1 the
- * screening, 2 review (send the call link, or decline), 3 the interview call,
+ * screening, 2 review (send the call link, "Not yet", or decline), 3 the interview call,
  * 4 its transcript, 5 the final decision, 6 their welcome in the group. The
  * bar at the top shows where it is, and takes you to a step. Then the
  * WhatsApp conversation and how to reach them.
@@ -248,11 +232,17 @@ function ExplorerApplication({ id }) {
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const { app, status, load } = useApplication(id);
-    const [deciding, setDeciding] = useState('');
+    // The sheet that's open, and the status they decide from: one that changes meanwhile is a conflict.
+    const [sheet, setSheet] = useState({ kind: '' });
+    const deciding = sheet.kind;
+    const setDeciding = (kind) => {
+        setSheet({ kind, from: app?.status });
+        if (kind) setOutcome((o) => (o?.conflict ? null : o));
+    };
     const [outcome, setOutcome] = useState(null);
     const [menu, setMenu] = useState(false);
     const [notice, setNotice] = useNotice();
-    // Steps opened or folded by hand; the step to do now and a decline stay open.
+    // Steps opened or folded by hand; the step to do now, "Not yet" and a decline stay open.
     const [opened, setOpened] = useState({});
     // A booked call ending moves the steps on: look again each minute.
     const [, setMinute] = useState(0);
@@ -260,12 +250,30 @@ function ExplorerApplication({ id }) {
         const timer = setInterval(() => setMinute((n) => n + 1), 60e3);
         return () => clearInterval(timer);
     }, []);
-    // "Send a reminder" in a list's menu opens it here.
+    // Whether the approved reminder template is set up, once someone opens the reminder to book.
+    const [template, setTemplate] = useState(null);
     useEffect(() => {
-        if (!app || params.get('do') !== 'remind') return;
-        if (app.owesReply) setDeciding('remind');
+        if (deciding !== 'remindcall') return undefined;
+        let live = true;
+        adminApi.explorerSettings().then((s) => { if (live) setTemplate(Boolean(s?.callReminderTemplate)); }).catch(() => { if (live) setTemplate(true); });
+        return () => { live = false; };
+    }, [deciding]);
+    // "Send a reminder" and "Change status" in a menu (here, in a list or in the CRM) open their sheet here.
+    useEffect(() => {
+        const wanted = params.get('do');
+        if (!app || !wanted) return;
+        if (wanted === 'remind' ? app.owesReply : wanted === 'remindcall' ? app.canRemindCall : statusChoices(app.status).includes(wanted)) setDeciding(wanted);
+        else setNotice({ text: t(wanted === 'remindcall' ? 'lks.callReminder.changed' : 'lks.explorer.changed'), warn: true });
         setParams((prev) => { const next = new URLSearchParams(prev); next.delete('do'); return next; }, { replace: true });
     }, [app, params]);
+
+    // They booked, or had their call, while the reminder was being written.
+    const reminderOff = deciding === 'remindcall' && app && !app.canRemindCall;
+    useEffect(() => {
+        if (!reminderOff) return;
+        setSheet({ kind: '' });
+        setNotice({ text: t('lks.callReminder.changed'), warn: true });
+    }, [reminderOff]);
 
     if (status === 'missing') return <Empty icon={Inbox} title={t('lks.explorer.missing')}>
         <p>{t('lks.explorer.missingHint')}</p>
@@ -284,31 +292,42 @@ function ExplorerApplication({ id }) {
     // screening's, with Buildy's call; at the final decision (step 5) the one after the call.
     const openAtFirst = (n) => (n === 1 && stateOf(2) === 'now' && Boolean(app.profile || app.buildy))
         || (n === 4 && stateOf(5) === 'now' && Boolean(app.crm?.score));
-    const isOpen = (n) => ['now', 'declined'].includes(stateOf(n)) || (canOpen(n) && Boolean(opened[n] ?? openAtFirst(n)));
+    const isOpen = (n) => ['now', 'notyet', 'declined'].includes(stateOf(n)) || (canOpen(n) && Boolean(opened[n] ?? openAtFirst(n)));
     const toggle = (n) => setOpened((o) => ({ ...o, [n]: !isOpen(n) }));
     const goTo = (n) => {
         if (canOpen(n)) setOpened((o) => ({ ...o, [n]: true }));
-        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        requestAnimationFrame(() => document.getElementById('lks-step-' + n)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+        scrollToStep(n);
     };
     const decided = (result) => {
         setOutcome({ ...result, kind: deciding });
         // The step it was decided in stays open, to show whether the message went.
-        const where = { approve: 2, decline: 2, invite: 5, declineAfter: 5 }[deciding];
+        const where = { approve: 2, invite: 5 }[deciding];
         if (where) setOpened((o) => ({ ...o, [where]: true }));
         setDeciding('');
         load();
     };
+    // "Not yet" says at the top what was sent; its card keeps the reason and the day.
+    const saidNotYet = (result) => { setDeciding(''); setOutcome(null); setNotice(notYetNotice(t, result, t('lks.explorer.conflict'))); load(); };
+    const reminded = (result) => { setDeciding(''); setNotice(callReminderNotice(t, result, first)); load(); };
     const menuDone = (result) => {
         setMenu(false);
         if (result?.deleted) { navigate(LIST, { replace: true, state: { notice: result.notice } }); return; }
         setNotice(result?.notice || '');
         load();
     };
-    const step = (n, line, body, extra = {}) => <Step key={n} n={n} state={stateOf(n)} line={line} tag={extra.tag} alert={extra.alert}
-        open={isOpen(n)} canOpen={canOpen(n) && !['now', 'declined'].includes(stateOf(n))} onToggle={() => toggle(n)}>{body}</Step>;
+    const step = (n, line, body, extra = {}) => <Step key={n} n={n} name={t('lks.explorer.steps.names.' + n)} state={stateOf(n)} line={line} tag={extra.tag} alert={extra.alert}
+        open={isOpen(n)} canOpen={canOpen(n) && !['now', 'notyet', 'declined'].includes(stateOf(n))} onToggle={() => toggle(n)}>{body}</Step>;
     const lines = stepLines(t, app, lang, transcript, stateOf);
     const transcriptAlert = stateOf(4) === 'now';
+    // Spoken with already: the messages say so, and none is sent unless the team wants one.
+    const called = transcript || callOver(app) || decidedAfterCall(app);
+    const from = { from: sheet.from };
+    const person = { name: app.name, first, windowOpen: app.windowOpen };
+    const score = decisionProfile(app)?.score;
+    const kept = [score != null ? t('lks.explorer.notNow.keepsScore', { name: first, score }) : t('lks.explorer.notNow.keeps', { name: first }),
+        app.crm && t(app.crm.emailUpdates ? 'lks.explorer.notNow.emailsOn' : 'lks.explorer.notNow.emailsOff')].filter(Boolean).join(' ');
+    const lastIn = [...(app.messages || [])].reverse().find((m) => m.direction === 'in');
+    const handedBack = (res) => setNotice(handBackNotice(t, res, first));
     const unfinished = app.status === 'interview' || app.canHandBack;
 
     return <>
@@ -322,11 +341,11 @@ function ExplorerApplication({ id }) {
             <p className="lk-meta lks-applicant-code">{[app.code, t('lks.explorer.applied', { date: stamp(app.createdAt, t, lang, true) })].join(' · ')}</p>
         </div>
         {status === 'error' && <StaffError onRetry={load}>{t('lks.explorer.loadFailed')}</StaffError>}
-        <Notice text={notice} />
+        <Notice text={notice} onUndone={(next) => { setNotice(next || ''); load(); }} />
+        <AlertBoxes actions={app.actions} lang={lang} onChange={load} setNotice={setNotice} />
         {app.archivedAt && <StaffNote>{t('lks.explorer.archivedNote')}</StaffNote>}
-        <AlertedNotes alerts={app.alerts} lang={lang} />
         {outcome?.conflict && <StaffNote role="status">{t('lks.explorer.conflict')}</StaffNote>}
-        <StepBar app={app} transcript={transcript} stateOf={stateOf} onGo={goTo} />
+        <ApplicationBar app={app} transcript={transcript} stateOf={stateOf} onGo={goTo} />
         <LearnedCard app={app} onScore={() => goTo(app.crm?.score ? 4 : 1)} />
         <ScoreAgain app={app} onScored={load} />
 
@@ -334,7 +353,7 @@ function ExplorerApplication({ id }) {
             {step(1, lines[1], stateOf(1) === 'now' ? <>
                 {app.status === 'awaiting' ? <StaffNote>{t('lks.explorer.notStarted')}</StaffNote> : <p>{t('lks.explorer.steps.screeningNow')}</p>}
                 <Handling buildyTalking={app.status === 'interview' && !app.withStaff} showStaff={false} canHandBack={false}
-                    buildyText={t('lks.inbox.buildyTalking')} onChange={load} take={() => adminApi.takeOverExplorer(app.id)} back={() => adminApi.handBackExplorer(app.id)} />
+                    buildyText={t('lks.inbox.buildyTalking')} onChange={load} take={() => adminApi.takeOverExplorer(app.id)} back={() => adminApi.handBackExplorer(app.id)} onHandedBack={handedBack} />
                 <FollowUp app={app} outcome={outcome?.kind === 'remind' ? outcome : null} onRemind={() => setDeciding('remind')} />
             </> : <>
                 <BuildyCall app={app} />
@@ -348,8 +367,8 @@ function ExplorerApplication({ id }) {
                     <p>{app.reviewReason}</p>
                 </div>}
                 {stateOf(2) === 'now' && <Handling buildyTalking={false} showStaff={app.withStaff} withStaffBy={app.withStaffBy} canHandBack={app.canHandBack}
-                    buildyText={t('lks.inbox.buildyTalking')} onChange={load} take={() => adminApi.takeOverExplorer(app.id)} back={() => adminApi.handBackExplorer(app.id)} />}
-                <Decision app={app} outcome={outcome?.kind === 'approve' || outcome?.kind === 'decline' ? outcome : null} lang={lang} onDecide={setDeciding} />
+                    buildyText={t('lks.inbox.buildyTalking')} onChange={load} take={() => adminApi.takeOverExplorer(app.id)} back={() => adminApi.handBackExplorer(app.id)} onHandedBack={handedBack} />}
+                <Decision app={app} outcome={outcome?.kind === 'approve' || (outcome?.kind === 'decline' && !decidedAfterCall(app)) ? outcome : null} lang={lang} onDecide={setDeciding} onStatus={() => setDeciding('status')} />
                 <BuildyLesson key={app.status} app={app} />
             </>)}
 
@@ -363,8 +382,8 @@ function ExplorerApplication({ id }) {
             {step(4, lines[4], <TranscriptStep app={app} state={stateOf(4)} lang={lang} onUpload={() => setDeciding('transcript')} />,
                 { alert: transcriptAlert, tag: transcriptAlert ? <Tag tone="missing">{t('lks.explorer.steps.missing')}</Tag> : null })}
 
-            {step(5, lines[5], <AfterCall app={app} outcome={outcome?.kind === 'invite' || outcome?.kind === 'declineAfter' ? outcome : null} lang={lang}
-                transcript={transcript} early={!transcript && !callOver(app)} onDecide={setDeciding} />)}
+            {step(5, lines[5], <AfterCall app={app} outcome={outcome?.kind === 'invite' || outcome?.kind === 'decline' ? outcome : null} lang={lang}
+                transcript={transcript} early={!transcript && !callOver(app)} onDecide={setDeciding} onStatus={() => setDeciding('status')} />)}
 
             {step(6, lines[6], app.introduction ? <Introduction app={app} lang={lang} onChange={load} />
                 : <p>{t('lks.explorer.steps.line.welcomeNext')}</p>)}
@@ -374,6 +393,9 @@ function ExplorerApplication({ id }) {
         <ChatThread messages={app.messages} contactName={app.preferredName || firstName(app.name)} lang={lang} />
         {app.status !== 'awaiting' && <Composer windowOpen={app.windowOpen} closed={t('lks.explorer.windowClosed')}
             hint={app.status === 'interview' && !app.withStaff ? t('lks.inbox.takesOver') : undefined}
+            last={app.messages?.at(-1)} needsReply={app.needsReply} replied={app.replied}
+            onReplied={async (replied, seen) => { try { await adminApi.setReplied('application', app.id, replied, seen); setNotice(''); } finally { await load(); } }}
+            onRemind={app.canRemindCall ? () => setDeciding('remindcall') : undefined} remindedAt={app.callReminder?.at}
             onSend={async (text) => { const res = await adminApi.replyExplorer(app.id, text); load(); return res; }} />}
         <SectionHead title={t('lks.explorer.contact')} action={{ onClick: () => setDeciding('details'), label: t('lks.explorer.details.edit') }} />
         <Facts rows={[
@@ -384,12 +406,23 @@ function ExplorerApplication({ id }) {
             [t('lks.explorer.fields.events'), t(app.eventEmails ? 'lks.explorer.optedIn' : 'lks.explorer.notOptedIn')],
             [t('lks.explorer.fields.terms'), termsLine(t, app, lang)],
         ]} />
-        {deciding === 'declineAfter' ? <NotNowSheet app={app} onClose={() => setDeciding('')} onDone={decided} />
-            : deciding === 'decline' ? <DeclineSheet app={app} onClose={() => setDeciding('')} onDone={decided} />
-                : deciding === 'details' ? <DetailsSheet app={app} onClose={() => setDeciding('')} onDone={() => { setDeciding(''); setNotice(t('lks.explorer.details.saved')); load(); }} />
-                        : deciding === 'transcript' ? <CallSheet explorerId={app.id} name={first} onClose={() => setDeciding('')}
-                            onDone={() => { setDeciding(''); setNotice(t('lks.crm.call.added')); load(); }} />
-                            : deciding && <DecisionSheet app={app} kind={deciding} onClose={() => setDeciding('')} onDone={decided} />}
+        <TeamActions actions={app.actions} record={{ kind: 'application', id: app.id, name: app.name }} first={first} lang={lang} onChange={load} />
+        {deciding === 'notyet' ? <NotYetSheet person={person} messages={notYetMessages(firstName(app.name), called)} called={called} suggestion={app.crm?.suggestion} more={kept}
+            onSubmit={(decision) => adminApi.notYetExplorer(app.id, { ...decision, ...from })} onClose={() => setDeciding('')} onDone={saidNotYet} />
+            : deciding === 'decline' ? <DeclineSheet person={person} standard={declineMessage(firstName(app.name), called)} called={called} more={kept}
+                // After the call link went, it's the final decision (step 5); before it, the review's (step 2).
+                onSubmit={({ note, message }) => adminApi.declineExplorer(app.id, note, { ...from, ...(app.status === 'scheduled' || decidedAfterCall(app)
+                    ? { code: 'not_fit', ...(message !== null ? { message } : {}) } : message !== null ? { message } : { quiet: true }) })}
+                onClose={() => setDeciding('')} onDone={decided} />
+                : deciding === 'remindcall' ? <CallReminderSheet person={person} reminder={app.callReminder} lastInAt={app.lastInboundAt || lastIn?.createdAt} linkSentAt={app.decidedAt} ready={template}
+                    onSubmit={({ language, text, seen }) => adminApi.remindExplorerCall(app.id, language, text, seen)} onClose={() => setDeciding('')} onDone={reminded} />
+                    : deciding === 'status' ? <BottomSheet title={t('lks.menu.status.title', { name: first })} onClose={() => setDeciding('')} className="lks-sheet lks-menu">
+                        <StatusChoices applicationId={app.id} status={app.status} onPicked={() => setDeciding('')} />
+                    </BottomSheet>
+                        : deciding === 'details' ? <DetailsSheet app={app} onClose={() => setDeciding('')} onDone={() => { setDeciding(''); setNotice(t('lks.explorer.details.saved')); load(); }} />
+                            : deciding === 'transcript' ? <CallSheet explorerId={app.id} name={first} onClose={() => setDeciding('')}
+                                onDone={() => { setDeciding(''); setNotice(t('lks.crm.call.added')); load(); }} />
+                                : deciding && <DecisionSheet app={app} kind={deciding} from={from} onClose={() => setDeciding('')} onDone={decided} />}
         {menu && <BuildyMenu record={menuRecord(t, app)} onClose={() => setMenu(false)} onDone={menuDone} />}
     </>;
 }
@@ -406,121 +439,30 @@ function stepLines(t, app, lang, transcript, stateOf) {
         1: st(1) === 'now' ? L(app.status === 'awaiting' ? 'screeningWaiting' : 'screeningNow')
             : app.status === 'interview' ? L('screeningStaff') : app.profile ? L('screeningScored', { score: app.profile.score }) : L('screeningUnscored'),
         2: st(2) === 'declined' ? L('reviewDeclined', { when: stamp(app.decidedAt, t, lang) })
+            : st(2) === 'notyet' ? L('notYet', { when: stamp(app.decidedAt, t, lang) })
+            : approvedDirectly(app) ? L('reviewDirect', { when: stamp(app.decidedAt, t, lang) })
             : st(2) === 'done' ? L(app.decidedBy === 'buildy' ? 'reviewSentBuildy' : 'reviewSent', { when: stamp(app.decidedAt, t, lang) }) : L('review'),
         3: off(3) || (st(3) === 'next' ? L('callNext') : booking || (st(3) === 'now' && app.calendly ? L('callWaiting', { name: first }) : L('callNoBooking'))),
         4: off(4) || (st(4) === 'done' ? L('transcriptAdded', { when: stamp(app.crm?.transcriptAt, t, lang, true) })
             : st(4) === 'skipped' ? L('transcriptSkipped')
                 : st(4) === 'now' && app.callStartAt ? L('transcriptNow', { when: stamp(app.callStartAt, t, lang, true) }) : L('transcriptNext')),
         5: off(5) || (st(5) === 'declined' ? (app.declineCode ? t('lks.declineReasons.' + app.declineCode) : t('lks.explorer.afterCall.declined'))
+            : st(5) === 'notyet' ? L('notYet', { when: stamp(app.afterCallAt, t, lang) })
             : st(5) === 'done' ? L('finalApproved', { when: stamp(app.afterCallAt || app.groupInvitedAt, t, lang) }) : L('final')),
         6: off(6) || (st(6) === 'done' ? L('welcomeDone', { when: stamp(app.introducedAt, t, lang) }) : st(6) === 'now' ? L('welcomeNow', { name: first }) : L('welcomeNext')),
     };
 }
 
-/** The bar at the top: where the application is, and a button for each step that scrolls to it. */
-/**
- * On a phone, once the step bar is stuck and the page scrolls on, it shrinks
- * to its six bars, floating just under the header with nothing behind them
- * (staff.css, .is-mini). The whole bar comes back at the top of the page.
- * Only a transform moves the bars, so the page under them doesn't shift.
- */
-function useFloatingBar() {
-    const mark = useRef(null);
-    const bar = useRef(null);
-    const [mini, setMini] = useState(false);
-    useEffect(() => {
-        const nav = bar.current;
-        const spot = mark.current;
-        if (!nav || !spot) return undefined;
-        const phone = window.matchMedia('(max-width: 768px)');
-        let stickyTop = 0, gap = 0, small = false, frame = 0;
-        const set = (next) => { small = next; setMini(next); };
-        const measure = () => {
-            stickyTop = parseFloat(getComputedStyle(nav).top) || 0;
-            const header = document.querySelector('.lk-appbar-wrap');
-            const first = nav.querySelector('.lks-seg i');
-            if (!header || !first) return;
-            // offsetTop leaves out the transform, so this holds while the bars are moved.
-            const shift = header.getBoundingClientRect().bottom + 2 - (stickyTop + first.offsetTop);
-            nav.style.setProperty('--lks-shift', Math.round(shift) + 'px');
-        };
-        const check = () => {
-            frame = 0;
-            if (!phone.matches) { if (small) set(false); return; }
-            const top = nav.getBoundingClientRect().top;
-            const spotTop = spot.getBoundingClientRect().top;
-            // Not stuck yet: how far the bar sits below its mark (folded margins can make it 0).
-            if (top > stickyTop + 0.5) gap = top - spotTop;
-            // How far the page has scrolled since the bar stuck.
-            const past = top - spotTop - gap;
-            const next = small ? past > 2 : past > 12;
-            if (next !== small) set(next);
-        };
-        const onScroll = () => { if (!frame) frame = requestAnimationFrame(check); };
-        const refresh = () => { measure(); check(); };
-        refresh();
-        document.fonts?.ready.then(refresh).catch(() => {});
-        // The header grows with a call banner or a sub-menu.
-        const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(refresh) : null;
-        const header = document.querySelector('.lk-appbar-wrap');
-        if (sizes) { sizes.observe(nav); if (header) sizes.observe(header); }
-        // Capture: a scroll inside any scroller reaches here too.
-        document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-        window.addEventListener('resize', refresh);
-        phone.addEventListener?.('change', refresh);
-        return () => {
-            cancelAnimationFrame(frame);
-            sizes?.disconnect();
-            document.removeEventListener('scroll', onScroll, { capture: true });
-            window.removeEventListener('resize', refresh);
-            phone.removeEventListener?.('change', refresh);
-        };
-    }, []);
-    return { mark, bar, mini };
-}
-
-function StepBar({ app, transcript, stateOf, onGo }) {
+/** The bar at the top (StepParts.jsx): where the application is. */
+function ApplicationBar({ app, transcript, stateOf, onGo }) {
     const { t } = useTranslation();
-    const { mark, bar, mini } = useFloatingBar();
     const current = currentStep(app, transcript);
-    const name = (n) => t('lks.explorer.steps.names.' + n);
-    const label = app.status === 'declined' ? t('lks.explorer.steps.declinedAt', { n: current, name: name(current) })
+    const names = STEP_KEYS.map((_, i) => t('lks.explorer.steps.names.' + (i + 1)));
+    const at = { n: current, name: names[current - 1] };
+    const label = isClosed(app) ? t(app.status === 'declined' ? 'lks.explorer.steps.declinedAt' : 'lks.explorer.steps.notYetAt', at)
         : current > 6 ? t(transcriptMissing(app, transcript) ? 'lks.explorer.steps.allButTranscript' : 'lks.explorer.steps.allDone')
-            : t('lks.explorer.steps.progress', { n: current, name: name(current) });
-    return <><div ref={mark} className="lks-stepbar-mark" aria-hidden="true" />
-    <nav ref={bar} className={cx('lks-stepbar', mini && 'is-mini')} aria-label={t('lks.explorer.steps.label')}>
-        <p>{label}</p>
-        <ol>
-            {STEP_KEYS.map((_, i) => {
-                const n = i + 1;
-                const st = stateOf(n);
-                return <li key={n}>
-                    <button type="button" className={cx('lks-seg', 'lks-seg-' + st, n === 4 && st === 'now' && 'lks-seg-alert')} onClick={() => onGo(n)}
-                        aria-current={n === current ? 'step' : undefined}
-                        aria-label={t('lks.explorer.steps.goTo', { n, name: name(n), state: t('lks.explorer.steps.state.' + st) })}>
-                        <span aria-hidden="true">{n}</span><i aria-hidden="true" />
-                    </button>
-                </li>;
-            })}
-        </ol>
-    </nav></>;
-}
-
-/** One step: its number (a tick once done), title and line, and what to do in it. A step done can be folded open. */
-function Step({ n, state, line, tag, alert, open, canOpen, onToggle, children }) {
-    const { t } = useTranslation();
-    const title = n + '. ' + t('lks.explorer.steps.names.' + n);
-    const Mark = state === 'done' ? Check : state === 'declined' ? X : null;
-    const inner = <>
-        <span className="lks-step-num" aria-hidden="true">{Mark ? <Mark strokeWidth={2.4} /> : n}</span>
-        <span className="lks-step-text"><strong>{title}</strong><small>{line}</small></span>
-        {(tag || canOpen) && <span className="lks-step-end">{tag}{canOpen && (open ? <ChevronDown strokeWidth={STROKE} aria-hidden="true" /> : <ChevronRight strokeWidth={STROKE} aria-hidden="true" />)}</span>}
-    </>;
-    return <section id={'lks-step-' + n} className={cx('lks-step', 'lks-step-' + state, alert && 'lks-step-alert')} aria-label={title}>
-        {canOpen ? <button type="button" className="lks-step-head" aria-expanded={open} onClick={onToggle}>{inner}</button>
-            : <div className="lks-step-head">{inner}</div>}
-        {open && children && <div className="lks-step-body">{children}</div>}
-    </section>;
+            : t('lks.explorer.steps.progress', at);
+    return <StepBar names={names} current={current} label={label} alert={stateOf(4) === 'now' ? 4 : 0} stateOf={stateOf} onGo={onGo} />;
 }
 
 /**
@@ -713,28 +655,30 @@ function CallNotes({ app }) {
 
 /**
  * Step 5, the final decision after the call (status scheduled: the call link
- * was sent): approve, which adds them to the community group, or decline for
- * now. Then what was decided, and how it went out. `early`: the call isn't
+ * was sent): approve, which adds them to the community group, "Not yet", or
+ * decline. Then what was decided, and how it went out. `early`: the call isn't
  * over yet (or wasn't booked), for a team that already spoke with them.
  */
-function AfterCall({ app, outcome, lang, transcript, early, onDecide }) {
+function AfterCall({ app, outcome, lang, transcript, early, onDecide, onStatus }) {
     const { t } = useTranslation();
     const first = app.preferredName || firstName(app.name);
     // Nothing went out when they were approved without a message.
     // Nothing went out on a conflict either (someone else decided first): it has no delivery.
-    const sent = outcome?.delivery && outcome.delivery !== 'none' && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
+    // The message itself knows best: WhatsApp may say later that it failed.
+    const said = decisionMessage(app, app.afterCallAt) ?? (outcome?.delivery && outcome.delivery !== 'none' ? outcome : null);
+    const sent = said && (deliveryText(t, said.delivery, said.error) || (outcome?.delivery ? t('lks.explorer.delivery.sent') : ''));
     const delivery = sent && <div role="status">
         <p className="lks-delivery">{sent}</p>
-        {outcome.delivery === 'held' && outcome.error && <p>{outcome.error}</p>}
+        {outcome?.delivery === 'held' && outcome.error && <p>{outcome.error}</p>}
     </div>;
     const by = app.afterCallBy ? t('lks.explorer.afterCall.by', { name: app.afterCallBy }) + ' · ' : '';
     const when = app.afterCallAt || app.groupInvitedAt;
     if (app.status === 'scheduled') return <>
         <p>{t(early ? 'lks.explorer.steps.finalEarly' : 'lks.explorer.afterCall.hint', { name: first })}</p>
         {!transcript && !early && <p className="lks-warnline"><AlertCircle strokeWidth={STROKE} aria-hidden="true" /><span>{t('lks.explorer.transcript.warn', { name: first })}</span></p>}
-        <div className="lk-actions lks-decide">
+        <div className="lk-actions lks-decide lks-decide-three">
             <Btn className="lks-go" icon={Check} aria-haspopup="dialog" onClick={() => onDecide('invite')}>{t('lks.explorer.afterCall.approve')}</Btn>
-            <Btn className="lks-stop" icon={X} aria-haspopup="dialog" onClick={() => onDecide('declineAfter')}>{t('lks.explorer.notNow.submit')}</Btn>
+            <NotYetOrDecline onDecide={onDecide} />
         </div>
     </>;
     if (app.status === 'approved') return <div className="lks-decided lks-approved">
@@ -746,12 +690,8 @@ function AfterCall({ app, outcome, lang, transcript, early, onDecide }) {
             {delivery}
         </div>
     </div>;
+    if (app.status === 'not_yet') return <NotYetCard app={app} lang={lang} onDecide={onDecide} />;
     if (app.status === 'declined' && app.afterCallAt) {
-        // A "not now" with a message the team wrote: this decision's outcome, or the message itself once the page reloads.
-        // Theirs is the team's message written with the decline (within a couple of minutes of it), not a later reply.
-        const said = app.declineCode && (outcome?.delivery && outcome.delivery !== 'none' ? outcome
-            : (app.messages || []).find((m) => m.direction === 'out' && m.author === 'team'
-                && Math.abs(new Date(m.createdAt) - new Date(app.afterCallAt)) < 2 * 60e3));
         return <>
         <div className="lks-decided lks-declined">
             <X strokeWidth={STROKE} aria-hidden="true" />
@@ -767,46 +707,87 @@ function AfterCall({ app, outcome, lang, transcript, early, onDecide }) {
             </div>
         </div>
         {app.crm?.followUp && <FollowUpCard followUp={app.crm.followUp} lang={lang} compact />}
-        {/* They came back ready (to pay, say): approved after all, and added to the group. */}
+        {/* They came back ready (to pay, say): approved after all, or anything else. */}
         <div className="lk-actions lks-decide">
             <Btn variant="secondary" className="lks-go-outline" icon={Check} aria-haspopup="dialog" onClick={() => onDecide('invite')}>{t('lks.explorer.notNow.approveNow')}</Btn>
+            <Btn variant="secondary" icon={ArrowLeftRight} aria-haspopup="dialog" onClick={onStatus}>{t('lks.menu.status.label')}</Btn>
         </div>
         </>;
     }
     return null;
 }
 
+/** Beside the way forward, at review and after the call: "Not yet" (could be later), and Decline (not a fit), in outline. */
+function NotYetOrDecline({ onDecide }) {
+    const { t } = useTranslation();
+    return <>
+        <Btn variant="secondary" aria-haspopup="dialog" onClick={() => onDecide('notyet')}>{t('lks.notYet.button')}</Btn>
+        <Btn variant="secondary" className="lks-stop-outline" aria-haspopup="dialog" onClick={() => onDecide('decline')}>{t('lks.explorer.decline')}</Btn>
+    </>;
+}
+
+/** Where "Not yet" was decided: why, by whom, the day to check in, and the way on: the next step, or Decline. */
+function NotYetCard({ app, lang, onDecide }) {
+    const { t } = useTranslation();
+    const after = Boolean(app.afterCallAt);
+    const by = after ? app.afterCallBy : app.decidedByName;
+    const when = after ? app.afterCallAt : app.decidedAt;
+    return <>
+        <div className="lks-decided lks-notyet">
+            <Clock strokeWidth={STROKE} aria-hidden="true" />
+            <div>
+                <strong>{t('lks.notYet.reasons.' + app.declineCode, { defaultValue: t('lks.explorer.status.not_yet') })}</strong>
+                <small>{[by && t('lks.explorer.afterCall.by', { name: by }), when && fullDate(when, lang)].filter(Boolean).join(' · ')}</small>
+                {app.declineReason && <p>{app.declineReason}</p>}
+            </div>
+        </div>
+        {app.crm?.followUp && <FollowUpCard followUp={app.crm.followUp} lang={lang} compact />}
+        <div className="lk-actions lks-decide">
+            {after ? <Btn className="lks-go" icon={Check} aria-haspopup="dialog" onClick={() => onDecide('invite')}>{t('lks.explorer.afterCall.approve')}</Btn>
+                : <Btn className="lks-go" icon={Send} aria-haspopup="dialog" onClick={() => onDecide('approve')}>{t('lks.explorer.approve')}</Btn>}
+            <Btn variant="secondary" className="lks-stop-outline" aria-haspopup="dialog" onClick={() => onDecide('decline')}>{t('lks.explorer.decline')}</Btn>
+        </div>
+    </>;
+}
+
 /**
- * Step 2, the decision at review: Send call link (green) or Decline (red)
+ * Step 2, the decision at review: Send call link (green), "Not yet" or Decline
  * while it waits for the team, else who decided and how it went out.
  */
-function Decision({ app, outcome, lang, onDecide }) {
+function Decision({ app, outcome, lang, onDecide, onStatus }) {
     const { t } = useTranslation();
-    if (app.status === 'review' || app.status === 'interview' && app.withStaff) return <div className="lk-actions lks-decide">
+    if (app.status === 'review' || app.status === 'interview' && app.withStaff) return <div className="lk-actions lks-decide lks-decide-three">
         <Btn className="lks-go" icon={Send} aria-haspopup="dialog" onClick={() => onDecide('approve')}>{t('lks.explorer.approve')}</Btn>
-        <Btn className="lks-stop" icon={X} aria-haspopup="dialog" onClick={() => onDecide('decline')}>{t('lks.explorer.decline')}</Btn>
+        <NotYetOrDecline onDecide={onDecide} />
     </div>;
+    if (app.status === 'not_yet' && !app.afterCallAt) return <NotYetCard app={app} lang={lang} onDecide={onDecide} />;
     // An interview in progress: Handling says Buildy is talking and offers the hand-off.
     if (app.status === 'interview') return null;
-    if (!['scheduled', 'approved', 'declined'].includes(app.status)) return <StaffNote>{t('lks.explorer.notStarted')}</StaffNote>;
+    if (!['scheduled', 'approved', 'not_yet', 'declined'].includes(app.status)) return <StaffNote>{t('lks.explorer.notStarted')}</StaffNote>;
     const called = app.status !== 'declined' || Boolean(app.afterCallAt);
-    const who = called ? (app.decidedBy === 'buildy' ? 'approvedBuildy' : app.decidedQuietly ? 'approvedQuiet' : 'approvedTeam') : 'declinedTeam';
-    const Icon = called ? Send : X;
+    const direct = approvedDirectly(app);
+    const who = direct ? 'approvedDirect' : called ? (app.decidedBy === 'buildy' ? 'approvedBuildy' : app.decidedQuietly ? 'approvedQuiet' : 'approvedTeam') : 'declinedTeam';
+    const Icon = direct ? Check : called ? Send : X;
     // Nothing went out on a conflict either (someone else decided first): it has no delivery.
-    const sent = outcome?.delivery && outcome.delivery !== 'none' && (deliveryText(t, outcome.delivery, outcome.error) || t('lks.explorer.delivery.sent'));
-    return <div className={'lks-decided ' + (called ? 'lks-approved' : 'lks-declined')}>
+    // The message itself knows best: WhatsApp may say later that it failed.
+    const said = decisionMessage(app, app.decidedAt, app.afterCallAt) ?? (outcome?.delivery && outcome.delivery !== 'none' ? outcome : null);
+    const sent = !direct && said && (deliveryText(t, said.delivery, said.error) || (outcome?.delivery ? t('lks.explorer.delivery.sent') : ''));
+    return <><div className={'lks-decided ' + (called ? 'lks-approved' : 'lks-declined')}>
         <Icon strokeWidth={STROKE} aria-hidden="true" />
         <div>
             <strong>{t('lks.explorer.' + who)}</strong>
             {app.decidedAt && <small>{fullDate(app.decidedAt, lang)}</small>}
             {!called && app.declineReason && <p>{app.declineReason}</p>}
-            {app.decidedQuietly && <p>{t(called ? 'lks.explorer.approvedQuietNote' : 'lks.explorer.declineSheet.declinedQuiet')}</p>}
+            {app.decidedQuietly && !direct && <p>{t(called ? 'lks.explorer.approvedQuietNote' : 'lks.explorer.declineSheet.declinedQuiet')}</p>}
             {sent && <div role="status">
                 <p className="lks-delivery">{sent}</p>
-                {outcome.delivery === 'held' && outcome.error && <p>{outcome.error}</p>}
+                {outcome?.delivery === 'held' && outcome.error && <p>{outcome.error}</p>}
             </div>}
         </div>
-    </div>;
+    </div>
+    {!called && <div className="lk-actions lks-decide">
+        <Btn variant="secondary" icon={ArrowLeftRight} aria-haspopup="dialog" onClick={onStatus}>{t('lks.menu.status.label')}</Btn>
+    </div>}</>;
 }
 
 /**
@@ -1178,9 +1159,9 @@ function LearnedCard({ app, onScore }) {
  * gets, then send it. Staff can rewrite the approval, the invitation and
  * (within WhatsApp's 24 hours) the reminder for the person, as long as its
  * link stays in it; later, a reminder is the template Meta approved and can't
- * be changed. Declining is DeclineSheet (at review) and NotNowSheet (after the call).
+ * be changed. `from`: the status it's changed from. "Not yet" and Decline are in DecisionSheets.jsx.
  */
-function DecisionSheet({ app, kind, onClose, onDone }) {
+function DecisionSheet({ app, kind, from, onClose, onDone }) {
     const { t, i18n } = useTranslation();
     const approving = kind === 'approve', inviting = kind === 'invite', reminding = kind === 'remind';
     // Approving after the call: send the group invite, or add them to the group by hand (nothing sent).
@@ -1219,8 +1200,8 @@ function DecisionSheet({ app, kind, onClose, onDone }) {
         // Only a rewritten message is sent along: otherwise the server words it.
         const custom = editable && text.trim() !== standard.trim() ? text.trim() : undefined;
         try {
-            const result = approving ? await adminApi.approveExplorer(app.id, custom ? { text: custom } : {})
-                : inviting ? await adminApi.inviteExplorerToGroup(app.id, byHand ? { quiet: true } : custom ? { text: custom } : {})
+            const result = approving ? await adminApi.approveExplorer(app.id, { ...from, ...(custom ? { text: custom } : {}) })
+                : inviting ? await adminApi.inviteExplorerToGroup(app.id, { ...from, ...(byHand ? { quiet: true } : custom ? { text: custom } : {}) })
                     : await adminApi.remindExplorer(app.id, custom);
             onDone({ delivery: result?.delivery, error: result?.error || '', template: Boolean(result?.template) });
         } catch (err) {
@@ -1268,168 +1249,6 @@ function DecisionSheet({ app, kind, onClose, onDone }) {
             {error && <StaffError>{error}</StaffError>}
             <div className="lk-actions">
                 <Btn type="submit" className={approving || inviting ? 'lks-go' : undefined} disabled={busy || !ready}>{send}</Btn>
-                <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
-            </div>
-        </form>
-    </BottomSheet>;
-}
-
-/**
- * Declining at review: a note for the team (never sent), and the WhatsApp
- * message, all of it theirs to rewrite (Buildy's words to start from), or none
- * at all: a screening that stopped early, say, or someone already told. They
- * stay in the CRM.
- */
-function DeclineSheet({ app, onClose, onDone }) {
-    const { t, i18n } = useTranslation();
-    const first = app.preferredName || firstName(app.name);
-    const [note, setNote] = useState('');
-    // Nobody from the team has spoken to them yet: a message, unless the team says not.
-    const [sending, setSending] = useState(true);
-    const standard = declineMessage(app.name);
-    const [message, setMessage] = useState(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const text = message ?? standard;
-    const problem = sending ? messageProblem(t, text, '') : '';
-    const score = app.profile?.score;
-
-    async function submit(event) {
-        event.preventDefault();
-        if (busy || problem) return;
-        setBusy(true);
-        setError('');
-        try {
-            const result = await adminApi.declineExplorer(app.id, note.trim(), sending ? { message: text.trim() } : { quiet: true });
-            onDone({ delivery: result?.delivery, error: result?.error || '' });
-        } catch (err) {
-            if (err?.status === 409) { onDone({ conflict: true }); return; }
-            setError(err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
-            setBusy(false);
-        }
-    }
-
-    return <BottomSheet title={t('lks.explorer.declineTitle', { name: first })} onClose={onClose} className="lks-sheet">
-        <form onSubmit={submit} noValidate>
-            <Field label={t('lks.explorer.declineSheet.note')} hint={t('lks.explorer.declineSheet.noteHint', { name: first })} as="textarea" rows={2} maxLength={550}
-                value={note} disabled={busy} placeholder={t('lks.explorer.declineSheet.notePlaceholder')} onChange={(e) => { setNote(e.target.value); setError(''); }} />
-            <label className="lks-crm-filter lks-sheet-switch">
-                <Switch checked={sending} disabled={busy} onChange={(on) => { setSending(on); setError(''); }} label={t('lks.explorer.declineSheet.send', { name: first })} />
-                <span>{t('lks.explorer.declineSheet.send', { name: first })}</span>
-            </label>
-            {sending ? <>
-                <Field className="lks-message" label={t('lks.explorer.message.label')} hint={t('lks.explorer.declineSheet.messageHint')} as="textarea" rows={8} maxLength={4096}
-                    value={text} disabled={busy} onChange={(e) => { setMessage(e.target.value); setError(''); }} />
-                <div className="lks-message-tools">
-                    <span className="lks-message-problem" role="status">{problem}</span>
-                    {message !== null && text !== standard && <button type="button" className="lk-textlink" disabled={busy} onClick={() => setMessage(null)}>{t('lks.explorer.message.reset')}</button>}
-                </div>
-                {!i18n.language?.startsWith('en') && <StaffNote>{t('lks.explorer.english')}</StaffNote>}
-                <StaffNote>{t(app.windowOpen ? 'lks.explorer.windowOpen' : 'lks.explorer.windowClosed')}</StaffNote>
-            </> : <StaffNote>{t('lks.explorer.declineSheet.quiet', { name: first })}</StaffNote>}
-            <p className="lk-meta">{score != null ? t('lks.explorer.declineSheet.keepsScore', { name: first, score }) : t('lks.explorer.declineSheet.keeps', { name: first })}</p>
-            {error && <StaffError>{error}</StaffError>}
-            <div className="lk-actions">
-                <Btn type="submit" className="lks-stop" icon={X} disabled={busy || Boolean(problem)}>{t(sending ? 'lks.explorer.declineSend' : 'lks.explorer.declineSheet.submitQuiet')}</Btn>
-                <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
-            </div>
-        </form>
-    </BottomSheet>;
-}
-
-/**
- * Not now, after the call: why, from the list (not ready to pay, wants to come
- * to an event first…), a note for the team, a day for Buildy to remind the
- * team to follow up (its suggestion from the call, when it read one), and a
- * WhatsApp message only if the team wants one: they've usually been told on
- * the call. They keep their score, and stay in the CRM.
- */
-function NotNowSheet({ app, onClose, onDone }) {
-    const { t, i18n } = useTranslation();
-    const first = app.preferredName || firstName(app.name);
-    const suggestion = app.crm?.suggestion || null;
-    const team = useTeam();
-    const [code, setCode] = useState('');
-    const [note, setNote] = useState('');
-    // A follow-up: on when Buildy read a day in the call, or when the reason calls for one.
-    const [following, setFollowing] = useState(Boolean(suggestion));
-    const [followUp, setFollowUp] = useState({ on: suggestion?.on || '', note: suggestion?.why || '', to: [] });
-    const [sending, setSending] = useState(false);
-    const [message, setMessage] = useState(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const standard = code ? notNowMessages[code](first) : '';
-    const text = message ?? standard;
-
-    const pick = (next) => {
-        setCode(next);
-        setError('');
-        // Coming back later: worth a reminder.
-        if (['not_paying', 'event_first', 'moving_later'].includes(next)) setFollowing(true);
-        // Their message follows the reason until the team rewrites it.
-        if (message !== null && message === standard) setMessage(null);
-    };
-    const noteNeeded = code === 'other' && note.trim().length < 3;
-    const problem = sending ? messageProblem(t, text, '') : '';
-    const ready = Boolean(code) && !noteNeeded && !problem && (!following || followUpReady(followUp, team));
-    const score = decisionProfile(app)?.score;
-
-    async function submit(event) {
-        event.preventDefault();
-        if (busy || !ready) return;
-        setBusy(true);
-        setError('');
-        try {
-            const result = await adminApi.declineExplorer(app.id, note.trim(), {
-                code,
-                ...(sending ? { message: text.trim() } : {}),
-                ...(following ? { followUp: { on: followUp.on, note: followUp.note.trim(), to: followUp.to } } : {}),
-            });
-            onDone({ delivery: result?.delivery, error: result?.error || '', followUpError: result?.followUpError || '' });
-        } catch (err) {
-            if (err?.status === 409) { onDone({ conflict: true }); return; }
-            setError(err?.status === 400 && err.data?.error ? err.data.error : t('lks.queue.failedAction'));
-            setBusy(false);
-        }
-    }
-
-    return <BottomSheet title={t('lks.explorer.notNow.title', { name: first })} onClose={onClose} className="lks-sheet">
-        <form onSubmit={submit} noValidate>
-            <Field label={t('lks.explorer.notNow.why')}>
-                <select value={code} disabled={busy} required onChange={(e) => pick(e.target.value)}>
-                    <option value="" disabled>{t('lks.explorer.notNow.choose')}</option>
-                    {DECLINE_REASONS.map((key) => <option key={key} value={key}>{t('lks.declineReasons.' + key)}</option>)}
-                </select>
-            </Field>
-            <Field label={t('lks.explorer.notNow.note')} hint={t(code === 'other' ? 'lks.explorer.notNow.noteNeeded' : 'lks.explorer.notNow.noteHint')} as="textarea" rows={2} maxLength={550}
-                value={note} disabled={busy} placeholder={t('lks.explorer.notNow.notePlaceholder')} onChange={(e) => { setNote(e.target.value); setError(''); }} />
-
-            <label className="lks-crm-filter lks-sheet-switch">
-                <Switch checked={following} disabled={busy} onChange={setFollowing} label={t('lks.explorer.notNow.follow')} />
-                <span>{t('lks.explorer.notNow.follow')}</span>
-            </label>
-            {following && <FollowUpFields value={followUp} onChange={setFollowUp} team={team} suggestion={suggestion} disabled={busy} lang={i18n.language} />}
-
-            <label className="lks-crm-filter lks-sheet-switch">
-                <Switch checked={sending} disabled={busy || !code} onChange={(on) => { setSending(on); setError(''); }} label={t('lks.explorer.notNow.send', { name: first })} />
-                <span>{t('lks.explorer.notNow.send', { name: first })}</span>
-            </label>
-            {sending ? <>
-                <Field className="lks-message" label={t('lks.explorer.message.label')} as="textarea" rows={6} maxLength={4096}
-                    value={text} disabled={busy} onChange={(e) => { setMessage(e.target.value); setError(''); }} />
-                <div className="lks-message-tools">
-                    <span className="lks-message-problem" role="status">{problem}</span>
-                    {message !== null && text !== standard && <button type="button" className="lk-textlink" disabled={busy} onClick={() => setMessage(null)}>{t('lks.explorer.message.reset')}</button>}
-                </div>
-                {!i18n.language?.startsWith('en') && <StaffNote>{t('lks.explorer.english')}</StaffNote>}
-                <StaffNote>{app.windowOpen ? t('lks.explorer.windowOpen') : t('lks.explorer.notNow.waits', { name: first })}</StaffNote>
-            </> : <p className="lk-meta">{t('lks.explorer.notNow.noMessage', { name: first })}</p>}
-
-            <StaffNote>{[score != null ? t('lks.explorer.notNow.keepsScore', { name: first, score }) : t('lks.explorer.notNow.keeps', { name: first }),
-                t(app.crm?.emailUpdates ?? app.eventEmails ? 'lks.explorer.notNow.emailsOn' : 'lks.explorer.notNow.emailsOff')].join(' ')}</StaffNote>
-            {error && <StaffError>{error}</StaffError>}
-            <div className="lk-actions">
-                <Btn type="submit" className="lks-stop" icon={X} disabled={busy || !ready}>{t('lks.explorer.notNow.submit')}</Btn>
                 <Btn variant="secondary" disabled={busy} onClick={onClose}>{t('lks.explorer.cancel')}</Btn>
             </div>
         </form>

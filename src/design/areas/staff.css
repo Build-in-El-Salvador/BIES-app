@@ -222,6 +222,17 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lk-tag.lk-declined { background: #f9e5e1; color: #a84132; }
 :root[data-theme='dark'] .lk-tag.lk-ongoing { background: #1e3a5f; color: #93c5fd; }
 :root[data-theme='dark'] .lk-tag.lk-declined { background: #4c1d1d; color: #fca5a5; }
+/* "Not yet": not a fit now, but could be later. */
+.lk-tag.lk-notyet { background: #ece8f8; color: #54448c; }
+:root[data-theme='dark'] .lk-tag.lk-notyet { background: #352b5c; color: #cfc4f7; }
+/* A dot beside a filter's count: someone on the team is waiting for you there. */
+/* It takes no width of its own: four filters just fit a phone. */
+.lks-seg-bell { flex: none; position: relative; z-index: 1; top: -3px; align-self: flex-start; width: 7px; height: 7px; margin: 0 -7px 0 -7px; border-radius: 50%; background: #c4491d; }
+:root[data-theme='dark'] .lks-seg-bell { background: #f0743f; }
+/* Five filters or more: they scroll sideways on a phone rather than squeeze. */
+.lks-seg-many { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.lks-seg-many::-webkit-scrollbar { display: none; }
+.lks-seg-many button { flex: 1 0 auto; padding-inline: 8px; }
 
 /* The applicant at the top of their page. */
 .lks-applicant { display: flex; align-items: center; gap: 12px; margin: 8px 0 12px; }
@@ -252,6 +263,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-decide { margin: 6px 0 4px; }
 /* Buttons keep their words on one line: a row too narrow for two puts one under the other instead. */
 .lks-decide .lk-btn { flex: 1 1 auto; min-height: 44px; white-space: nowrap; }
+/* Three choices on one phone row. */
+@media (max-width: 480px) { .lks-decide-three .lk-btn { padding-inline: 8px; font-size: 14px; gap: 6px; } }
 
 /* Who decided, when, and how the message went out. */
 .lks-decided {
@@ -276,8 +289,12 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-decided .lks-call-none { opacity: 0.8; }
 .lks-approved { background: #e3f1e8; color: #244f38; }
 .lks-declined { background: #f9e5e1; color: #7c3025; }
+.lks-notyet { background: #ece8f8; color: #463876; }
+.lks-notyet .lk-actions { margin: 10px 0 0; }
+.lks-crm-decided { margin: 12px 0; }
 :root[data-theme='dark'] .lks-approved { background: #064e3b; color: #a7f3d0; }
 :root[data-theme='dark'] .lks-declined { background: #4c1d1d; color: #fecaca; }
+:root[data-theme='dark'] .lks-notyet { background: #352b5c; color: #ddd5fb; }
 
 /* What Buildy learned and Contact: a label over its value (beside it when there's room). */
 .lks-kv { margin: 0 0 4px; }
@@ -455,6 +472,20 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 /* Replying on WhatsApp from the app, and who is handling a chat (Buildy or staff). */
 .lks-composer { margin-top: 12px; }
 .lks-composer .lk-btn { justify-self: start; }
+.lks-send-row + .lk-meta { margin-top: 8px; }
+/* Send, Mark as replied, Send reminder: side by side, each on one line. */
+.lks-send-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.lks-send-row .lk-btn { padding-inline: 12px; font-size: 14px; white-space: nowrap; }
+.lks-replied { display: flex; align-items: center; gap: 6px; margin: 10px 0 0 !important; padding: 0 12px; min-height: 44px; border-radius: 12px; background: #e3f1e8; color: #244f38; font-size: 14px; }
+.lks-replied svg { flex: none; width: 17px; height: 17px; }
+.lks-replied span { flex: 1; min-width: 0; line-height: 1.35; text-wrap: balance; }
+.lks-replied .lk-textlink, .lks-notice .lk-textlink { flex: none; min-height: 44px; margin: 0; padding: 0 4px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+:root[data-theme='dark'] .lks-replied { background: #064e3b; color: #a7f3d0; }
+@media (max-width: 385px) {
+    .lks-send-row { gap: 6px; }
+    .lks-send-row .lk-btn { padding-inline: 8px; font-size: 13.5px; }
+    .lks-send-row .lk-btn svg { display: none; }
+}
 .lks-handling { display: grid; gap: 8px; margin-bottom: 10px; }
 .lks-handling .lk-actions { margin: 0; }
 
@@ -507,6 +538,10 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-archived-link, .lks-back-link { display: inline-block; margin: 12px 0 0; padding: 4px 0; font-size: 14.5px; }
 .lks-back-link { margin: 0 0 8px; }
 .lks-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    scroll-margin: calc(var(--lk-page-top) + var(--call-banner-height, 0px) + 12px) 0 90px;
     margin: 8px 0 !important;
     padding: 9px 12px;
     border-radius: 12px;
@@ -515,7 +550,11 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     font-size: 14.5px;
     line-height: 1.4;
 }
+.lks-notice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.lks-notice > .lk-textlink { margin-block: -9px; }
 :root[data-theme='dark'] .lks-notice { background: #064e3b; color: #a7f3d0; }
+.lks-notice.lks-caution { background: #fff1e8; color: #7a3512; }
+:root[data-theme='dark'] .lks-notice.lks-caution { background: #3a1f12; color: #fdba8c; }
 
 /* The menu: who it's about (the sheet's title, then its status), then its choices; a choice that asks first replaces them. */
 .lks-menu .lks-menu-sub { margin: -6px 0 4px !important; padding: 0 0 8px; border-bottom: 1px solid var(--lk-divider); font-size: 13.5px; }
@@ -555,22 +594,58 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-push p { border-radius: 14px; background: var(--lk-wash); color: var(--lk-ink); }
 :root[data-theme='dark'] .lks-push p { background: var(--lk-wash); color: var(--lk-ink); }
 
-/* Who asked whom to look at this, on its page. */
-.lks-alerted { display: grid; gap: 6px; margin: 4px 0 8px; }
-.lks-alerted p {
-    display: flex;
-    gap: 8px;
-    margin: 0 !important;
-    padding: 9px 12px;
-    border-radius: 12px;
-    background: #fdf3dc;
-    color: #6b4a0f;
-    font-size: 14px;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
-}
-.lks-alerted svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
-:root[data-theme='dark'] .lks-alerted p { background: #422006; color: #fde68a; }
+/* ---------- Team actions (TeamActions.jsx): alerts between admins, and their answers ---------- */
+
+/* The bell on a row, beside its name or date; the status tag then goes on the line below, so the name fits. */
+.lks-bell { flex: none; align-self: center; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-block: -2px; border-radius: 50%; background: #c4491d; color: #fff; }
+.lks-bell svg { width: 14px; height: 14px; }
+.lk-row.lks-hasbell { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; }
+.lks-hasbell .lk-rowtext { display: contents; }
+.lks-hasbell .lk-rowtext strong { grid-column: 2 / 4; grid-row: 1; min-width: 0; line-height: 1.24; }
+.lks-hasbell .lk-rowtext small { grid-column: 2; grid-row: 2; min-width: 0; }
+.lks-hasbell > :first-child { grid-column: 1; grid-row: 1 / 3; }
+.lks-hasbell > .lk-tag { grid-column: 3; grid-row: 2; max-width: none !important; margin-top: 3px; white-space: nowrap; }
+
+/* At the top of the page, for whoever it's waiting on. */
+.lks-alertbox { margin: 12px 0; padding: 8px 6px 10px 12px; border-radius: 14px; background: #fdf3dc; color: #5c3f0b; font-size: 14.5px; line-height: 1.45; }
+.lks-alert-head { display: grid; grid-template-columns: 18px minmax(0, 1fr) 44px 44px; column-gap: 6px; align-items: center; }
+.lks-alert-head > svg { width: 18px; height: 18px; color: #a3401a; }
+.lks-alert-head strong { display: block; line-height: 1.3; text-wrap: balance; }
+.lks-alert-head small { display: block; font-size: 13px; }
+.lks-alert-key { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.lks-alert-key span { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #e8d3a2; border-radius: 50%; background: #fff; }
+.lks-alert-key svg { width: 18px; height: 18px; }
+.lks-alert-key.lks-ok span { background: #387451; border-color: #387451; color: #fff; }
+.lks-alert-key:focus-visible { outline: 2px solid var(--lk-blue); outline-offset: -2px; border-radius: 12px; }
+.lks-alertbox > p { margin: 4px 6px 0 24px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lks-alertbox > .lks-alert-was { font-size: 13.5px; color: #7a5c22; }
+.lks-alertbox .lks-team-reply, .lks-alertbox .lks-error { margin-right: 6px; }
+:root[data-theme='dark'] .lks-alertbox { background: #422006; color: #fde68a; }
+:root[data-theme='dark'] .lks-alert-head > svg { color: #fdba8c; }
+:root[data-theme='dark'] .lks-alert-key:not(.lks-ok) span { background: #5a3410; border-color: #7c4d1c; }
+:root[data-theme='dark'] .lks-alertbox > .lks-alert-was { color: #e0bd72; }
+
+.lks-team-reply { display: grid; gap: 8px; margin-top: 10px; }
+.lks-team-reply textarea { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--lk-border); border-radius: 12px; background: var(--lk-panel); color: var(--lk-ink); font: inherit; font-size: 16px; line-height: 1.4; resize: vertical; }
+.lks-team-reply .lk-actions { margin: 0; }
+
+/* The section at the bottom of the page: a box for each thread. */
+.lks-team-lede { margin: -4px 0 10px !important; }
+.lks-team-none { margin: 0; padding: 12px 14px; color: var(--lk-muted); font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
+.lks-thread-box { margin-bottom: 10px; padding: 10px 14px 4px; }
+.lks-thread-box ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lks-thread-box li + li { padding-left: 12px; border-left: 3px solid var(--lk-divider); }
+.lks-thread-box li strong { font-size: 14.5px; font-weight: 650; }
+.lks-thread-box li small { color: var(--lk-muted); font-size: 13px; white-space: nowrap; }
+.lks-thread-box li p { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+.lks-thread-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; min-height: 44px; margin-top: 8px; border-top: 1px solid var(--lk-divider); font-size: 13.5px; }
+.lks-thread-foot span { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0; color: #7e5928; font-weight: 600; }
+.lks-thread-foot .lks-ok { color: #375d44; }
+.lks-thread-foot svg { flex: none; width: 16px; height: 16px; }
+.lks-thread-foot div { display: flex; gap: 14px; }
+.lks-thread-foot .lk-textlink { min-height: 44px; margin: 0; }
+:root[data-theme='dark'] .lks-thread-foot span { color: #fcd9a0; }
+:root[data-theme='dark'] .lks-thread-foot .lks-ok { color: #6ee7b7; }
 
 /* Follow up: a reminder for an interview that stalled. */
 .lks-followup { padding: 12px 14px; display: grid; gap: 8px; }
@@ -580,7 +655,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 
 /* A message staff rewrite before it goes: what's wrong with it, and the way back to Buildy's words. */
 .lks-message textarea, .lks-intro textarea { font-weight: 400; line-height: 1.45; }
-.lks-message-tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 4px 0 0; min-height: 1.2em; }
+.lks-message-tools { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 4px 0 0; min-height: 1.2em; }
+.lks-message-problem:not(:empty) { flex: 1 1 240px; }
 .lks-message-problem { color: #b42318; font-size: 13.5px; line-height: 1.4; overflow-wrap: anywhere; }
 :root[data-theme='dark'] .lks-message-problem { color: #fca5a5; }
 .lks-message-tools .lk-textlink { flex: none; font-size: 14px; }
@@ -634,6 +710,13 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-crm-stage span { display: grid; }
 .lks-crm-stage strong { font-size: 15.5px; font-weight: 600; }
 .lks-crm-stage small { font-size: 13.5px; color: var(--lk-muted); }
+/* The sheets for "Not yet", Decline and a reminder: what the choice means, under the title. */
+.lks-sheet-lede { margin: -4px 0 12px !important; font-size: 14.5px; line-height: 1.45; text-wrap: pretty; }
+.lks-why legend { margin: 0; padding: 0; font-size: 14.5px; font-weight: 600; }
+.lks-why .lks-crm-stage { align-items: center; min-height: 44px; box-sizing: border-box; }
+.lks-why .lks-crm-stage input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--lk-ink); }
+.lks-languages { display: inline-flex; margin: 0 0 10px; }
+.lks-languages button { min-height: 40px; padding-inline: 16px; }
 .lks-crm-file { position: relative; margin: 10px 0 0; overflow: hidden; cursor: pointer; }
 .lks-crm-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .lks-crm-file:focus-within { outline: 2px solid var(--lk-focus); outline-offset: 2px; }
@@ -653,7 +736,9 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-suggestion { display: grid; justify-items: start; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--lk-soft); }
 .lks-suggestion p { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
 .lks-sheet-switch { margin: 14px 0 6px; color: inherit; font-weight: 600; }
-.lks-crm-reasons { margin: 10px 0 0; }
+.lks-crm-reasons { margin: 10px 0 8px; }
+:root[data-theme='dark'] :is(.lks-crm-reasons, .lks-followup-fields, .lks-sheet) .lk-chip { background: var(--lk-soft); border-color: var(--lk-soft-border); color: #e2e8f0; }
+:root[data-theme='dark'] :is(.lks-crm-reasons, .lks-followup-fields, .lks-sheet) .lk-chip[aria-pressed='true'] { background: #f1f5f9; border-color: #f1f5f9; color: #0f172a; }
 .lks-due-count { color: #a86b00; font-weight: 650; }
 :root[data-theme='dark'] .lks-due-count { color: #e8b84f; }
 
@@ -663,10 +748,13 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lk-btn.lks-go { background: #387451; border-color: #387451; color: #fff; }
 .lk-btn.lks-stop { background: #a84132; border-color: #a84132; color: #fff; }
 .lk-btn.lks-flame { background: #c4491d; border-color: #c4491d; color: #fff; width: 100%; min-height: 50px; font-size: 15.5px; }
+.lk-btn.lks-stop-outline { color: #a84132; border-color: #e3b9b1; }
+.lk-btn.lks-nudge { background: #ffa033; border-color: #ffa033; color: #272526; }
 .lk-btn.lks-go-outline { color: #2c6043; border-color: #9cc5ab; }
 :root[data-theme='dark'] .lk-btn.lks-go { background: #2f6a49; border-color: #2f6a49; }
 :root[data-theme='dark'] .lk-btn.lks-stop { background: #9b3a2d; border-color: #9b3a2d; }
 :root[data-theme='dark'] .lk-btn.lks-flame { background: #b2441c; border-color: #b2441c; }
+:root[data-theme='dark'] .lk-btn.lks-stop-outline { color: #fca5a5; border-color: #7a3328; }
 :root[data-theme='dark'] .lk-btn.lks-go-outline { color: #8fd3a8; border-color: #3f7a55; }
 
 /* ESP under their initials: they'd rather speak Spanish. */
@@ -726,7 +814,7 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     .lks-step { scroll-margin-top: calc(70px + var(--call-banner-height, 0px) + 96px); }
 }
 .lks-stepbar p { margin: 0; font-size: 14.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lks-stepbar ol { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.lks-stepbar ol { list-style: none; margin: 2px 0 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .lks-seg {
     display: grid; gap: 5px; align-content: center; width: 100%; min-height: 44px; padding: 5px 0 7px;
     background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; font: inherit;
@@ -743,6 +831,11 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
 .lks-seg-alert i { background: #c4491d; }
 .lks-seg-declined span { color: #a84132; }
 .lks-seg-declined i { background: #a84132; }
+:root[data-theme='dark'] .lks-seg-declined span { color: #fca5a5; }
+.lks-seg-notyet span { color: #54448c; }
+.lks-seg-notyet i { background: #6f5bb5; }
+:root[data-theme='dark'] .lks-seg-notyet span { color: #cfc4f7; }
+:root[data-theme='dark'] .lks-seg-notyet i { background: #9a86e0; }
 .lks-seg-off i { opacity: 0.5; }
 :root[data-theme='dark'] .lks-seg-done span { color: #6ee7b7; }
 :root[data-theme='dark'] .lks-seg-done i, :root[data-theme='dark'] .lks-seg-skipped i { background: #34a36b; }
@@ -806,6 +899,8 @@ a.lks-stat:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2
     padding: 11px 12px; border: 0; border-radius: 16px; background: none; color: inherit; font: inherit; text-align: left;
 }
 button.lks-step-head { cursor: pointer; }
+.lks-step:focus:not(:focus-visible) { outline: none; }
+.lks-step:focus-visible { outline: 2px solid var(--lk-focus); outline-offset: 2px; }
 .lks-step-num {
     display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
     background: var(--lk-divider); color: var(--lk-muted); font-size: 14.5px; font-weight: 700;
@@ -827,6 +922,8 @@ button.lks-step-head { cursor: pointer; }
 .lks-step-off { background: transparent; border-style: dashed; opacity: 0.62; }
 .lks-step-declined { border: 2px solid #e3b4ab; }
 .lks-step-declined .lks-step-num { background: #a84132; color: #fff; }
+.lks-step-notyet { border: 2px solid #c9bfe8; }
+.lks-step-notyet .lks-step-num { background: #6f5bb5; color: #fff; }
 /* The transcript, missing once the call is over: orange until it's in. */
 .lks-step-alert { border: 2px solid #ec9a72; background: #fff6f0; }
 .lks-step-alert .lks-step-num { background: #c4491d; color: #fff; }
@@ -834,6 +931,7 @@ button.lks-step-head { cursor: pointer; }
 .lk-tag.lk-missing { background: #fde3d4; color: #8a3510; }
 :root[data-theme='dark'] .lks-step-done .lks-step-num { background: #064e3b; color: #6ee7b7; }
 :root[data-theme='dark'] .lks-step-declined { border-color: #7a3328; }
+:root[data-theme='dark'] .lks-step-notyet { border-color: #5b4b96; }
 :root[data-theme='dark'] .lks-step-alert { border-color: #b2441c; background: #3a1f12; }
 :root[data-theme='dark'] .lks-step-alert .lks-step-text small { color: #fdba8c; }
 :root[data-theme='dark'] .lk-tag.lk-missing { background: #5a2a14; color: #fdba8c; }
@@ -849,3 +947,26 @@ button.lks-step-head { cursor: pointer; }
 .lks-step-body .lks-call-booking { display: grid; gap: 2px; margin: 0 0 8px; }
 .lks-step-body .lks-call-booking strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lks-step-body .lks-call-booking small { color: var(--lk-muted); }
+
+/* ---------- Media Leads (AdminMediaLeads.jsx) ---------- */
+
+.lks-lead-actions { margin: 10px 0 0; }
+.lks-lead-new { color: var(--lk-blue); font-weight: 650; }
+.lks-lead-answers { padding: 12px 14px; }
+.lks-lead-answers .lks-lead-summary { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--lk-divider); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.lks-lead-answers dl { display: grid; gap: 12px; margin: 0; }
+.lks-lead-answers dt { font-size: 13.5px; line-height: 1.4; color: var(--lk-muted); }
+.lks-lead-answers dd { margin: 2px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lks-lead-answers > .lk-meta { margin: 12px 0 0; }
+.lks-lead-link { color: var(--lk-blue); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.lks-lead-picks { padding: 10px 14px; }
+.lks-lead-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.lks-lead-summary-in { margin: 0; padding: 0; border: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
+.lks-lead-sources { display: grid; gap: 8px; margin: 2px 0 4px; }
+.lks-lead-sources .lk-meta { margin: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.lks-lead-sources summary { cursor: pointer; font-size: 14.5px; font-weight: 600; color: var(--lk-blue); }
+.lks-lead-sources details p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lks-lead-scored { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lks-lead-switch { margin: 0 0 8px; }
+/* A reason or a fact never ends on a line with one word in it. */
+.lks-profile-signals li span, .lks-kv dd, .lks-callnotes li { text-wrap: pretty; }

@@ -519,7 +519,7 @@
         },
         "buildy": {
             "art": "Buildy, the BIES community companion",
-            "lede": "Explorer interviews on WhatsApp, channel welcomes and scheduled community jobs.",
+            "lede": "WhatsApp chats, membership applications, media leads and scheduled community jobs.",
             "policy": "Buildy welcome policy",
             "jobs": "Buildy jobs",
             "create": "Create job",
@@ -606,7 +606,7 @@
             "confirmDelete": "Delete \"{{title}}\" for good? This can't be undone."
         },
         "explorer": {
-            "title": "Explorer applications",
+            "title": "Membership applications",
             "settingsTitle": "WhatsApp settings",
             "hub": {
                 "waiting_one": "{{count}} waiting for review",
@@ -630,13 +630,14 @@
                 "declined": "Declined",
                 "withStaff": "With staff",
                 "scheduled": "Call link sent",
-                "declinedAfterCall": "Declined after the call"
+                "declinedAfterCall": "Declined after the call",
+                "not_yet": "Not yet"
             },
             "empty": {
                 "review": "Nothing waiting for review",
                 "reviewHint": "Buildy hands an application to the team here when it can’t decide on its own.",
                 "decided": "No decisions yet",
-                "decidedHint": "Applications with the call link sent, approved or declined appear here.",
+                "decidedHint": "Applications with the call link sent, approved, not yet or declined appear here.",
                 "all": "No applications yet",
                 "allHint": "Applications appear here once someone applies on the website.",
                 "match": "No applicants match",
@@ -654,7 +655,7 @@
             "approve": "Send call link",
             "decline": "Decline",
             "approveTitle": "Send {{name}} the call link",
-            "declineTitle": "Decline {{name}}",
+            "declineTitle": "Decline {{name}}?",
             "approveSend": "Send call link",
             "declineSend": "Decline and send",
             "cancel": "Cancel",
@@ -665,6 +666,7 @@
             "windowOpen": "They wrote in the last 24 hours, so this goes out on WhatsApp now.",
             "windowClosed": "They last wrote more than 24 hours ago, so WhatsApp only lets us send this after their next message.",
             "conflict": "Someone else already decided this application.",
+            "changed": "This changed meanwhile. The page now shows it as it is.",
             "notStarted": "Waiting for the applicant to message Buildy on WhatsApp.",
             "interviewing": "Buildy is still interviewing. You can decide once it hands the application over.",
             "approvedBuildy": "Call link sent by Buildy",
@@ -769,7 +771,9 @@
                 "calendlyOn": "The calls applicants book show under Call link sent. Last checked {{ago}}.",
                 "calendlyStarting": "The calls applicants book show under Call link sent. The first check runs within a minute of the app starting.",
                 "calendlyProblem": "The last check didn’t work (Calendly: {{problem}}). If the token was revoked, connect Calendly again.",
-                "calendlyMissing": "Once the BIES Calendly account is connected, the calls applicants book show under Call link sent."
+                "calendlyMissing": "Once the BIES Calendly account is connected, the calls applicants book show under Call link sent.",
+                "callReminder": "Late reminders to book a call: sent with the “{{name}}” template",
+                "noCallReminder": "Reminders to book a call can’t go out more than 24 hours after they last wrote (no reminder template set up)"
             },
             "intro": {
                 "title": "Group introduction",
@@ -966,6 +970,7 @@
             "archivedNote": "Archived. It’s back in the lists if they write again.",
             "approvedQuiet": "Call link marked as sent — no message from the app",
             "approvedQuietNote": "Someone already sent them the call link from the phone.",
+            "approvedDirect": "Approved without a call link",
             "message": {
                 "label": "WhatsApp message",
                 "approveHint": "Add a personal touch from the interview. Keep the booking link in it.",
@@ -998,7 +1003,7 @@
                 "unavailable": "Claude didn’t answer. Try again in a minute."
             },
             "afterCall": {
-                "hint": "After the call with {{name}}: approve to send the invite to Builders in El Salvador, or decline for now.",
+                "hint": "After the call with {{name}}: approve to send the invite to Builders in El Salvador, or choose another answer.",
                 "approve": "Approve",
                 "approved": "Approved",
                 "by": "By {{name}}",
@@ -1024,22 +1029,10 @@
                 "listCanceled": "Call canceled"
             },
             "notNow": {
-                "title": "Not now for {{name}}",
-                "why": "Why",
-                "choose": "Choose a reason…",
-                "note": "Note for the team",
-                "noteHint": "Optional. Not sent to them.",
-                "noteNeeded": "Say why. Not sent to them.",
-                "notePlaceholder": "e.g. Moves here in March; wants to come to an event before paying.",
-                "follow": "Remind the team to follow up",
-                "send": "Send {{name}} a message on WhatsApp",
-                "waits": "They last wrote more than 24 hours ago, so this waits until {{name}} next writes to BIES. Nothing else is sent to them before then.",
-                "noMessage": "Nothing is sent to {{name}}: you told them on the call.",
                 "keeps": "{{name}} stays in the CRM.",
                 "keepsScore": "{{name}} keeps Buildy’s score ({{score}}/100) and stays in the CRM.",
                 "emailsOn": "Email updates are on, so they’ll get event emails.",
                 "emailsOff": "Email updates are off: they won’t get event emails unless they say yes.",
-                "submit": "Decline for now",
                 "declined": "Declined after the call: {{reason}}",
                 "kept": "Nothing was sent. {{name}} stays in the CRM with their score.",
                 "held": "It goes out when {{name}} next writes to BIES. Nothing else was sent.",
@@ -1073,7 +1066,8 @@
                     "next": "still to come",
                     "declined": "declined here",
                     "off": "not reached",
-                    "skipped": "skipped"
+                    "skipped": "skipped",
+                    "notyet": "not yet"
                 },
                 "notReached": "Not reached",
                 "missing": "Missing",
@@ -1084,10 +1078,11 @@
                     "screeningScored": "Scored {{score}}/100",
                     "screeningUnscored": "No score yet",
                     "screeningStaff": "Handed to the team before the end",
-                    "review": "Send the call link, or decline",
+                    "review": "Send the call link, or not yet",
                     "reviewDeclined": "Declined · {{when}}",
                     "reviewSent": "Call link sent · {{when}}",
                     "reviewSentBuildy": "Call link sent by Buildy · {{when}}",
+                    "reviewDirect": "Approved without a call link · {{when}}",
                     "callNext": "They book a time on Calendly",
                     "callWaiting": "Waiting for {{name}} to book",
                     "callNoBooking": "No Calendly booking",
@@ -1098,17 +1093,19 @@
                     "transcriptNow": "The call was {{when}}",
                     "transcriptAdded": "Added {{when}}",
                     "transcriptSkipped": "No transcript added",
-                    "final": "Approve, or decline for now",
+                    "final": "Approve, or not yet",
                     "finalApproved": "Approved · {{when}}",
                     "welcomeNext": "Their introduction in the group",
                     "welcomeNow": "Introduce {{name}} in the group",
-                    "welcomeDone": "Introduced · {{when}}"
+                    "welcomeDone": "Introduced · {{when}}",
+                    "notYet": "Not yet · {{when}}"
                 },
                 "screeningNow": "When the screening is done, it comes to step 2 for review.",
                 "screeningDone": "The whole screening is in the WhatsApp conversation below.",
                 "otherWay": "Had the call another way?",
                 "uploadLink": "Upload the transcript",
-                "finalEarly": "Before the call, approve or decline only if you’ve already spoken with {{name}}."
+                "finalEarly": "Before the call, approve only if you’ve already spoken with {{name}}.",
+                "notYetAt": "Not yet at step {{n}} · {{name}}"
             },
             "learnedCard": {
                 "pending": "Buildy is still interviewing {{name}}. The score and what Buildy learned show here once the screening is done.",
@@ -1134,13 +1131,8 @@
                 "note": "Note for the team",
                 "noteHint": "Optional. Not sent to {{name}}.",
                 "notePlaceholder": "e.g. Stopped the screening and asked for a person; not a fit.",
-                "send": "Send {{name}} a message on WhatsApp",
-                "messageHint": "A template to start from. Change any of it.",
-                "quiet": "Nothing is sent to {{name}}. Use this when the screening stopped early, or when {{name}} has already been told.",
-                "keeps": "{{name}} stays in the CRM.",
-                "keepsScore": "{{name}} stays in the CRM with Buildy’s score ({{score}}/100).",
-                "submitQuiet": "Decline",
-                "declinedQuiet": "No message was sent."
+                "declinedQuiet": "No message was sent.",
+                "lede": "For people who aren’t a fit for BIES. If they could be later, use “Not yet”."
             },
             "list": {
                 "notBooked": "Call not booked yet",
@@ -1179,24 +1171,24 @@
             "filters": {
                 "reply": "Needs reply",
                 "buildy": "With Buildy",
-                "enquiries": "Enquiries",
                 "all": "All"
             },
             "empty": {
                 "reply": "All caught up",
                 "replyHint": "Chats where someone is waiting for the team show up here.",
-                "enquiries": "No enquiries yet",
-                "enquiriesHint": "Messages to the BIES WhatsApp number from people who aren’t applying for Explorer show up here.",
                 "all": "No chats yet",
                 "allHint": "Every chat on the BIES WhatsApp number shows up here.",
                 "matchHint": "Try a name.",
                 "buildy": "Buildy isn’t chatting with anyone",
                 "buildyHint": "Chats Buildy is answering show up here, so you can watch them as they happen.",
                 "archived": "Nothing archived",
-                "archivedHint": "Archived chats show up here. One goes back to the inbox when they write again."
+                "archivedHint": "Archived chats show up here. One goes back to the inbox when they write again.",
+                "type": "No chats here",
+                "typeHint": "Nothing about “{{type}}” under {{filter}} right now."
             },
             "enquiry": "Enquiry",
             "needsReply": "Needs reply",
+            "undelivered": "Not delivered",
             "noName": "No name",
             "missing": "This chat isn’t here",
             "missingHint": "It may have been deleted.",
@@ -1221,6 +1213,7 @@
             "liveAlertsHint": "Get a notification when someone starts chatting with Buildy, so you can watch it happen.",
             "liveAlertsFailed": "Live alerts didn’t change. Try again.",
             "topic": {
+                "membership": "Membership",
                 "sponsor": "Sponsorship",
                 "media": "Media"
             },
@@ -1249,7 +1242,21 @@
             "archivedTitle": "Archived chats",
             "backToList": "← Back to the inbox",
             "archivedLink": "Archived ({{count}})",
-            "archivedNote": "Archived. It’s back in the inbox if they write again."
+            "archivedNote": "Archived. It’s back in the inbox if they write again.",
+            "markReplied": "Mark as replied",
+            "replied": "Marked as replied",
+            "repliedBy": "Marked as replied by {{name}}",
+            "repliedChanged": "This chat changed meanwhile. The page now shows the latest.",
+            "handBackHint": "When you hand it back, Buildy answers anything you missed.",
+            "handingBack": "Reading the chat…",
+            "types": {
+                "label": "What the chats are about",
+                "all": "All types",
+                "membership": "Memberships",
+                "media": "Media",
+                "sponsor": "Sponsorship",
+                "other": "Other"
+            }
         },
         "menu": {
             "title": "{{name}}",
@@ -1257,7 +1264,6 @@
             "hint": "Press and hold a row, or tap ⋯, for more.",
             "hintMouse": "Right-click a row, or click ⋯, for more.",
             "changed": "This changed meanwhile. Close the menu to see it as it is now.",
-            "alerted": "{{by}} asked {{to}} to look at this ASAP",
             "alert": {
                 "label": "Alert a team member…",
                 "help": "They get a notification on their phone to look at this now.",
@@ -1274,7 +1280,11 @@
                 "teamFailed": "Couldn’t load the team. Close the menu and try again.",
                 "nobody": "There are no other admins to alert.",
                 "noName": "No name yet",
-                "someone": "Someone"
+                "someone": "Someone",
+                "leadPerson": "Who should look at {{name}}’s CRM page now? They get a notification that opens it.",
+                "pushPerson": "{{me}} wants you to look at {{name}} in the CRM ASAP.",
+                "leadLead": "Who should look at {{name}}’s media lead now? They get a notification that opens it.",
+                "pushLead": "{{me}} wants you to look at the media lead {{name}} ASAP."
             },
             "approveQuiet": {
                 "label": "Mark call link as sent",
@@ -1299,7 +1309,7 @@
             },
             "handBack": {
                 "label": "Hand back to Buildy",
-                "help": "Buildy picks the chat up again."
+                "help": "Buildy answers anything you missed, or waits for them to write."
             },
             "archive": {
                 "label": "Archive",
@@ -1319,7 +1329,6 @@
                 "chatSignedUp": "This chat and all its messages are deleted for good. This can’t be undone. Their Explorer application stays."
             },
             "done": {
-                "alert": "Alert sent to {{names}}.",
                 "approveQuiet": "{{name}}’s call link is marked as sent. Nothing was sent to them.",
                 "inviteQuiet": "{{name}} is approved. Nothing was sent to them.",
                 "take": "You have the chat now. Buildy won’t reply.",
@@ -1327,7 +1336,9 @@
                 "archive": "Archived. It’s under Archived at the bottom of the list, and comes back if they write again.",
                 "unarchive": "Back in the lists.",
                 "delete": "{{name}} was deleted.",
-                "declineQuiet": "{{name}} is declined. Nothing was sent to them."
+                "declineQuiet": "{{name}} is declined. Nothing was sent to them.",
+                "replied": "{{name}} is marked as replied.",
+                "needsReply": "{{name}} is back in Needs reply."
             },
             "declineQuiet": {
                 "label": "Decline without a message",
@@ -1335,23 +1346,68 @@
                 "title": "Decline {{name}} without a message?",
                 "text": "Nothing is sent to {{name}}. The application moves to Decided, and {{name}} stays in the CRM.",
                 "confirm": "Decline"
+            },
+            "replied": {
+                "label": "Mark as replied",
+                "help": "Takes it out of Needs reply. Nothing is sent, and it comes back if they write again."
+            },
+            "needsReply": {
+                "label": "Move back to Needs reply",
+                "help": "It was marked as replied.",
+                "helpBy": "It was marked as replied by {{name}}."
+            },
+            "remindCall": {
+                "label": "Send a reminder",
+                "help": "Nudge them to book their call."
+            },
+            "status": {
+                "label": "Change status",
+                "help": "Change the team’s decision by hand.",
+                "title": "Change {{name}}’s status to",
+                "notyet": {
+                    "label": "Not yet",
+                    "help": "Could be later. Pick why, and a day to check in."
+                },
+                "approve": {
+                    "label": "Call link sent",
+                    "help": "Sends them the link to book a call."
+                },
+                "invite": {
+                    "label": "Approved",
+                    "help": "Sends the group invite, or you add them yourself."
+                },
+                "decline": {
+                    "label": "Declined",
+                    "help": "Not a fit for BIES."
+                }
+            },
+            "toMedia": {
+                "label": "Add to Media Leads",
+                "help": "For a business asking about the Media Engine.",
+                "title": "Add {{name}} to Media Leads?",
+                "text": "The chat carries on in Media Leads, and {{name}} is tagged as a potential client in the CRM. Nothing is sent to them.",
+                "business": "Business name",
+                "businessHint": "Optional. Leave it empty if you don’t know it yet.",
+                "confirm": "Add to Media Leads"
             }
         },
         "crm": {
             "title": "CRM (beta)",
-            "lede": "Everyone who applies to BIES, and anyone you add. Buildy keeps each profile up to date from their application, their WhatsApp interview and your calls.",
+            "lede": "Everyone who applies to BIES, media leads, and anyone you add. Buildy keeps each profile up to date from their application, their WhatsApp interview and your calls.",
             "search": "Search by name, email or number",
             "shows": {
                 "all": "All",
                 "active": "In progress",
                 "members": "Members",
-                "declined": "Declined"
+                "declined": "Declined",
+                "not_yet": "Not yet",
+                "clients": "Clients"
             },
             "empty": {
                 "all": "No one yet",
                 "allHint": "People appear here when they apply, or when you add them.",
                 "active": "No one in progress",
-                "activeHint": "People who are applying show here until they’re members or declined.",
+                "activeHint": "People who are applying show here until they’re members, “Not yet” or declined.",
                 "members": "No members yet",
                 "membersHint": "Explorers who join the group show here. Set anyone else’s stage to Member on their page.",
                 "declined": "No one declined",
@@ -1359,7 +1415,11 @@
                 "match": "No one matches",
                 "matchHint": "Try a name, an email or part of a number.",
                 "followUps": "No follow-ups",
-                "followUpsHint": "Set one on someone’s page, or when you decline them after the call."
+                "followUpsHint": "Set one on someone’s page, or when you choose “Not yet”.",
+                "not_yet": "No one here yet",
+                "not_yetHint": "People who could be a fit later show here, with why and the day to check in.",
+                "clients": "No clients yet",
+                "clientsHint": "Businesses in Media Leads show here as potential clients, and as clients once they’re won."
             },
             "website": {
                 "off": "Paid-plan applications from the website show here once the server has the website’s reviewer key (MEMBERSHIP_REVIEW_KEY).",
@@ -1394,7 +1454,8 @@
             "source": {
                 "explorer": "Explorer application",
                 "website": "Website application",
-                "manual": "Added by hand"
+                "manual": "Added by hand",
+                "media": "Media lead"
             },
             "emailsOnly": "Only people who want email updates",
             "back": "All people",
@@ -1412,7 +1473,8 @@
                 "approved": "Approved",
                 "member": "Member",
                 "declined": "Declined",
-                "contact": "Contact"
+                "contact": "Contact",
+                "not_yet": "Not yet"
             },
             "stageSheet": {
                 "title": "Stage for {{name}}",
@@ -1436,7 +1498,8 @@
                 "from": {
                     "application": "the application ({{date}})",
                     "interview": "the WhatsApp interview ({{date}})",
-                    "call": "the call on {{date}}"
+                    "call": "the call on {{date}}",
+                    "media": "the Media Engine application ({{date}})"
                 },
                 "personal": "What they’ve shared",
                 "followUps": "To follow up",
@@ -1545,7 +1608,8 @@
                 "deleteHint": "Their record, calls and notes are deleted.",
                 "deleteApplied": "Their record, calls and notes are deleted. Their application stays in Buildy or on the website, and doesn’t come back here.",
                 "deleteConfirm": "Remove",
-                "deleted": "{{name}} was removed from the CRM."
+                "deleted": "{{name}} was removed from the CRM.",
+                "stageHelp": "The tag in the CRM only"
             },
             "followUpShort": "Follow up {{date}}",
             "followUpDueShort": "Follow up now",
@@ -1554,7 +1618,16 @@
             "followUpsOnly": "Follow-ups only",
             "followUpsDue_one": "{{count}} due",
             "followUpsDue_other": "{{count}} due",
-            "declinedAfterCall": "Declined after the call: {{reason}} · {{date}}"
+            "declinedAfterCall": "Declined after the call: {{reason}} · {{date}}",
+            "notYetFilter": "Why not yet",
+            "clientFilter": "Potential clients or clients",
+            "allClients": "Everyone",
+            "client": {
+                "potential": "Potential client",
+                "client": "Client",
+                "past": "Past lead"
+            },
+            "media": "Media Engine"
         },
         "declineReasons": {
             "not_paying": "Not ready to pay yet",
@@ -1566,6 +1639,7 @@
         "followUp": {
             "title": "Follow-up",
             "none": "No follow-up set. Pick a day, and Buildy reminds the team that morning.",
+            "noneMedia": "In Media Leads, {{business}} has a check-in on {{date}}. You can add another follow-up here.",
             "set": "Set a follow-up",
             "suggests": "Buildy suggests {{date}}.",
             "useSuggestion": "Use this day",
@@ -1595,6 +1669,393 @@
             "done": "Done",
             "change": "Change",
             "nobody": "nobody"
+        },
+        "leads": {
+            "title": "Media Leads",
+            "search": "Find a lead",
+            "newMessage": "New message",
+            "alertsGo": "Alerts go to {{names}}",
+            "alertsAll": "Alerts go to every admin",
+            "noLinkYet": "Add the call booking link",
+            "filters": {
+                "review": "Review",
+                "open": "In progress",
+                "scheduled": "Link sent",
+                "all": "All",
+                "not_yet": "Not yet"
+            },
+            "status": {
+                "form": "Form only",
+                "buildy": "With Buildy",
+                "withStaff": "With staff",
+                "review": "Needs review",
+                "linkSent": "Call link sent",
+                "booked": "Call booked",
+                "won": "Won",
+                "lost": "Lost",
+                "declined": "Declined",
+                "not_yet": "Not yet"
+            },
+            "rowReason": {
+                "asked": "Asked for the team",
+                "phone": "Chat on the phone",
+                "stopped": "Stopped answering",
+                "whatsapp": "Came on WhatsApp"
+            },
+            "empty": {
+                "review": "Nothing waiting for review",
+                "reviewHint": "Leads come here once they’ve answered Buildy’s questions, or when they need the team.",
+                "open": "Nobody in progress",
+                "openHint": "People who filled in the form or are talking to Buildy show up here.",
+                "scheduled": "Nobody waiting for a call",
+                "scheduledHint": "Leads you’ve sent the call link to wait here until you mark how the call went.",
+                "all": "No leads yet",
+                "allHint": "Businesses that apply on the Media Engine page, or ask about it on WhatsApp, show up here.",
+                "archived": "Nothing archived",
+                "archivedHint": "Archived leads show up here. One goes back to the lists when they write again.",
+                "match": "No leads match",
+                "matchHint": "Try a name, a business or a code.",
+                "not_yet": "No one here yet",
+                "not_yetHint": "Businesses that could be a client later show here, with why and the day to check in."
+            },
+            "archivedTitle": "Archived leads",
+            "archivedLink": "Archived ({{count}})",
+            "backToList": "← Back to Media Leads",
+            "archivedNote": "Archived. It’s back in the lists if they write again.",
+            "missing": "This lead isn’t here",
+            "loadFailed": "This lead didn’t load.",
+            "conflictUnseen": "Someone else changed this lead first, so nothing was sent.",
+            "conflict": "Someone else already changed this lead. The page now shows the latest.",
+            "openWhatsApp": "Message on WhatsApp",
+            "awaiting": {
+                "title": "{{name}} hasn’t messaged Buildy yet",
+                "text": "They filled in the form but didn’t open WhatsApp. You can message them first."
+            },
+            "buildyTalking": "Buildy is asking them the questions. Hand off to staff to stop Buildy replying and answer them yourself.",
+            "reason": {
+                "finished": {
+                    "title": "{{name}} answered Buildy’s questions",
+                    "text": "Read the answers, then send the link to book a call, choose “Not yet” or decline."
+                },
+                "asked": {
+                    "title": "{{name}} asked for the team",
+                    "text": "They want to talk to someone, so Buildy stopped asking questions."
+                },
+                "phone": {
+                    "title": "The team is chatting with {{name}}",
+                    "text": "Someone messaged them from the BIES phone, so Buildy isn’t asking questions."
+                },
+                "stopped": {
+                    "title": "{{name}} stopped answering",
+                    "text": "They didn’t finish the questions, even after a reminder. Buildy carries on if they write again."
+                },
+                "whatsapp": {
+                    "title": "{{name}} came straight to WhatsApp",
+                    "text": "They didn’t fill in the form. Hand the chat to Buildy to ask the five questions, or answer them yourself."
+                }
+            },
+            "decided": {
+                "scheduled": "Call link sent",
+                "won": "Won",
+                "lost": "Lost",
+                "declined": "Declined"
+            },
+            "quietNote": "Nothing was sent to them from here.",
+            "afterCall": "After the call with {{name}}, choose how it went.",
+            "messageHint": "Change anything, but keep the booking link in it.",
+            "won": "Won",
+            "lost": "Lost",
+            "done": {
+                "won": "{{name}} is marked as won.",
+                "lost": "{{name}} is marked as lost.",
+                "review": "{{name}} is back in Review."
+            },
+            "answers": "What {{name}} told Buildy",
+            "answered": "{{count}} of {{total}} questions answered",
+            "note": "Team note",
+            "noteHint": "Only admins see it.",
+            "saveNote": "Save note",
+            "noMessages": "No messages with {{name}} yet.",
+            "windowClosed": "They last wrote more than 24 hours ago. WhatsApp only lets the app reply within 24 hours, so message them from WhatsApp itself.",
+            "neverWrote": "They haven’t messaged Buildy, so WhatsApp only lets us send this once they do.",
+            "noLink": "There’s no booking link yet, so the call link can’t go out.",
+            "addLink": "Add the link",
+            "fields": {
+                "name": "Name",
+                "whatsapp": "WhatsApp",
+                "otherNumber": "Writes from",
+                "links": "Website and social media",
+                "language": "Language",
+                "crm": "CRM"
+            },
+            "menu": {
+                "approveQuiet": {
+                    "label": "Mark call link as sent",
+                    "help": "For when someone already sent it from the phone. Nothing is sent.",
+                    "title": "Mark {{name}}’s call link as sent?",
+                    "text": "Use this when someone already sent {{name}} the call link. Nothing is sent, and the lead moves to Link sent.",
+                    "confirm": "Mark as sent"
+                },
+                "declineQuiet": {
+                    "label": "Decline without a message",
+                    "help": "For someone you’ve already told, or who isn’t a fit. Nothing is sent.",
+                    "title": "Decline {{name}} without a message?",
+                    "text": "Nothing is sent to {{name}}. The lead moves to Declined.",
+                    "confirm": "Decline"
+                },
+                "delete": {
+                    "label": "Delete permanently",
+                    "help": "For tests and spam: the lead and its WhatsApp chat are deleted for good.",
+                    "title": "Delete {{name}} permanently?",
+                    "text": "The lead, its answers and the WhatsApp chat with Buildy are deleted for good. This can’t be undone.",
+                    "confirm": "Delete permanently"
+                },
+                "done": {
+                    "approveQuiet": "{{name}}’s call link is marked as sent. Nothing was sent to them.",
+                    "declineQuiet": "{{name}} is declined. Nothing was sent to them.",
+                    "delete": "{{name}} was deleted."
+                }
+            },
+            "settings": {
+                "title": "Media Leads settings",
+                "lede": "Alerts, Buildy’s score, the call and the start month.",
+                "loadFailed": "Media Leads settings didn’t load.",
+                "alerts": "Alerts",
+                "alertsHint": "Who’s told when a lead needs the team",
+                "nobody": "Choose at least one person to alert.",
+                "score": "Research and score",
+                "research": "Buildy researches and scores leads",
+                "researchHint": "When the form arrives, Buildy reads the website and social links they gave, words its questions for that business and scores the lead. It scores again once they’ve answered. Only the team sees the score.",
+                "researchNoClaude": "This needs Buildy’s AI (Claude), which isn’t connected on this server yet.",
+                "call": "The call",
+                "callLink": "Booking link",
+                "callLinkHint": "The 30-minute Calendly page people get when you send the call link.",
+                "callWith": "Call with",
+                "callWithHint": "Who they’re told they’ll meet.",
+                "calendlyMissing": "Once the BIES Calendly account is connected, the calls people book show on their lead.",
+                "start": "Partnership start",
+                "startMonth": "Start month",
+                "startMonthHint": "Buildy tells them this month and asks if it works for them. Once it’s passed, Buildy asks when they’d like to start.",
+                "save": "Save settings"
+            },
+            "score": {
+                "title": "Buildy’s assessment",
+                "label": "Buildy’s score: {{score}} out of 100",
+                "looking": "Buildy is looking at their website and social pages. The score shows here in a minute or two.",
+                "lookingAgain": "Buildy is looking again. The new score shows here in a minute or two.",
+                "noneTitle": "No score yet",
+                "noneText": "Buildy hasn’t looked at this lead. It can read their links and score them now.",
+                "failedTitle": "Buildy couldn’t read their links",
+                "failedText": "The pages may be private, or didn’t load. Buildy scores them from their answers when the screening ends.",
+                "readText": "Buildy has read their pages. If the score isn’t here in a minute or two, ask for it now.",
+                "earlier": "Buildy couldn’t look at their pages again. This is the earlier score.",
+                "noLinksText": "They gave no links to read. Buildy scores them from their answers when the screening ends.",
+                "scoreNow": "Score now",
+                "tryAgain": "Try again",
+                "again": "Score again",
+                "starting": "Starting…",
+                "unavailable": "Buildy can’t score right now. Try again in a little while.",
+                "failed": "That didn’t work. Try again.",
+                "ledeFirst": "A first look at what’s online. Buildy scores again once they’ve answered.",
+                "ledeBoth": "From what’s online and their answers.",
+                "ledeAnswers": "From their answers. Buildy couldn’t read their links.",
+                "ledeAnswersNoLinks": "From their answers. They gave no links.",
+                "parts": {
+                    "fit": "A fit for BIES",
+                    "help": "We can help",
+                    "budget": "Can cover $2,500",
+                    "effort": "An easy job for us"
+                },
+                "facts": {
+                    "about": "What they do",
+                    "sector": "Sector",
+                    "place": "Where",
+                    "audience": "Online",
+                    "revenue": "Revenue",
+                    "price": "On the price"
+                },
+                "negotiate": {
+                    "unlikely": "Should cover it comfortably",
+                    "possible": "May negotiate",
+                    "likely": "Likely to negotiate"
+                },
+                "talking": "For the call",
+                "concerns": "To check",
+                "basis": {
+                    "low": "Buildy had little to go on.",
+                    "medium": "Buildy had a fair amount to go on.",
+                    "high": "Buildy had plenty to go on."
+                },
+                "read": "It read {{pages}}.",
+                "unread": "It couldn’t open {{pages}}.",
+                "searches_one": "It ran {{count}} web search.",
+                "searches_other": "It ran {{count}} web searches.",
+                "notes": "Buildy’s research notes",
+                "estimate": "Revenue and price are Buildy’s estimates from public pages, not facts. The team decides.",
+                "scored": "Scored {{date}}",
+                "firstLook": "First look, from what’s online"
+            },
+            "steps": {
+                "names": {
+                    "1": "Screening",
+                    "2": "Review",
+                    "3": "Call",
+                    "4": "Outcome"
+                },
+                "progress": "Step {{n}} of 4 · {{name}}",
+                "won": "Won · all 4 steps done",
+                "lost": "Lost after the call",
+                "line": {
+                    "screeningNow": "Buildy is asking its questions",
+                    "answered": "{{count}} of {{total}} answered",
+                    "outcome": "Won, not yet or lost",
+                    "won": "Won · {{when}}",
+                    "lost": "Lost · {{when}}"
+                }
+            },
+            "outcomeEarly": "Before the call, choose one only if you’ve already spoken with {{name}}.",
+            "wonCrm": "{{name}} is a client in the CRM now.",
+            "declineLede": "For businesses that aren’t a fit. If they could be a client later, use “Not yet”.",
+            "notYet": {
+                "lede": "Not a client now, but could be later. They stay in the CRM as a potential client.",
+                "reasons": {
+                    "budget": "The price is too much for now",
+                    "later": "Wants to start later",
+                    "not_ready": "Not ready for it yet",
+                    "other": "Another reason"
+                },
+                "short": {
+                    "budget": "Price too high",
+                    "later": "Starting later",
+                    "not_ready": "Not ready yet",
+                    "other": "Another reason"
+                },
+                "reminds": "Buildy reminds whoever gets the Media Leads alerts that morning.",
+                "setDay": "Set a day to check in"
+            },
+            "change": {
+                "won": {
+                    "label": "Won",
+                    "help": "They’re a client."
+                },
+                "lost": {
+                    "label": "Lost",
+                    "help": "It didn’t work out after the call."
+                },
+                "review": {
+                    "label": "Back to review",
+                    "help": "Decide again from the start."
+                },
+                "approve": {
+                    "label": "Call link sent",
+                    "help": "Sends them the link to book a call."
+                },
+                "notyet": {
+                    "label": "Not yet",
+                    "help": "Could be later. Pick why, and a day to check in."
+                },
+                "decline": {
+                    "label": "Declined",
+                    "help": "Not a fit for the Media Engine."
+                }
+            },
+            "openCrm": "Open in the CRM"
+        },
+        "team": {
+            "title": "Team actions",
+            "lede": "Only admins see this. Nothing here goes to {{name}}.",
+            "ledeNoName": "Only admins see this. Nothing here goes to them.",
+            "none": "Nothing yet. Alert a team member to ask them about this person.",
+            "alert": "Alert a team member",
+            "you": "you",
+            "youObject": "you",
+            "look": "Please look at this.",
+            "needsYou": "{{name}} needs you here",
+            "repliedToYou": "{{name}} replied to you",
+            "alertFrom": "Alert from {{name}}",
+            "reply": "Reply",
+            "replyTo": "Reply to {{names}}",
+            "send": "Send reply",
+            "sent": "Sent to {{names}}. It’s in Team actions.",
+            "done": "Mark as done",
+            "ticked": "Done. It stays in Team actions.",
+            "noAdmin": "They’re no longer an admin, so they can’t be told. Alert someone else instead.",
+            "undo": "Undo",
+            "waiting": "Waiting for {{names}}",
+            "doneBy": "Done by {{name}}, {{when}}",
+            "doneState": "Done",
+            "bell": "{{name}} needs you here",
+            "segBell": "Someone needs you here"
+        },
+        "handBack": {
+            "answered": "Buildy has the chat again. It’s answering what {{name}} asked about {{about}}.",
+            "answeredPlain": "Buildy has the chat again. It’s answering what {{name}} asked.",
+            "nothing": "Buildy has the chat again. Everything was answered, so nothing was sent.",
+            "undelivered": "Buildy has the chat again, but its answer to {{name}} wasn’t delivered. The chat is in Needs reply.",
+            "late": "Buildy has the chat again. They last wrote more than 24 hours ago, so it answers when they next write.",
+            "waits": "Buildy has the chat again. Nothing was sent. It answers when they next write.",
+            "cannot": "Buildy can’t answer “{{question}}” Nothing was sent, and the chat is still with the team.",
+            "cannotPlain": "Buildy can’t answer what they asked. Nothing was sent, and the chat is still with the team.",
+            "unavailable": "Buildy couldn’t read the chat just now. Nothing changed. Try again in a minute.",
+            "asks": "Buildy has the chat again. It’s asking {{name}} its questions now."
+        },
+        "notYet": {
+            "button": "Not yet",
+            "title": "Not yet: {{name}}",
+            "lede": "Not a fit right now, but could be later. They stay in the CRM with their own tag.",
+            "why": "Why not now?",
+            "reasons": {
+                "moving_later": "Moving to El Salvador later",
+                "event_first": "Wants to come to an event first",
+                "not_paying": "Not ready to pay yet",
+                "other": "Another reason"
+            },
+            "short": {
+                "moving_later": "Moving later",
+                "event_first": "Event first",
+                "not_paying": "Not ready to pay",
+                "other": "Another reason"
+            },
+            "checkIn": "Remind the team to check in on",
+            "checkInHint": "Buildy reminds every admin that morning.",
+            "suggested": "Buildy suggests this day, from the call.",
+            "noDay": "No reminder. Pick a day to get one.",
+            "badDay": "Pick a day from today, within a year.",
+            "checkInShort": {
+                "day": "check in {{date}}",
+                "due": "Check in now"
+            },
+            "send": "Send a message on WhatsApp",
+            "sendsNow": "Goes out on WhatsApp now.",
+            "sendsLater": "They last wrote more than 24 hours ago, so it goes out when they next write.",
+            "sendsNothing": "Nothing is sent to {{name}}.",
+            "noteHint": "Only admins see this",
+            "noteNeeded": "Say why. Only admins see this",
+            "submit": "Save as “Not yet”",
+            "saved": {
+                "done": "Saved as “Not yet”.",
+                "sent": "Message sent.",
+                "held": "The message waits for them to write.",
+                "none": "Nothing was sent."
+            }
+        },
+        "callReminder": {
+            "button": "Send reminder",
+            "title": "Remind {{name}} to book",
+            "linkSent": "Call link sent {{when}}",
+            "notBooked": "Not booked yet",
+            "last": "Last reminder: {{when}}",
+            "noAnswer": "No answer since.",
+            "wroteSince": "{{name}} has written since.",
+            "standard": "Back to the standard message",
+            "noLink": "The booking link isn’t in the message, so they’d have to scroll up to find it.",
+            "preview": "They’ll get this message",
+            "late_one": "{{name}} last wrote {{count}} day ago. After 24 hours, WhatsApp only allows the text Meta approved, so it can’t be edited.",
+            "late_other": "{{name}} last wrote {{count}} days ago. After 24 hours, WhatsApp only allows the text Meta approved, so it can’t be edited.",
+            "noTemplate": "The reminder template for booking a call isn’t set up yet, so nothing can go until they write again. It has to be created in Kapso and approved by Meta.",
+            "sent": "Reminder sent to {{name}}.",
+            "already": "Someone sent a reminder just before you, so yours wasn’t sent. The page now shows the latest.",
+            "changed": "Nothing was sent: there’s no call left to remind them about. The page now shows the latest."
         }
     }
 }

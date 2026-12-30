@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot, Send, UserRound } from 'lucide-react';
-import { Btn, Field } from '../../design/kit';
+import { Bot, Check, Clock, Send, UserRound } from 'lucide-react';
+import { Btn, Field, STROKE } from '../../design/kit';
 import buildyArt from '../../assets/buildy.webp';
-import { StaffError, StaffNote } from './staffParts';
+import { StaffError, StaffNote, stamp } from './staffParts';
+import { handBackError } from './BuildyMenu';
 
 // Outgoing messages that didn't reach them (yet): their bubble says so.
 const UNDELIVERED = ['held', 'not_sent', 'failed'];
@@ -49,16 +50,26 @@ export function ChatThread({ messages, contactName, lang }) {
  * Write a WhatsApp message from the app. Within 24 hours of their last
  * message it goes out at once. After that, `closed` says what happens instead
  * (held for their next message, or reply from the phone); `blocked` turns
- * the box off.
+ * the box off. `last` is the chat's last message. While the chat needs a
+ * reply, `onReplied(true, its id)` marks it as
+ * replied without sending anything; `replied` ({ by }) is that mark, and
+ * `onReplied(false)` takes it back. `onRemind` opens the reminder to book the
+ * call, when there's one to send; `remindedAt` is the last one.
  */
-export function Composer({ windowOpen, closed, blocked = false, hint, onSend }) {
-    const { t } = useTranslation();
+export function Composer({ windowOpen, closed, blocked = false, hint, onSend, last, needsReply = false, replied = null, onReplied, onRemind, remindedAt }) {
+    const { t, i18n } = useTranslation();
     const [text, setText] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const [result, setResult] = useState('');
     const body = text.trim();
     const off = blocked && !windowOpen;
+    // It was accepted, and then it failed: its bubble says so, and this no longer says it went.
+    const lost = last?.direction === 'out' && last.delivery === 'failed';
+    // Nor once they've written again: how it went is on its bubble from then on.
+    useEffect(() => { if (lost || last?.direction === 'in') setResult(''); }, [lost, last?.id]);
+    // The 24 hours ran out while they were writing: the line under the box says so now.
+    useEffect(() => { if (off) setError(''); }, [off]);
 
     async function submit(event) {
         event.preventDefault();
@@ -78,14 +89,36 @@ export function Composer({ windowOpen, closed, blocked = false, hint, onSend }) 
         }
     }
 
+    async function mark(next) {
+        if (busy) return;
+        setBusy(true);
+        setError('');
+        setResult('');
+        try {
+            await onReplied(next, last?.id);
+        } catch (err) {
+            setError(t(err?.status === 409 ? 'lks.inbox.repliedChanged' : 'lks.queue.failedAction'));
+        } finally {
+            setBusy(false);
+        }
+    }
+
     return <form className="lks-form lks-composer" onSubmit={submit} noValidate>
         <Field label={t('lks.inbox.reply')} hint={hint} as="textarea" rows={3} maxLength={4096} value={text}
             disabled={busy || off} placeholder={t('lks.inbox.replyPlaceholder')}
             onChange={(e) => { setText(e.target.value); setError(''); setResult(''); }} />
         <StaffNote>{windowOpen ? t('lks.inbox.windowOpen') : closed}</StaffNote>
         {error && <StaffError>{error}</StaffError>}
-        {result && <p className="lk-meta" role="status">{result}</p>}
-        <Btn type="submit" icon={Send} disabled={busy || !body || off}>{t('lks.inbox.send')}</Btn>
+        {result && !lost && <p className="lk-meta" role="status">{result}</p>}
+        <div className="lks-send-row">
+            <Btn type="submit" icon={Send} disabled={busy || !body || off}>{t('lks.inbox.send')}</Btn>
+            {needsReply && onReplied && <Btn variant="secondary" disabled={busy} onClick={() => mark(true)}>{t('lks.inbox.markReplied')}</Btn>}
+            {onRemind && <Btn className="lks-nudge" icon={Clock} aria-haspopup="dialog" disabled={busy} onClick={onRemind}>{t('lks.callReminder.button')}</Btn>}
+        </div>
+        {replied && <p className="lks-replied" role="status"><Check strokeWidth={STROKE} aria-hidden="true" />
+            <span>{replied.by ? t('lks.inbox.repliedBy', { name: replied.by }) : t('lks.inbox.replied')}</span>
+            {onReplied && <button type="button" className="lk-textlink" disabled={busy} onClick={() => mark(false)}>{t('lks.team.undo')}</button>}</p>}
+        {onRemind && remindedAt && <p className="lk-meta">{t('lks.callReminder.last', { when: stamp(remindedAt, t, i18n.language, true) })}</p>}
     </form>;
 }
 
@@ -115,19 +148,21 @@ export function useBuildyLive(reload, match) {
  * Who has the chat: Buildy, with Hand off to staff, or the team, with Hand
  * back to Buildy when Buildy can carry on. `take` and `back` ask the server;
  * `showStaff` shows the team's line even when Buildy can't take the chat back.
+ * `onHandedBack(answer)`: what handing back came to (BuildyMenu's handBackNotice).
  */
-export function Handling({ buildyTalking, showStaff, withStaffBy, canHandBack, buildyText, take, back, onChange }) {
+export function Handling({ buildyTalking, showStaff, withStaffBy, canHandBack, buildyText, take, back, onChange, onHandedBack }) {
     const { t } = useTranslation();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     if (!buildyTalking && !showStaff && !canHandBack) return null;
-    async function act(request) {
+    async function act(request, done) {
         setBusy(true);
         setError('');
         try {
-            await request();
+            const res = await request();
+            done?.(res);
         } catch (err) {
-            setError(err?.status === 409 ? (err.data?.error === 'menu_off' ? t('lks.inbox.menuOff') : t('lks.inbox.handlingChanged')) : t('lks.queue.failedAction'));
+            setError(handBackError(t, err));
         } finally {
             setBusy(false);
             onChange();
@@ -135,11 +170,11 @@ export function Handling({ buildyTalking, showStaff, withStaffBy, canHandBack, b
     }
     return <div className="lks-handling">
         <StaffNote>{buildyTalking ? buildyText
-            : withStaffBy ? t('lks.inbox.staffTalkingBy', { name: withStaffBy }) : t('lks.inbox.staffTalking')}</StaffNote>
+            : [withStaffBy ? t('lks.inbox.staffTalkingBy', { name: withStaffBy }) : t('lks.inbox.staffTalking'), canHandBack && t('lks.inbox.handBackHint')].filter(Boolean).join(' ')}</StaffNote>
         {error && <StaffError>{error}</StaffError>}
         <div className="lk-actions">
             {buildyTalking && <Btn variant="secondary" icon={UserRound} disabled={busy} onClick={() => act(take)}>{t('lks.inbox.takeOver')}</Btn>}
-            {canHandBack && <Btn variant="secondary" icon={Bot} disabled={busy} onClick={() => act(back)}>{t('lks.inbox.handBack')}</Btn>}
+            {canHandBack && <Btn variant="secondary" icon={Bot} disabled={busy} onClick={() => act(back, onHandedBack)}>{t(busy ? 'lks.inbox.handingBack' : 'lks.inbox.handBack')}</Btn>}
         </div>
     </div>;
 }

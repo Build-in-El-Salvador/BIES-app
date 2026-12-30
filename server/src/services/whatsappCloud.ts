@@ -48,6 +48,22 @@ export const signatureHeader = () => provider().signatureHeader;
 export interface Recipient { waUserId?: string | null; waId?: string | null; phone?: string | null }
 export interface SendResult { id?: string; delivery: 'sent' | 'not_sent' | 'failed'; error?: string }
 
+/** WhatsApp didn't take the message to them: as far as they know, nothing was said. */
+export const undelivered = (message: { delivery: string } | null | undefined) => message?.delivery === 'failed' || message?.delivery === 'not_sent';
+
+// WhatsApp can report a message as failed before the app has stored it: kept
+// here for ten minutes, for whoever stores it (buildyInbox.service.ts, stored).
+const failedFirst = new Map<string, { error: string; at: number }>();
+export function noteFailure(id: string, error: string) {
+    for (const [key, f] of failedFirst) if (Date.now() - f.at > 600_000) failedFirst.delete(key);
+    failedFirst.set(id, { error, at: Date.now() });
+}
+export function takeFailure(id: string | null | undefined) {
+    const found = id ? failedFirst.get(id) : undefined;
+    if (found) failedFirst.delete(id!);
+    return found ?? null;
+}
+
 export function whatsappReady(): boolean {
     return Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID) && process.env.WHATSAPP_DRY_RUN !== '1';
 }

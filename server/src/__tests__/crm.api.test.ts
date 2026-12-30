@@ -88,7 +88,7 @@ beforeEach(async () => {
 });
 
 const claude = (...answers: unknown[]) => { process.env.ANTHROPIC_API_KEY = 'test-anthropic-key'; claudeAnswers.push(...answers); };
-const crm = (route: string, init?: RequestInit) => realFetch(base + '/api/admin/crm' + route, { ...init, headers: { 'Content-Type': 'application/json' } });
+const crm = (route: string, init?: RequestInit) => realFetch(base + '/api/admin/crm' + route, { ...init, headers: { 'Content-Type': 'application/json', 'X-BIES-Client': 'luma health notyet' } });
 const json = async (route: string, init?: RequestInit) => (await crm(route, init)).json();
 
 let codes = 0;
@@ -430,6 +430,44 @@ describe('CRM (beta)', () => {
         expect((await json('/?show=declined&reason=event_first')).people.map((p: { name: string }) => p.name)).toEqual(['Eve Eventfirst']);
         const pat = declined.people.find((p: { name: string }) => p.name === 'Pat Paylater');
         expect((await json('/' + pat.id)).explorer.declined).toMatchObject({ code: 'not_paying' });
+    });
+
+    it('Not yet has its own filter with its reasons, apart from Declined', async () => {
+        await explorer({ name: 'Mo Later', status: 'not_yet', declineCode: 'moving_later', declineReason: 'Moves in March', decidedBy: adminId, decidedAt: new Date() });
+        await explorer({ name: 'Eve Eventfirst', email: 'eve@gmail.com', phone: '+50370002222', status: 'not_yet', declineCode: 'event_first', afterCallAt: new Date(), afterCallById: adminId });
+        await explorer({ name: 'Dee Clined', email: 'dee@gmail.com', phone: '+50370003333', status: 'declined', declineCode: 'not_fit', afterCallAt: new Date() });
+        const list = await json('/?show=not_yet');
+        expect(list.counts).toMatchObject({ notYet: 2, declined: 1, active: 0, notYetReasons: { moving_later: 1, event_first: 1 }, reasons: { not_fit: 1 } });
+        expect(list.people.map((p: { name: string }) => p.name).sort()).toEqual(['Eve Eventfirst', 'Mo Later']);
+        expect((await json('/?show=not_yet&reason=moving_later')).people).toEqual([expect.objectContaining({ name: 'Mo Later', stage: 'not_yet', declineCode: 'moving_later' })]);
+        const mo = list.people.find((p: { name: string }) => p.name === 'Mo Later');
+        expect((await json('/' + mo.id)).explorer).toMatchObject({ status: 'not_yet', afterCall: false, notYet: { code: 'moving_later', note: 'Moves in March', by: 'Staff Test' } });
+        // An app from before it: declined, as they were.
+        const old = await (await realFetch(base + '/api/admin/crm/' + mo.id)).json();
+        expect([old.stage, old.explorer.status]).toEqual(['declined', 'declined']);
+    });
+
+    it('shares team actions between someone’s CRM page and their application, and keeps them for people without one', async () => {
+        const other = await prisma.user.create({ data: { nostrPubkey: '5'.repeat(64), isAdmin: true, profile: { create: { name: 'Milo Demo' } } } });
+        const app = await explorer();
+        const { people: [ana] } = await json('/');
+        const alert = (id: string, note: string) => json('/' + id + '/alert', { method: 'POST', body: JSON.stringify({ to: [other.id], note }) });
+        expect((await alert(ana.id, 'Call Ana')).actions).toHaveLength(1);
+        // It's about the application, so that's what the notification opens.
+        expect(await prisma.staffAlert.findFirstOrThrow({ where: { note: 'Call Ana' } })).toMatchObject({ applicationId: app.id, personId: null });
+        expect(await prisma.notification.count({ where: { userId: other.id, data: { contains: '/admin/buildy/explorer/' + app.id } } })).toBe(1);
+        const { id } = await json('/', { method: 'POST', body: JSON.stringify({ name: 'Walk In' }) });
+        await alert(id, 'Met at the mixer');
+        expect(await prisma.notification.findFirstOrThrow({ where: { userId: other.id, data: { contains: '/admin/crm/' + id } } })).toMatchObject({ title: 'CRM: ASAP', body: 'Staff Test wants you to look at Walk In in the CRM ASAP.\n“Met at the mixer”' });
+        expect((await json('/' + id)).actions).toEqual([expect.objectContaining({ waiting: [{ name: 'Milo Demo', me: false }] })]);
+        const me = adminId;
+        adminId = other.id;
+        try {
+            const list = await json('/');
+            expect(Object.fromEntries(list.people.map((p: { name: string; bell: string }) => [p.name, p.bell]))).toEqual({ 'Ana Rivera': 'Staff Test', 'Walk In': 'Staff Test' });
+            expect(list.bells).toEqual({ all: true, active: true, clients: false, members: false, not_yet: false, declined: false });
+        } finally { adminId = me; }
+        expect((await json('/')).people.every((p: { bell: null }) => p.bell === null)).toBe(true);
     });
 
     it('Buildy suggests a day to follow up when the call gives one', async () => {
